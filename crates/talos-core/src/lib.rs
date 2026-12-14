@@ -4,6 +4,7 @@
 //! lossless spatial mesh codec (`mesh-cells-v1`), typed engineering object model,
 //! SQLite WAL index, geometric diffing, structured YAML diff/merge, and repository operations.
 
+pub mod audit;
 pub mod cas;
 pub mod diff;
 pub mod error;
@@ -11,6 +12,7 @@ pub mod geom;
 pub mod index;
 pub mod mesh;
 pub mod objects;
+pub mod remote;
 pub mod repo;
 
 pub use error::{Result, TalosError};

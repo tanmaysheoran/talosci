@@ -164,6 +164,32 @@ impl FsChunkStore {
             .join(format!("{}.chk", hash.to_hex()))
     }
 
+    /// Return the raw on-disk framed bytes of a stored chunk (for zero-recompression remote sync).
+    pub fn get_framed(&self, hash: &Hash) -> Result<Vec<u8>> {
+        let path = self.chunk_path(hash);
+        if !path.exists() {
+            return Err(TalosError::ChunkNotFound(hash.to_hex()));
+        }
+        read_file_bytes(&path)
+    }
+
+    /// Verify and store raw framed chunk bytes pulled from a remote.
+    pub fn put_framed_verified(&self, expected: &Hash, framed: &[u8]) -> Result<()> {
+        let raw = decode_chunk_frame(framed, expected)?;
+        let actual = Hash::of_bytes(&raw);
+        if actual != *expected {
+            return Err(TalosError::ChunkCorrupted {
+                expected: expected.to_hex(),
+                actual: actual.to_hex(),
+            });
+        }
+        let path = self.chunk_path(expected);
+        if !path.exists() {
+            atomic_write(&path, framed)?;
+        }
+        Ok(())
+    }
+
     /// Return the on-disk compressed byte size of a chunk, if present.
     pub fn disk_size(&self, hash: &Hash) -> Result<u64> {
         let meta = fs::metadata(self.chunk_path(hash))?;

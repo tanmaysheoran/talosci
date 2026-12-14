@@ -59,6 +59,16 @@ _WORKER_REGISTRY: dict[str, tuple[str, str, str]] = {
         "run_aero_fast_worker",
         "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1",
     ),
+    "openfoam_simplefoam": (
+        "talos_ci.workers.aero_openfoam",
+        "run_openfoam_worker",
+        "openfoam-simplefoam:v2406:komega-sst-v1",
+    ),
+    "talos.workers.aero_openfoam": (
+        "talos_ci.workers.aero_openfoam",
+        "run_openfoam_worker",
+        "openfoam-simplefoam:v2406:komega-sst-v1",
+    ),
     "talos.workers.aero_map": (
         "talos_ci.workers.aero_map",
         "run_aero_map_worker",

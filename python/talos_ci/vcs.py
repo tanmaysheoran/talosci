@@ -226,6 +226,87 @@ class TalosRepository:
     def mesh_preview(self, path_or_hash: str, *, max_triangles: int = 50_000) -> dict[str, Any]:
         return json.loads(self._native.mesh_preview_json(path_or_hash, max_triangles))
 
+    # ---- Tamper-Evident FIA ATR Audit Ledger ----
+
+    def audit_verify(self) -> dict[str, Any]:
+        return json.loads(self._native.audit_verify_json())
+
+    def audit_summary(
+        self,
+        *,
+        actor_type: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        return json.loads(self._native.audit_summary_json(actor_type, limit))
+
+    # ---- Pluggable CAS Remote Sync ----
+
+    def remote_add(
+        self,
+        name: str,
+        url: str,
+        *,
+        endpoint: str | None = None,
+        region: str | None = None,
+    ) -> dict[str, Any]:
+        return json.loads(self._native.remote_add_json(name, url, endpoint, region))
+
+    def remote_remove(self, name: str) -> bool:
+        return bool(self._native.remote_remove(name))
+
+    def remote_list(self) -> dict[str, dict[str, Any]]:
+        return json.loads(self._native.remote_list_json())
+
+    def push_local_remote(
+        self, remote_name: str, *, branch: str | None = None
+    ) -> dict[str, Any]:
+        return json.loads(self._native.push_local_remote_json(remote_name, branch))
+
+    def pull_local_remote(
+        self,
+        remote_name: str,
+        *,
+        branch: str | None = None,
+        lazy: bool = False,
+    ) -> dict[str, Any]:
+        return json.loads(self._native.pull_local_remote_json(remote_name, branch, lazy))
+
+    @classmethod
+    def clone_local_remote(
+        cls,
+        source_url: str,
+        dest: str | Path,
+        *,
+        branch: str = "main",
+        lazy: bool = False,
+    ) -> tuple[TalosRepository, dict[str, Any]]:
+        rep = json.loads(NativeRepo.clone_local_remote_json(source_url, str(dest), branch, lazy))
+        return cls.open(dest), rep
+
+    def collect_sync_inventory(self, rev: str) -> dict[str, Any]:
+        return json.loads(self._native.collect_sync_inventory_json(rev))
+
+    def has_raw_blob(self, kind: str, hash_hex: str) -> bool:
+        return bool(self._native.has_raw_blob(kind, hash_hex))
+
+    def export_raw_blob(self, kind: str, hash_hex: str) -> bytes:
+        return bytes(self._native.export_raw_blob(kind, hash_hex))
+
+    def import_raw_blob(self, kind: str, hash_hex: str, data: bytes) -> None:
+        self._native.import_raw_blob(kind, hash_hex, data)
+
+    def index_imported_snapshot(self, snap_hex: str) -> None:
+        self._native.index_imported_snapshot(snap_hex)
+
+    def index_imported_derivation(self, deriv_hex: str) -> None:
+        self._native.index_imported_derivation(deriv_hex)
+
+    def set_branch_ref(self, branch: str, snap_hex: str) -> None:
+        self._native.set_branch_ref(branch, snap_hex)
+
+    def check_remote_allowed(self, url: str) -> None:
+        self._native.check_remote_allowed(url)
+
 
 __all__ = [
     "TalosRepository",

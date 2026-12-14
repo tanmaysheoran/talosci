@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
 use pyo3::exceptions::PyRuntimeError;
@@ -226,9 +227,17 @@ fn mesh_bench_json(input_path: Option<&str>) -> PyResult<String> {
     serde_json::to_string(&report).map_err(to_py_err)
 }
 
-#[pyclass(unsendable)]
+#[pyclass]
 struct NativeRepo {
-    inner: TalosRepo,
+    inner: Mutex<TalosRepo>,
+}
+
+impl NativeRepo {
+    fn guard(&self) -> PyResult<MutexGuard<'_, TalosRepo>> {
+        self.inner
+            .lock()
+            .map_err(|_| PyRuntimeError::new_err("repository lock poisoned"))
+    }
 }
 
 #[pymethods]
@@ -237,21 +246,25 @@ impl NativeRepo {
     #[pyo3(signature = (root, offline=false))]
     fn init(root: &str, offline: bool) -> PyResult<Self> {
         let inner = TalosRepo::init(root, offline).map_err(to_py_err)?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner: Mutex::new(inner),
+        })
     }
 
     #[staticmethod]
     fn open(path: &str) -> PyResult<Self> {
         let inner = TalosRepo::open(path).map_err(to_py_err)?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner: Mutex::new(inner),
+        })
     }
 
-    fn root(&self) -> String {
-        self.inner.root().to_string_lossy().to_string()
+    fn root(&self) -> PyResult<String> {
+        Ok(self.guard()?.root().to_string_lossy().to_string())
     }
 
     fn status_json(&self) -> PyResult<String> {
-        let rep = self.inner.status().map_err(to_py_err)?;
+        let rep = self.guard()?.status().map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
@@ -262,13 +275,13 @@ impl NativeRepo {
             force_raw_cdc,
             codec_override: None,
         };
-        let rep = self.inner.add(&paths, &opts).map_err(to_py_err)?;
+        let rep = self.guard()?.add(&paths, &opts).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     fn ingest_file_json(&self, rel_path: &str) -> PyResult<String> {
         let rep = self
-            .inner
+            .guard()?
             .ingest_workspace_file(rel_path)
             .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
@@ -276,14 +289,14 @@ impl NativeRepo {
 
     fn materialize_artifact(&self, artifact_id: &str, rel_path: &str) -> PyResult<()> {
         let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
-        self.inner
+        self.guard()?
             .materialize_artifact_to_path(&h, rel_path)
             .map_err(to_py_err)
     }
 
     fn get_artifact_json(&self, artifact_id: &str) -> PyResult<String> {
         let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
-        let art = self.inner.get_artifact(&h).map_err(to_py_err)?;
+        let art = self.guard()?.get_artifact(&h).map_err(to_py_err)?;
         serde_json::to_string(&art).map_err(to_py_err)
     }
 
@@ -312,7 +325,7 @@ impl NativeRepo {
             None => None,
         };
         let id = self
-            .inner
+            .guard()?
             .commit(message, author, at, deriv_hashes, gate_summary, tags)
             .map_err(to_py_err)?;
         Ok(id.to_hex())
@@ -320,46 +333,46 @@ impl NativeRepo {
 
     #[pyo3(signature = (rev=None, limit=20))]
     fn log_json(&self, rev: Option<&str>, limit: usize) -> PyResult<String> {
-        let entries = self.inner.log(rev, limit).map_err(to_py_err)?;
+        let entries = self.guard()?.log(rev, limit).map_err(to_py_err)?;
         serde_json::to_string(&entries).map_err(to_py_err)
     }
 
     fn branch_list_json(&self) -> PyResult<String> {
-        let list = self.inner.branch_list().map_err(to_py_err)?;
+        let list = self.guard()?.branch_list().map_err(to_py_err)?;
         serde_json::to_string(&list).map_err(to_py_err)
     }
 
     #[pyo3(signature = (name, start_rev=None))]
     fn branch_create(&self, name: &str, start_rev: Option<&str>) -> PyResult<String> {
         let id = self
-            .inner
+            .guard()?
             .branch_create(name, start_rev)
             .map_err(to_py_err)?;
         Ok(id.to_hex())
     }
 
     fn branch_delete(&self, name: &str) -> PyResult<()> {
-        self.inner.branch_delete(name).map_err(to_py_err)
+        self.guard()?.branch_delete(name).map_err(to_py_err)
     }
 
     #[pyo3(signature = (target_ref, lazy=false, force=false))]
     fn checkout(&self, target_ref: &str, lazy: bool, force: bool) -> PyResult<String> {
         let id = self
-            .inner
+            .guard()?
             .checkout(target_ref, lazy, force)
             .map_err(to_py_err)?;
         Ok(id.to_hex())
     }
 
     fn hydrate_json(&self, paths: Vec<String>) -> PyResult<String> {
-        let hydrated = self.inner.hydrate(&paths).map_err(to_py_err)?;
+        let hydrated = self.guard()?.hydrate(&paths).map_err(to_py_err)?;
         serde_json::to_string(&hydrated).map_err(to_py_err)
     }
 
     #[pyo3(signature = (base_rev, head_rev, include_heatmap=false))]
     fn diff_json(&self, base_rev: &str, head_rev: &str, include_heatmap: bool) -> PyResult<String> {
         let rep = self
-            .inner
+            .guard()?
             .diff(base_rev, head_rev, include_heatmap)
             .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
@@ -367,34 +380,37 @@ impl NativeRepo {
 
     #[pyo3(signature = (branch_or_rev, author=None))]
     fn merge_json(&self, branch_or_rev: &str, author: Option<&str>) -> PyResult<String> {
-        let rep = self.inner.merge(branch_or_rev, author).map_err(to_py_err)?;
+        let rep = self
+            .guard()?
+            .merge(branch_or_rev, author)
+            .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     fn resolve(&self, path: &str, side: &str) -> PyResult<()> {
-        self.inner.resolve(path, side).map_err(to_py_err)
+        self.guard()?.resolve(path, side).map_err(to_py_err)
     }
 
     #[pyo3(signature = (path, owner=None, reason=""))]
     fn lock_json(&self, path: &str, owner: Option<&str>, reason: &str) -> PyResult<String> {
-        let rec = self.inner.lock(path, owner, reason).map_err(to_py_err)?;
+        let rec = self.guard()?.lock(path, owner, reason).map_err(to_py_err)?;
         serde_json::to_string(&rec).map_err(to_py_err)
     }
 
     #[pyo3(signature = (path, force=false))]
     fn unlock(&self, path: &str, force: bool) -> PyResult<()> {
-        self.inner.unlock(path, force).map_err(to_py_err)
+        self.guard()?.unlock(path, force).map_err(to_py_err)
     }
 
     fn record_derivation_json(&self, derivation_json: &str) -> PyResult<String> {
         let deriv: Derivation = serde_json::from_str(derivation_json).map_err(to_py_err)?;
-        let id = self.inner.record_derivation(&deriv).map_err(to_py_err)?;
+        let id = self.guard()?.record_derivation(&deriv).map_err(to_py_err)?;
         Ok(id.to_hex())
     }
 
     fn lookup_derivation_json(&self, derivation_key: &str) -> PyResult<Option<String>> {
         let key = Hash::from_hex(derivation_key).map_err(to_py_err)?;
-        match self.inner.lookup_derivation(&key).map_err(to_py_err)? {
+        match self.guard()?.lookup_derivation(&key).map_err(to_py_err)? {
             Some((id, deriv)) => {
                 let payload = serde_json::json!({
                     "id": id.to_hex(),
@@ -407,7 +423,7 @@ impl NativeRepo {
     }
 
     fn snapshot_derivations_json(&self, rev: &str) -> PyResult<String> {
-        let list = self.inner.snapshot_derivations(rev).map_err(to_py_err)?;
+        let list = self.guard()?.snapshot_derivations(rev).map_err(to_py_err)?;
         let payload: Vec<serde_json::Value> = list
             .into_iter()
             .map(|(id, d)| serde_json::json!({ "id": id.to_hex(), "derivation": d }))
@@ -416,12 +432,12 @@ impl NativeRepo {
     }
 
     fn snapshot_tree_json(&self, rev: &str) -> PyResult<String> {
-        let tree = self.inner.snapshot_tree(rev).map_err(to_py_err)?;
+        let tree = self.guard()?.snapshot_tree(rev).map_err(to_py_err)?;
         serde_json::to_string(&tree).map_err(to_py_err)
     }
 
     fn get_snapshot_json(&self, rev: &str) -> PyResult<String> {
-        let (id, snap) = self.inner.get_snapshot(rev).map_err(to_py_err)?;
+        let (id, snap) = self.guard()?.get_snapshot(rev).map_err(to_py_err)?;
         let payload = serde_json::json!({ "id": id.to_hex(), "snapshot": snap });
         serde_json::to_string(&payload).map_err(to_py_err)
     }
@@ -433,7 +449,7 @@ impl NativeRepo {
         rel_path: &str,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let bytes = self
-            .inner
+            .guard()?
             .read_snapshot_file(rev, rel_path)
             .map_err(to_py_err)?;
         Ok(PyBytes::new(py, &bytes))
@@ -447,14 +463,14 @@ impl NativeRepo {
         max_triangles: u32,
     ) -> PyResult<String> {
         let rep = self
-            .inner
+            .guard()?
             .mesh_preview_at_rev(rev, rel_path, max_triangles)
             .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     fn list_all_derivations_json(&self) -> PyResult<String> {
-        let list = self.inner.list_all_derivations().map_err(to_py_err)?;
+        let list = self.guard()?.list_all_derivations().map_err(to_py_err)?;
         let payload: Vec<serde_json::Value> = list
             .into_iter()
             .map(|(id, d)| serde_json::json!({ "id": id.to_hex(), "derivation": d }))
@@ -463,33 +479,166 @@ impl NativeRepo {
     }
 
     fn lineage_json(&self, target: &str) -> PyResult<String> {
-        let rep = self.inner.lineage(target).map_err(to_py_err)?;
+        let rep = self.guard()?.lineage(target).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     #[pyo3(signature = (dry_run=false))]
     fn gc_json(&self, dry_run: bool) -> PyResult<String> {
-        let rep = self.inner.gc(dry_run).map_err(to_py_err)?;
+        let rep = self.guard()?.gc(dry_run).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     fn mesh_inspect_json(&self, path_or_hash: &str) -> PyResult<String> {
-        let rep = self.inner.mesh_inspect(path_or_hash).map_err(to_py_err)?;
+        let rep = self
+            .guard()?
+            .mesh_inspect(path_or_hash)
+            .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     fn mesh_verify_json(&self, path_or_hash: &str) -> PyResult<String> {
-        let rep = self.inner.mesh_verify(path_or_hash).map_err(to_py_err)?;
+        let rep = self.guard()?.mesh_verify(path_or_hash).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
     #[pyo3(signature = (path_or_hash, max_triangles=50000))]
     fn mesh_preview_json(&self, path_or_hash: &str, max_triangles: u32) -> PyResult<String> {
         let rep = self
-            .inner
+            .guard()?
             .mesh_preview(path_or_hash, max_triangles)
             .map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    // ---- Tamper-Evident Audit Ledger ----
+
+    fn audit_verify_json(&self) -> PyResult<String> {
+        let rep = self.guard()?.audit_verify().map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (actor_type=None, limit=100))]
+    fn audit_summary_json(&self, actor_type: Option<&str>, limit: usize) -> PyResult<String> {
+        let rep = self
+            .guard()?
+            .audit_summary(actor_type, limit)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    // ---- Pluggable CAS Remote Sync ----
+
+    #[pyo3(signature = (name, url, endpoint=None, region=None))]
+    fn remote_add_json(
+        &self,
+        name: &str,
+        url: &str,
+        endpoint: Option<String>,
+        region: Option<String>,
+    ) -> PyResult<String> {
+        let spec = self
+            .guard()?
+            .remote_add(name, url, endpoint, region)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&spec).map_err(to_py_err)
+    }
+
+    fn remote_remove(&self, name: &str) -> PyResult<bool> {
+        self.guard()?.remote_remove(name).map_err(to_py_err)
+    }
+
+    fn remote_list_json(&self) -> PyResult<String> {
+        let list = self.guard()?.remote_list();
+        serde_json::to_string(&list).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (remote_name, branch=None))]
+    fn push_local_remote_json(&self, remote_name: &str, branch: Option<&str>) -> PyResult<String> {
+        let rep = self
+            .guard()?
+            .push_local_remote(remote_name, branch)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (remote_name, branch=None, lazy=false))]
+    fn pull_local_remote_json(
+        &self,
+        remote_name: &str,
+        branch: Option<&str>,
+        lazy: bool,
+    ) -> PyResult<String> {
+        let rep = self
+            .guard()?
+            .pull_local_remote(remote_name, branch, lazy)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (source_url, dest, branch="main", lazy=false))]
+    fn clone_local_remote_json(
+        source_url: &str,
+        dest: &str,
+        branch: &str,
+        lazy: bool,
+    ) -> PyResult<String> {
+        let (_repo, rep) =
+            TalosRepo::clone_local_remote(source_url, dest, branch, lazy).map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    fn collect_sync_inventory_json(&self, rev: &str) -> PyResult<String> {
+        let inv = self
+            .guard()?
+            .collect_sync_inventory(rev)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&inv).map_err(to_py_err)
+    }
+
+    fn has_raw_blob(&self, kind: &str, hash_hex: &str) -> PyResult<bool> {
+        let h = Hash::from_hex(hash_hex).map_err(to_py_err)?;
+        self.guard()?.has_raw_blob(kind, &h).map_err(to_py_err)
+    }
+
+    fn export_raw_blob<'py>(
+        &self,
+        py: Python<'py>,
+        kind: &str,
+        hash_hex: &str,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let h = Hash::from_hex(hash_hex).map_err(to_py_err)?;
+        let bytes = self.guard()?.export_raw_blob(kind, &h).map_err(to_py_err)?;
+        Ok(PyBytes::new(py, &bytes))
+    }
+
+    fn import_raw_blob(&self, kind: &str, hash_hex: &str, data: &[u8]) -> PyResult<()> {
+        let h = Hash::from_hex(hash_hex).map_err(to_py_err)?;
+        self.guard()?
+            .import_raw_blob(kind, &h, data)
+            .map_err(to_py_err)
+    }
+
+    fn index_imported_snapshot(&self, snap_hex: &str) -> PyResult<()> {
+        let h = Hash::from_hex(snap_hex).map_err(to_py_err)?;
+        self.guard()?.index_imported_snapshot(&h).map_err(to_py_err)
+    }
+
+    fn index_imported_derivation(&self, deriv_hex: &str) -> PyResult<()> {
+        let h = Hash::from_hex(deriv_hex).map_err(to_py_err)?;
+        self.guard()?
+            .index_imported_derivation(&h)
+            .map_err(to_py_err)
+    }
+
+    fn set_branch_ref(&self, branch: &str, snap_hex: &str) -> PyResult<()> {
+        let h = Hash::from_hex(snap_hex).map_err(to_py_err)?;
+        self.guard()?.set_branch_ref(branch, &h).map_err(to_py_err)
+    }
+
+    fn check_remote_allowed(&self, url: &str) -> PyResult<()> {
+        self.guard()?.check_remote_allowed(url).map_err(to_py_err)
     }
 }
 

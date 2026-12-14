@@ -66,6 +66,9 @@ pub enum TalosError {
     #[error("unresolved merge conflicts: {0}")]
     MergeConflict(String),
 
+    #[error("offline mode active: {0}")]
+    OfflineMode(String),
+
     #[error("invalid operation: {0}")]
     InvalidOperation(String),
 }

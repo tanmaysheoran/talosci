@@ -14,7 +14,8 @@ use chrono::Utc;
 use memmap2::Mmap;
 use serde::{Deserialize, Serialize};
 
-use crate::cas::{atomic_write, FsChunkStore, FsObjectStore, Hash, Layout};
+use crate::audit::{AuditLedger, AuditSummaryReport, AuditVerifyReport, NewAuditEvent};
+use crate::cas::{atomic_write, ChunkSource, FsChunkStore, FsObjectStore, Hash, Layout};
 use crate::diff::{
     diff_structured_values, merge_structured_3way, parse_structured_bytes,
     serialize_structured_for_path, ParamDiffEntry, StructuredMergeOutcome,
@@ -32,7 +33,11 @@ use crate::objects::{
     ActorType, Artifact, ArtifactKind, ConflictRecord, Derivation, GateSummary, Hydration,
     LockRecord, Snapshot, Tree, TreeEntry,
 };
-use crate::repo::config::RepoConfig;
+use crate::remote::{
+    is_network_url, pull_from_backend, push_to_backend, strip_file_url, LocalFsRemote,
+    SyncInventory, SyncReport,
+};
+use crate::repo::config::{RemoteSpec, RepoConfig};
 use crate::repo::ignore::{IgnoreMatcher, DEFAULT_TALOSIGNORE};
 
 pub const TALOS_DIR: &str = ".talos";
@@ -40,6 +45,7 @@ const HEAD_FILE: &str = "HEAD";
 const MERGE_HEAD_FILE: &str = "MERGE_HEAD";
 const CONFIG_FILE: &str = "config.toml";
 const INDEX_FILE: &str = "index.sqlite";
+const AUDIT_FILE: &str = "audit/ledger.sqlite";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AddOptions {
@@ -177,6 +183,7 @@ pub struct TalosRepo {
     chunks: FsChunkStore,
     objects: FsObjectStore,
     index: SqliteIndex,
+    audit: AuditLedger,
     config: RepoConfig,
 }
 
@@ -207,6 +214,7 @@ impl TalosRepo {
         let chunks = FsChunkStore::new(talos_dir.join("store/chunks"))?;
         let objects = FsObjectStore::new(talos_dir.join("store/objects"))?;
         let index = SqliteIndex::open(&talos_dir.join(INDEX_FILE))?;
+        let audit = AuditLedger::open(&talos_dir.join(AUDIT_FILE))?;
 
         Ok(Self {
             root,
@@ -214,6 +222,7 @@ impl TalosRepo {
             chunks,
             objects,
             index,
+            audit,
             config,
         })
     }
@@ -233,6 +242,7 @@ impl TalosRepo {
                 let chunks = FsChunkStore::new(candidate.join("store/chunks"))?;
                 let objects = FsObjectStore::new(candidate.join("store/objects"))?;
                 let index = SqliteIndex::open(&candidate.join(INDEX_FILE))?;
+                let audit = AuditLedger::open(&candidate.join(AUDIT_FILE))?;
                 let config = RepoConfig::load(&candidate.join(CONFIG_FILE))?;
                 return Ok(Self {
                     root: cur,
@@ -240,6 +250,7 @@ impl TalosRepo {
                     chunks,
                     objects,
                     index,
+                    audit,
                     config,
                 });
             }
@@ -830,6 +841,29 @@ impl TalosRepo {
         };
         let snap_id = self.objects.put(&snap)?;
         self.index.insert_snapshot(&snap_id, &snap)?;
+
+        // Append immutable hash-chained snapshot receipt to `.talos/audit/ledger.sqlite`
+        let gate_json = serde_json::to_string(&snap.gate_summary).unwrap_or_else(|_| "{}".into());
+        let _ = self.audit.append(&NewAuditEvent {
+            event_kind: "snapshot".into(),
+            actor_type: snap.actor_type.as_str().into(),
+            actor_id: snap.author.clone(),
+            snapshot_id: snap_id.to_hex(),
+            derivation_id: String::new(),
+            derivation_key: String::new(),
+            stage: "commit".into(),
+            solver_digest: String::new(),
+            atr_units: 0.0,
+            cpu_core_hours: 0.0,
+            wall_seconds: 0.0,
+            mesh_cells: 0,
+            compute_json: serde_json::json!({
+                "derivations_attached": snap.derivations.len(),
+                "message": snap.message,
+            })
+            .to_string(),
+            gate_json,
+        })?;
 
         // Update HEAD branch ref or detached HEAD
         if let Some(ref_name) = self.current_head_ref_name()? {
@@ -1560,6 +1594,24 @@ impl TalosRepo {
     pub fn record_derivation(&self, deriv: &Derivation) -> Result<Hash> {
         let id = self.objects.put(deriv)?;
         self.index.upsert_derivation(&id, deriv)?;
+
+        let compute_json = serde_json::to_string(&deriv.compute).unwrap_or_else(|_| "{}".into());
+        let _ = self.audit.append(&NewAuditEvent {
+            event_kind: "derivation".into(),
+            actor_type: deriv.actor.actor_type.as_str().into(),
+            actor_id: deriv.actor.id.clone(),
+            snapshot_id: String::new(),
+            derivation_id: id.to_hex(),
+            derivation_key: deriv.derivation_key.to_hex(),
+            stage: deriv.stage.clone(),
+            solver_digest: deriv.solver.digest.clone(),
+            atr_units: deriv.compute.atr_units,
+            cpu_core_hours: deriv.compute.cpu_core_hours,
+            wall_seconds: deriv.compute.wall_seconds,
+            mesh_cells: deriv.compute.mesh_cells,
+            compute_json,
+            gate_json: "{}".into(),
+        })?;
         Ok(id)
     }
 
@@ -1958,6 +2010,295 @@ impl TalosRepo {
         let ch = self.resolve_content_hash(path_or_hash)?;
         let layout = self.load_layout(&ch)?;
         decode_preview(&layout, &self.chunks, max_triangles)
+    }
+
+    // ---- Tamper-Evident FIA ATR Audit Ledger (`talos audit`) ----
+
+    pub fn audit_verify(&self) -> Result<AuditVerifyReport> {
+        self.audit.verify()
+    }
+
+    pub fn audit_summary(
+        &self,
+        actor_type: Option<&str>,
+        limit: usize,
+    ) -> Result<AuditSummaryReport> {
+        self.audit.summary(actor_type, limit)
+    }
+
+    // ---- Pluggable CAS Remote Sync (`talos remote|push|pull|clone`) ----
+
+    pub fn remote_add(
+        &mut self,
+        name: &str,
+        url: &str,
+        endpoint: Option<String>,
+        region: Option<String>,
+    ) -> Result<RemoteSpec> {
+        if name.trim().is_empty() {
+            return Err(TalosError::InvalidOperation(
+                "remote name cannot be empty".into(),
+            ));
+        }
+        let spec = RemoteSpec {
+            url: url.to_string(),
+            endpoint,
+            region,
+        };
+        self.config.remotes.insert(name.to_string(), spec.clone());
+        self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+        Ok(spec)
+    }
+
+    pub fn remote_remove(&mut self, name: &str) -> Result<bool> {
+        let removed = self.config.remotes.remove(name).is_some();
+        if removed {
+            self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+        }
+        Ok(removed)
+    }
+
+    pub fn remote_list(&self) -> BTreeMap<String, RemoteSpec> {
+        self.config.remotes.clone()
+    }
+
+    pub fn get_remote(&self, name: &str) -> Result<RemoteSpec> {
+        self.config
+            .remotes
+            .get(name)
+            .cloned()
+            .ok_or_else(|| TalosError::InvalidOperation(format!("unknown remote '{name}'")))
+    }
+
+    pub fn check_remote_allowed(&self, url: &str) -> Result<()> {
+        if self.config.repo.offline && is_network_url(url) {
+            return Err(TalosError::OfflineMode(format!(
+                "refusing network remote '{url}' while repo.offline = true"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Collect all deduplicated snapshots, objects, layouts, and chunks reachable from `rev`.
+    pub fn collect_sync_inventory(&self, rev: &str) -> Result<SyncInventory> {
+        let tip = self.resolve_rev(rev)?;
+        let mut visited_snaps: BTreeSet<Hash> = BTreeSet::new();
+        let mut snap_queue: Vec<Hash> = vec![tip];
+        let mut objects_set: BTreeSet<Hash> = BTreeSet::new();
+        let mut layouts_set: BTreeSet<Hash> = BTreeSet::new();
+        let mut eager_chunks: BTreeSet<Hash> = BTreeSet::new();
+        let mut lazy_chunks: BTreeSet<Hash> = BTreeSet::new();
+
+        while let Some(sid) = snap_queue.pop() {
+            if !visited_snaps.insert(sid) {
+                continue;
+            }
+            objects_set.insert(sid);
+            let snap: Snapshot = self.objects.get(&sid)?;
+            for &p in &snap.parents {
+                snap_queue.push(p);
+            }
+
+            objects_set.insert(snap.tree_id);
+            let tree: Tree = self.objects.get(&snap.tree_id)?;
+            for entry in &tree.entries {
+                objects_set.insert(entry.artifact_id);
+                let art: Artifact = self.objects.get(&entry.artifact_id)?;
+                layouts_set.insert(art.content_hash);
+                if let Ok(layout) = self.load_layout(&art.content_hash) {
+                    for ch in layout.referenced_chunks() {
+                        if entry.hydration == Hydration::Lazy {
+                            lazy_chunks.insert(ch);
+                        } else {
+                            eager_chunks.insert(ch);
+                        }
+                    }
+                }
+            }
+
+            for did in &snap.derivations {
+                objects_set.insert(*did);
+                if let Ok(d) = self.objects.get::<Derivation>(did) {
+                    for aid in d.inputs.values().chain(d.outputs.values()) {
+                        objects_set.insert(*aid);
+                        if let Ok(art) = self.objects.get::<Artifact>(aid) {
+                            layouts_set.insert(art.content_hash);
+                            if let Ok(layout) = self.load_layout(&art.content_hash) {
+                                for ch in layout.referenced_chunks() {
+                                    eager_chunks.insert(ch);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut all_chunks = eager_chunks.clone();
+        all_chunks.extend(lazy_chunks.iter().copied());
+        let only_lazy: Vec<Hash> = lazy_chunks
+            .into_iter()
+            .filter(|c| !eager_chunks.contains(c))
+            .collect();
+
+        Ok(SyncInventory {
+            snapshot_id: tip,
+            snapshots: visited_snaps.into_iter().collect(),
+            objects: objects_set.into_iter().collect(),
+            layouts: layouts_set.into_iter().collect(),
+            chunks: all_chunks.into_iter().collect(),
+            lazy_chunks: only_lazy,
+        })
+    }
+
+    pub fn has_raw_blob(&self, kind: &str, h: &Hash) -> Result<bool> {
+        match kind {
+            "chunk" => Ok(self.chunks.exists(h)),
+            "object" => Ok(self.objects.exists(h)),
+            "layout" => Ok(self.index.get_layout(h)?.is_some()),
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unknown blob kind '{kind}'"
+            ))),
+        }
+    }
+
+    pub fn export_raw_blob(&self, kind: &str, h: &Hash) -> Result<Vec<u8>> {
+        match kind {
+            "chunk" => self.chunks.get_framed(h),
+            "object" => {
+                let p = self.objects.object_path(h);
+                if !p.exists() {
+                    return Err(TalosError::ObjectNotFound(h.to_hex()));
+                }
+                Ok(fs::read(p)?)
+            }
+            "layout" => {
+                let row = self
+                    .index
+                    .get_layout(h)?
+                    .ok_or_else(|| TalosError::LayoutNotFound(h.to_hex()))?;
+                let p = self.objects.object_path(&row.layout_id);
+                Ok(fs::read(p)?)
+            }
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unknown blob kind '{kind}'"
+            ))),
+        }
+    }
+
+    pub fn import_raw_blob(&self, kind: &str, h: &Hash, bytes: &[u8]) -> Result<()> {
+        match kind {
+            "chunk" => self.chunks.put_framed_verified(h, bytes),
+            "object" => {
+                let actual = Hash::of_bytes(bytes);
+                if actual != *h {
+                    return Err(TalosError::ChunkCorrupted {
+                        expected: h.to_hex(),
+                        actual: actual.to_hex(),
+                    });
+                }
+                let p = self.objects.object_path(h);
+                if !p.exists() {
+                    atomic_write(&p, bytes)?;
+                }
+                Ok(())
+            }
+            "layout" => {
+                let layout: Layout = serde_json::from_slice(bytes)?;
+                if layout.content_hash != *h {
+                    return Err(TalosError::ContentHashMismatch {
+                        expected: h.to_hex(),
+                        actual: layout.content_hash.to_hex(),
+                    });
+                }
+                let layout_id = self.objects.put(&layout)?;
+                self.index.upsert_layout(
+                    &layout.content_hash,
+                    layout.encoding_name(),
+                    &layout_id,
+                    None,
+                )?;
+                Ok(())
+            }
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unknown blob kind '{kind}'"
+            ))),
+        }
+    }
+
+    pub fn index_imported_snapshot(&self, snap_id: &Hash) -> Result<()> {
+        let snap: Snapshot = self.objects.get(snap_id)?;
+        self.index.insert_snapshot(snap_id, &snap)
+    }
+
+    pub fn index_imported_derivation(&self, deriv_id: &Hash) -> Result<()> {
+        let deriv: Derivation = self.objects.get(deriv_id)?;
+        self.index.upsert_derivation(deriv_id, &deriv)
+    }
+
+    pub fn set_branch_ref(&self, branch: &str, snap_id: &Hash) -> Result<()> {
+        let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        self.index.set_ref(&format!("refs/heads/{clean}"), snap_id)
+    }
+
+    /// Push a local branch to a configured `LocalFsRemote` (`file://` or directory path).
+    pub fn push_local_remote(&self, remote_name: &str, branch: Option<&str>) -> Result<SyncReport> {
+        let spec = self.get_remote(remote_name)?;
+        self.check_remote_allowed(&spec.url)?;
+        if is_network_url(&spec.url) {
+            return Err(TalosError::InvalidOperation(format!(
+                "remote '{remote_name}' uses network URL '{}'; use the S3/R2 sync driver",
+                spec.url
+            )));
+        }
+        let target_branch = match branch {
+            Some(b) => b.to_string(),
+            None => self.read_head()?.0.unwrap_or_else(|| "main".to_string()),
+        };
+        let backend = LocalFsRemote::open_or_create(strip_file_url(&spec.url))?;
+        push_to_backend(self, &backend, remote_name, &target_branch)
+    }
+
+    /// Pull a branch from a configured `LocalFsRemote` (`file://` or directory path).
+    pub fn pull_local_remote(
+        &self,
+        remote_name: &str,
+        branch: Option<&str>,
+        lazy: bool,
+    ) -> Result<SyncReport> {
+        let spec = self.get_remote(remote_name)?;
+        self.check_remote_allowed(&spec.url)?;
+        if is_network_url(&spec.url) {
+            return Err(TalosError::InvalidOperation(format!(
+                "remote '{remote_name}' uses network URL '{}'; use the S3/R2 sync driver",
+                spec.url
+            )));
+        }
+        let target_branch = match branch {
+            Some(b) => b.to_string(),
+            None => self.read_head()?.0.unwrap_or_else(|| "main".to_string()),
+        };
+        let backend = LocalFsRemote::open_or_create(strip_file_url(&spec.url))?;
+        pull_from_backend(self, &backend, remote_name, &target_branch, lazy)
+    }
+
+    /// Clone a repository from a `LocalFsRemote` (`file://` or directory path) into `dest`.
+    pub fn clone_local_remote(
+        source_url: &str,
+        dest: impl AsRef<Path>,
+        branch: &str,
+        lazy: bool,
+    ) -> Result<(Self, SyncReport)> {
+        if is_network_url(source_url) {
+            return Err(TalosError::InvalidOperation(format!(
+                "source URL '{source_url}' requires network S3/R2 driver"
+            )));
+        }
+        let mut repo = Self::init(dest, false)?;
+        repo.remote_add("origin", source_url, None, None)?;
+        let report = repo.pull_local_remote("origin", Some(branch), lazy)?;
+        repo.checkout(branch, lazy, true)?;
+        Ok((repo, report))
     }
 
     // ---- Internal Helpers ----

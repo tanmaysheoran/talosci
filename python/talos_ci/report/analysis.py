@@ -539,9 +539,11 @@ def build_audit_summary(
 
     entries.sort(key=lambda e: str(e.get("created_at") or ""), reverse=True)
     monthly_cap = max(float(budgets.get("monthly_atr_cap", 50.0)), 1e-9)
+    chain_verification = repo.audit_verify()
 
     return {
         "budgets": budgets,
+        "chain_verification": chain_verification,
         "total_derivations": len(all_derivs),
         "total_atr_units": round(total_atr, 6),
         "total_wall_seconds": round(total_wall, 4),

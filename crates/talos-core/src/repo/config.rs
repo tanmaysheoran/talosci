@@ -1,5 +1,6 @@
 //! Repository configuration (`.talos/config.toml`) per PLAN.md §1.4 & MESH_CODEC_PLAN.md §10.2.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -75,12 +76,23 @@ pub struct CodecSection {
     pub mesh: MeshCodecSection,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteSpec {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RepoConfig {
     #[serde(default)]
     pub repo: RepoSection,
     #[serde(default)]
     pub codec: CodecSection,
+    #[serde(default)]
+    pub remotes: BTreeMap<String, RemoteSpec>,
 }
 
 impl RepoConfig {

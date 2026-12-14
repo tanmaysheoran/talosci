@@ -1,0 +1,97 @@
+name: TalosCI Engineering PR Gate
+
+on:
+  workflow_call:
+    inputs:
+      repo_dir:
+        description: "Directory containing the Talos repository and talos.yaml"
+        required: false
+        type: string
+        default: "."
+      base_ref:
+        description: "Base Talos branch or snapshot ref for regression comparison"
+        required: false
+        type: string
+        default: "main"
+      profile:
+        description: "Pipeline profile in talos.yaml (fast or cfd)"
+        required: false
+        type: string
+        default: "fast"
+      report_format:
+        description: "PR report format (markdown or fsae_design)"
+        required: false
+        type: string
+        default: "markdown"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  talos-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install Python 3.13 & TalosCI native extension
+        run: |
+          uv sync --dev --no-install-project --python 3.13
+          uv run --python 3.13 maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+
+      - name: Run Talos simulation DAG & evaluate regression gates
+        id: talos_run
+        working-directory: ${{ inputs.repo_dir }}
+        continue-on-error: true
+        run: |
+          talos run --profile "${{ inputs.profile }}" --actor ci --commit "ci: PR gate (${GITHUB_SHA:0:8})"
+
+      - name: Verify tamper-evident FIA ATR audit chain
+        working-directory: ${{ inputs.repo_dir }}
+        run: |
+          talos audit verify
+
+      - name: Generate engineering review report
+        working-directory: ${{ inputs.repo_dir }}
+        run: |
+          talos report "${{ inputs.base_ref }}" HEAD --format "${{ inputs.report_format }}" --out talos-pr-report.md
+          talos report "${{ inputs.base_ref }}" HEAD --fsae-design --html --out talos-design-pack.html
+
+      - name: Upload HTML Design Evidence Pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talos-design-evidence-pack
+          path: ${{ inputs.repo_dir }}/talos-design-pack.html
+
+      - name: Post or update PR engineering summary comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const marker = '<!-- talosci-pr-report -->';
+            const reportPath = path.join('${{ inputs.repo_dir }}', 'talos-pr-report.md');
+            const body = marker + '\n' + fs.readFileSync(reportPath, 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.data.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Enforce gate exit status
+        if: steps.talos_run.outcome == 'failure'
+        run: |
+          echo "One or more declarative TalosCI regression gates failed."
+          exit 1

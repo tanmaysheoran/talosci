@@ -35,8 +35,20 @@ mcp_app = typer.Typer(
     help="Run the first-class TalosCI Model Context Protocol (MCP) server for AI engineering agents.",
     no_args_is_help=True,
 )
+audit_app = typer.Typer(
+    name="audit",
+    help="Verify and inspect the tamper-evident BLAKE3 hash-chained FIA ATR audit ledger.",
+    no_args_is_help=True,
+)
+remote_app = typer.Typer(
+    name="remote",
+    help="Manage CAS remotes (local filesystem / NFS / S3 / Cloudflare R2 / MinIO).",
+    no_args_is_help=True,
+)
 app.add_typer(mesh_app, name="mesh")
 app.add_typer(mcp_app, name="mcp")
+app.add_typer(audit_app, name="audit")
+app.add_typer(remote_app, name="remote")
 
 
 def _open_repo(repo_path: Path | None = None) -> TalosRepository:
@@ -827,34 +839,255 @@ def report(
         "-f",
         help="Report format: 'markdown' (engineering PR review) or 'fsae_design' (FSAE design brief).",
     ),
+    fsae_design: bool = typer.Option(
+        False,
+        "--fsae-design",
+        help="Shortcut for --format fsae_design (Formula Student Design Event justification).",
+    ),
+    as_html: bool = typer.Option(
+        False,
+        "--html",
+        help="Emit a self-contained printable HTML/PDF FSAE Design Event evidence pack.",
+    ),
     out: Path | None = typer.Option(None, "--out", "-o", help="Write report to file instead of stdout."),
     repo_path: Path | None = typer.Option(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
 ) -> None:
-    """Generate a provenance-backed Markdown engineering PR or FSAE Design Event report."""
-    from talos_ci.report import generate_review_report
+    """Generate a provenance-backed Markdown or printable HTML/PDF engineering report."""
+    from talos_ci.report import generate_fsae_design_html, generate_review_report
 
-    if fmt not in ("markdown", "fsae_design"):
-        err_console.print(f"[red]error:[/red] unknown format '{fmt}' (use 'markdown' or 'fsae_design')")
+    eff_fmt = "fsae_design" if fsae_design else fmt
+    if eff_fmt not in ("markdown", "fsae_design"):
+        err_console.print(
+            f"[red]error:[/red] unknown format '{eff_fmt}' (use 'markdown' or 'fsae_design')"
+        )
         raise typer.Exit(2)
+
+    want_html = as_html or (out is not None and out.suffix.lower() in (".html", ".htm"))
     repo = _open_repo(repo_path)
     try:
-        md = generate_review_report(
-            repo,
-            base_ref,
-            head_ref,
-            format="fsae_design" if fmt == "fsae_design" else "markdown",
-        )
+        if want_html:
+            content = generate_fsae_design_html(repo, base_ref, head_ref)
+        else:
+            content = generate_review_report(
+                repo,
+                base_ref,
+                head_ref,
+                format="fsae_design" if eff_fmt == "fsae_design" else "markdown",
+            )
     except RuntimeError as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(md)
+        out.write_text(content)
         console.print(f"Wrote engineering report -> [bold]{out}[/bold]")
     else:
-        typer.echo(md)
+        typer.echo(content)
+
+
+# ---- `talos audit` (Tamper-Evident BLAKE3 Hash-Chained ATR Ledger, PLAN.md §2.4) ----
+
+
+@audit_app.command("verify")
+def audit_verify(
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Walk `.talos/audit/ledger.sqlite` and verify cryptographic BLAKE3 hash-chain integrity."""
+    repo = _open_repo(repo_path)
+    rep = repo.audit_verify()
+    if as_json:
+        _emit_json(rep)
+        if not rep["valid"]:
+            raise typer.Exit(1)
+        return
+    if rep["valid"]:
+        console.print(
+            f"[bold green]AUDIT CHAIN VERIFIED[/bold green] "
+            f"({rep['total_events']} immutable events | head={rep['head_hash'][:16]})"
+        )
+    else:
+        err_console.print(
+            f"[bold red]AUDIT CHAIN TAMPERED[/bold red] at seq={rep['first_corrupt_seq']}: "
+            f"{rep['error']}"
+        )
+        raise typer.Exit(1)
+
+
+@audit_app.command("summary")
+def audit_summary(
+    actor_type: str | None = typer.Option(
+        None, "--actor", help="Filter recent events by actor: 'human', 'ci', or 'agent'."
+    ),
+    limit: int = typer.Option(25, "--limit", "-n", help="Max recent events to display."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Show ATR compute utilization by actor and hash-chain verification status."""
+    repo = _open_repo(repo_path)
+    rep = repo.audit_summary(actor_type=actor_type, limit=limit)
+    if as_json:
+        _emit_json(rep)
+        return
+    v = rep["verification"]
+    badge = "[bold green]VALID[/bold green]" if v["valid"] else "[bold red]TAMPERED[/bold red]"
+    console.print(
+        f"Audit Ledger: {badge} | events={rep['total_events']} | "
+        f"ATR={rep['total_atr_units']:.4f} AU | wall={rep['total_wall_seconds']:.2f}s"
+    )
+    tbl = Table(show_header=True, header_style="bold")
+    tbl.add_column("Actor")
+    tbl.add_column("Events", justify="right")
+    tbl.add_column("Derivations", justify="right")
+    tbl.add_column("Snapshots", justify="right")
+    tbl.add_column("ATR (AU)", justify="right")
+    tbl.add_column("Wall (s)", justify="right")
+    for actor, stats in rep["by_actor"].items():
+        tbl.add_row(
+            actor,
+            str(stats["events"]),
+            str(stats["derivations"]),
+            str(stats["snapshots"]),
+            f"{stats['atr_units']:.4f}",
+            f"{stats['wall_seconds']:.2f}",
+        )
+    console.print(tbl)
+
+
+# ---- `talos remote`, `push`, `pull`, `clone` (Pluggable CAS Remote Sync, PLAN.md §4) ----
+
+
+@remote_app.command("add")
+def remote_add(
+    name: str = typer.Argument(..., help="Remote alias (e.g. origin)."),
+    url: str = typer.Argument(..., help="Remote URL (`file:///path`, `/path`, or `s3://bucket/prefix`)."),
+    endpoint: str | None = typer.Option(
+        None, "--endpoint", help="Custom S3 endpoint URL (for MinIO or Cloudflare R2)."
+    ),
+    region: str | None = typer.Option(None, "--region", help="S3 region (default: auto)."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Register a CAS remote in `.talos/config.toml`."""
+    repo = _open_repo(repo_path)
+    spec = repo.remote_add(name, url, endpoint=endpoint, region=region)
+    console.print(f"Added remote [bold cyan]{name}[/bold cyan] -> {spec['url']}")
+
+
+@remote_app.command("list")
+def remote_list(
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """List configured CAS remotes."""
+    repo = _open_repo(repo_path)
+    remotes = repo.remote_list()
+    if as_json:
+        _emit_json(remotes)
+        return
+    if not remotes:
+        console.print("No remotes configured.")
+        return
+    for name, spec in remotes.items():
+        ep = f" (endpoint={spec['endpoint']})" if spec.get("endpoint") else ""
+        console.print(f"  [bold cyan]{name}[/bold cyan]  {spec['url']}{ep}")
+
+
+@remote_app.command("remove")
+def remote_remove(
+    name: str = typer.Argument(..., help="Remote alias to remove."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Remove a configured remote."""
+    repo = _open_repo(repo_path)
+    if repo.remote_remove(name):
+        console.print(f"Removed remote [bold]{name}[/bold]")
+    else:
+        err_console.print(f"[red]error:[/red] unknown remote '{name}'")
+        raise typer.Exit(1)
+
+
+@app.command()
+def push(
+    remote: str = typer.Argument("origin", help="Configured remote name."),
+    branch: str | None = typer.Argument(None, help="Branch to push (defaults to current branch)."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Push deduplicated CAS chunks, layouts, objects, and branch ref to a remote."""
+    from talos_ci.remote import push_remote
+
+    repo = _open_repo(repo_path)
+    try:
+        rep = push_remote(repo, remote, branch=branch)
+    except (RuntimeError, ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if as_json:
+        _emit_json(rep)
+        return
+    console.print(
+        f"Pushed [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}) -> {rep['remote']} | "
+        f"chunks: {rep['chunks_transferred']} sent / {rep['chunks_skipped']} deduped | "
+        f"transferred {rep['bytes_transferred'] / 1024:.1f} KiB "
+        f"(saved {rep['bytes_deduplicated'] / 1024:.1f} KiB)"
+    )
+
+
+@app.command()
+def pull(
+    remote: str = typer.Argument("origin", help="Configured remote name."),
+    branch: str | None = typer.Argument(None, help="Branch to pull (defaults to current branch)."),
+    lazy: bool = typer.Option(False, "--lazy", help="Defer downloading lazy-flagged artifact chunks."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Pull deduplicated CAS chunks, layouts, objects, and branch ref from a remote."""
+    from talos_ci.remote import pull_remote
+
+    repo = _open_repo(repo_path)
+    try:
+        rep = pull_remote(repo, remote, branch=branch, lazy=lazy)
+    except (RuntimeError, ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if as_json:
+        _emit_json(rep)
+        return
+    console.print(
+        f"Pulled [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}) <- {rep['remote']} | "
+        f"chunks: {rep['chunks_transferred']} fetched / {rep['chunks_skipped']} cached / "
+        f"{rep['lazy_chunks_deferred']} lazy deferred"
+    )
+
+
+@app.command()
+def clone(
+    source_url: str = typer.Argument(..., help="Remote URL (`file:///path`, `/path`, or `s3://bucket/prefix`)."),
+    dest: Path = typer.Argument(..., help="Destination directory."),
+    branch: str = typer.Option("main", "--branch", "-b", help="Branch to check out."),
+    lazy: bool = typer.Option(False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."),
+    endpoint: str | None = typer.Option(None, "--endpoint", help="Custom S3 endpoint URL."),
+    region: str | None = typer.Option(None, "--region", help="S3 region."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+) -> None:
+    """Clone a Talos repository from a local/NFS or S3/R2/MinIO CAS remote."""
+    from talos_ci.remote import clone_remote
+
+    try:
+        _repo, rep = clone_remote(
+            source_url, dest, branch=branch, lazy=lazy, endpoint=endpoint, region=region
+        )
+    except (RuntimeError, ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if as_json:
+        _emit_json(rep)
+        return
+    console.print(
+        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{dest}[/bold]"
+    )
 
 
 @mcp_app.command("serve")
