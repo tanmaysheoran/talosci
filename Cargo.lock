@@ -1158,6 +1158,11 @@ dependencies = [
 [[package]]
 name = "talos-lapsim"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
 
 [[package]]
 name = "talos-py"

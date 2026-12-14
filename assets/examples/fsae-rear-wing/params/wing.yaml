@@ -1,0 +1,28 @@
+# Formula Student / FSAE 2-Element Rear Wing Specification
+span_mm: 1120.0
+inverted: true
+
+mainplane:
+  airfoil: "4415"
+  chord_mm: 270.0
+  aoa_deg: 6.0
+  x_offset_mm: 0.0
+  z_offset_mm: 720.0
+
+flap:
+  enabled: true
+  airfoil: "4412"
+  chord_mm: 145.0
+  aoa_deg: 18.0
+  slot_gap_mm: 14.0
+  overlap_mm: 18.0
+
+endplates:
+  enabled: true
+  height_mm: 260.0
+  length_mm: 460.0
+  thickness_mm: 6.0
+
+mesh:
+  span_segs: 48
+  chord_segs: 24

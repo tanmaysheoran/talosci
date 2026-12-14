@@ -1,0 +1,90 @@
+version: 1
+project:
+  name: fsae-2026-rear-wing
+  regulation_profile: fsae-2026
+
+budgets:
+  run_max_atr_units: 5.0
+  agent_max_atr_units: 1.0
+  monthly_atr_cap: 50.0
+
+profiles:
+  fast:
+    aero_worker: neuralfoil_vlm
+    circuits: [fsae_skidpad, fsae_accel_75m, fsae_autocross, fsae_endurance]
+
+stages:
+  geometry:
+    worker: talos.workers.geometry
+    inputs:
+      spec: params/wing.yaml
+    outputs:
+      mesh: build/rear_wing.stl
+      report: build/geometry_check.json
+
+  aero:
+    worker: "@profile.aero_worker"
+    depends_on: [geometry]
+    inputs:
+      mesh: geometry.mesh
+      spec: params/wing.yaml
+    params:
+      velocity_ms: 25.0
+      ride_heights_mm: [25, 35, 45]
+      yaw_angles_deg: [0, 5]
+    outputs:
+      polar: build/aero_polar.json
+      residuals: build/residuals.json
+
+  aero_map:
+    worker: talos.workers.aero_map
+    depends_on: [aero]
+    inputs:
+      polar: aero.polar
+      vehicle: params/vehicle.yaml#chassis_aero
+    outputs:
+      map: build/aero_map.json
+
+  lap_sim:
+    worker: talos.workers.lapsim_rust
+    depends_on: [aero_map]
+    inputs:
+      aero_map: aero_map.map
+      vehicle: params/vehicle.yaml
+    params:
+      circuits: "@profile.circuits"
+    outputs:
+      results: build/lap_results.json
+      traces: build/lap_traces.parquet
+
+gates:
+  - name: geometry_watertight
+    stage: geometry
+    assert: "metrics.watertight == true"
+    severity: fail
+
+  - name: legality_box_compliant
+    stage: geometry
+    assert: "metrics.legality_violations == 0"
+    severity: fail
+
+  - name: solver_converged
+    stage: aero
+    assert: "metrics.converged == true and metrics.residual_p_final < 1e-4"
+    severity: fail
+
+  - name: aero_balance_window
+    stage: aero_map
+    assert: "43.0 <= metrics.front_balance_pct <= 47.0"
+    severity: warn
+
+  - name: weighted_lap_improvement
+    stage: lap_sim
+    compare_to: main
+    assert: "delta.weighted_lap_time_s <= 0.0"
+    severity: fail
+
+  - name: atr_budget_compliance
+    stage: pipeline
+    assert: "compute.atr_units <= budgets.run_max_atr_units"
+    severity: fail

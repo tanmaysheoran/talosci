@@ -1,0 +1,11 @@
+{
+  "name": "fsae_skidpad",
+  "category": "fsae",
+  "closed_loop": true,
+  "standing_start": false,
+  "step_m": 0.25,
+  "sector_splits": [0.5],
+  "segments": [
+    { "type": "corner", "radius_m": 9.125, "arc_deg": 360.0, "direction": "right" }
+  ]
+}

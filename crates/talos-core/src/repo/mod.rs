@@ -1573,6 +1573,80 @@ impl TalosRepo {
         }
     }
 
+    /// Return all `Derivation` records attached to the snapshot resolved by `rev` (e.g. `main`).
+    pub fn snapshot_derivations(&self, rev: &str) -> Result<Vec<(Hash, Derivation)>> {
+        let snap_id = self.resolve_rev(rev)?;
+        let snap: Snapshot = self.objects.get(&snap_id)?;
+        let mut out = Vec::with_capacity(snap.derivations.len());
+        for did in snap.derivations {
+            if let Ok(d) = self.objects.get::<Derivation>(&did) {
+                out.push((did, d));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Ingest a workspace file into CAS + Layout + Artifact without modifying staging.
+    pub fn ingest_workspace_file(&self, raw_path: &str) -> Result<AddedFileReport> {
+        let rel = self.normalize_rel_path(raw_path)?;
+        let abs = self.abs_path(&rel);
+        let meta = fs::metadata(&abs)?;
+        let size_bytes = meta.len();
+        let _mmap_holder: Option<Mmap>;
+        let empty_slice: &[u8] = &[];
+        let bytes: &[u8] = if size_bytes == 0 {
+            _mmap_holder = None;
+            empty_slice
+        } else {
+            let f = File::open(&abs)?;
+            let mmap = unsafe { Mmap::map(&f)? };
+            _mmap_holder = Some(mmap);
+            _mmap_holder.as_ref().unwrap().as_ref()
+        };
+        let cfg = self.config.mesh_codec_config();
+        let (artifact_id, artifact, encoding, fallback_reason) =
+            self.ingest_bytes_with_config(&rel, bytes, &cfg)?;
+        Ok(AddedFileReport {
+            path: rel,
+            artifact_id,
+            content_hash: artifact.content_hash,
+            size_bytes,
+            kind: artifact.kind,
+            encoding,
+            hydration: if size_bytes >= self.config.repo.lazy_threshold_bytes {
+                Hydration::Lazy
+            } else {
+                Hydration::Eager
+            },
+            fallback_reason,
+        })
+    }
+
+    /// Materialize a stored `Artifact` by ID into a workspace-relative path (used on DAG cache hits).
+    pub fn materialize_artifact_to_path(&self, artifact_id: &Hash, raw_path: &str) -> Result<()> {
+        let rel = self.normalize_rel_path(raw_path)?;
+        let art: Artifact = self.objects.get(artifact_id)?;
+        let layout = self.load_layout(&art.content_hash)?;
+        let abs = self.abs_path(&rel);
+        // Fast skip if file already exists with exact content hash
+        let already = abs.exists()
+            && fs::metadata(&abs)
+                .map(|m| m.len() == art.size_bytes)
+                .unwrap_or(false)
+            && hash_file(&abs)
+                .map(|h| h == art.content_hash)
+                .unwrap_or(false);
+        if !already {
+            decode_layout_to_file(&layout, &self.chunks, &abs)?;
+        }
+        Ok(())
+    }
+
+    /// Read an `Artifact` metadata object by ID.
+    pub fn get_artifact(&self, artifact_id: &Hash) -> Result<Artifact> {
+        self.objects.get(artifact_id)
+    }
+
     /// Trace backward (upstream) and forward (downstream) through the Derivation DAG
     /// starting from a workspace path (resolved in HEAD) or an artifact/derivation hash.
     pub fn lineage(&self, target: &str) -> Result<LineageReport> {

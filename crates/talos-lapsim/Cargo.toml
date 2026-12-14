@@ -5,4 +5,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Deterministic Rust QSS lap-time simulator for TalosCI"
+description = "Deterministic Rust QSS G-G-V lap-time simulator for TalosCI"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

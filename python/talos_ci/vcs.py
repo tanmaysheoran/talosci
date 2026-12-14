@@ -1,4 +1,4 @@
-"""Ergonomic Python wrapper over the Rust `talos_ci._native` VCS engine."""
+"""Ergonomic Python wrapper over the Rust `talos_ci._native` VCS & LapSim engines."""
 
 from __future__ import annotations
 
@@ -8,9 +8,14 @@ from typing import Any
 
 from talos_ci._native import (
     NativeRepo,
+    builtin_circuits,
     canonicalize_stl_file,
+    compute_derivation_key,
     generate_wing_stl,
     mesh_bench_json,
+    simulate_custom_track_json,
+    simulate_lap_json,
+    simulate_suite_json,
 )
 
 
@@ -21,6 +26,52 @@ def canonicalize_stl(in_path: str | Path, out_path: str | Path) -> dict[str, Any
 def run_mesh_bench(input_path: str | Path | None = None) -> dict[str, Any]:
     arg = str(input_path) if input_path is not None else None
     return json.loads(mesh_bench_json(arg))
+
+
+def derivation_key(
+    stage: str,
+    inputs: dict[str, str],
+    params: dict[str, Any],
+    solver_digest: str,
+) -> str:
+    return compute_derivation_key(
+        stage,
+        json.dumps(inputs, sort_keys=True),
+        json.dumps(params, sort_keys=True),
+        solver_digest,
+    )
+
+
+def simulate_lap(
+    circuit: str,
+    vehicle: dict[str, Any],
+    aero_map: dict[str, Any],
+) -> dict[str, Any]:
+    return json.loads(
+        simulate_lap_json(circuit, json.dumps(vehicle), json.dumps(aero_map))
+    )
+
+
+def simulate_suite(
+    circuits: list[str],
+    vehicle: dict[str, Any],
+    aero_map: dict[str, Any],
+) -> list[dict[str, Any]]:
+    return json.loads(
+        simulate_suite_json(circuits, json.dumps(vehicle), json.dumps(aero_map))
+    )
+
+
+def simulate_custom_track(
+    track_spec: dict[str, Any],
+    vehicle: dict[str, Any],
+    aero_map: dict[str, Any],
+) -> dict[str, Any]:
+    return json.loads(
+        simulate_custom_track_json(
+            json.dumps(track_spec), json.dumps(vehicle), json.dumps(aero_map)
+        )
+    )
 
 
 class TalosRepository:
@@ -53,6 +104,15 @@ class TalosRepository:
     ) -> list[dict[str, Any]]:
         return json.loads(self._native.add_json(paths, lazy, force_raw_cdc))
 
+    def ingest_file(self, rel_path: str) -> dict[str, Any]:
+        return json.loads(self._native.ingest_file_json(rel_path))
+
+    def materialize_artifact(self, artifact_id: str, rel_path: str) -> None:
+        self._native.materialize_artifact(artifact_id, rel_path)
+
+    def get_artifact(self, artifact_id: str) -> dict[str, Any]:
+        return json.loads(self._native.get_artifact_json(artifact_id))
+
     def commit(
         self,
         message: str,
@@ -60,13 +120,16 @@ class TalosRepository:
         author: str | None = None,
         actor_type: str = "human",
         derivations: list[str] | None = None,
+        gate_summary: dict[str, int] | None = None,
         tags: list[str] | None = None,
     ) -> str:
+        gs_json = json.dumps(gate_summary) if gate_summary is not None else None
         return self._native.commit(
             message,
             author,
             actor_type,
             derivations or [],
+            gs_json,
             tags or [],
         )
 
@@ -124,6 +187,13 @@ class TalosRepository:
     def record_derivation(self, derivation: dict[str, Any]) -> str:
         return self._native.record_derivation_json(json.dumps(derivation))
 
+    def lookup_derivation(self, key: str) -> dict[str, Any] | None:
+        res = self._native.lookup_derivation_json(key)
+        return json.loads(res) if res is not None else None
+
+    def snapshot_derivations(self, rev: str) -> list[dict[str, Any]]:
+        return json.loads(self._native.snapshot_derivations_json(rev))
+
     def lineage(self, target: str) -> dict[str, Any]:
         return json.loads(self._native.lineage_json(target))
 
@@ -142,7 +212,12 @@ class TalosRepository:
 
 __all__ = [
     "TalosRepository",
+    "builtin_circuits",
     "canonicalize_stl",
+    "derivation_key",
     "generate_wing_stl",
     "run_mesh_bench",
+    "simulate_custom_track",
+    "simulate_lap",
+    "simulate_suite",
 ]

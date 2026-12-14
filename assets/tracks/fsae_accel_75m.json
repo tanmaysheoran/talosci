@@ -1,0 +1,11 @@
+{
+  "name": "fsae_accel_75m",
+  "category": "fsae",
+  "closed_loop": false,
+  "standing_start": true,
+  "step_m": 0.25,
+  "sector_splits": [0.3333, 0.6667],
+  "segments": [
+    { "type": "straight", "length_m": 75.0 }
+  ]
+}

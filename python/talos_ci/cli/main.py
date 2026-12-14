@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from talos_ci import TalosRepository, canonicalize_stl, core_version, run_mesh_bench
+from talos_ci import (
+    TalosRepository,
+    builtin_circuits,
+    canonicalize_stl,
+    core_version,
+    run_mesh_bench,
+    run_pipeline,
+)
 
 console = Console()
 err_console = Console(stderr=True)
@@ -48,10 +56,19 @@ def version() -> None:
     typer.echo(f"talos {core_version()}")
 
 
+def _examples_root() -> Path:
+    return Path(__file__).resolve().parents[3] / "assets" / "examples"
+
+
 @app.command()
 def init(
     path: Path = typer.Argument(Path("."), help="Directory to initialize."),
     offline: bool = typer.Option(False, "--offline", help="Enable air-gapped zero-network mode."),
+    example: str | None = typer.Option(
+        None,
+        "--example",
+        help="Seed starter template: 'fsae-rear-wing' or 'f1-rear-wing'.",
+    ),
 ) -> None:
     """Initialize a new standalone .talos/ repository."""
     try:
@@ -59,8 +76,141 @@ def init(
     except RuntimeError as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
+    if example is not None:
+        src = _examples_root() / example
+        if not src.is_dir():
+            err_console.print(
+                f"[red]error:[/red] unknown example '{example}'. "
+                "Choose 'fsae-rear-wing' or 'f1-rear-wing'."
+            )
+            raise typer.Exit(2)
+        for item in src.rglob("*"):
+            if item.is_file():
+                rel = item.relative_to(src)
+                dest = repo.root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, dest)
     mode = " (offline)" if offline else ""
-    console.print(f"Initialized Talos repository in [bold]{repo.root / '.talos'}[/bold]{mode}")
+    ex_msg = f" with example '{example}'" if example else ""
+    console.print(
+        f"Initialized Talos repository in [bold]{repo.root / '.talos'}[/bold]{mode}{ex_msg}"
+    )
+
+
+@app.command()
+def run(
+    profile: str = typer.Option("fast", "--profile", "-p", help="Pipeline profile in talos.yaml."),
+    commit_msg: str | None = typer.Option(
+        None, "--commit", "-m", help="Commit outputs and derivations into a new Snapshot."
+    ),
+    actor_type: str = typer.Option(
+        "human", "--actor", help="Actor attribution: 'human', 'ci', or 'agent'."
+    ),
+    max_atr: float | None = typer.Option(
+        None, "--max-atr", help="Override maximum ATR compute budget for this run."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+) -> None:
+    """Execute the declarative simulation DAG in talos.yaml with Derivation memoization & gates."""
+    repo = _open_repo()
+    try:
+        report = run_pipeline(
+            repo,
+            profile=profile,
+            actor_type=actor_type,
+            commit_message=commit_msg,
+            max_atr_units=max_atr,
+        )
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    if as_json:
+        _emit_json(report.to_dict())
+        if not report.passed:
+            raise typer.Exit(1)
+        return
+
+    console.print(
+        f"\n[bold]Talos CI Pipeline[/bold] — {report.project} "
+        f"[dim](profile={report.profile}, regs={report.regulation_profile})[/dim]"
+    )
+
+    st_table = Table(show_header=True, header_style="bold")
+    st_table.add_column("Stage")
+    st_table.add_column("Worker")
+    st_table.add_column("Cache")
+    st_table.add_column("Time", justify="right")
+    st_table.add_column("Key Metrics")
+
+    for s in report.stages:
+        cache_badge = (
+            "[bold green]CACHE HIT[/bold green]" if s.cache_hit else "[cyan]COMPUTED[/cyan]"
+        )
+        t_str = f"{s.wall_seconds * 1000.0:.1f} ms"
+        m = s.metrics
+        if s.stage == "geometry":
+            summary = (
+                f"watertight={m.get('watertight')}, violations={m.get('legality_violations')}, "
+                f"tris={m.get('triangle_count')}, {m.get('encoding')}"
+            )
+        elif s.stage == "aero":
+            summary = (
+                f"CL={m.get('cl', 0.0):.3f}, CD={m.get('cd', 0.0):.3f}, "
+                f"L/D={m.get('l_over_d', 0.0):.2f}, conv={m.get('converged')}"
+            )
+        elif s.stage == "aero_map":
+            summary = (
+                f"CL={m.get('cl', 0.0):.3f}, CD={m.get('cd', 0.0):.3f}, "
+                f"L/D={m.get('l_over_d', 0.0):.2f}, front_bal={m.get('front_balance_pct', 0.0):.1f}%"
+            )
+        elif s.stage == "lap_sim":
+            summary = f"weighted_lap={m.get('weighted_lap_time_s', 0.0):.3f}s"
+            for ck in ("fsae_autocross", "fsae_skidpad", "fsae_accel_75m", "monza", "spa", "monaco"):
+                if f"{ck}_lap_time_s" in m:
+                    summary += f", {ck}={m[f'{ck}_lap_time_s']:.2f}s"
+        else:
+            summary = ", ".join(f"{k}={v}" for k, v in list(m.items())[:4])
+        st_table.add_row(s.stage, s.worker, cache_badge, t_str, summary)
+    console.print(st_table)
+
+    if report.gates:
+        g_table = Table(show_header=True, header_style="bold")
+        g_table.add_column("Gate")
+        g_table.add_column("Stage")
+        g_table.add_column("Severity")
+        g_table.add_column("Status")
+        g_table.add_column("Detail")
+        color_map = {
+            "pass": "bold green",
+            "warn": "bold yellow",
+            "fail": "bold red",
+            "skipped": "dim",
+        }
+        for g in report.gates:
+            c = color_map.get(g.status, "white")
+            g_table.add_row(g.name, g.stage, g.severity, f"[{c}]{g.status.upper()}[/{c}]", g.detail)
+        console.print(g_table)
+
+    gs = report.gate_summary
+    console.print(
+        f"Summary: [bold]{report.total_wall_seconds * 1000.0:.1f} ms[/bold] | "
+        f"cache hits={report.cache_hits}/{len(report.stages)} | "
+        f"ATR={report.total_atr_units:.4f} AU | "
+        f"gates: {gs['passed']} pass, {gs['warned']} warn, {gs['failed']} fail"
+    )
+    if report.snapshot_id:
+        console.print(f"Committed snapshot [bold green]{report.snapshot_id[:12]}[/bold green]")
+
+    if not report.passed:
+        raise typer.Exit(1)
+
+
+@app.command()
+def circuits() -> None:
+    """List built-in F1 and FSAE circuits embedded in talos-lapsim."""
+    for name in builtin_circuits():
+        console.print(f"  {name}")
 
 
 @app.command()
@@ -429,10 +579,10 @@ def lineage(
     console.print(f"Lineage for [bold]{rep['target']}[/bold] ({rep['target_hash'][:12]})")
     console.print(f"  Upstream derivations:   {len(rep['upstream'])}")
     for n in rep["upstream"]:
-        console.print(f"    <- [{n['stage']}] {n['derivation_id'][:12]} ({n['solver']})")
+        console.print(f"    <- \\[{n['stage']}] {n['derivation_id'][:12]} ({n['solver']})")
     console.print(f"  Downstream derivations: {len(rep['downstream'])}")
     for n in rep["downstream"]:
-        console.print(f"    -> [{n['stage']}] {n['derivation_id'][:12]} ({n['solver']})")
+        console.print(f"    -> \\[{n['stage']}] {n['derivation_id'][:12]} ({n['solver']})")
 
 
 @app.command()

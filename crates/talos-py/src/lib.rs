@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::time::Instant;
 
@@ -11,8 +12,11 @@ use talos_core::mesh::{
     canonicalize_stl_bytes, decode_layout, encode_file, generate_parametric_wing_stl,
     inspect_layout, MeshCodecConfig,
 };
-use talos_core::objects::{ActorType, ArtifactKind, Derivation};
+use talos_core::objects::{ActorType, ArtifactKind, Derivation, GateSummary};
 use talos_core::repo::{AddOptions, TalosRepo};
+use talos_lapsim::{
+    builtin_track, builtin_track_names, simulate_lap, simulate_suite, AeroMap, Track, VehicleParams,
+};
 
 fn to_py_err(e: impl std::fmt::Display) -> PyErr {
     PyRuntimeError::new_err(e.to_string())
@@ -26,6 +30,65 @@ fn core_version() -> &'static str {
 #[pyfunction]
 fn blake3_hex(data: &[u8]) -> String {
     talos_core::blake3_hex(data)
+}
+
+#[pyfunction]
+fn compute_derivation_key(
+    stage: &str,
+    inputs_json: &str,
+    params_json: &str,
+    solver_digest: &str,
+) -> PyResult<String> {
+    let raw_inputs: BTreeMap<String, String> =
+        serde_json::from_str(inputs_json).map_err(to_py_err)?;
+    let mut inputs = BTreeMap::new();
+    for (k, v) in raw_inputs {
+        inputs.insert(k, Hash::from_hex(&v).map_err(to_py_err)?);
+    }
+    let params: serde_json::Value = serde_json::from_str(params_json).map_err(to_py_err)?;
+    Ok(Derivation::compute_key(stage, &inputs, &params, solver_digest).to_hex())
+}
+
+#[pyfunction]
+fn builtin_circuits() -> Vec<String> {
+    builtin_track_names()
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect()
+}
+
+#[pyfunction]
+fn simulate_lap_json(circuit: &str, vehicle_json: &str, aero_map_json: &str) -> PyResult<String> {
+    let track = builtin_track(circuit).map_err(to_py_err)?;
+    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+    let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
+    serde_json::to_string(&res).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn simulate_suite_json(
+    circuits: Vec<String>,
+    vehicle_json: &str,
+    aero_map_json: &str,
+) -> PyResult<String> {
+    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+    let res = simulate_suite(&circuits, &vehicle, &aero).map_err(to_py_err)?;
+    serde_json::to_string(&res).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn simulate_custom_track_json(
+    track_json: &str,
+    vehicle_json: &str,
+    aero_map_json: &str,
+) -> PyResult<String> {
+    let track = Track::from_json(track_json).map_err(to_py_err)?;
+    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+    let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
+    serde_json::to_string(&res).map_err(to_py_err)
 }
 
 #[pyfunction]
@@ -75,7 +138,6 @@ fn mesh_bench_json(input_path: Option<&str>) -> PyResult<String> {
     };
     let n_bytes = raw_bytes.len() as f64;
 
-    // 1. Disk-compressed `mesh-cells-v1`
     let dir_mesh = tempfile::tempdir().map_err(to_py_err)?;
     let store_mesh = FsChunkStore::new(dir_mesh.path().join("chunks")).map_err(to_py_err)?;
     let cfg = MeshCodecConfig::default();
@@ -107,7 +169,6 @@ fn mesh_bench_json(input_path: Option<&str>) -> PyResult<String> {
         .map(|h| store_mesh.disk_size(h).unwrap_or(0))
         .sum();
 
-    // 2. Disk-compressed `raw-cdc`
     let dir_raw = tempfile::tempdir().map_err(to_py_err)?;
     let store_raw = FsChunkStore::new(dir_raw.path().join("chunks")).map_err(to_py_err)?;
     let t2 = Instant::now();
@@ -125,7 +186,6 @@ fn mesh_bench_json(input_path: Option<&str>) -> PyResult<String> {
     );
     let tris = inspect.triangle_count.unwrap_or(1).max(1) as f64;
 
-    // 3. Measure flap-edit cell reuse on synthetic pair if no external file was provided
     let flap_reuse_ratio = if input_path.is_none() {
         let raw_b = generate_parametric_wing_stl(1200.0, 350.0, 15.0, 200, 40, false);
         let mem = InMemoryChunkStore::new();
@@ -206,13 +266,35 @@ impl NativeRepo {
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
-    #[pyo3(signature = (message, author=None, actor_type="human", derivations=vec![], tags=vec![]))]
+    fn ingest_file_json(&self, rel_path: &str) -> PyResult<String> {
+        let rep = self
+            .inner
+            .ingest_workspace_file(rel_path)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    fn materialize_artifact(&self, artifact_id: &str, rel_path: &str) -> PyResult<()> {
+        let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
+        self.inner
+            .materialize_artifact_to_path(&h, rel_path)
+            .map_err(to_py_err)
+    }
+
+    fn get_artifact_json(&self, artifact_id: &str) -> PyResult<String> {
+        let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
+        let art = self.inner.get_artifact(&h).map_err(to_py_err)?;
+        serde_json::to_string(&art).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (message, author=None, actor_type="human", derivations=vec![], gate_summary_json=None, tags=vec![]))]
     fn commit(
         &self,
         message: &str,
         author: Option<&str>,
         actor_type: &str,
         derivations: Vec<String>,
+        gate_summary_json: Option<&str>,
         tags: Vec<String>,
     ) -> PyResult<String> {
         let at = match actor_type {
@@ -225,9 +307,13 @@ impl NativeRepo {
             .map(|h| Hash::from_hex(h))
             .collect::<talos_core::Result<Vec<_>>>()
             .map_err(to_py_err)?;
+        let gate_summary: Option<GateSummary> = match gate_summary_json {
+            Some(j) => Some(serde_json::from_str(j).map_err(to_py_err)?),
+            None => None,
+        };
         let id = self
             .inner
-            .commit(message, author, at, deriv_hashes, None, tags)
+            .commit(message, author, at, deriv_hashes, gate_summary, tags)
             .map_err(to_py_err)?;
         Ok(id.to_hex())
     }
@@ -306,6 +392,29 @@ impl NativeRepo {
         Ok(id.to_hex())
     }
 
+    fn lookup_derivation_json(&self, derivation_key: &str) -> PyResult<Option<String>> {
+        let key = Hash::from_hex(derivation_key).map_err(to_py_err)?;
+        match self.inner.lookup_derivation(&key).map_err(to_py_err)? {
+            Some((id, deriv)) => {
+                let payload = serde_json::json!({
+                    "id": id.to_hex(),
+                    "derivation": deriv,
+                });
+                Ok(Some(serde_json::to_string(&payload).map_err(to_py_err)?))
+            }
+            None => Ok(None),
+        }
+    }
+
+    fn snapshot_derivations_json(&self, rev: &str) -> PyResult<String> {
+        let list = self.inner.snapshot_derivations(rev).map_err(to_py_err)?;
+        let payload: Vec<serde_json::Value> = list
+            .into_iter()
+            .map(|(id, d)| serde_json::json!({ "id": id.to_hex(), "derivation": d }))
+            .collect();
+        serde_json::to_string(&payload).map_err(to_py_err)
+    }
+
     fn lineage_json(&self, target: &str) -> PyResult<String> {
         let rep = self.inner.lineage(target).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)
@@ -341,6 +450,11 @@ impl NativeRepo {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(core_version, m)?)?;
     m.add_function(wrap_pyfunction!(blake3_hex, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_derivation_key, m)?)?;
+    m.add_function(wrap_pyfunction!(builtin_circuits, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_lap_json, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_suite_json, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_custom_track_json, m)?)?;
     m.add_function(wrap_pyfunction!(generate_wing_stl, m)?)?;
     m.add_function(wrap_pyfunction!(canonicalize_stl_file, m)?)?;
     m.add_function(wrap_pyfunction!(mesh_bench_json, m)?)?;
