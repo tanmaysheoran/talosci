@@ -1,0 +1,32 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Python / uv / maturin
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Web
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Talos workspace state (for dogfooding / test repos)
+.talos/
+demo-mesh-repo/
+
+# Local scratch / session notes
+notes.txt
+.DS_Store
+*.swp
