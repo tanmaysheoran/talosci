@@ -11,6 +11,13 @@ import { DagGraph } from "./components/DagGraph";
 import { AuditLedgerPage } from "./pages/AuditLedgerPage";
 import { BranchesPage } from "./pages/BranchesPage";
 import { DiffReviewPage } from "./pages/DiffReviewPage";
+import {
+  loadSavedTheme,
+  saveTheme,
+  THEME_LIST,
+  THEMES,
+  type ThemeId,
+} from "./themes";
 import type {
   AuditPayload,
   DagPayload,
@@ -23,6 +30,7 @@ type ViewId = "diff" | "dag" | "branches" | "audit";
 
 export const App: React.FC = () => {
   const [view, setView] = useState<ViewId>("diff");
+  const [themeId, setThemeId] = useState<ThemeId>(() => loadSavedTheme());
   const [staticDemo, setStaticDemo] = useState(false);
   const [status, setStatus] = useState<RepoStatusPayload | null>(null);
   const [snapshots, setSnapshots] = useState<SnapshotsPayload | null>(null);
@@ -33,10 +41,25 @@ export const App: React.FC = () => {
   const [dag, setDag] = useState<DagPayload | null>(null);
   const [dagLoading, setDagLoading] = useState(false);
   const [audit, setAudit] = useState<AuditPayload | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [metaLoading, setMetaLoading] = useState(true);
   const [actorFilter, setActorFilter] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
+  const activeTheme = THEMES[themeId];
+  const anyLoading = metaLoading || diffLoading || dagLoading || auditLoading;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeId;
+    saveTheme(themeId);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", activeTheme.isLight ? "#f5f5f4" : "#0a0a0c");
+    }
+  }, [themeId, activeTheme.isLight]);
+
   const loadRepoMetadata = useCallback(async () => {
+    setMetaLoading(true);
     try {
       const modeInfo = await initApiMode();
       setStaticDemo(modeInfo.staticDemo);
@@ -67,6 +90,8 @@ export const App: React.FC = () => {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to connect to TalosCI backend");
+    } finally {
+      setMetaLoading(false);
     }
   }, []);
 
@@ -74,7 +99,6 @@ export const App: React.FC = () => {
     loadRepoMetadata();
   }, [loadRepoMetadata]);
 
-  // Fetch diff whenever Base/Head changes
   useEffect(() => {
     if (!baseRef || !headRef) return;
     let cancelled = false;
@@ -97,7 +121,6 @@ export const App: React.FC = () => {
     };
   }, [baseRef, headRef]);
 
-  // Fetch DAG when headRef changes or DAG tab selected
   useEffect(() => {
     if (!headRef || view !== "dag") return;
     let cancelled = false;
@@ -114,11 +137,12 @@ export const App: React.FC = () => {
     };
   }, [headRef, view]);
 
-  // Fetch Audit ledger when audit tab active or actor filter changes
   const refreshAudit = useCallback(() => {
+    setAuditLoading(true);
     fetchAudit(actorFilter || undefined)
       .then(setAudit)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setAuditLoading(false));
   }, [actorFilter]);
 
   useEffect(() => {
@@ -128,11 +152,11 @@ export const App: React.FC = () => {
   const refOptions = [
     ...(status?.branches.map((b) => ({
       value: b.name,
-      label: `branch: ${b.name} (${b.target.slice(0, 8)})`,
+      label: b.name,
     })) ?? []),
     ...(snapshots?.snapshots.slice(0, 12).map((s) => ({
       value: s.id,
-      label: `snap: ${s.id.slice(0, 10)} — ${s.message.slice(0, 32)}`,
+      label: `${s.id.slice(0, 8)} · ${s.message.slice(0, 20)}`,
     })) ?? []),
   ];
 
@@ -142,34 +166,53 @@ export const App: React.FC = () => {
     setView("diff");
   };
 
+  const handleSwapRefs = () => {
+    if (staticDemo || !baseRef || !headRef) return;
+    const prevBase = baseRef;
+    setBaseRef(headRef);
+    setHeadRef(prevBase);
+  };
+
   return (
     <div className="app-shell">
+      <div className={`top-progress-track ${anyLoading ? "is-active" : ""}`} aria-hidden="true">
+        <div className="top-progress-bar" />
+      </div>
+
       <header className="topbar">
         <div className="brand-group">
-          <div className="brand-mark">TC</div>
-          <div>
-            <div className="brand-title">
-              TalosCI{" "}
-              {status?.pipeline?.project?.name && (
-                <span style={{ color: "#94a3b8", fontWeight: 400 }}>
-                  / {status.pipeline.project.name}
-                </span>
-              )}
-            </div>
-            <div className="brand-sub mono">
-              {status?.pipeline?.project?.regulation_profile ?? "Engineering VCS"} ·{" "}
-              {staticDemo ? "Interactive 3D Static Demo" : `branch ${status?.status.branch ?? "HEAD"}`}
-            </div>
-          </div>
-          {staticDemo && <span className="badge badge-info">STATIC 3D DEMO</span>}
+          <span className="brand-logo">
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M2.5 13.5C6.5 13.2 12.2 11.4 17.5 6.8C13.8 8.3 8.5 9.2 2.5 9.6V13.5Z"
+                fill="currentColor"
+              />
+              <path
+                d="M4.5 7.2C8.2 6.9 12.8 5.6 17.5 2.5C14.3 3.4 9.5 4.1 4.5 4.4V7.2Z"
+                fill="currentColor"
+                fillOpacity="0.48"
+              />
+            </svg>
+            TalosCI
+          </span>
+          {status?.pipeline?.project?.name && (
+            <>
+              <span className="brand-sep">/</span>
+              <span className="brand-repo">{status.pipeline.project.name}</span>
+            </>
+          )}
+          {status?.pipeline?.project?.regulation_profile && (
+            <span className="reg-tag">{status.pipeline.project.regulation_profile}</span>
+          )}
+          {staticDemo && <span className="reg-tag">Demo</span>}
         </div>
 
-        <nav className="nav-tabs" aria-label="Primary Views">
+        <nav className="nav-tabs" aria-label="Workspace views">
           {(
             [
               ["diff", "Diff & Review"],
               ["dag", "Simulation DAG"],
-              ["branches", "Branches & Snapshots"],
+              ["branches", "Branches"],
               ["audit", "Compute & Audit"],
             ] as Array<[ViewId, string]>
           ).map(([id, label]) => (
@@ -184,49 +227,94 @@ export const App: React.FC = () => {
           ))}
         </nav>
 
-        <div className="ref-bar">
-          <span style={{ fontSize: 11, color: "#64748b" }} className="mono">
-            BASE
-          </span>
-          <select
-            className="ref-select"
-            value={baseRef}
-            onChange={(e) => setBaseRef(e.target.value)}
-            aria-label="Base revision"
+        <div className="topbar-right">
+          <div className="ref-picker">
+            <span className="ref-picker-label">Base</span>
+            <select
+              className="ref-select"
+              value={baseRef}
+              onChange={(e) => setBaseRef(e.target.value)}
+              aria-label="Base revision"
+              disabled={staticDemo}
+            >
+              {refOptions.map((o) => (
+                <option key={`b-${o.value}`} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={handleSwapRefs}
             disabled={staticDemo}
+            title="Swap base and head"
+            aria-label="Swap base and head"
           >
-            {refOptions.map((o) => (
-              <option key={`b-${o.value}`} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <span style={{ color: "#64748b" }}>→</span>
-          <span style={{ fontSize: 11, color: "#38bdf8" }} className="mono">
-            HEAD
-          </span>
-          <select
-            className="ref-select"
-            value={headRef}
-            onChange={(e) => setHeadRef(e.target.value)}
-            aria-label="Head revision"
-            disabled={staticDemo}
-          >
-            {refOptions.map((o) => (
-              <option key={`h-${o.value}`} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M3 5.5h10M10.5 3 13 5.5 10.5 8M13 10.5H3M5.5 8 3 10.5 5.5 13"
+                stroke="currentColor"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          <div className="ref-picker">
+            <span className="ref-picker-label">Head</span>
+            <select
+              className="ref-select"
+              value={headRef}
+              onChange={(e) => setHeadRef(e.target.value)}
+              aria-label="Head revision"
+              disabled={staticDemo}
+            >
+              {refOptions.map((o) => (
+                <option key={`h-${o.value}`} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="theme-picker" title="Workspace theme">
+            <span
+              className="theme-swatch-dot"
+              style={{ background: activeTheme.swatch }}
+              aria-hidden="true"
+            />
+            <select
+              className="theme-select"
+              value={themeId}
+              onChange={(e) => setThemeId(e.target.value as ThemeId)}
+              aria-label="Color theme"
+            >
+              {THEME_LIST.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </header>
 
-      <main className="main-content">
+      <main style={{ flex: "1 1 auto" }}>
         {error && (
-          <div className="card" style={{ borderColor: "rgba(239,68,68,0.45)" }}>
-            <div className="card-body" style={{ color: "#fca5a5" }}>
-              {error}
-            </div>
+          <div
+            style={{
+              padding: "10px 20px",
+              borderBottom: "1px solid var(--status-fail-border)",
+              background: "var(--status-fail-bg)",
+              color: "var(--status-fail-ink)",
+              fontSize: 12.5,
+            }}
+          >
+            {error}
           </div>
         )}
 
@@ -236,12 +324,14 @@ export const App: React.FC = () => {
             baseRef={baseRef}
             headRef={headRef}
             loading={diffLoading}
+            theme={activeTheme}
           />
         )}
         {view === "dag" && <DagGraph dag={dag} loading={dagLoading} />}
         {view === "branches" && (
           <BranchesPage
             data={snapshots}
+            loading={metaLoading}
             baseRef={baseRef}
             headRef={headRef}
             onSelectCompare={handleSelectCompare}
@@ -250,6 +340,7 @@ export const App: React.FC = () => {
         {view === "audit" && (
           <AuditLedgerPage
             audit={audit}
+            loading={auditLoading}
             actorFilter={actorFilter}
             onActorFilterChange={setActorFilter}
             onRefresh={() => {

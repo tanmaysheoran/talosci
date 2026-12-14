@@ -4,6 +4,7 @@ import type { AuditPayload } from "../types";
 
 interface AuditLedgerPageProps {
   audit: AuditPayload | null;
+  loading: boolean;
   actorFilter: string;
   onActorFilterChange: (actor: string) => void;
   onRefresh: () => void;
@@ -17,6 +18,7 @@ interface LogEvent {
 
 export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
   audit,
+  loading,
   actorFilter,
   onActorFilterChange,
   onRefresh,
@@ -64,8 +66,20 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
 
   if (!audit) {
     return (
-      <div className="card">
-        <div className="card-body">Loading ATR compute ledger…</div>
+      <div className="page-container">
+        <section className="section-panel">
+          <div className="section-panel-head">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span className="spinner" />
+              <span className="section-panel-title">Loading compute budget &amp; receipts…</span>
+            </span>
+          </div>
+          <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+            <span className="skeleton" style={{ height: 24, width: "60%" }} />
+            <span className="skeleton" style={{ height: 34, width: "100%" }} />
+            <span className="skeleton" style={{ height: 34, width: "95%" }} />
+          </div>
+        </section>
       </div>
     );
   }
@@ -73,128 +87,131 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
   const utilPct = Math.min(100, audit.monthly_utilization_pct);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {/* ATR Budget & Attribution Strip */}
-      <div className="two-col">
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">FIA ATR Compute Budget &amp; Guardrails</span>
-            <span className="badge badge-info mono">
+    <div className={`page-container surface-updatable ${loading ? "is-loading" : ""}`}>
+      <div className="two-col-grid">
+        <section className="section-panel">
+          <div className="section-panel-head">
+            <span className="section-panel-title">ATR compute budget</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
               {audit.total_atr_units.toFixed(4)} / {audit.budgets.monthly_atr_cap.toFixed(1)} AU
             </span>
           </div>
-          <div className="card-body">
-            <div className="budget-bar-track">
-              <div className="budget-bar-fill" style={{ width: `${Math.max(utilPct, 1.5)}%` }} />
+          <div style={{ padding: "14px 16px" }}>
+            <div className="budget-track">
+              <div className="budget-fill" style={{ width: `${Math.max(utilPct, 1.5)}%` }} />
             </div>
-            <div className="kpi-grid" style={{ marginTop: 12 }}>
-              <div className="kpi-tile">
-                <div className="kpi-label">Monthly Utilization</div>
-                <div className="kpi-value mono">{audit.monthly_utilization_pct.toFixed(2)}%</div>
-                <div className="kpi-sub mono">{audit.total_derivations} derivations recorded</div>
-              </div>
-              <div className="kpi-tile">
-                <div className="kpi-label">AI Agent Hard Cap</div>
-                <div className="kpi-value mono">{audit.budgets.agent_max_atr_units.toFixed(2)} AU</div>
-                <div className="kpi-sub mono">
-                  Run cap: {audit.budgets.run_max_atr_units.toFixed(2)} AU
-                </div>
+          </div>
+          <div className="metric-grid" style={{ borderTop: "1px solid var(--hairline)", borderBottom: 0 }}>
+            <div className="metric-cell">
+              <div className="metric-label">Monthly utilization</div>
+              <div className="metric-value">{audit.monthly_utilization_pct.toFixed(2)}%</div>
+              <div className="metric-delta">{audit.total_derivations} derivations recorded</div>
+            </div>
+            <div className="metric-cell">
+              <div className="metric-label">Agent hard cap</div>
+              <div className="metric-value">{audit.budgets.agent_max_atr_units.toFixed(2)} AU</div>
+              <div className="metric-delta">
+                Run limit {audit.budgets.run_max_atr_units.toFixed(2)} AU
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Compute Attribution (Human / CI / AI Agent)</span>
+        <section className="section-panel" style={{ display: "flex", flexDirection: "column" }}>
+          <div className="section-panel-head">
+            <span className="section-panel-title">Compute attribution</span>
+            <span className="mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+              {audit.total_wall_seconds.toFixed(2)} s total wall time
+            </span>
           </div>
-          <div className="card-body">
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-              {(["human", "ci", "agent"] as const).map((at) => {
-                const stats = audit.by_actor[at] ?? { count: 0, atr_units: 0, wall_seconds: 0 };
-                return (
-                  <div key={at} className="kpi-tile">
-                    <div className="kpi-label">{at.toUpperCase()}</div>
-                    <div className="kpi-value mono">{stats.count}</div>
-                    <div className="kpi-sub mono">
-                      {stats.atr_units.toFixed(4)} AU · {stats.wall_seconds.toFixed(2)}s
-                    </div>
+          <div className="actor-strip">
+            {(["human", "ci", "agent"] as const).map((at) => {
+              const stats = audit.by_actor[at] ?? { count: 0, atr_units: 0, wall_seconds: 0 };
+              return (
+                <div key={at} className="actor-col">
+                  <div className="metric-label">
+                    {at === "ci" ? "CI runner" : at === "agent" ? "AI agent" : "Human"}
                   </div>
-                );
-              })}
-            </div>
+                  <div className="metric-value">{stats.count}</div>
+                  <div className="metric-delta">
+                    {stats.atr_units.toFixed(4)} AU · {stats.wall_seconds.toFixed(2)} s
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Live WebSocket Pipeline Log Stream (live mode) */}
       {!staticMode && (
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Live Pipeline Execution Stream (WebSocket)</span>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className={`badge ${wsConnected ? "badge-pass" : "badge-neutral"}`}>
-                {wsConnected ? "WS LIVE" : "DISCONNECTED"}
-              </span>
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
-                disabled={running}
-                onClick={handleTriggerRun}
-              >
-                {running ? "Running DAG…" : "Run Fast Pipeline"}
-              </button>
+        <section className="section-panel">
+          <div className="section-panel-head">
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span className={`status-dot ${wsConnected ? "pass" : "neutral"}`} />
+              <span className="section-panel-title">Live pipeline log stream</span>
             </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={running}
+              onClick={handleTriggerRun}
+            >
+              {running ? "Running pipeline…" : "Run fast pipeline"}
+            </button>
           </div>
-          <div className="card-body">
-            <div className="log-box">
-              {logs.length === 0 ? (
-                <div style={{ color: "#64748b" }}>
-                  Connected to /ws/logs. Click &ldquo;Run Fast Pipeline&rdquo; or run `talos run` to stream stage timings &amp; cache hits.
+          <div className="log-terminal">
+            {logs.length === 0 ? (
+              <div style={{ color: "var(--ink-muted)" }}>
+                Connected to /ws/logs. Trigger a pipeline run to stream live derivation cache hits and timings.
+              </div>
+            ) : (
+              logs.map((l, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    color:
+                      l.level === "error"
+                        ? "#f87171"
+                        : l.level === "done"
+                          ? "#4ade80"
+                          : l.level === "stage"
+                            ? "#e4e4e7"
+                            : "#a1a1aa",
+                  }}
+                >
+                  <span style={{ color: "#52525b" }}>{l.timestamp.slice(11, 19)}</span> [{l.level}]{" "}
+                  {l.message}
                 </div>
-              ) : (
-                logs.map((l, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      color:
-                        l.level === "error"
-                          ? "#fca5a5"
-                          : l.level === "done"
-                            ? "#6ee7b7"
-                            : l.level === "stage"
-                              ? "#7dd3fc"
-                              : "#cbd5e1",
-                    }}
-                  >
-                    <span style={{ color: "#475569" }}>{l.timestamp.slice(11, 19)}</span> [{l.level}]{" "}
-                    {l.message}
-                  </div>
-                ))
-              )}
-            </div>
+              ))
+            )}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Cryptographic Derivation Ledger Table */}
-      <div className="card">
-        <div className="card-header">
-          <span className="card-title">Derivation Compute Receipts ({audit.entries.length})</span>
-          <div style={{ display: "flex", gap: 5 }}>
-            {["", "human", "ci", "agent"].map((f) => (
+      <section className="section-panel">
+        <div className="section-panel-head">
+          <span className="section-panel-title">Derivation receipts ({audit.entries.length})</span>
+          <div className="cad-seg-bar">
+            {(
+              [
+                ["", "All"],
+                ["human", "Human"],
+                ["ci", "CI"],
+                ["agent", "Agent"],
+              ] as const
+            ).map(([f, label]) => (
               <button
                 key={f || "all"}
                 type="button"
-                className={`btn btn-xs ${actorFilter === f ? "active" : ""}`}
+                className={`cad-seg-btn ${actorFilter === f ? "is-active" : ""}`}
                 onClick={() => onActorFilterChange(f)}
               >
-                {f ? f.toUpperCase() : "All"}
+                {label}
               </button>
             ))}
           </div>
         </div>
-        <div className="card-body" style={{ overflowX: "auto" }}>
+        <div style={{ overflowX: "auto" }}>
           <table className="data-table mono">
             <thead>
               <tr>
@@ -210,34 +227,28 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
             <tbody>
               {audit.entries.map((e) => (
                 <tr key={e.derivation_id}>
-                  <td style={{ color: "#7dd3fc" }}>{e.derivation_id.slice(0, 12)}</td>
-                  <td style={{ fontWeight: 600 }}>{e.stage}</td>
-                  <td style={{ color: "#94a3b8" }}>
+                  <td style={{ color: "var(--ink-primary)", fontWeight: 500 }}>
+                    {e.derivation_id.slice(0, 12)}
+                  </td>
+                  <td>{e.stage}</td>
+                  <td style={{ color: "var(--ink-secondary)" }}>
                     {e.solver} {e.solver_version}
                   </td>
                   <td>
-                    <span
-                      className={`badge ${
-                        e.actor_type === "agent"
-                          ? "badge-agent"
-                          : e.actor_type === "ci"
-                            ? "badge-info"
-                            : "badge-neutral"
-                      }`}
-                    >
-                      {e.actor_type.toUpperCase()}
+                    <span className={`pill ${e.actor_type === "agent" ? "pill-accent" : ""}`}>
+                      {e.actor_type}
                     </span>{" "}
-                    <span style={{ color: "#94a3b8" }}>{e.actor_id}</span>
+                    <span style={{ color: "var(--ink-muted)", marginLeft: 4 }}>{e.actor_id}</span>
                   </td>
                   <td className="right">{(e.wall_seconds * 1000).toFixed(1)}</td>
                   <td className="right">{e.atr_units.toFixed(4)}</td>
-                  <td style={{ color: "#64748b", fontSize: 11.5 }}>{e.created_at ?? "—"}</td>
+                  <td style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{e.created_at ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

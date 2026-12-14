@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { ResizeHandle } from "./ResizeHandle";
 import type { DagNode, DagPayload } from "../types";
 
 interface DagGraphProps {
@@ -8,21 +9,33 @@ interface DagGraphProps {
 
 export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const splitRef = useRef<HTMLDivElement | null>(null);
+  const [leftPct, setLeftPct] = useState<number>(50);
 
-  if (loading && !dag) {
+  if (!dag && loading) {
     return (
-      <div className="card">
-        <div className="card-body">Loading simulation derivation DAG…</div>
+      <div className="page-container">
+        <section className="section-panel">
+          <div className="section-panel-head">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span className="spinner" />
+              <span className="section-panel-title">Loading simulation pipeline…</span>
+            </span>
+          </div>
+          <div className="dag-rail">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <span key={i} className="skeleton" style={{ flex: "1 0 220px", height: 92 }} />
+            ))}
+          </div>
+        </section>
       </div>
     );
   }
 
   if (!dag || dag.nodes.length === 0) {
     return (
-      <div className="card">
-        <div className="card-body" style={{ color: "#94a3b8" }}>
-          No pipeline derivations found on snapshot <span className="mono">{dag?.rev ?? "HEAD"}</span>.
-        </div>
+      <div className="page-container" style={{ color: "var(--ink-muted)" }}>
+        No pipeline derivations recorded on <span className="mono">{dag?.rev ?? "HEAD"}</span>.
       </div>
     );
   }
@@ -31,124 +44,147 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
     dag.nodes.find((n) => n.id === selectedId) ?? dag.nodes[dag.nodes.length - 1];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="card">
-        <div className="card-header">
-          <span className="card-title">
-            Simulation DAG — {dag.project?.name ?? "Pipeline"} ({dag.rev} @{" "}
-            {dag.snapshot.id.slice(0, 12)})
-          </span>
-          <span className="badge badge-info mono">
+    <div className={`page-container surface-updatable ${loading ? "is-loading" : ""}`}>
+      <section className="section-panel">
+        <div className="section-panel-head">
+          <div>
+            <span className="section-panel-title">Simulation pipeline</span>
+            <span className="mono" style={{ marginLeft: 10, fontSize: 12, color: "var(--ink-muted)" }}>
+              {dag.rev} @ {dag.snapshot.id.slice(0, 12)}
+            </span>
+          </div>
+          <span className="pill mono">
+            {loading && <span className="spinner" style={{ width: 11, height: 11 }} />}
             {dag.project?.regulation_profile ?? "custom"} · {dag.nodes.length} stages
           </span>
         </div>
-        <div className="card-body">
-          <div className="dag-stage-strip">
-            {dag.nodes.map((node, idx) => (
-              <React.Fragment key={node.id}>
-                <button
-                  type="button"
-                  className={`dag-node-card ${activeNode.id === node.id ? "selected" : ""}`}
-                  onClick={() => setSelectedId(node.id)}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: 6,
-                    }}
-                  >
-                    <strong className="mono" style={{ fontSize: 13.5 }}>
-                      {node.id}
-                    </strong>
-                    <span className="badge badge-pass mono">
-                      {((node.compute?.wall_seconds ?? 0) * 1000).toFixed(1)} ms
-                    </span>
-                  </div>
-                  <div className="mono" style={{ fontSize: 11, color: "#94a3b8", marginBottom: 8 }}>
-                    {node.solver ? `${node.solver.name} v${node.solver.version}` : node.worker}
-                  </div>
-                  <div className="mono" style={{ fontSize: 10.5, color: "#64748b" }}>
-                    key: {node.derivation_key ? node.derivation_key.slice(0, 14) : "—"}
-                  </div>
-                  <div className="mono" style={{ fontSize: 10.5, color: "#64748b", marginTop: 2 }}>
-                    ATR: {(node.compute?.atr_units ?? 0).toFixed(4)} AU · actor:{" "}
-                    {node.actor?.type ?? "human"}
-                  </div>
-                </button>
-                {idx < dag.nodes.length - 1 && <div className="dag-arrow">→</div>}
-              </React.Fragment>
-            ))}
-          </div>
-        </div>
-      </div>
 
-      {/* Stage Inspector Drawer */}
-      <div className="two-col">
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Stage Inspector — {activeNode.id}</span>
-            <span className="badge badge-neutral mono">
-              deriv {activeNode.derivation_id?.slice(0, 12) ?? "none"}
+        <div className="dag-rail">
+          {dag.nodes.map((node, idx) => (
+            <React.Fragment key={node.id}>
+              <button
+                type="button"
+                className={`dag-stage-btn ${activeNode.id === node.id ? "is-selected" : ""}`}
+                onClick={() => setSelectedId(node.id)}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 6,
+                  }}
+                >
+                  <span className="mono" style={{ fontWeight: 600, fontSize: 13 }}>
+                    {node.id}
+                  </span>
+                  <span className="mono delta-good" style={{ fontSize: 11.5 }}>
+                    {((node.compute?.wall_seconds ?? 0) * 1000).toFixed(1)} ms
+                  </span>
+                </div>
+                <div className="mono" style={{ fontSize: 11.5, color: "var(--ink-secondary)" }}>
+                  {node.solver ? `${node.solver.name} v${node.solver.version}` : node.worker}
+                </div>
+                <div
+                  className="mono"
+                  style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 8 }}
+                >
+                  key {node.derivation_key ? node.derivation_key.slice(0, 14) : "—"} ·{" "}
+                  {(node.compute?.atr_units ?? 0).toFixed(4)} AU
+                </div>
+              </button>
+              {idx < dag.nodes.length - 1 && (
+                <div className="dag-connector" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      </section>
+
+      {/* Drag-resizable provenance & metrics inspector */}
+      <div
+        ref={splitRef}
+        className="section-panel"
+        style={{ display: "flex", flexDirection: "row", flexWrap: "nowrap" }}
+      >
+        <div style={{ flex: `0 0 ${leftPct}%`, minWidth: 260, overflow: "hidden" }}>
+          <div className="section-panel-head">
+            <span className="section-panel-title">Stage provenance · {activeNode.id}</span>
+            <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+              {activeNode.derivation_id?.slice(0, 12) ?? "—"}
             </span>
           </div>
-          <div className="card-body">
-            <table className="data-table mono">
-              <tbody>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Worker</td>
-                  <td>{activeNode.worker}</td>
-                </tr>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Solver Digest</td>
-                  <td>{activeNode.solver?.digest ?? "—"}</td>
-                </tr>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Derivation Key</td>
-                  <td>{activeNode.derivation_key ?? "—"}</td>
-                </tr>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Actor</td>
-                  <td>
-                    {activeNode.actor
-                      ? `${activeNode.actor.id} (${activeNode.actor.type})`
-                      : "—"}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Inputs</td>
-                  <td>
-                    {Object.entries(activeNode.input_artifacts).map(([k, h]) => (
-                      <div key={k}>
-                        {k}: <span style={{ color: "#7dd3fc" }}>{h.slice(0, 14)}</span>
-                      </div>
-                    ))}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ color: "#94a3b8" }}>Outputs</td>
-                  <td>
-                    {Object.entries(activeNode.output_artifacts).map(([k, h]) => (
-                      <div key={k}>
-                        {k}: <span style={{ color: "#6ee7b7" }}>{h.slice(0, 14)}</span>
-                      </div>
-                    ))}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="kv-list">
+            <div className="kv-row">
+              <span className="kv-key">Worker</span>
+              <span className="kv-val">{activeNode.worker}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Solver digest</span>
+              <span className="kv-val">{activeNode.solver?.digest ?? "—"}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Derivation key</span>
+              <span className="kv-val">{activeNode.derivation_key?.slice(0, 28) ?? "—"}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Actor</span>
+              <span className="kv-val">
+                {activeNode.actor ? `${activeNode.actor.id} (${activeNode.actor.type})` : "—"}
+              </span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Input artifacts</span>
+              <div className="kv-val">
+                {Object.entries(activeNode.input_artifacts).map(([k, h]) => (
+                  <div key={k}>
+                    <span style={{ color: "var(--ink-muted)" }}>{k}</span> {h.slice(0, 14)}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Output artifacts</span>
+              <div className="kv-val">
+                {Object.entries(activeNode.output_artifacts).map(([k, h]) => (
+                  <div key={k}>
+                    <span style={{ color: "var(--ink-muted)" }}>{k}</span> {h.slice(0, 14)}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Stage Physics &amp; Geometry Metrics</span>
-            <span className="mono" style={{ fontSize: 11, color: "#94a3b8" }}>
+        <ResizeHandle
+          orientation="vertical"
+          ariaLabel="Resize provenance and stage metrics panels"
+          onDragDelta={(dx) => {
+            const w = splitRef.current?.clientWidth ?? 1200;
+            if (w <= 0) return;
+            setLeftPct((p) => Math.max(28, Math.min(72, p + (dx / w) * 100)));
+          }}
+          onDoubleClickReset={() => setLeftPct(50)}
+        />
+
+        <div style={{ flex: "1 1 0", minWidth: 260, overflow: "hidden" }}>
+          <div className="section-panel-head">
+            <span className="section-panel-title">Stage metrics</span>
+            <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
               {activeNode.created_at ?? ""}
             </span>
           </div>
-          <div className="card-body">
+          <div style={{ overflowX: "auto" }}>
             <table className="data-table mono">
               <thead>
                 <tr>
@@ -159,7 +195,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
               <tbody>
                 {Object.entries(activeNode.metrics).map(([k, v]) => (
                   <tr key={k}>
-                    <td style={{ color: "#cbd5e1" }}>{k}</td>
+                    <td style={{ color: "var(--ink-secondary)" }}>{k}</td>
                     <td className="right">
                       {typeof v === "number" ? Number(v.toFixed(5)) : String(v)}
                     </td>

@@ -1,13 +1,32 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { ResizeHandle } from "./ResizeHandle";
 import type { TraceDiffPoint } from "../types";
 
 interface LapChartsProps {
   circuitName: string;
   trace: TraceDiffPoint[];
+  loading?: boolean;
 }
 
-export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
+export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loading = false }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const deckRef = useRef<HTMLDivElement | null>(null);
+  const [colWeights, setColWeights] = useState<[number, number, number]>([28, 46, 26]);
+
+  const resizePair = (leftIdx: 0 | 1, deltaPx: number) => {
+    const w = deckRef.current?.clientWidth ?? 1200;
+    if (w <= 0) return;
+    const dPct = (deltaPx / w) * 100;
+    setColWeights((prev) => {
+      const next: [number, number, number] = [...prev];
+      const rightIdx = (leftIdx + 1) as 1 | 2;
+      const sum = prev[leftIdx] + prev[rightIdx];
+      const clampedL = Math.max(18, Math.min(sum - 18, prev[leftIdx] + dPct));
+      next[leftIdx] = clampedL;
+      next[rightIdx] = sum - clampedL;
+      return next;
+    });
+  };
 
   const stats = useMemo(() => {
     if (trace.length < 2) return null;
@@ -53,18 +72,18 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
 
   if (!stats || trace.length < 2) {
     return (
-      <div className="chart-panel" style={{ color: "#94a3b8" }}>
-        No telemetry trace available for {circuitName}.
+      <div className="chart-cell" style={{ color: "var(--ink-muted)" }}>
+        No distance-aligned telemetry trace available for {circuitName}.
       </div>
     );
   }
 
   const activePt = hoverIdx !== null && trace[hoverIdx] ? trace[hoverIdx] : trace[trace.length - 1];
 
-  // ---- 1. Real-GPS 2D Circuit Map ----
-  const mapW = 280;
-  const mapH = 230;
-  const mapPad = 18;
+  // 1. 2D Real-GPS Circuit Map
+  const mapW = 300;
+  const mapH = 228;
+  const mapPad = 22;
   const spanX = Math.max(stats.maxX - stats.minX, 1);
   const spanY = Math.max(stats.maxY - stats.minY, 1);
   const scaleMap = Math.min((mapW - mapPad * 2) / spanX, (mapH - mapPad * 2) / spanY);
@@ -74,19 +93,23 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
   const mapX = (x: number) => offX + (x - stats.minX) * scaleMap;
   const mapY = (y: number) => mapH - (offY + (y - stats.minY) * scaleMap);
 
-  // ---- 2. Speed + Cumulative Δt(s) Chart ----
-  const chW = 540;
-  const spdH = 118;
-  const dtH = 82;
-  const padL = 38;
-  const padR = 12;
+  const trackOutlinePath = trace
+    .map((p, i) => `${i === 0 ? "M" : "L"}${mapX(p.x_m).toFixed(1)},${mapY(p.y_m).toFixed(1)}`)
+    .join(" ");
+
+  // 2. Speed + Cumulative Δt(s) Chart (generous non-overlapping axis margins)
+  const chW = 580;
+  const spdH = 124;
+  const gapY = 16;
+  const dtH = 84;
+  const padL = 48;
+  const padR = 14;
   const plotW = chW - padL - padR;
 
   const sx = (d: number) => padL + (d / stats.maxDist) * plotW;
   const sySpd = (v: number) =>
-    10 + (1 - (v - stats.minSpd) / Math.max(stats.maxSpd - stats.minSpd, 1)) * (spdH - 22);
-  const syDt = (dt: number) =>
-    8 + (0.5 - dt / (2 * stats.maxAbsDt)) * (dtH - 18);
+    12 + (1 - (v - stats.minSpd) / Math.max(stats.maxSpd - stats.minSpd, 1)) * (spdH - 22);
+  const syDt = (dt: number) => 12 + (0.5 - dt / (2 * stats.maxAbsDt)) * (dtH - 24);
   const dtZeroY = syDt(0);
 
   const baseSpeedPath = trace
@@ -110,34 +133,51 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
     setHoverIdx(idx);
   };
 
-  // ---- 3. G-G Friction Envelope ----
-  const ggS = 220;
+  // 3. G-G Friction Envelope
+  const ggS = 228;
   const ggMid = ggS / 2;
-  const ggR = ggS / 2 - 20;
+  const ggR = ggS / 2 - 26;
   const gx = (ay: number) => ggMid + (ay / stats.maxG) * ggR;
   const gy = (ax: number) => ggMid - (ax / stats.maxG) * ggR;
 
   const finalDt = trace[trace.length - 1].delta_time_s;
 
   return (
-    <div className="charts-grid">
-      {/* 2D GPS Circuit Map */}
-      <div className="chart-panel">
-        <div className="chart-head">
-          <span className="mono" style={{ fontWeight: 600, color: "#e2e8f0" }}>
-            {circuitName} — Circuit Map
-          </span>
-          <span className="mono" style={{ fontSize: 10.5 }}>
-            <span style={{ color: "#10b981" }}>■ Gain</span>{" "}
-            <span style={{ color: "#ef4444" }}>■ Loss</span>
-          </span>
+    <div
+      ref={deckRef}
+      className={`charts-deck surface-updatable ${loading ? "is-loading" : ""}`}
+    >
+      {/* 1. Real-GPS 2D Circuit Map */}
+      <div className="chart-cell" style={{ flex: `0 0 ${colWeights[0]}%` }}>
+        <div className="chart-header-stack">
+          <div className="chart-header-top">
+            <span className="chart-title">Track map · {circuitName}</span>
+            <span className="chart-readout">
+              <span className="delta-good">Gain</span> / <span className="delta-bad">Loss</span>
+            </span>
+          </div>
+          <div className="chart-readout">
+            s = {activePt.distance_m.toFixed(0)} m · ({activePt.x_m.toFixed(0)}, {activePt.y_m.toFixed(0)}) m
+          </div>
         </div>
-        <svg viewBox={`0 0 ${mapW} ${mapH}`} style={{ width: "100%", height: 224 }}>
+        <svg viewBox={`0 0 ${mapW} ${mapH}`} style={{ width: "100%", height: 220 }}>
+          <path
+            d={trackOutlinePath}
+            fill="none"
+            stroke="var(--chart-track-halo)"
+            strokeWidth={7.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
           {trace.slice(0, -1).map((p, i) => {
             const nxt = trace[i + 1];
             const segDt = nxt.delta_time_s - p.delta_time_s;
             const stroke =
-              segDt < -0.0004 ? "#10b981" : segDt > 0.0004 ? "#ef4444" : "#64748b";
+              segDt < -0.0004
+                ? "var(--status-pass)"
+                : segDt > 0.0004
+                  ? "var(--status-fail)"
+                  : "var(--chart-track-neutral)";
             return (
               <line
                 key={i}
@@ -146,119 +186,181 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
                 x2={mapX(nxt.x_m)}
                 y2={mapY(nxt.y_m)}
                 stroke={stroke}
-                strokeWidth={3.2}
+                strokeWidth={2.8}
                 strokeLinecap="round"
               />
             );
           })}
-          {/* Start/Finish pin */}
-          <circle cx={mapX(trace[0].x_m)} cy={mapY(trace[0].y_m)} r={4.5} fill="#f8fafc" />
-          {/* Synchronized cursor dot */}
+          <circle
+            cx={mapX(trace[0].x_m)}
+            cy={mapY(trace[0].y_m)}
+            r={4}
+            fill="var(--ink-primary)"
+            stroke="var(--bg-canvas)"
+            strokeWidth={1.5}
+          />
           <circle
             cx={mapX(activePt.x_m)}
             cy={mapY(activePt.y_m)}
             r={5.5}
-            fill="#38bdf8"
-            stroke="#07090d"
-            strokeWidth={2}
+            fill="var(--accent)"
+            stroke="var(--ink-primary)"
+            strokeWidth={1.8}
           />
         </svg>
       </div>
 
-      {/* Synchronized Speed + Time Delta */}
-      <div className="chart-panel">
-        <div className="chart-head mono">
-          <span style={{ color: "#e2e8f0", fontWeight: 600 }}>
-            Speed (km/h) &amp; Δt(s) vs Distance
-          </span>
-          <span style={{ fontSize: 11 }}>
-            s={activePt.distance_m.toFixed(0)}m · Base {activePt.base_speed_kmh.toFixed(1)} ·{" "}
-            <span style={{ color: "#38bdf8" }}>Head {activePt.head_speed_kmh.toFixed(1)} km/h</span>{" "}
-            ·{" "}
-            <span style={{ color: activePt.delta_time_s <= 0 ? "#10b981" : "#ef4444" }}>
+      <ResizeHandle
+        orientation="vertical"
+        ariaLabel="Resize track map and speed chart"
+        onDragDelta={(d) => resizePair(0, d)}
+        onDoubleClickReset={() => setColWeights([28, 46, 26])}
+      />
+
+      {/* 2. Synchronized Speed & Cumulative Δt(s) */}
+      <div className="chart-cell" style={{ flex: `0 0 ${colWeights[1]}%` }}>
+        <div className="chart-header-stack">
+          <div className="chart-header-top">
+            <span className="chart-title">Speed (km/h) &amp; cumulative Δt (s)</span>
+            <span className={`chart-readout ${activePt.delta_time_s <= 0 ? "delta-good" : "delta-bad"}`} style={{ fontWeight: 600 }}>
               Δt {activePt.delta_time_s >= 0 ? "+" : ""}
-              {activePt.delta_time_s.toFixed(3)}s
+              {activePt.delta_time_s.toFixed(3)} s
             </span>
-          </span>
+          </div>
+          <div className="chart-readout">
+            s = {activePt.distance_m.toFixed(0)} m · Base {activePt.base_speed_kmh.toFixed(1)} km/h · Head{" "}
+            <strong style={{ color: "var(--ink-primary)" }}>
+              {activePt.head_speed_kmh.toFixed(1)} km/h
+            </strong>
+          </div>
         </div>
 
         <svg
-          viewBox={`0 0 ${chW} ${spdH + dtH + 14}`}
-          style={{ width: "100%", height: 224, cursor: "crosshair" }}
+          viewBox={`0 0 ${chW} ${spdH + gapY + dtH}`}
+          style={{ width: "100%", height: 220, cursor: "crosshair" }}
           onMouseMove={handleChartMove}
           onMouseLeave={() => setHoverIdx(null)}
         >
-          {/* Speed panel grid */}
           {[0, 0.5, 1].map((f) => {
             const val = stats.minSpd + f * (stats.maxSpd - stats.minSpd);
             const y = sySpd(val);
             return (
               <g key={f}>
-                <line x1={padL} y1={y} x2={chW - padR} y2={y} stroke="rgba(148,163,184,0.12)" />
-                <text x={padL - 5} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b">
+                <line x1={padL} y1={y} x2={chW - padR} y2={y} stroke="var(--chart-grid)" />
+                <text
+                  x={padL - 8}
+                  y={y}
+                  textAnchor="end"
+                  dominantBaseline="middle"
+                  fontSize="10"
+                  fill="var(--chart-text)"
+                >
                   {val.toFixed(0)}
                 </text>
               </g>
             );
           })}
-          <path d={baseSpeedPath} fill="none" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="4 3" />
-          <path d={headSpeedPath} fill="none" stroke="#38bdf8" strokeWidth={2} />
+          <path
+            d={baseSpeedPath}
+            fill="none"
+            stroke="var(--chart-base-line)"
+            strokeWidth={1.35}
+            strokeDasharray="3 3"
+          />
+          <path d={headSpeedPath} fill="none" stroke="var(--chart-head-line)" strokeWidth={1.85} />
 
-          {/* Δt panel below */}
-          <g transform={`translate(0, ${spdH + 6})`}>
-            <line x1={padL} y1={dtZeroY} x2={chW - padR} y2={dtZeroY} stroke="rgba(148,163,184,0.3)" />
-            <text x={padL - 5} y={dtZeroY + 3} textAnchor="end" fontSize="9.5" fill="#94a3b8">
-              0.0
-            </text>
-            <text x={padL - 5} y={12} textAnchor="end" fontSize="9" fill="#ef4444">
+          <g transform={`translate(0, ${spdH + gapY})`}>
+            <line x1={padL} y1={dtZeroY} x2={chW - padR} y2={dtZeroY} stroke="var(--chart-axis)" />
+            <text
+              x={padL - 8}
+              y={12}
+              textAnchor="end"
+              dominantBaseline="middle"
+              fontSize="9.5"
+              fill="var(--status-fail-ink)"
+            >
               +{stats.maxAbsDt.toFixed(2)}
             </text>
-            <text x={padL - 5} y={dtH - 4} textAnchor="end" fontSize="9" fill="#10b981">
+            <text
+              x={padL - 8}
+              y={dtZeroY}
+              textAnchor="end"
+              dominantBaseline="middle"
+              fontSize="9.5"
+              fill="var(--chart-text)"
+            >
+              0.0
+            </text>
+            <text
+              x={padL - 8}
+              y={dtH - 12}
+              textAnchor="end"
+              dominantBaseline="middle"
+              fontSize="9.5"
+              fill="var(--status-pass-ink)"
+            >
               -{stats.maxAbsDt.toFixed(2)}
             </text>
             <path
               d={dtAreaPath}
-              fill={finalDt <= 0 ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)"}
+              fill={finalDt <= 0 ? "var(--status-pass-bg)" : "var(--status-fail-bg)"}
             />
             <path
               d={dtPath}
               fill="none"
-              stroke={finalDt <= 0 ? "#10b981" : "#ef4444"}
-              strokeWidth={2}
+              stroke={finalDt <= 0 ? "var(--status-pass)" : "var(--status-fail)"}
+              strokeWidth={1.8}
             />
           </g>
 
-          {/* Synchronized vertical crosshair */}
           <line
             x1={sx(activePt.distance_m)}
-            y1={6}
+            y1={8}
             x2={sx(activePt.distance_m)}
-            y2={spdH + dtH + 6}
-            stroke="rgba(56,189,248,0.55)"
-            strokeDasharray="3 3"
+            y2={spdH + gapY + dtH - 8}
+            stroke="var(--accent)"
+            strokeOpacity={0.55}
+            strokeDasharray="2 2"
           />
           <circle
             cx={sx(activePt.distance_m)}
             cy={sySpd(activePt.head_speed_kmh)}
             r={3.5}
-            fill="#38bdf8"
+            fill="var(--accent)"
+            stroke="var(--bg-canvas)"
+            strokeWidth={1.2}
           />
           <circle
             cx={sx(activePt.distance_m)}
-            cy={spdH + 6 + syDt(activePt.delta_time_s)}
+            cy={spdH + gapY + syDt(activePt.delta_time_s)}
             r={3.5}
-            fill={activePt.delta_time_s <= 0 ? "#10b981" : "#ef4444"}
+            fill={activePt.delta_time_s <= 0 ? "var(--status-pass)" : "var(--status-fail)"}
+            stroke="var(--bg-canvas)"
+            strokeWidth={1.2}
           />
         </svg>
       </div>
 
-      {/* G-G Friction Envelope */}
-      <div className="chart-panel">
-        <div className="chart-head mono">
-          <span style={{ color: "#e2e8f0", fontWeight: 600 }}>G-G Envelope</span>
-          <span style={{ fontSize: 10.5 }}>±{stats.maxG}G</span>
+      <ResizeHandle
+        orientation="vertical"
+        ariaLabel="Resize speed chart and G-G envelope"
+        onDragDelta={(d) => resizePair(1, d)}
+        onDoubleClickReset={() => setColWeights([28, 46, 26])}
+      />
+
+      {/* 3. G-G Friction Envelope */}
+      <div className="chart-cell" style={{ flex: `1 1 ${colWeights[2]}%` }}>
+        <div className="chart-header-stack">
+          <div className="chart-header-top">
+            <span className="chart-title">G-G friction envelope</span>
+            <span className="chart-readout">±{stats.maxG} g</span>
+          </div>
+          <div className="chart-readout">
+            Ax {activePt.head_ax_g >= 0 ? "+" : ""}
+            {activePt.head_ax_g.toFixed(2)} g · Ay {activePt.head_ay_g.toFixed(2)} g
+          </div>
         </div>
-        <svg viewBox={`0 0 ${ggS} ${ggS}`} style={{ width: "100%", height: 224 }}>
+        <svg viewBox={`0 0 ${ggS} ${ggS}`} style={{ width: "100%", height: 220 }}>
           {[0.33, 0.66, 1.0].map((r, i) => (
             <circle
               key={i}
@@ -266,30 +368,42 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace }) => {
               cy={ggMid}
               r={ggR * r}
               fill="none"
-              stroke="rgba(148,163,184,0.14)"
+              stroke="var(--chart-grid)"
             />
           ))}
-          <line x1={ggMid} y1={16} x2={ggMid} y2={ggS - 16} stroke="rgba(148,163,184,0.18)" />
-          <line x1={16} y1={ggMid} x2={ggS - 16} y2={ggMid} stroke="rgba(148,163,184,0.18)" />
+          <line x1={ggMid} y1={22} x2={ggMid} y2={ggS - 22} stroke="var(--chart-axis)" />
+          <line x1={22} y1={ggMid} x2={ggS - 22} y2={ggMid} stroke="var(--chart-axis)" />
           {trace.map((pt, i) => (
             <g key={i}>
-              <circle cx={gx(pt.base_ay_g)} cy={gy(pt.base_ax_g)} r={2} fill="rgba(148,163,184,0.45)" />
-              <circle cx={gx(pt.head_ay_g)} cy={gy(pt.head_ax_g)} r={2.2} fill="rgba(56,189,248,0.8)" />
+              <circle
+                cx={gx(pt.base_ay_g)}
+                cy={gy(pt.base_ax_g)}
+                r={1.7}
+                fill="var(--chart-base-line)"
+                opacity={0.4}
+              />
+              <circle
+                cx={gx(pt.head_ay_g)}
+                cy={gy(pt.head_ax_g)}
+                r={2.1}
+                fill="var(--accent)"
+                opacity={0.85}
+              />
             </g>
           ))}
           <circle
             cx={gx(activePt.head_ay_g)}
             cy={gy(activePt.head_ax_g)}
             r={4.5}
-            fill="#10b981"
-            stroke="#07090d"
+            fill="var(--ink-primary)"
+            stroke="var(--bg-canvas)"
             strokeWidth={1.5}
           />
-          <text x={ggMid} y={12} textAnchor="middle" fontSize="9.5" fill="#64748b">
-            +Ax Accel
+          <text x={ggMid} y={12} textAnchor="middle" fontSize="10" fill="var(--chart-text)">
+            Accel (+Ax)
           </text>
-          <text x={ggMid} y={ggS - 4} textAnchor="middle" fontSize="9.5" fill="#64748b">
-            -Ax Brake
+          <text x={ggMid} y={ggS - 6} textAnchor="middle" fontSize="10" fill="var(--chart-text)">
+            Brake (-Ax)
           </text>
         </svg>
       </div>

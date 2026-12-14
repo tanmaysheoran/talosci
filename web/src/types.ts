@@ -315,4 +315,5 @@ export interface StaticDemoBundle {
   dag: DagPayload;
   audit: AuditPayload;
   report_markdown: string;
+  report_fsae_design?: string;
 }

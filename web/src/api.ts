@@ -158,7 +158,11 @@ export async function fetchReportMarkdown(
 ): Promise<string> {
   if (isStaticMode) {
     const b = await tryLoadStaticDemo();
-    if (b) return b.report_markdown;
+    if (b) {
+      return format === "fsae_design" && b.report_fsae_design
+        ? b.report_fsae_design
+        : b.report_markdown;
+    }
   }
   const qs = new URLSearchParams({ base, head, format });
   const res = await fetch(`./api/report?${qs.toString()}`);

@@ -309,6 +309,7 @@ def export_static_demo_json(
     dag = build_dag_view(repo, head_ref)
     audit = build_audit_summary(repo, limit=100)
     report_md = generate_review_report(repo, base_ref, head_ref, format="markdown")
+    report_fsae = generate_review_report(repo, base_ref, head_ref, format="fsae_design")
 
     cfg_summary: dict[str, Any] | None = None
     cfg_file = repo.root / "talos.yaml"
@@ -358,6 +359,7 @@ def export_static_demo_json(
         "dag": dag,
         "audit": audit,
         "report_markdown": report_md,
+        "report_fsae_design": report_fsae,
     }
 
     dest = Path(out_path)

@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { ThemeSpec } from "../themes";
 import type { GeometryCheckReport, MeshGeomDiff, PreviewMeshData } from "../types";
 
 type DisplayMode = "heatmap_overlay" | "heatmap" | "overlay" | "split" | "head" | "base";
@@ -15,6 +16,9 @@ interface Viewport3DProps {
   baseLabel: string;
   headLabel: string;
   loading: boolean;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  theme: ThemeSpec;
 }
 
 interface ProbeInfo {
@@ -24,16 +28,18 @@ interface ProbeInfo {
   devMm: number | null;
 }
 
-function deviationToRgb(tRaw: number): [number, number, number] {
+function deviationToRgb(
+  tRaw: number,
+  unchangedRgb: [number, number, number]
+): [number, number, number] {
   const t = Math.max(0, Math.min(1, tRaw));
   if (t <= 0.002) {
-    // Unchanged geometry: clean cool titanium slate
-    return [0.24, 0.31, 0.4];
+    return unchangedRgb;
   }
   const stops: Array<[number, [number, number, number]]> = [
-    [0.0, [0.06, 0.45, 0.72]], // cool cyan-blue
-    [0.28, [0.06, 0.72, 0.51]], // emerald
-    [0.62, [0.96, 0.62, 0.04]], // amber
+    [0.0, [0.15, 0.39, 0.92]], // cobalt
+    [0.32, [0.06, 0.72, 0.51]], // emerald
+    [0.65, [0.96, 0.62, 0.04]], // amber
     [1.0, [0.94, 0.27, 0.27]], // crimson
   ];
   for (let i = 0; i < stops.length - 1; i++) {
@@ -55,7 +61,8 @@ function buildBufferGeometry(
   mesh: PreviewMeshData,
   baseMeshForCompare: PreviewMeshData | null,
   meshDiff: MeshGeomDiff | null,
-  computeHeatmap: boolean
+  computeHeatmap: boolean,
+  unchangedRgb: [number, number, number]
 ): { geometry: THREE.BufferGeometry; vertexDevs: Float32Array | null } {
   const geom = new THREE.BufferGeometry();
   const pos = new Float32Array(mesh.positions);
@@ -78,19 +85,16 @@ function buildBufferGeometry(
     const maxDev = Math.max(meshDiff?.max_dev_mm ?? 0, 1e-4);
     const samples = meshDiff?.heatmap_samples ?? [];
 
-    // Fast quantized set of Base vertices so identical/unchanged regions stay cleanly 0.0 mm
     const baseVertSet = new Set<string>();
     if (baseMeshForCompare && baseMeshForCompare.positions.length > 0) {
       const bp = baseMeshForCompare.positions;
       for (let i = 0; i < bp.length; i += 3) {
-        const kx = Math.round(bp[i] * 20);
-        const ky = Math.round(bp[i + 1] * 20);
-        const kz = Math.round(bp[i + 2] * 20);
-        baseVertSet.add(`${kx},${ky},${kz}`);
+        baseVertSet.add(
+          `${Math.round(bp[i] * 20)},${Math.round(bp[i + 1] * 20)},${Math.round(bp[i + 2] * 20)}`
+        );
       }
     }
 
-    // Build 3D spatial hash grid over Rust Hausdorff heatmap_samples for O(1) lookup
     const cellSize = Math.max(
       12,
       Math.max(
@@ -103,10 +107,7 @@ function buildBufferGeometry(
     const grid = new Map<string, number[]>();
     for (let s = 0; s < samples.length; s++) {
       const pt = samples[s][0];
-      const gx = Math.floor(pt[0] * invCell);
-      const gy = Math.floor(pt[1] * invCell);
-      const gz = Math.floor(pt[2] * invCell);
-      const key = `${gx},${gy},${gz}`;
+      const key = `${Math.floor(pt[0] * invCell)},${Math.floor(pt[1] * invCell)},${Math.floor(pt[2] * invCell)}`;
       let arr = grid.get(key);
       if (!arr) {
         arr = [];
@@ -166,7 +167,6 @@ function buildBufferGeometry(
           }
 
           if (bestD2 === Infinity) {
-            // Wider stride fallback if sparse
             const step = Math.max(1, Math.floor(samples.length / 256));
             for (let s = 0; s < samples.length; s += step) {
               const sp = samples[s][0];
@@ -185,7 +185,7 @@ function buildBufferGeometry(
       }
 
       devs[v] = dev;
-      const [r, g, b] = deviationToRgb(dev / maxDev);
+      const [r, g, b] = deviationToRgb(dev / maxDev, unchangedRgb);
       colors[v * 3] = r;
       colors[v * 3 + 1] = g;
       colors[v * 3 + 2] = b;
@@ -209,24 +209,29 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   baseLabel,
   headLabel,
   loading,
+  expanded,
+  onToggleExpand,
+  theme,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DisplayMode>("heatmap_overlay");
+  const [activePreset, setActivePreset] = useState<CameraPreset>("iso");
   const [showWire, setShowWire] = useState(false);
   const [showLegalityBox, setShowLegalityBox] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [baseOpacity, setBaseOpacity] = useState(0.45);
+  const [baseOpacity, setBaseOpacity] = useState(0.42);
   const [probe, setProbe] = useState<ProbeInfo | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
-  // Refs to live Three.js objects for instant reactive toggles without recreating WebGL context
   const sceneCtxRef = useRef<{
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
+    hemi: THREE.HemisphereLight;
+    keyLight: THREE.DirectionalLight;
+    fillLight: THREE.DirectionalLight;
     rootGroup: THREE.Group;
     headSolid: THREE.Mesh | null;
     headWire: THREE.Mesh | null;
@@ -236,9 +241,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     gridHelper: THREE.GridHelper | null;
     probeMarker: THREE.Mesh;
     headVertexDevs: Float32Array | null;
-    headIndices: Uint32Array | null;
     center: THREE.Vector3;
     radius: number;
+    minZ: number;
     animTarget: {
       startPos: THREE.Vector3;
       endPos: THREE.Vector3;
@@ -251,30 +256,30 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
   const activeMesh = headMesh ?? baseMesh;
   const maxDevMm = meshDiff?.max_dev_mm ?? 0;
-
   const hasViolations = (geometryCheck?.violations?.length ?? 0) > 0;
 
-  const moveCameraToPreset = (preset: CameraPreset) => {
+  const moveCameraToPreset = useCallback((preset: CameraPreset) => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
+    setActivePreset(preset);
     const { center, radius, camera, controls } = ctx;
-    const dist = Math.max(radius * 2.35, 180);
+    const dist = Math.max(radius * 2.25, 180);
     const endPos = center.clone();
     switch (preset) {
       case "iso":
-        endPos.add(new THREE.Vector3(dist * 0.72, -dist * 0.85, dist * 0.42));
+        endPos.add(new THREE.Vector3(dist * 0.7, -dist * 0.84, dist * 0.4));
         break;
       case "front":
-        endPos.add(new THREE.Vector3(-dist * 1.15, 0, dist * 0.08));
+        endPos.add(new THREE.Vector3(-dist * 1.15, 0, dist * 0.06));
         break;
       case "rear":
-        endPos.add(new THREE.Vector3(dist * 1.15, 0, dist * 0.08));
+        endPos.add(new THREE.Vector3(dist * 1.15, 0, dist * 0.06));
         break;
       case "side":
-        endPos.add(new THREE.Vector3(0, -dist * 1.18, dist * 0.05));
+        endPos.add(new THREE.Vector3(0, -dist * 1.18, dist * 0.04));
         break;
       case "top":
-        endPos.add(new THREE.Vector3(0.01, -0.01, dist * 1.25));
+        endPos.add(new THREE.Vector3(0.01, -0.01, dist * 1.24));
         break;
     }
     ctx.animTarget = {
@@ -283,11 +288,31 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       startTarget: controls.target.clone(),
       endTarget: center.clone(),
       startTime: performance.now(),
-      duration: 320,
+      duration: 280,
     };
-  };
+  }, []);
 
-  // Initialize WebGL scene once
+  // Desktop CAD keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey) {
+        return;
+      }
+      if (e.key === "1" || e.key === "r" || e.key === "R") moveCameraToPreset("iso");
+      else if (e.key === "2") moveCameraToPreset("front");
+      else if (e.key === "3") moveCameraToPreset("side");
+      else if (e.key === "4") moveCameraToPreset("top");
+      else if (e.key === "5") moveCameraToPreset("rear");
+      else if (e.key === "w" || e.key === "W") setShowWire((v) => !v);
+      else if (e.key === "l" || e.key === "L") setShowLegalityBox((v) => !v);
+      else if (e.key === "g" || e.key === "G") setShowGrid((v) => !v);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [moveCameraToPreset]);
+
+  // Initialize WebGL CAD scene once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -296,7 +321,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
-        alpha: true,
+        alpha: false,
         powerPreference: "high-performance",
       });
     } catch (err) {
@@ -304,19 +329,20 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       return;
     }
 
+    renderer.setClearColor(theme.three.clearHex, 1);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth || 640, container.clientHeight || 500);
+    renderer.setSize(container.clientWidth || 760, container.clientHeight || 560);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+    renderer.domElement.style.display = "block";
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Motorsport Z-up coordinate system (X=chord, Y=span, Z=height)
     const camera = new THREE.PerspectiveCamera(
-      40,
-      (container.clientWidth || 640) / Math.max(container.clientHeight || 500, 1),
+      36,
+      (container.clientWidth || 760) / Math.max(container.clientHeight || 560, 1),
       1,
       20000
     );
@@ -325,36 +351,38 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = 0.085;
     controls.rotateSpeed = 0.85;
     controls.panSpeed = 0.85;
     controls.zoomSpeed = 1.1;
     controls.maxDistance = 8000;
     controls.minDistance = 40;
 
-    // 3-point automotive studio lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
-    hemi.position.set(0, 0, 2000);
+    const hemi = new THREE.HemisphereLight(
+      theme.three.hemiSky,
+      theme.three.hemiGround,
+      theme.three.hemiIntensity
+    );
+    hemi.position.set(0, 0, 2200);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    keyLight.position.set(900, -1100, 1400);
+    const keyLight = new THREE.DirectionalLight(0xffffff, theme.three.keyIntensity);
+    keyLight.position.set(1000, -1200, 1600);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.7);
-    rimLight.position.set(-1000, 900, 600);
-    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0xe4e4e7, theme.three.fillIntensity);
+    fillLight.position.set(-1100, 900, 800);
+    scene.add(fillLight);
 
-    const underLight = new THREE.DirectionalLight(0x94a3b8, 0.45);
-    underLight.position.set(200, 300, -900);
-    scene.add(underLight);
+    const underBounce = new THREE.DirectionalLight(0xa1a1aa, 0.42);
+    underBounce.position.set(200, 200, -1000);
+    scene.add(underBounce);
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // 3D Hover Probe marker sphere
-    const probeGeom = new THREE.SphereGeometry(5.5, 16, 16);
-    const probeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const probeGeom = new THREE.SphereGeometry(4.5, 16, 16);
+    const probeMat = new THREE.MeshBasicMaterial({ color: theme.three.probeColor });
     const probeMarker = new THREE.Mesh(probeGeom, probeMat);
     probeMarker.visible = false;
     scene.add(probeMarker);
@@ -364,6 +392,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       scene,
       camera,
       controls,
+      hemi,
+      keyLight,
+      fillLight,
       rootGroup,
       headSolid: null as THREE.Mesh | null,
       headWire: null as THREE.Mesh | null,
@@ -373,9 +404,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       gridHelper: null as THREE.GridHelper | null,
       probeMarker,
       headVertexDevs: null as Float32Array | null,
-      headIndices: null as Uint32Array | null,
       center: new THREE.Vector3(200, 0, 700),
       radius: 600,
+      minZ: 500,
       animTarget: null as {
         startPos: THREE.Vector3;
         endPos: THREE.Vector3;
@@ -387,13 +418,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
     sceneCtxRef.current = ctx;
 
-    // Immediately cancel camera preset interpolation if user grabs the 3D viewport
     const onControlStart = () => {
       ctx.animTarget = null;
     };
     controls.addEventListener("start", onControlStart);
 
-    // Real-time 3D hover surface raycaster
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDown = false;
@@ -444,21 +473,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               ctx.headVertexDevs[hit.face.c]) /
             3;
         }
-        setProbe({
-          x: hit.point.x,
-          y: hit.point.y,
-          z: hit.point.z,
-          devMm,
-        });
+        setProbe({ x: hit.point.x, y: hit.point.y, z: hit.point.z, devMm });
       } else {
         ctx.probeMarker.visible = false;
         setProbe(null);
       }
     };
 
-    const onDblClick = () => {
-      moveCameraToPreset("iso");
-    };
+    const onDblClick = () => moveCameraToPreset("iso");
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointerup", onPointerUp);
@@ -466,10 +488,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
     renderer.domElement.addEventListener("dblclick", onDblClick);
 
-    // Resize observer for crisp fluid layout
     const ro = new ResizeObserver(() => {
-      const w = container.clientWidth || 640;
-      const h = container.clientHeight || 500;
+      const w = container.clientWidth || 760;
+      const h = container.clientHeight || 560;
       camera.aspect = w / Math.max(h, 1);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -507,24 +528,21 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       renderer.dispose();
       sceneCtxRef.current = null;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveCameraToPreset]);
 
-  // Rebuild 3D geometries whenever meshes, meshDiff, or legalityBox change
+  // Upload decoded Base & Head geometries + legality box
   useEffect(() => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
 
-    // Dispose previous children in rootGroup
     while (ctx.rootGroup.children.length > 0) {
       const ch = ctx.rootGroup.children[0];
       ctx.rootGroup.remove(ch);
       if (ch instanceof THREE.Mesh || ch instanceof THREE.LineSegments) {
         ch.geometry.dispose();
-        if (Array.isArray(ch.material)) {
-          ch.material.forEach((m) => m.dispose());
-        } else {
-          ch.material.dispose();
-        }
+        if (Array.isArray(ch.material)) ch.material.forEach((m) => m.dispose());
+        else ch.material.dispose();
       }
     }
     ctx.headSolid = null;
@@ -538,15 +556,25 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const unionBox = new THREE.Box3();
 
     if (headMesh && headMesh.positions.length > 0) {
-      const { geometry, vertexDevs } = buildBufferGeometry(headMesh, baseMesh, meshDiff, true);
+      const { geometry, vertexDevs } = buildBufferGeometry(
+        headMesh,
+        baseMesh,
+        meshDiff,
+        true,
+        theme.three.unchangedRgb
+      );
       ctx.headVertexDevs = vertexDevs;
-      ctx.headIndices = new Uint32Array(headMesh.indices);
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
-      const solidMat = new THREE.MeshStandardMaterial({
+      const solidMat = new THREE.MeshPhysicalMaterial({
         vertexColors: true,
-        roughness: 0.36,
-        metalness: 0.22,
+        roughness: 0.34,
+        metalness: 0.14,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.25,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
         side: THREE.DoubleSide,
       });
       const headSolid = new THREE.Mesh(geometry, solidMat);
@@ -554,10 +582,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.headSolid = headSolid;
 
       const wireMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: theme.three.headWire,
         wireframe: true,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.16,
       });
       const headWire = new THREE.Mesh(geometry.clone(), wireMat);
       ctx.rootGroup.add(headWire);
@@ -565,13 +593,19 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
 
     if (baseMesh && baseMesh.positions.length > 0) {
-      const { geometry } = buildBufferGeometry(baseMesh, null, null, false);
+      const { geometry } = buildBufferGeometry(
+        baseMesh,
+        null,
+        null,
+        false,
+        theme.three.unchangedRgb
+      );
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
-      const baseSolidMat = new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        roughness: 0.45,
-        metalness: 0.15,
+      const baseSolidMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd97706,
+        roughness: 0.42,
+        metalness: 0.12,
         transparent: true,
         opacity: baseOpacity,
         depthWrite: false,
@@ -582,17 +616,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.baseSolid = baseSolid;
 
       const baseWireMat = new THREE.MeshBasicMaterial({
-        color: 0x94a3b8,
+        color: theme.three.baseWire,
         wireframe: true,
         transparent: true,
-        opacity: 0.36,
+        opacity: theme.three.baseWireOpacity,
       });
       const baseWire = new THREE.Mesh(geometry.clone(), baseWireMat);
       ctx.rootGroup.add(baseWire);
       ctx.baseWire = baseWire;
     }
 
-    // FIA/FSAE 3D Legality Bounding Box wireframe cage
     if (geometryCheck?.legality_box_mm) {
       const box = geometryCheck.legality_box_mm;
       const sx = box.x[1] - box.x[0];
@@ -602,9 +635,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       const edges = new THREE.EdgesGeometry(boxGeo);
       boxGeo.dispose();
       const lineMat = new THREE.LineBasicMaterial({
-        color: hasViolations ? 0xef4444 : 0x10b981,
+        color: hasViolations ? 0xef4444 : theme.three.legalityOk,
         transparent: true,
-        opacity: 0.55,
+        opacity: hasViolations ? 0.78 : 0.48,
       });
       const lines = new THREE.LineSegments(edges, lineMat);
       lines.position.set(
@@ -616,7 +649,6 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.legalityLines = lines;
     }
 
-    // Center + size + ground reference grid in XY plane (Z-up motorsport frame)
     if (!unionBox.isEmpty()) {
       const center = new THREE.Vector3();
       const size = new THREE.Vector3();
@@ -625,41 +657,111 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       const radius = Math.max(size.length() * 0.5, 100);
       ctx.center = center;
       ctx.radius = radius;
+      ctx.minZ = unionBox.min.z;
 
-      const gridSize = Math.ceil((radius * 3.4) / 100) * 100;
-      const grid = new THREE.GridHelper(gridSize, 24, 0x334155, 0x172030);
+      const gridSize = Math.ceil((radius * 3.6) / 100) * 100;
+      const grid = new THREE.GridHelper(
+        gridSize,
+        28,
+        theme.three.gridCenter,
+        theme.three.gridLines
+      );
       grid.rotation.x = Math.PI / 2;
-      grid.position.set(center.x, center.y, unionBox.min.z - 25);
+      grid.position.set(center.x, center.y, unionBox.min.z - 28);
       ctx.rootGroup.add(grid);
       ctx.gridHelper = grid;
 
-      // Subtle XYZ motorsport triad at lower-front corner
-      const axes = new THREE.AxesHelper(radius * 0.35);
-      axes.position.set(unionBox.min.x - 40, unionBox.min.y - 40, unionBox.min.z - 24);
+      const axes = new THREE.AxesHelper(radius * 0.28);
+      axes.position.set(unionBox.min.x - 42, unionBox.min.y - 42, unionBox.min.z - 26);
       ctx.rootGroup.add(axes);
 
-      // Frame camera cleanly in Iso view on initial mesh load
-      const dist = Math.max(radius * 2.35, 180);
+      const dist = Math.max(radius * 2.25, 180);
       ctx.camera.position.set(
-        center.x + dist * 0.72,
-        center.y - dist * 0.85,
-        center.z + dist * 0.42
+        center.x + dist * 0.7,
+        center.y - dist * 0.84,
+        center.z + dist * 0.4
       );
       ctx.controls.target.copy(center);
       ctx.controls.update();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseMesh, headMesh, meshDiff, geometryCheck, hasViolations]);
 
-  // Apply interactive visibility / shader mode changes instantly (zero geometry rebuild!)
+  // Live theme sync onto the WebGL studio without resetting user camera orbit!
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!ctx) return;
+
+    ctx.renderer.setClearColor(theme.three.clearHex, 1);
+    ctx.hemi.color.setHex(theme.three.hemiSky);
+    ctx.hemi.groundColor.setHex(theme.three.hemiGround);
+    ctx.hemi.intensity = theme.three.hemiIntensity;
+    ctx.keyLight.intensity = theme.three.keyIntensity;
+    ctx.fillLight.intensity = theme.three.fillIntensity;
+    (ctx.probeMarker.material as THREE.MeshBasicMaterial).color.setHex(theme.three.probeColor);
+
+    if (ctx.headWire) {
+      (ctx.headWire.material as THREE.MeshBasicMaterial).color.setHex(theme.three.headWire);
+    }
+    if (ctx.baseWire) {
+      const m = ctx.baseWire.material as THREE.MeshBasicMaterial;
+      m.color.setHex(theme.three.baseWire);
+      m.opacity = theme.three.baseWireOpacity;
+    }
+    if (ctx.legalityLines && !hasViolations) {
+      (ctx.legalityLines.material as THREE.LineBasicMaterial).color.setHex(theme.three.legalityOk);
+    }
+    if (ctx.gridHelper) {
+      const vis = ctx.gridHelper.visible;
+      ctx.rootGroup.remove(ctx.gridHelper);
+      ctx.gridHelper.geometry.dispose();
+      if (Array.isArray(ctx.gridHelper.material)) {
+        ctx.gridHelper.material.forEach((m) => m.dispose());
+      } else {
+        ctx.gridHelper.material.dispose();
+      }
+      const gridSize = Math.ceil((ctx.radius * 3.6) / 100) * 100;
+      const grid = new THREE.GridHelper(
+        gridSize,
+        28,
+        theme.three.gridCenter,
+        theme.three.gridLines
+      );
+      grid.rotation.x = Math.PI / 2;
+      grid.position.set(ctx.center.x, ctx.center.y, ctx.minZ - 28);
+      grid.visible = vis;
+      ctx.rootGroup.add(grid);
+      ctx.gridHelper = grid;
+    }
+    // Re-tint unchanged vertices smoothly for light vs dark studio
+    if (ctx.headSolid && ctx.headVertexDevs) {
+      const colAttr = ctx.headSolid.geometry.getAttribute("color") as
+        | THREE.BufferAttribute
+        | undefined;
+      if (colAttr) {
+        const maxDev = Math.max(meshDiff?.max_dev_mm ?? 0, 1e-4);
+        for (let v = 0; v < ctx.headVertexDevs.length; v++) {
+          const [r, g, b] = deviationToRgb(
+            ctx.headVertexDevs[v] / maxDev,
+            theme.three.unchangedRgb
+          );
+          colAttr.setXYZ(v, r, g, b);
+        }
+        colAttr.needsUpdate = true;
+      }
+    }
+  }, [theme, hasViolations, meshDiff]);
+
+  // Reactive display mode toggles
   useEffect(() => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
 
     if (ctx.headSolid) {
-      const mat = ctx.headSolid.material as THREE.MeshStandardMaterial;
+      const mat = ctx.headSolid.material as THREE.MeshPhysicalMaterial;
       const useHeatmap = mode === "heatmap_overlay" || mode === "heatmap";
       mat.vertexColors = useHeatmap;
-      mat.color.setHex(useHeatmap ? 0xffffff : 0x38bdf8);
+      mat.color.setHex(useHeatmap ? 0xffffff : theme.three.headNeutral);
       mat.needsUpdate = true;
       ctx.headSolid.visible = mode !== "base";
     }
@@ -667,7 +769,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.headWire.visible = showWire && mode !== "base";
     }
     if (ctx.baseSolid) {
-      const mat = ctx.baseSolid.material as THREE.MeshStandardMaterial;
+      const mat = ctx.baseSolid.material as THREE.MeshPhysicalMaterial;
       mat.opacity = mode === "base" ? 0.96 : baseOpacity;
       mat.transparent = mode !== "base";
       mat.depthWrite = mode === "base";
@@ -685,17 +787,26 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.gridHelper.visible = showGrid;
     }
     ctx.controls.autoRotate = autoRotate;
-    ctx.controls.autoRotateSpeed = 1.4;
-  }, [mode, showWire, showLegalityBox, showGrid, autoRotate, baseOpacity, baseMesh, headMesh]);
+    ctx.controls.autoRotateSpeed = 1.2;
+  }, [
+    mode,
+    showWire,
+    showLegalityBox,
+    showGrid,
+    autoRotate,
+    baseOpacity,
+    baseMesh,
+    headMesh,
+    theme,
+  ]);
 
-  // Trigger ResizeObserver cleanly on expand toggle
   useEffect(() => {
     const ctx = sceneCtxRef.current;
     const el = mountRef.current;
     if (!ctx || !el) return;
     const t = setTimeout(() => {
-      const w = el.clientWidth || 640;
-      const h = el.clientHeight || 500;
+      const w = el.clientWidth || 760;
+      const h = el.clientHeight || 560;
       ctx.camera.aspect = w / Math.max(h, 1);
       ctx.camera.updateProjectionMatrix();
       ctx.renderer.setSize(w, h);
@@ -707,187 +818,196 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     () => [
       { id: "heatmap_overlay", label: "Heatmap + Base" },
       { id: "heatmap", label: "Heatmap" },
-      { id: "overlay", label: "Solid + Ghost" },
-      { id: "split", label: "Dual Solid" },
-      { id: "base", label: "Base Only" },
-      { id: "head", label: "Head Only" },
+      { id: "overlay", label: "Overlay" },
+      { id: "split", label: "Dual" },
+      { id: "base", label: "Base" },
+      { id: "head", label: "Head" },
     ],
     []
   );
 
-  const presets: Array<{ id: CameraPreset; label: string }> = [
-    { id: "iso", label: "Iso" },
-    { id: "front", label: "Front" },
-    { id: "side", label: "Side" },
-    { id: "top", label: "Top" },
-    { id: "rear", label: "Rear" },
+  const presets: Array<{ id: CameraPreset; label: string; keyHint: string }> = [
+    { id: "iso", label: "Iso", keyHint: "1" },
+    { id: "front", label: "Front", keyHint: "2" },
+    { id: "side", label: "Side", keyHint: "3" },
+    { id: "top", label: "Top", keyHint: "4" },
+    { id: "rear", label: "Rear", keyHint: "5" },
   ];
 
   return (
-    <div className="card viewport-card">
-      <div className="viewport-toolbar">
-        <div className="toolbar-group">
-          <span className="card-title" style={{ marginRight: 6 }}>
-            3D WebGL CAD Diff
-          </span>
-          {modeButtons.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              className={`btn btn-xs ${mode === b.id ? "active" : ""}`}
-              onClick={() => setMode(b.id)}
-            >
-              {b.label}
-            </button>
-          ))}
-          {mode === "split" && (
-            <label className="opacity-slider">
-              <span>Base</span>
-              <input
-                type="range"
-                min={0.1}
-                max={0.95}
-                step={0.05}
-                value={baseOpacity}
-                onChange={(e) => setBaseOpacity(Number(e.target.value))}
-              />
-            </label>
-          )}
-        </div>
+    <div className="cad-viewport">
+      <div
+        ref={mountRef}
+        className="cad-canvas-mount"
+        style={{
+          opacity: loading ? 0.55 : 1,
+          transition: "opacity 180ms ease",
+        }}
+      />
 
-        <div className="toolbar-group">
-          {presets.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className="btn btn-xs"
-              onClick={() => moveCameraToPreset(p.id)}
-            >
-              {p.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`btn btn-xs ${showWire ? "active" : ""}`}
-            onClick={() => setShowWire((v) => !v)}
-          >
-            Wire
-          </button>
-          {geometryCheck && (
-            <button
-              type="button"
-              className={`btn btn-xs ${showLegalityBox ? "active" : ""}`}
-              onClick={() => setShowLegalityBox((v) => !v)}
-            >
-              Legality Box
-            </button>
-          )}
-          <button
-            type="button"
-            className={`btn btn-xs ${showGrid ? "active" : ""}`}
-            onClick={() => setShowGrid((v) => !v)}
-          >
-            Grid
-          </button>
-          <button
-            type="button"
-            className={`btn btn-xs ${autoRotate ? "active" : ""}`}
-            onClick={() => setAutoRotate((v) => !v)}
-          >
-            Spin
-          </button>
-          <button
-            type="button"
-            className="btn btn-xs"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? "Compact" : "Expand"}
-          </button>
-        </div>
-      </div>
-
-      <div className={`viewport-stage ${expanded ? "expanded" : ""}`}>
-        <div ref={mountRef} style={{ width: "100%", height: "100%" }} />
-
-        {webglError && (
-          <div className="viewport-hud-tl">
-            <div className="hud-pill" style={{ color: "#fca5a5" }}>
-              WebGL Error: {webglError}
+      {/* Structured 3-Row Flex HUD Overlay (Zero Collision Guarantee) */}
+      <div className="cad-hud-layer">
+        <div className="cad-hud-top">
+          <div className="cad-specimen">
+            <div className="cad-specimen-title">{meshPath || "No STL geometry"}</div>
+            <div className="cad-specimen-meta">
+              {activeMesh
+                ? `${activeMesh.preview_triangle_count.toLocaleString()} tris${
+                    activeMesh.decimated
+                      ? ` / ${activeMesh.original_triangle_count.toLocaleString()} GEOM`
+                      : ""
+                  } · ${baseLabel} → ${headLabel}`
+                : "Select snapshots with an STL artifact"}
             </div>
-          </div>
-        )}
-
-        <div className="viewport-hud-tl">
-          <div className="hud-pill mono">
-            <strong style={{ color: "#f1f5f9" }}>{meshPath || "No STL artifact"}</strong>
-            {activeMesh && (
-              <span>
-                {" "}
-                · {activeMesh.preview_triangle_count.toLocaleString()} tris
-                {activeMesh.decimated
-                  ? ` (GEOM preview of ${activeMesh.original_triangle_count.toLocaleString()})`
-                  : " (1:1 GEOM)"}
-              </span>
-            )}
-          </div>
-          <div className="hud-pill mono" style={{ fontSize: 11 }}>
-            <span style={{ color: "#94a3b8" }}>Base:</span> {baseLabel} &nbsp;→&nbsp;
-            <span style={{ color: "#38bdf8" }}>Head:</span> {headLabel}
-            {meshDiff && (
-              <span>
-                {" "}
-                ·{" "}
-                <span style={{ color: "#10b981" }}>
-                  {(meshDiff.cell_reuse_ratio * 100).toFixed(1)}% cells reused
+            {loading && (
+              <div style={{ marginTop: 6 }}>
+                <span className="cad-loading-pill">
+                  <span className="spinner" />
+                  Decoding 3D mesh from GEOM cells…
                 </span>
-              </span>
+              </div>
+            )}
+            {webglError && (
+              <div style={{ color: "var(--status-fail-ink)", fontSize: 12 }}>
+                WebGL error: {webglError}
+              </div>
             )}
           </div>
-          {loading && (
-            <div className="hud-pill" style={{ color: "#38bdf8" }}>
-              Decoding mesh-cells-v1 GEOM cells…
-            </div>
-          )}
-        </div>
 
-        <div className="viewport-hud-bl">
-          {probe ? (
-            <div className="hud-pill mono" style={{ color: "#e2e8f0" }}>
-              Probe X={probe.x.toFixed(1)} Y={probe.y.toFixed(1)} Z={probe.z.toFixed(1)} mm
-              {probe.devMm !== null && (
-                <span
-                  style={{
-                    marginLeft: 8,
-                    color: probe.devMm > maxDevMm * 0.5 ? "#fca5a5" : "#6ee7b7",
-                    fontWeight: 600,
-                  }}
+          <div className="cad-cam-controls">
+            <div className="cad-seg-bar" role="group" aria-label="Camera orientation">
+              {presets.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  title={`${p.label} (${p.keyHint})`}
+                  className={`cad-seg-btn ${activePreset === p.id ? "is-active" : ""}`}
+                  onClick={() => moveCameraToPreset(p.id)}
                 >
-                  Δ {probe.devMm.toFixed(2)} mm
-                </span>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-sm" onClick={onToggleExpand}>
+              {expanded ? "Compact" : "Expand"}
+            </button>
+          </div>
+        </div>
+
+        <div className="cad-hud-bottom">
+          <div className="cad-status-row">
+            <div className="cad-probe-slot">
+              {probe ? (
+                <div className="cad-probe">
+                  X {probe.x.toFixed(1)} · Y {probe.y.toFixed(1)} · Z {probe.z.toFixed(1)} mm
+                  {probe.devMm !== null && (
+                    <span
+                      style={{
+                        marginLeft: 10,
+                        fontWeight: 600,
+                        color:
+                          probe.devMm > maxDevMm * 0.5
+                            ? "var(--status-fail-ink)"
+                            : "var(--status-pass-ink)",
+                      }}
+                    >
+                      Δ {probe.devMm.toFixed(2)} mm
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="cad-hint">
+                  Orbit: drag · Pan: right-drag · Zoom: scroll · Probe: hover model
+                </div>
               )}
             </div>
-          ) : (
-            <div className="hud-pill" style={{ fontSize: 11 }}>
-              Left-drag: Orbit · Right-drag: Pan · Scroll: Zoom · Double-click: Reset · Hover model: Probe Δ mm
-            </div>
-          )}
-        </div>
 
-        {(mode === "heatmap_overlay" || mode === "heatmap") && meshDiff && (
-          <div className="viewport-hud-br">
-            <div className="heatmap-legend mono">
-              <div style={{ fontSize: 10.5, color: "#cbd5e1", fontWeight: 600 }}>
-                Hausdorff Surface Deviation
+            {(mode === "heatmap_overlay" || mode === "heatmap") && meshDiff && (
+              <div className="cad-legend">
+                <div className="cad-legend-title">
+                  <span>Hausdorff Δ</span>
+                  <span className="mono">{meshDiff.max_dev_mm.toFixed(2)} mm</span>
+                </div>
+                <div className="cad-legend-bar" />
+                <div className="cad-legend-ticks">
+                  <span>0.0</span>
+                  <span>p95 {meshDiff.p95_dev_mm.toFixed(1)}</span>
+                  <span>{meshDiff.max_dev_mm.toFixed(1)}</span>
+                </div>
               </div>
-              <div className="heatmap-bar" />
-              <div className="heatmap-ticks">
-                <span>0.0 mm</span>
-                <span>p95 {meshDiff.p95_dev_mm.toFixed(1)}</span>
-                <span style={{ color: "#fca5a5" }}>max {meshDiff.max_dev_mm.toFixed(1)} mm</span>
-              </div>
+            )}
+          </div>
+
+          <div className="cad-dock" role="toolbar" aria-label="3D display controls">
+            <div style={{ display: "inline-flex", gap: 2 }}>
+              {modeButtons.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={`cad-seg-btn ${mode === b.id ? "is-active" : ""}`}
+                  onClick={() => setMode(b.id)}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+
+            {mode === "split" && (
+              <>
+                <span className="cad-dock-divider" />
+                <label className="cad-opacity-wrap">
+                  <span>Base</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={0.95}
+                    step={0.05}
+                    value={baseOpacity}
+                    onChange={(e) => setBaseOpacity(Number(e.target.value))}
+                  />
+                </label>
+              </>
+            )}
+
+            <span className="cad-dock-divider" />
+
+            <div style={{ display: "inline-flex", gap: 2 }}>
+              <button
+                type="button"
+                title="Wireframe (W)"
+                className={`cad-seg-btn ${showWire ? "is-active" : ""}`}
+                onClick={() => setShowWire((v) => !v)}
+              >
+                Wire
+              </button>
+              {geometryCheck && (
+                <button
+                  type="button"
+                  title="Legality box (L)"
+                  className={`cad-seg-btn ${showLegalityBox ? "is-active" : ""}`}
+                  onClick={() => setShowLegalityBox((v) => !v)}
+                >
+                  Legality
+                </button>
+              )}
+              <button
+                type="button"
+                title="Ground grid (G)"
+                className={`cad-seg-btn ${showGrid ? "is-active" : ""}`}
+                onClick={() => setShowGrid((v) => !v)}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                className={`cad-seg-btn ${autoRotate ? "is-active" : ""}`}
+                onClick={() => setAutoRotate((v) => !v)}
+              >
+                Spin
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
