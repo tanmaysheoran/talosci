@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
@@ -41,70 +42,46 @@ class WorkerResult:
 
 WorkerFn = Callable[[WorkerContext], WorkerResult]
 
-# Lightweight registry mapping worker name -> (module, callable_name, pinned solver_digest).
-# Keeping solver_digest here allows 0 ms cache hits without importing heavy scientific modules!
-_WORKER_REGISTRY: dict[str, tuple[str, str, str]] = {
-    "talos.workers.geometry": (
-        "talos_ci.workers.geometry",
-        "run_geometry_worker",
-        "talos-geometry:v0.1.0:naca4-endplate-canon",
-    ),
-    "neuralfoil_vlm": (
-        "talos_ci.workers.aero_fast",
-        "run_aero_fast_worker",
-        "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1",
-    ),
-    "talos.workers.aero_fast": (
-        "talos_ci.workers.aero_fast",
-        "run_aero_fast_worker",
-        "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1",
-    ),
-    "openfoam_simplefoam": (
-        "talos_ci.workers.aero_openfoam",
-        "run_openfoam_worker",
-        "openfoam-simplefoam:v2406:komega-sst-v1",
-    ),
-    "talos.workers.aero_openfoam": (
-        "talos_ci.workers.aero_openfoam",
-        "run_openfoam_worker",
-        "openfoam-simplefoam:v2406:komega-sst-v1",
-    ),
-    "talos.workers.aero_map": (
-        "talos_ci.workers.aero_map",
-        "run_aero_map_worker",
-        "talos-aero-map:v0.1.0:full-car-balance",
-    ),
-    "talos.workers.lapsim_rust": (
-        "talos_ci.workers.lapsim",
-        "run_lapsim_worker",
-        "talos-lapsim-rust:v0.1.0:qss-ggv-rk2",
-    ),
-    "talos.workers.lapsim": (
-        "talos_ci.workers.lapsim",
-        "run_lapsim_worker",
-        "talos-lapsim-rust:v0.1.0:qss-ggv-rk2",
-    ),
-}
+@dataclass(frozen=True)
+class WorkerSpec:
+    target: str
+    digest: str
+    hosted: bool = True
+
+    def load(self) -> WorkerFn:
+        module, name = self.target.split(":", 1)
+        return getattr(importlib.import_module(module), name)
+
+
+GEOMETRY = WorkerSpec("talos_ci.workers.geometry:run_geometry_worker", "talos-geometry:v0.1.0:naca4-endplate-canon")
+AERO_FAST = WorkerSpec("talos_ci.workers.aero_fast:run_aero_fast_worker", "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1")
+AERO_OPENFOAM = WorkerSpec("talos_ci.workers.aero_openfoam:run_openfoam_worker", "openfoam-simplefoam:v2406:komega-sst-v1", hosted=False)
+AERO_MAP = WorkerSpec("talos_ci.workers.aero_map:run_aero_map_worker", "talos-aero-map:v0.1.0:full-car-balance")
+LAPSIM = WorkerSpec("talos_ci.workers.lapsim:run_lapsim_worker", "talos-lapsim-rust:v0.1.0:qss-ggv-rk2")
+
+
+def get_worker_spec(worker_name: str) -> WorkerSpec:
+    workers = entry_points(group="talos_ci.workers")
+    matches = workers.select(name=worker_name)
+    if not matches:
+        available = sorted(worker.name for worker in workers)
+        raise ValueError(f"Unknown worker '{worker_name}'. Available workers: {available}")
+    if len(matches) > 1:
+        raise ValueError(f"Multiple workers registered with name '{worker_name}'.")
+    spec = next(iter(matches)).load()
+    if not isinstance(spec, WorkerSpec):
+        raise TypeError(f"'{worker_name}' must declare a WorkerSpec.")
+    return spec
 
 
 def get_worker_digest(worker_name: str) -> str:
     """Return pinned solver digest without importing worker dependencies."""
-    if worker_name not in _WORKER_REGISTRY:
-        raise ValueError(
-            f"Unknown worker '{worker_name}'. Available Phase 2 workers: {sorted(_WORKER_REGISTRY)}"
-        )
-    return _WORKER_REGISTRY[worker_name][2]
+    return get_worker_spec(worker_name).digest
 
 
 def load_worker_fn(worker_name: str) -> WorkerFn:
     """Lazily import and return the stage worker callable (only invoked on cache miss)."""
-    if worker_name not in _WORKER_REGISTRY:
-        raise ValueError(
-            f"Unknown worker '{worker_name}'. Available Phase 2 workers: {sorted(_WORKER_REGISTRY)}"
-        )
-    mod_path, fn_name, _ = _WORKER_REGISTRY[worker_name]
-    mod = importlib.import_module(mod_path)
-    return getattr(mod, fn_name)
+    return get_worker_spec(worker_name).load()
 
 
 def resolve_worker(worker_name: str) -> tuple[WorkerFn, str]:
@@ -116,6 +93,7 @@ __all__ = [
     "WorkerContext",
     "WorkerFn",
     "WorkerResult",
+    "WorkerSpec",
     "get_worker_digest",
     "load_worker_fn",
     "resolve_worker",

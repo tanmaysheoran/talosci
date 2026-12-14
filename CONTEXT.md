@@ -79,7 +79,13 @@ Never secretly scrape or train on private user CAD/CFD files (that kills both to
 
 ---
 
-## 6. How to Start in the New Chat
+## 6. Workbench Launch Scope
 
-1. Open [`PLAN.md`](./PLAN.md) and review **Phase 0 (Repo & Toolchain Bootstrap)** and **Phase 1 (Part 1 — Talos VCS Core)**.
-2. Confirm whether we start immediately with **Phase 0 + Phase 1.1** (installing `rustup`, initializing the Cargo + `uv` monorepo workspace, and implementing the BLAKE3 + FastCDC content-addressed chunk store and `.talos/` object model).
+[`WORKBENCH_PLAN.md`](./WORKBENCH_PLAN.md) extends [`PLAN.md`](./PLAN.md). Local `talos ui`
+and `talos serve` share the React workbench, repository-scoped API, and viewer registry.
+Hosted projects live under the data directory and run from isolated workspaces. The hosted
+Workbench opens without login by default; `--accounts` enables access controls and HTTP sync.
+The exported static demo uses the same viewers and opens on two-ref lap replay.
+
+See the [Quick Start](./README.md#quick-start) for building the native extension and web UI,
+launching the server, and verifying the branch–edit–run–compare–merge flow.

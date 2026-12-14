@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "talos-mesh-notes-example"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["talosci"]
+
+[project.entry-points."talos_ci.workers"]
+"example.mesh_notes" = "mesh_notes:SPEC"
+
+[tool.setuptools]
+py-modules = ["mesh_notes"]

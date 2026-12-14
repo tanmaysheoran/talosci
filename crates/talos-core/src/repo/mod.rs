@@ -284,6 +284,10 @@ impl TalosRepo {
         &self.index
     }
 
+    pub fn audit_usage(&self) -> Result<BTreeMap<String, f64>> {
+        self.audit.usage_by_actor()
+    }
+
     // ---- HEAD & Ref resolution ----
 
     /// Return `(optional_branch_name, optional_target_snapshot_id)`.
@@ -2239,6 +2243,43 @@ impl TalosRepo {
     pub fn set_branch_ref(&self, branch: &str, snap_id: &Hash) -> Result<()> {
         let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
         self.index.set_ref(&format!("refs/heads/{clean}"), snap_id)
+    }
+
+    pub fn compare_and_swap_branch(
+        &self,
+        branch: &str,
+        expected: Option<&Hash>,
+        target: &Hash,
+    ) -> Result<bool> {
+        let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        self.index
+            .compare_and_swap_ref(&format!("refs/heads/{clean}"), expected, target)
+    }
+
+    pub fn record_run(
+        &self,
+        actor_type: &str,
+        actor_id: &str,
+        snapshot_id: &str,
+        summary: &str,
+    ) -> Result<()> {
+        self.audit.append(&NewAuditEvent {
+            event_kind: "pipeline_run".into(),
+            actor_type: actor_type.into(),
+            actor_id: actor_id.into(),
+            snapshot_id: snapshot_id.into(),
+            derivation_id: String::new(),
+            derivation_key: String::new(),
+            stage: "run".into(),
+            solver_digest: String::new(),
+            atr_units: 0.0,
+            cpu_core_hours: 0.0,
+            wall_seconds: 0.0,
+            mesh_cells: 0,
+            compute_json: summary.into(),
+            gate_json: "{}".into(),
+        })?;
+        Ok(())
     }
 
     /// Push a local branch to a configured `LocalFsRemote` (`file://` or directory path).

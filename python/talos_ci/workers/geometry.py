@@ -372,6 +372,8 @@ def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
         spec = yaml.safe_load(spec_path.read_text()) or {}
         if "cad_file" in spec:
             src = (ctx.repo_root / spec["cad_file"]).resolve()
+            if not src.is_relative_to(ctx.repo_root) or src.is_relative_to(ctx.repo_root / ".talos"):
+                raise ValueError("cad_file must be within the project workspace.")
             shutil.copy2(src, mesh_out)
             gen_info = {"mode": "bring_your_own_cad", "source": str(spec["cad_file"])}
         else:

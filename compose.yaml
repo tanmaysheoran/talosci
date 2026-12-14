@@ -1,0 +1,12 @@
+services:
+  talos:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      TALOS_ACCOUNTS: "${TALOS_ACCOUNTS:-false}"
+    volumes:
+      - talos-data:/data
+    init: true
+volumes:
+  talos-data:

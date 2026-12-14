@@ -304,6 +304,18 @@ class TalosRepository:
     def set_branch_ref(self, branch: str, snap_hex: str) -> None:
         self._native.set_branch_ref(branch, snap_hex)
 
+    def compare_and_swap_branch(self, branch: str, expected_old: str | None, new: str) -> bool:
+        return self._native.compare_and_swap_branch(branch, expected_old, new)
+
+    def record_run(self, actor_type: str, actor: str, snapshot: str | None, summary: dict) -> None:
+        self._native.record_run(actor_type, actor, snapshot or "", json.dumps(summary))
+
+    def backup_workspace_index(self, path: Path) -> None:
+        self._native.backup_workspace_index(str(path))
+
+    def audit_usage(self) -> dict[str, float]:
+        return json.loads(self._native.audit_usage_json())
+
     def check_remote_allowed(self, url: str) -> None:
         self._native.check_remote_allowed(url)
 

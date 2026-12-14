@@ -6,9 +6,13 @@ interface LapChartsProps {
   circuitName: string;
   trace: TraceDiffPoint[];
   loading?: boolean;
+  cursor?: TraceDiffPoint;
+  baseCursor?: TraceDiffPoint;
 }
 
-export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loading = false }) => {
+export const LapCharts: React.FC<LapChartsProps> = ({
+  circuitName, trace, loading = false, cursor, baseCursor,
+}) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const deckRef = useRef<HTMLDivElement | null>(null);
   const [colWeights, setColWeights] = useState<[number, number, number]>([28, 46, 26]);
@@ -78,7 +82,7 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
     );
   }
 
-  const activePt = hoverIdx !== null && trace[hoverIdx] ? trace[hoverIdx] : trace[trace.length - 1];
+  const activePt = cursor ?? (hoverIdx !== null ? trace[hoverIdx] : null) ?? trace[trace.length - 1];
 
   // 1. 2D Real-GPS Circuit Map
   const mapW = 300;
@@ -145,22 +149,26 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
   return (
     <div
       ref={deckRef}
-      className={`charts-deck surface-updatable ${loading ? "is-loading" : ""}`}
+      className={`charts-deck surface-updatable ${baseCursor ? "charts-deck--replay" : ""} ${loading ? "is-loading" : ""}`}
     >
       {/* 1. Real-GPS 2D Circuit Map */}
-      <div className="chart-cell" style={{ flex: `0 0 ${colWeights[0]}%` }}>
+      <div className="chart-cell chart-map" style={{ flex: `0 0 ${colWeights[0]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">
-            <span className="chart-title">Track map · {circuitName}</span>
+            <span className="chart-title">{baseCursor ? "Track map" : `Track map · ${circuitName}`}</span>
             <span className="chart-readout">
-              <span className="delta-good">Gain</span> / <span className="delta-bad">Loss</span>
+              {baseCursor ? (
+                <><span style={{ color: "var(--ink-primary)" }}>◇ Base</span> / <span style={{ color: "var(--accent-ink)" }}>● Head</span></>
+              ) : (
+                <><span className="delta-good">Gain</span> / <span className="delta-bad">Loss</span></>
+              )}
             </span>
           </div>
           <div className="chart-readout">
             s = {activePt.distance_m.toFixed(0)} m · ({activePt.x_m.toFixed(0)}, {activePt.y_m.toFixed(0)}) m
           </div>
         </div>
-        <svg viewBox={`0 0 ${mapW} ${mapH}`} style={{ width: "100%", height: 220 }}>
+        <svg className="track-map-plot" viewBox={`0 0 ${mapW} ${mapH}`} style={{ width: "100%", height: 220 }}>
           <path
             d={trackOutlinePath}
             fill="none"
@@ -169,7 +177,10 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {trace.slice(0, -1).map((p, i) => {
+          {baseCursor ? (
+            <path d={trackOutlinePath} fill="none" stroke="var(--chart-track-neutral)" strokeWidth={2}
+              strokeLinejoin="round" strokeLinecap="round" />
+          ) : trace.slice(0, -1).map((p, i) => {
             const nxt = trace[i + 1];
             const segDt = nxt.delta_time_s - p.delta_time_s;
             const stroke =
@@ -199,26 +210,35 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
             stroke="var(--bg-canvas)"
             strokeWidth={1.5}
           />
+          {baseCursor && (
+            <rect
+              x={-5} y={-5} width={10} height={10}
+              transform={`translate(${mapX(baseCursor.x_m)} ${mapY(baseCursor.y_m)}) rotate(45)`}
+              fill="var(--ink-primary)" stroke="var(--bg-canvas)" strokeWidth={1.5}
+              data-car="base"
+            />
+          )}
           <circle
             cx={mapX(activePt.x_m)}
             cy={mapY(activePt.y_m)}
-            r={5.5}
+            r={baseCursor ? 4 : 5.5}
             fill="var(--accent)"
             stroke="var(--ink-primary)"
-            strokeWidth={1.8}
+            strokeWidth={baseCursor ? 1 : 1.8}
+            data-car={baseCursor ? "head" : undefined}
           />
         </svg>
       </div>
 
-      <ResizeHandle
+      {!baseCursor && <ResizeHandle
         orientation="vertical"
         ariaLabel="Resize track map and speed chart"
         onDragDelta={(d) => resizePair(0, d)}
         onDoubleClickReset={() => setColWeights([28, 46, 26])}
-      />
+      />}
 
       {/* 2. Synchronized Speed & Cumulative Δt(s) */}
-      <div className="chart-cell" style={{ flex: `0 0 ${colWeights[1]}%` }}>
+      <div className="chart-cell chart-speed" style={{ flex: `0 0 ${colWeights[1]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">
             <span className="chart-title">Speed (km/h) &amp; cumulative Δt (s)</span>
@@ -237,9 +257,9 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
 
         <svg
           viewBox={`0 0 ${chW} ${spdH + gapY + dtH}`}
-          style={{ width: "100%", height: 220, cursor: "crosshair" }}
-          onMouseMove={handleChartMove}
-          onMouseLeave={() => setHoverIdx(null)}
+          style={{ width: "100%", height: 220, cursor: cursor ? undefined : "crosshair" }}
+          onMouseMove={cursor ? undefined : handleChartMove}
+          onMouseLeave={cursor ? undefined : () => setHoverIdx(null)}
         >
           {[0, 0.5, 1].map((f) => {
             const val = stats.minSpd + f * (stats.maxSpd - stats.minSpd);
@@ -341,15 +361,15 @@ export const LapCharts: React.FC<LapChartsProps> = ({ circuitName, trace, loadin
         </svg>
       </div>
 
-      <ResizeHandle
+      {!baseCursor && <ResizeHandle
         orientation="vertical"
         ariaLabel="Resize speed chart and G-G envelope"
         onDragDelta={(d) => resizePair(1, d)}
         onDoubleClickReset={() => setColWeights([28, 46, 26])}
-      />
+      />}
 
       {/* 3. G-G Friction Envelope */}
-      <div className="chart-cell" style={{ flex: `1 1 ${colWeights[2]}%` }}>
+      <div className="chart-cell chart-envelope" style={{ flex: `1 1 ${colWeights[2]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">
             <span className="chart-title">G-G friction envelope</span>

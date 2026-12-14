@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import typer
@@ -49,6 +48,10 @@ app.add_typer(mesh_app, name="mesh")
 app.add_typer(mcp_app, name="mcp")
 app.add_typer(audit_app, name="audit")
 app.add_typer(remote_app, name="remote")
+server_app = typer.Typer(help="Manage a hosted Talos server.")
+server_users = typer.Typer(help="Manage server users on the host.")
+app.add_typer(server_app, name="server")
+server_app.add_typer(server_users, name="user")
 
 
 def _open_repo(repo_path: Path | None = None) -> TalosRepository:
@@ -74,10 +77,6 @@ def version() -> None:
     typer.echo(f"talos {core_version()}")
 
 
-def _examples_root() -> Path:
-    return Path(__file__).resolve().parents[3] / "assets" / "examples"
-
-
 @app.command()
 def init(
     path: Path = typer.Argument(Path("."), help="Directory to initialize."),
@@ -89,25 +88,19 @@ def init(
     ),
 ) -> None:
     """Initialize a new standalone .talos/ repository."""
+    from talos_ci.templates import copy_template, template_path
+
+    try:
+        source = template_path(example) if example else None
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--example") from exc
     try:
         repo = TalosRepository.init(path, offline=offline)
     except RuntimeError as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
-    if example is not None:
-        src = _examples_root() / example
-        if not src.is_dir():
-            err_console.print(
-                f"[red]error:[/red] unknown example '{example}'. "
-                "Choose 'fsae-rear-wing' or 'f1-rear-wing'."
-            )
-            raise typer.Exit(2)
-        for item in src.rglob("*"):
-            if item.is_file():
-                rel = item.relative_to(src)
-                dest = repo.root / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(item, dest)
+    if source is not None:
+        copy_template(source, repo.root)
     mode = " (offline)" if offline else ""
     ex_msg = f" with example '{example}'" if example else ""
     console.print(
@@ -778,17 +771,60 @@ def ui(
 
     import uvicorn
 
-    from talos_ci.server import create_app
+    from talos_ci.server import ServerSettings, create_app
 
-    repo = _open_repo(repo_path)
-    web_app = create_app(repo.root)
+    initial = repo_path
+    if initial is None:
+        try:
+            initial = TalosRepository.open().root
+        except RuntimeError:
+            pass
+    settings = ServerSettings(initial_project=initial)
+    if host not in {"0.0.0.0", "::"}:
+        from dataclasses import replace
+
+        settings = replace(settings, local_hosts=(*settings.local_hosts, host))
+    web_app = create_app(settings)
     url = f"http://{host}:{port}"
-    console.print(
-        f"Starting [bold cyan]TalosCI Review UI[/bold cyan] for [bold]{repo.root}[/bold] -> {url}"
-    )
+    console.print(f"Starting [bold cyan]TalosCI Workbench[/bold cyan] at {url}")
     if open_browser:
         webbrowser.open(url)
     uvicorn.run(web_app, host=host, port=port)
+
+
+@app.command()
+def serve(
+    data: Path = typer.Option(..., "--data", envvar="TALOS_DATA_DIR"),
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8080, "--port", "-p"),
+    accounts: bool = typer.Option(
+        False, "--accounts", envvar="TALOS_ACCOUNTS", help="Require accounts for a shared server.",
+    ),
+) -> None:
+    """Serve projects in the Workbench. Login is optional."""
+    import uvicorn
+
+    from talos_ci.server import ServerSettings, create_app
+
+    settings = ServerSettings(data_dir=data, accounts_enabled=accounts)
+    uvicorn.run(create_app(settings), host=host, port=port)
+
+
+@server_users.command("add")
+def server_user_add(
+    username: str,
+    data: Path = typer.Option(..., "--data", envvar="TALOS_DATA_DIR"),
+    admin: bool = typer.Option(False, "--admin"),
+) -> None:
+    """Create a user without enabling public signup."""
+    from talos_ci.server.accounts import Accounts
+
+    password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
+    try:
+        Accounts(data).add_user(username, password, admin=admin)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"Created {username}")
 
 
 @app.command("export-demo")
@@ -1009,8 +1045,30 @@ def remote_remove(
 
 
 @app.command()
+def login(url: str, username: str | None = typer.Option(None, "--username", "-u")) -> None:
+    """Save a personal access token for a Talos server."""
+    import httpx
+
+    from talos_ci.remote.http import response_ok, save_credential, server_origin
+
+    try:
+        origin = server_origin(url)
+        user = username or typer.prompt("Username")
+        password = typer.prompt("Password", hide_input=True)
+        response = httpx.post(
+            f"{origin}/api/session", timeout=30, headers={"X-Talos-Request": "1"},
+            json={"username": user, "password": password, "token_label": "Talos CLI"},
+        )
+        save_credential(origin, response_ok(response).json()["token"])
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    typer.echo(f"Logged in as {user} to {origin}")
+
+
+@app.command()
 def push(
-    remote: str = typer.Argument("origin", help="Configured remote name."),
+    remote: str = typer.Argument("origin", help="Configured remote name or a Talos HTTP repo URL."),
     branch: str | None = typer.Argument(None, help="Branch to push (defaults to current branch)."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
@@ -1037,7 +1095,7 @@ def push(
 
 @app.command()
 def pull(
-    remote: str = typer.Argument("origin", help="Configured remote name."),
+    remote: str = typer.Argument("origin", help="Configured remote name or a Talos HTTP repo URL."),
     branch: str | None = typer.Argument(None, help="Branch to pull (defaults to current branch)."),
     lazy: bool = typer.Option(False, "--lazy", help="Defer downloading lazy-flagged artifact chunks."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
@@ -1064,7 +1122,7 @@ def pull(
 
 @app.command()
 def clone(
-    source_url: str = typer.Argument(..., help="Remote URL (`file:///path`, `/path`, or `s3://bucket/prefix`)."),
+    source_url: str = typer.Argument(..., help="Remote URL (filesystem, S3, or Talos HTTP)."),
     dest: Path = typer.Argument(..., help="Destination directory."),
     branch: str = typer.Option("main", "--branch", "-b", help="Branch to check out."),
     lazy: bool = typer.Option(False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."),
@@ -1103,18 +1161,25 @@ def mcp_serve(
     repo_path: Path | None = typer.Option(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
+    server_repo: str | None = typer.Option(None, "--server-repo", help="Authenticated Talos project URL."),
+    server_ref: str = typer.Option("HEAD", "--server-ref", help="Revision for hosted pipeline runs."),
 ) -> None:
     """Start the TalosCI Model Context Protocol (MCP) server."""
     from talos_ci.mcp_server import create_mcp_server
 
-    repo = _open_repo(repo_path)
-    server = create_mcp_server(repo.root, host=host, port=port)
+    if server_repo and (repo_path is not None or transport != "stdio"):
+        raise typer.BadParameter("--server-repo uses stdio and cannot be combined with --repo.")
+    root = "." if server_repo else _open_repo(repo_path).root
+    server = create_mcp_server(
+        root, host=host, port=port,
+        server_repo=server_repo, server_ref=server_ref,
+    )
     if transport == "stdio":
         server.run(transport="stdio")
     elif transport in ("http", "streamable-http"):
         err_console.print(
             f"Starting [bold cyan]TalosCI MCP Server[/bold cyan] (streamable-http) "
-            f"for {repo.root} -> http://{host}:{port}/mcp"
+            f"for {root} -> http://{host}:{port}/mcp"
         )
         server.run(transport="streamable-http", host=host, port=port)
     else:

@@ -17,7 +17,7 @@ Git tracks code lines. **TalosCI tracks 3D CAD meshes, multi-fidelity aerodynami
   - Declarative `talos.yaml` simulation DAG with Kahn topo-sort, `#section` YAML selective cache keys, and safe AST-based regression gates (`fail`/`warn` + `compare_to: main`, zero `eval()`).
   - **Physics workers:** Parametric watertight multi-element wing generator + FIA/FSAE legality box checker (`geometry`), fast **NeuralFoil** + 3D Prandtl/Hoerner/slot/ground-effect aero (`aero_fast`), Dockerized **OpenFOAM `simpleFoam`** k-ω SST adapter with `checkMesh` & residual gates (`aero_openfoam`), full-car `AeroMap` compiler, and pure-Rust QSS G-G-V lap-time simulator **`talos-lapsim`** (`~2.7 ms/circuit`) with real MIT-licensed GPS F1 (`monza`, `spa`, `monaco`) & Formula Student SLAM (`fsae_autocross`, `fsae_endurance`, `fsae_skidpad`, `fsae_accel_75m`) tracks.
   - **Tamper-Evident FIA ATR Audit Ledger:** BLAKE3 hash-chained SQLite ledger (`.talos/audit/ledger.sqlite`) with `talos audit verify` & `talos audit summary`.
-  - **Browser 3D Review UI (`talos ui`):** Interactive Three.js WebGL CAD diff (Base ghost vs Head Hausdorff deviation heatmap, live 3D probe, 3D legality box, 4 themes, drag-resizable panes), synchronized 2D GPS track / speed / Δt / G-G telemetry, rendered Markdown & FSAE Design Justification reports, DAG explorer, and live WebSocket log stream.
+  - **Browser Workbench (`talos ui`, `talos serve`):** Switch projects, browse immutable snapshots, edit YAML and text, and compare meshes, simulation DAGs, and compute receipts. Dock tabs side by side, share a workspace URL, or replay two stored laps on the same clock. The GitHub Pages demo opens directly in Replay.
   - **First-Class Guarded MCP Server (`talos mcp serve`):** 9 engineering tools, 4 resources, 3 prompts (`stdio` & Streamable HTTP), enforcing protected-branch commit blocking (`main`) and hard `budgets.agent_max_atr_units` caps.
 
 ---
@@ -62,9 +62,37 @@ talos audit verify
 # Export judge-ready Formula Student HTML/PDF evidence pack
 talos report main feat/high-df --fsae-design --html --out fsae-design-pack.html
 
-# Launch the interactive 3D WebGL diff & telemetry UI
-talos ui --host 127.0.0.1 --port 8080
+# Launch the workbench with the current repo open
+talos ui --open
 ```
+
+### 3. Run the Workbench on Your Own Server
+
+```bash
+docker compose up --build -d
+# Or, from a source checkout with the frontend built:
+talos serve --data ./talos-data
+```
+
+Open `http://127.0.0.1:8080` and create a project from a starter template. The template
+creates the first snapshot, so its files are ready to browse. No login is required.
+Anyone who can reach a standalone instance can edit its projects and start runs.
+
+In the browser, use **Branches** to create a branch from `main`. Open `params/wing.yaml` from
+**Files**, edit `flap.aoa_deg`, and commit to your branch. In **Simulation DAG**, select
+**Commit run outputs** and run the fast profile. Compare against `main` in **Diff & Review**
+or **Replay**, then merge the branch from **Branches**.
+
+Hosted runs use isolated workspaces. OpenFOAM's Docker-backed solve runs locally; hosted
+OpenFOAM stages support dry runs.
+Browser commits advance the selected branch; they leave the local working tree untouched.
+
+For a deployment that needs user access controls or HTTP sync, opt in with
+`talos serve --accounts --data ./talos-data` or `TALOS_ACCOUNTS=true docker compose up -d`.
+Create the first admin with `talos server user add maintainer --admin --data ./talos-data`
+(or `docker compose run --rm talos server user add maintainer --admin`).
+The **Account** tab manages project roles and ATR quotas. Sign in with `talos login URL`
+before pushing to or cloning from `URL/my-wing`.
 
 ---
 
@@ -79,9 +107,11 @@ talos ui --host 127.0.0.1 --port 8080
 | `talos lineage <artifact_or_hash>` | Trace full backward & forward provenance across the Derivation DAG |
 | `talos audit verify` / `talos audit summary` | Verify BLAKE3 hash-chain integrity & inspect ATR compute attribution |
 | `talos report <base> <head> [--fsae-design] [--html]` | Generate Markdown PR review or printable Formula Student HTML/PDF pack |
-| `talos remote add\|list\|remove` / `talos push` / `talos pull` / `talos clone` | Deduplicated CAS sync to local/NFS or AWS S3 / Cloudflare R2 / MinIO |
+| `talos remote add\|list\|remove` / `talos push` / `talos pull` / `talos clone` | Deduplicated CAS sync to local/NFS, S3-compatible storage, or a Talos HTTP server |
 | `talos mesh inspect\|canonicalize\|verify\|preview\|bench` | Inspect, verify, decimate, or benchmark `mesh-cells-v1` STLs |
-| `talos ui [--host 127.0.0.1] [--port 8080]` | Launch local FastAPI + Three.js 3D engineering review workbench |
+| `talos ui [--repo PATH] [--open]` | Launch the local workbench and open projects by path |
+| `talos serve --data DIR [--accounts]` | Run the hosted workbench, optionally requiring login |
+| `talos login URL` | Authenticate the CLI to an account-enabled server |
 | `talos mcp serve [--transport stdio\|http]` | Launch first-class MCP server for Claude Code, Cursor, or Codex agents |
 
 ---
@@ -103,9 +133,15 @@ Add TalosCI to **Claude Code**, **Cursor**, or **Codex** via MCP `stdio`:
 
 AI agents can inspect diffs (`talos_diff_snapshots`), diagnose failing gates (`talos_explain_gate_failure`), trace lineage (`talos_trace_lineage`), run bounded multi-branch parameter sweeps (`talos_propose_sweep`), and generate reports (`talos_generate_report`) — while **hard guardrails block commits to protected branches (`main`) and cap ATR spend at `budgets.agent_max_atr_units`**.
 
+After `talos login`, use `talos mcp serve --server-repo https://talos.example.com/my-wing`
+for hosted review and pipeline tools. Hosted runs are attributed to the token owner.
+Multi-candidate sweeps use a local checkout.
+
 ---
 
 ## Validation & Licensing
+
+- **Workbench design and scope:** [`WORKBENCH_PLAN.md`](./WORKBENCH_PLAN.md) and the [example viewer and worker plugin](./examples/workbench-plugin/).
 
 - **Validation benchmarks & case study:** [`docs/validation-case-study.md`](./docs/validation-case-study.md)
 - **Spatial mesh codec specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)

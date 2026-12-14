@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -139,6 +140,7 @@ def run_pipeline(
     commit_message: str | None = None,
     max_atr_units: float | None = None,
     stage_outputs_on_commit: bool = True,
+    on_event: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> PipelineRunReport:
     """Execute the `talos.yaml` DAG with content-addressed `Derivation` memoization and gates."""
     t_pipeline_start = time.perf_counter()
@@ -151,6 +153,8 @@ def run_pipeline(
         )
 
     order = config.topological_order()
+    if on_event:
+        on_event("log", {"message": f"Loaded {config.project.name}: {len(order)} stages ({profile})."})
     effective_atr_cap = max_atr_units
     if effective_atr_cap is None:
         effective_atr_cap = (
@@ -173,6 +177,8 @@ def run_pipeline(
     cache_misses = 0
 
     for stage_name in order:
+        if on_event:
+            on_event("stage_started", {"stage": stage_name})
         st_cfg = config.stages[stage_name]
         worker_name = str(config.resolve_profile_value(st_cfg.worker, profile))
         resolved_params = config.resolve_profile_value(st_cfg.params, profile)
@@ -255,12 +261,6 @@ def run_pipeline(
             total_cpu_hours += cpu_h
             total_mesh_cells = max(total_mesh_cells, int(wres.mesh_cells))
 
-            if total_atr_units > effective_atr_cap + 1e-9:
-                raise RuntimeError(
-                    f"ATR budget exceeded ({total_atr_units:.4f} > {effective_atr_cap:.4f} AU "
-                    f"for actor_type={actor_type})"
-                )
-
             deriv_payload = {
                 "type": "derivation",
                 "derivation_key": dkey,
@@ -310,6 +310,13 @@ def run_pipeline(
                 outputs=out_artifacts,
             )
         )
+        if on_event:
+            on_event("cache_hit" if cached is not None else "computed", stage_reports[-1].to_dict())
+        if total_atr_units > effective_atr_cap + 1e-9:
+            raise RuntimeError(
+                f"ATR budget exceeded ({total_atr_units:.4f} > {effective_atr_cap:.4f} AU "
+                f"for actor_type={actor_type})"
+            )
 
     total_wall_s = time.perf_counter() - t_pipeline_start
     pipeline_compute = {
@@ -328,6 +335,9 @@ def run_pipeline(
         pipeline_compute=pipeline_compute,
         budgets=config.budgets,
     )
+    if on_event:
+        for gate in gate_results:
+            on_event("gate_result", gate.to_dict())
 
     snapshot_id: str | None = None
     if commit_message is not None:
@@ -353,7 +363,7 @@ def run_pipeline(
             gate_summary=gate_summary,
         )
 
-    return PipelineRunReport(
+    report = PipelineRunReport(
         project=config.project.name,
         profile=profile,
         regulation_profile=config.project.regulation_profile,
@@ -366,3 +376,6 @@ def run_pipeline(
         cache_misses=cache_misses,
         snapshot_id=snapshot_id,
     )
+    if on_event:
+        on_event("done", {"passed": report.passed, "snapshot_id": snapshot_id})
+    return report

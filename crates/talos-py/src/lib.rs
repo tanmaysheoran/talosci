@@ -637,6 +637,47 @@ impl NativeRepo {
         self.guard()?.set_branch_ref(branch, &h).map_err(to_py_err)
     }
 
+    #[pyo3(signature = (branch, expected_old, new))]
+    fn compare_and_swap_branch(
+        &self,
+        branch: &str,
+        expected_old: Option<&str>,
+        new: &str,
+    ) -> PyResult<bool> {
+        let old = expected_old
+            .map(Hash::from_hex)
+            .transpose()
+            .map_err(to_py_err)?;
+        let new = Hash::from_hex(new).map_err(to_py_err)?;
+        self.guard()?
+            .compare_and_swap_branch(branch, old.as_ref(), &new)
+            .map_err(to_py_err)
+    }
+
+    fn record_run(
+        &self,
+        actor_type: &str,
+        actor_id: &str,
+        snapshot_id: &str,
+        summary: &str,
+    ) -> PyResult<()> {
+        self.guard()?
+            .record_run(actor_type, actor_id, snapshot_id, summary)
+            .map_err(to_py_err)
+    }
+
+    fn backup_workspace_index(&self, path: &str) -> PyResult<()> {
+        self.guard()?
+            .index()
+            .backup_for_workspace(std::path::Path::new(path))
+            .map_err(to_py_err)
+    }
+
+    fn audit_usage_json(&self) -> PyResult<String> {
+        let usage = self.guard()?.audit_usage().map_err(to_py_err)?;
+        serde_json::to_string(&usage).map_err(to_py_err)
+    }
+
     fn check_remote_allowed(&self, url: &str) -> PyResult<()> {
         self.guard()?.check_remote_allowed(url).map_err(to_py_err)
     }

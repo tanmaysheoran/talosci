@@ -1,4 +1,4 @@
-export type ThemeId = "obsidian" | "daylight" | "pitwall" | "blueprint";
+export type ThemeId = "obsidian" | "daylight";
 
 export interface ThemeSpec {
   id: ThemeId;
@@ -50,7 +50,7 @@ export const THEMES: Record<ThemeId, ThemeSpec> = {
   },
   daylight: {
     id: "daylight",
-    label: "Daylight CAD",
+    label: "Light",
     swatch: "#f5f5f4",
     isLight: true,
     three: {
@@ -71,67 +71,15 @@ export const THEMES: Record<ThemeId, ThemeSpec> = {
       probeColor: 0x18181b,
     },
   },
-  pitwall: {
-    id: "pitwall",
-    label: "Carbon Pitwall",
-    swatch: "#f97316",
-    isLight: false,
-    three: {
-      clearHex: 0x090a0c,
-      hemiSky: 0xfafaf9,
-      hemiGround: 0x1c1917,
-      hemiIntensity: 0.88,
-      keyIntensity: 1.5,
-      fillIntensity: 0.6,
-      gridCenter: 0x2e2a27,
-      gridLines: 0x1a1816,
-      baseWire: 0xa8a29e,
-      baseWireOpacity: 0.28,
-      headWire: 0xf5f5f4,
-      headNeutral: 0xd6d3d1,
-      unchangedRgb: [0.28, 0.29, 0.32],
-      legalityOk: 0x57534e,
-      probeColor: 0xf97316,
-    },
-  },
-  blueprint: {
-    id: "blueprint",
-    label: "Blueprint Slate",
-    swatch: "#1e3a5f",
-    isLight: false,
-    three: {
-      clearHex: 0x0e1520,
-      hemiSky: 0xe2ecfb,
-      hemiGround: 0x162030,
-      hemiIntensity: 0.95,
-      keyIntensity: 1.4,
-      fillIntensity: 0.72,
-      gridCenter: 0x263852,
-      gridLines: 0x172335,
-      baseWire: 0x94a3b8,
-      baseWireOpacity: 0.3,
-      headWire: 0xe2e8f0,
-      headNeutral: 0xcbd5e1,
-      unchangedRgb: [0.3, 0.37, 0.48],
-      legalityOk: 0x476282,
-      probeColor: 0x60a5fa,
-    },
-  },
 };
 
-export const THEME_LIST: ThemeSpec[] = [
-  THEMES.obsidian,
-  THEMES.daylight,
-  THEMES.pitwall,
-  THEMES.blueprint,
-];
+export const THEME_LIST = Object.values(THEMES);
 
 const STORAGE_KEY = "talosci-theme";
 
 export function loadSavedTheme(): ThemeId {
   try {
-    const v = window.localStorage.getItem(STORAGE_KEY) as ThemeId | null;
-    if (v && v in THEMES) return v;
+    if (window.localStorage.getItem(STORAGE_KEY) === "daylight") return "daylight";
   } catch {
     // ignore
   }

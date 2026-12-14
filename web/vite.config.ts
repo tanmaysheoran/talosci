@@ -9,6 +9,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ["three"],
+          dockview: ["dockview"],
+          editor: ["@codemirror/state", "@codemirror/view", "@codemirror/commands", "@codemirror/lang-markdown", "@codemirror/lang-yaml"],
         },
       },
     },

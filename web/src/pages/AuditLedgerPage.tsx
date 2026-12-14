@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { getIsStaticMode, triggerPipelineRun } from "../api";
+import React, { useEffect, useRef, useState } from "react";
+import type { ApiClient, RunEvent } from "../core/api";
 import type { AuditPayload } from "../types";
 
 interface AuditLedgerPageProps {
+  client: ApiClient;
+  repo: string;
+  rev?: string;
+  canRun: boolean;
+  canStart: boolean;
   audit: AuditPayload | null;
   loading: boolean;
   actorFilter: string;
@@ -10,47 +15,36 @@ interface AuditLedgerPageProps {
   onRefresh: () => void;
 }
 
-interface LogEvent {
-  timestamp: string;
-  level: string;
-  message: string;
-}
-
 export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
+  client,
+  repo,
+  rev,
+  canRun,
+  canStart,
   audit,
   loading,
   actorFilter,
   onActorFilterChange,
   onRefresh,
 }) => {
-  const [logs, setLogs] = useState<LogEvent[]>([]);
+  const [logs, setLogs] = useState<RunEvent[]>([]);
   const [running, setRunning] = useState(false);
-  const [wsConnected, setWsConnected] = useState(false);
-  const staticMode = getIsStaticMode();
-
-  useEffect(() => {
-    if (staticMode) return;
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws/logs`);
-    ws.onopen = () => setWsConnected(true);
-    ws.onclose = () => setWsConnected(false);
-    ws.onmessage = (ev) => {
-      try {
-        const parsed = JSON.parse(ev.data) as LogEvent;
-        setLogs((prev) => [...prev.slice(-149), parsed]);
-      } catch {
-        // ignore
-      }
-    };
-    return () => ws.close();
-  }, [staticMode]);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
 
   const handleTriggerRun = async () => {
+    if (!canStart || running) return;
+    const run = new AbortController();
+    controller.current = run;
+    setLogs([]);
     setRunning(true);
     try {
-      await triggerPipelineRun("fast");
-      onRefresh();
+      await client.run(repo, "fast", (event) => {
+        setLogs((prev) => [...prev.slice(-149), event]);
+      }, run.signal, { rev });
+      if (!run.signal.aborted) onRefresh();
     } catch (err) {
+      if (run.signal.aborted) return;
       setLogs((prev) => [
         ...prev,
         {
@@ -60,7 +54,7 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
         },
       ]);
     } finally {
-      setRunning(false);
+      if (!run.signal.aborted) setRunning(false);
     }
   };
 
@@ -143,17 +137,14 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
         </section>
       </div>
 
-      {!staticMode && (
+      {canRun && (
         <section className="section-panel">
           <div className="section-panel-head">
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span className={`status-dot ${wsConnected ? "pass" : "neutral"}`} />
-              <span className="section-panel-title">Live pipeline log stream</span>
-            </div>
+            <span className="section-panel-title">Live pipeline log stream</span>
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              disabled={running}
+              disabled={running || !canStart}
               onClick={handleTriggerRun}
             >
               {running ? "Running pipeline…" : "Run fast pipeline"}
@@ -162,7 +153,8 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
           <div className="log-terminal">
             {logs.length === 0 ? (
               <div style={{ color: "var(--ink-muted)" }}>
-                Connected to /ws/logs. Trigger a pipeline run to stream live derivation cache hits and timings.
+                {canStart ? "Start a pipeline run to see stage events, cache hits, and gate results here."
+                  : "A pipeline configuration and a runnable revision are required."}
               </div>
             ) : (
               logs.map((l, idx) => (
@@ -211,40 +203,45 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
             ))}
           </div>
         </div>
-        <div style={{ overflowX: "auto" }}>
+        <div className="table-scroll">
           <table className="data-table mono">
             <thead>
               <tr>
-                <th>Derivation</th>
-                <th>Stage</th>
+                <th className="col-fit">Derivation</th>
+                <th className="col-fit">Stage</th>
                 <th>Solver</th>
                 <th>Actor</th>
-                <th className="right">Wall (ms)</th>
-                <th className="right">ATR (AU)</th>
-                <th>Timestamp</th>
+                <th className="right col-fit">Wall (ms)</th>
+                <th className="right col-fit">ATR (AU)</th>
+                <th className="col-fit">Timestamp</th>
               </tr>
             </thead>
             <tbody>
-              {audit.entries.map((e) => (
-                <tr key={e.derivation_id}>
-                  <td style={{ color: "var(--ink-primary)", fontWeight: 500 }}>
-                    {e.derivation_id.slice(0, 12)}
-                  </td>
-                  <td>{e.stage}</td>
-                  <td style={{ color: "var(--ink-secondary)" }}>
-                    {e.solver} {e.solver_version}
-                  </td>
-                  <td>
-                    <span className={`pill ${e.actor_type === "agent" ? "pill-accent" : ""}`}>
-                      {e.actor_type}
-                    </span>{" "}
-                    <span style={{ color: "var(--ink-muted)", marginLeft: 4 }}>{e.actor_id}</span>
-                  </td>
-                  <td className="right">{(e.wall_seconds * 1000).toFixed(1)}</td>
-                  <td className="right">{e.atr_units.toFixed(4)}</td>
-                  <td style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{e.created_at ?? "—"}</td>
-                </tr>
-              ))}
+              {audit.entries.map((e) => {
+                const stamp = e.created_at && e.created_at.length >= 19 && e.created_at[10] === "T"
+                  ? e.created_at.slice(0, 19).replace("T", " ")
+                  : e.created_at ?? "—";
+                return (
+                  <tr key={e.derivation_id}>
+                    <td className="col-fit" style={{ color: "var(--ink-primary)", fontWeight: 500 }}>
+                      {e.derivation_id.slice(0, 12)}
+                    </td>
+                    <td className="col-fit">{e.stage}</td>
+                    <td style={{ color: "var(--ink-secondary)" }}>
+                      {e.solver} {e.solver_version}
+                    </td>
+                    <td>
+                      <span className={`pill ${e.actor_type === "agent" ? "pill-accent" : ""}`}>
+                        {e.actor_type}
+                      </span>{" "}
+                      <span style={{ color: "var(--ink-muted)", marginLeft: 4 }}>{e.actor_id}</span>
+                    </td>
+                    <td className="right col-fit">{(e.wall_seconds * 1000).toFixed(1)}</td>
+                    <td className="right col-fit">{e.atr_units.toFixed(4)}</td>
+                    <td className="col-fit" title={e.created_at ?? undefined} style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{stamp}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

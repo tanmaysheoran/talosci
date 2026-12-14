@@ -1,0 +1,108 @@
+.cad-viewport {
+  container: viewport / inline-size;
+}
+
+.cad-viewport .cad-file-select {
+  pointer-events: auto;
+  width: min(100%, 310px);
+  max-width: none;
+  border: 1px solid var(--hairline-strong);
+  padding-left: 8px;
+  margin-bottom: 4px;
+  background-color: var(--bg-surface);
+}
+
+.cad-viewport--empty {
+  display: grid;
+  place-items: center;
+}
+
+.cad-empty-picker {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+}
+
+.cad-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--ink-secondary);
+  text-align: center;
+}
+
+.cad-empty strong {
+  color: var(--ink-primary);
+  font-size: 14px;
+}
+
+.cad-canvas-mount:focus-visible {
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+.cad-mode-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.cad-viewport .cad-dock {
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow: var(--inner-highlight);
+}
+
+.cad-viewport .cad-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.file-viewport:has(> .cad-viewport--expanded) {
+  height: min(80dvh, 850px);
+}
+
+.workbench-root {
+  container: studio / inline-size;
+}
+
+.data-table .circuit-row-action {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+@container studio (width <= 1100px) {
+  .workbench-root .studio-split {
+    flex-direction: column;
+    height: auto !important;
+  }
+
+  .workbench-root .studio-split > .cad-viewport {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 325px;
+    height: clamp(350px, 55dvh, 500px);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .workbench-root .studio-split > .cad-viewport--expanded {
+    height: clamp(490px, 76dvh, 760px);
+  }
+
+  .workbench-root .studio-split > .splitter-v { display: none; }
+  .workbench-root .inspector-rail { width: 100% !important; min-width: 0; }
+  .workbench-root .rail-scroll { max-height: 360px; }
+}
+
+@container viewport (width < 430px) {
+  .cad-viewport .cad-hud-top { flex-wrap: wrap; gap: 6px; }
+  .cad-viewport .cad-cam-controls { flex-wrap: wrap; }
+  .cad-viewport .cad-hud-layer { padding: 8px; }
+  .cad-viewport .cad-hint { display: none; }
+  .cad-viewport .cad-dock-divider { display: none; }
+}

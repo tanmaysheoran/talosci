@@ -17,6 +17,7 @@ import hmac
 import json
 import os
 from datetime import UTC, datetime
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -190,6 +191,40 @@ def _is_s3_url(url: str) -> bool:
     return url.startswith("s3://")
 
 
+def _backend(url: str, *, spec: dict, client: httpx.Client | None):
+    scheme = urlparse(url).scheme if "://" in url else "file"
+    factories = entry_points(group="talos_ci.remote_backends", name=scheme)
+    if factories:
+        if len(factories) != 1:
+            raise ValueError(f"Multiple remote backends registered for '{scheme}'.")
+        factory = next(iter(factories)).load()
+        if factory is native_file_backend:
+            return None
+        return factory(url, endpoint=spec.get("endpoint"), region=spec.get("region"), client=client)
+    if _is_s3_url(url):
+        return S3SigV4Backend(url, endpoint=spec.get("endpoint"), region=spec.get("region"), client=client)
+    if scheme in {"http", "https"}:
+        from talos_ci.remote.http import HttpRemoteBackend
+
+        return HttpRemoteBackend(url, client=client)
+    if scheme and scheme != "file":
+        raise ValueError(f"No remote backend for '{scheme}'.")
+    return None
+
+
+def native_file_backend():
+    """Marker for the native local filesystem transfer implementation."""
+
+
+def _remote_spec(repo: TalosRepository, remote: str) -> dict:
+    if remote.startswith(("https://", "http://")):
+        return {"url": remote}
+    remotes = repo.remote_list()
+    if remote not in remotes:
+        raise ValueError(f"Unknown remote '{remote}'")
+    return remotes[remote]
+
+
 def push_remote(
     repo: TalosRepository,
     remote_name: str = "origin",
@@ -198,33 +233,31 @@ def push_remote(
     s3_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
     """Push a branch to either a Rust `LocalFsRemote` or an S3/R2/MinIO remote."""
-    remotes = repo.remote_list()
-    if remote_name not in remotes:
-        raise ValueError(f"Unknown remote '{remote_name}'")
-    spec = remotes[remote_name]
+    spec = _remote_spec(repo, remote_name)
     url = spec["url"]
     repo.check_remote_allowed(url)
 
-    if not _is_s3_url(url):
+    backend = _backend(url, spec=spec, client=s3_client)
+    if backend is None:
         return repo.push_local_remote(remote_name, branch=branch)
 
     target_branch = branch or repo.status().get("branch") or "main"
-    inv = repo.collect_sync_inventory(target_branch)
-    backend = S3SigV4Backend(
-        url,
-        endpoint=spec.get("endpoint"),
-        region=spec.get("region"),
-        client=s3_client,
-    )
+    ref_name = target_branch if target_branch.startswith("refs/") else f"refs/heads/{target_branch}"
 
     chunks_tx = chunks_skip = layouts_tx = layouts_skip = objs_tx = objs_skip = 0
     bytes_tx = bytes_dedup = 0
 
     try:
+        inv = repo.collect_sync_inventory(target_branch)
+        atomic = getattr(backend, "compare_and_swap_ref", None)
+        expected = backend.get_ref(ref_name) if atomic else None
+        batch_missing = getattr(backend, "missing", None)
+        missing = batch_missing([_chunk_key(ch) for ch in inv["chunks"]]) if batch_missing else None
         for ch in inv["chunks"]:
             raw = repo.export_raw_blob("chunk", ch)
             key = _chunk_key(ch)
-            if backend.exists(key):
+            present = key not in missing if missing is not None else backend.exists(key)
+            if present:
                 chunks_skip += 1
                 bytes_dedup += len(raw)
             else:
@@ -254,10 +287,10 @@ def push_remote(
                 objs_tx += 1
                 bytes_tx += len(raw)
 
-        ref_name = (
-            target_branch if target_branch.startswith("refs/") else f"refs/heads/{target_branch}"
-        )
-        backend.put_ref(ref_name, inv["snapshot_id"])
+        if atomic:
+            atomic(ref_name, expected, inv["snapshot_id"])
+        else:
+            backend.put_ref(ref_name, inv["snapshot_id"])
     finally:
         backend.close()
 
@@ -307,27 +340,22 @@ def pull_remote(
     s3_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
     """Pull a branch from either a Rust `LocalFsRemote` or an S3/R2/MinIO remote."""
-    remotes = repo.remote_list()
-    if remote_name not in remotes:
-        raise ValueError(f"Unknown remote '{remote_name}'")
-    spec = remotes[remote_name]
+    spec = _remote_spec(repo, remote_name)
     url = spec["url"]
     repo.check_remote_allowed(url)
 
-    if not _is_s3_url(url):
+    backend = _backend(url, spec=spec, client=s3_client)
+    if backend is None:
         return repo.pull_local_remote(remote_name, branch=branch, lazy=lazy)
+    if getattr(backend, "compare_and_swap_ref", None):
+        # Native hydration can use the local chunks even for a lazy HTTP checkout.
+        lazy = False
 
     target_branch = branch or repo.status().get("branch") or "main"
     ref_name = (
         target_branch if target_branch.startswith("refs/") else f"refs/heads/{target_branch}"
     )
 
-    backend = S3SigV4Backend(
-        url,
-        endpoint=spec.get("endpoint"),
-        region=spec.get("region"),
-        client=s3_client,
-    )
     chunks_tx = chunks_skip = layouts_tx = layouts_skip = objs_tx = objs_skip = 0
     lazy_deferred = bytes_tx = bytes_dedup = 0
 
@@ -449,7 +477,7 @@ def clone_remote(
     s3_client: httpx.Client | None = None,
 ) -> tuple[TalosRepository, dict[str, Any]]:
     """Clone a Talos repository from `file://` / path or `s3://` remote into `dest`."""
-    if not _is_s3_url(source_url):
+    if "://" not in source_url or urlparse(source_url).scheme == "file":
         return TalosRepository.clone_local_remote(source_url, dest, branch=branch, lazy=lazy)
 
     repo = TalosRepository.init(dest, offline=False)

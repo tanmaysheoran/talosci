@@ -21,6 +21,8 @@ build/
 web/node_modules/
 web/dist/
 web/.vite/
+web/test-results/
+web/playwright-report/
 
 # Talos workspace state (for dogfooding / test repos)
 .talos/

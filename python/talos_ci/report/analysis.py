@@ -494,6 +494,8 @@ def build_audit_summary(
             budgets = cfg.budgets.model_dump()
         except (OSError, yaml.YAMLError, ValidationError) as exc:
             logger.debug("Skipping invalid talos.yaml while building audit summary: %s", exc)
+    elif cfg := _read_snapshot_pipeline_config(repo, "HEAD"):
+        budgets = cfg.budgets.model_dump()
 
     by_actor: dict[str, dict[str, Any]] = {
         "human": {"count": 0, "atr_units": 0.0, "wall_seconds": 0.0},

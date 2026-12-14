@@ -17,8 +17,10 @@ from typing import Any, Literal
 import yaml
 from mcp.server import MCPServer
 
+from talos_ci.mcp_server.hosted import HostedMcpService
 from talos_ci.pipeline.runner import run_pipeline
 from talos_ci.pipeline.schema import load_pipeline_config
+from talos_ci.protection import DEFAULT_PROTECTED_BRANCHES, check_branch_update
 from talos_ci.report.analysis import (
     build_audit_summary,
     build_dag_view,
@@ -26,9 +28,16 @@ from talos_ci.report.analysis import (
     explain_gate_failures,
 )
 from talos_ci.report.builder import generate_review_report
+from talos_ci.server.workspaces import (
+    publish_derivation,
+    publish_snapshot,
+    repo_lock,
+    safe_path,
+    workspace,
+    workspace_pipeline_config,
+)
 from talos_ci.vcs import TalosRepository
 
-DEFAULT_PROTECTED_BRANCHES: frozenset[str] = frozenset({"main", "master"})
 _SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$")
 
 
@@ -101,6 +110,27 @@ class TalosMcpService:
             "agent_max_atr_units": 1.0,
             "monthly_atr_cap": 50.0,
         }
+
+    def _run_in_workspace(
+        self, repo: TalosRepository, scratch: TalosRepository, branch: str | None,
+        parent: str | None, **options,
+    ):
+        workspace_pipeline_config(scratch.root)
+        repo.record_run("agent", self.agent_id, parent, {
+            "profile": options.get("profile", "fast"), "branch": branch,
+        })
+
+        def publish(kind: str, meta: dict[str, Any]) -> None:
+            if kind == "computed":
+                with repo_lock(repo):
+                    publish_derivation(repo, scratch, meta["derivation_key"])
+
+        report = run_pipeline(
+            scratch, actor_type="agent", actor_id=self.agent_id, on_event=publish, **options
+        )
+        if branch and report.snapshot_id:
+            publish_snapshot(repo, scratch, branch, parent, report.snapshot_id, self.agent_id)
+        return report
 
     # ---- Tools (9) ----
 
@@ -178,11 +208,8 @@ class TalosMcpService:
         current_branch = st.get("branch")
 
         # Guardrail 1: Never allow AI agents to commit directly onto protected branches!
-        if commit_message is not None and current_branch in self.protected_branches:
-            raise ValueError(
-                f"Branch protection: AI agents cannot commit directly to protected branch "
-                f"'{current_branch}'. Create an isolated branch or call `talos_propose_sweep`."
-            )
+        if commit_message is not None:
+            check_branch_update(current_branch, actor_type="agent", protected=self.protected_branches)
 
         # Guardrail 2: Strictly enforce `budgets.agent_max_atr_units` ceiling!
         budgets = self._load_budgets(repo)
@@ -199,15 +226,16 @@ class TalosMcpService:
         else:
             effective_cap = agent_cap
 
-        report = run_pipeline(
-            repo,
-            profile=profile,
-            actor_type="agent",
-            actor_id=self.agent_id,
-            commit_message=commit_message,
-            max_atr_units=effective_cap,
-        )
-        return report.to_dict()
+        if commit_message is not None and not current_branch:
+            raise ValueError("Select a branch before committing a run.")
+        parent = st.get("head_snapshot")
+        branch = current_branch if commit_message is not None else None
+        with workspace(repo, parent, branch=branch, working=True) as scratch:
+            report = self._run_in_workspace(
+                repo, scratch, branch, parent, profile=profile, commit_message=commit_message,
+                max_atr_units=effective_cap,
+            )
+            return report.to_dict()
 
     def propose_sweep(
         self,
@@ -260,32 +288,27 @@ class TalosMcpService:
         candidates_out: list[dict[str, Any]] = []
         spent_atr = 0.0
 
-        try:
-            for idx, raw_overrides in enumerate(param_overrides_list, start=1):
-                remaining_atr = round(sweep_cap - spent_atr, 6)
-                if remaining_atr <= 1e-6:
-                    raise RuntimeError(
-                        f"Sweep halted at candidate {idx}: cumulative ATR budget "
-                        f"({sweep_cap:.4f} AU) exhausted."
-                    )
+        parent = base_snap["id"]
+        for idx, raw_overrides in enumerate(param_overrides_list, start=1):
+            remaining_atr = round(sweep_cap - spent_atr, 6)
+            if remaining_atr <= 1e-6:
+                raise RuntimeError(
+                    f"Sweep halted at candidate {idx}: cumulative ATR budget "
+                    f"({sweep_cap:.4f} AU) exhausted."
+                )
 
-                branch_name = f"{prefix}-{idx:02d}"
-                suffix_n = 1
-                while branch_name in existing_branches or branch_name in self.protected_branches:
-                    branch_name = f"{prefix}-{idx:02d}-r{suffix_n}"
-                    suffix_n += 1
-                existing_branches.add(branch_name)
-
-                repo.branch_create(branch_name, start_rev=base_ref)
-                repo.checkout(branch_name, force=True)
-
-                grouped = _normalize_candidate_overrides(raw_overrides)
+            branch_name = f"{prefix}-{idx:02d}"
+            suffix_n = 1
+            while branch_name in existing_branches or branch_name in self.protected_branches:
+                branch_name = f"{prefix}-{idx:02d}-r{suffix_n}"
+                suffix_n += 1
+            existing_branches.add(branch_name)
+            repo.branch_create(branch_name, start_rev=parent)
+            grouped = _normalize_candidate_overrides(raw_overrides)
+            with workspace(repo, parent, branch=branch_name) as scratch:
                 applied_summary: list[str] = []
                 for rel_file, kv_map in sorted(grouped.items()):
-                    target_path = (repo.root / rel_file).resolve()
-                    # Prevent path traversal outside repo root
-                    if repo.root.resolve() not in target_path.parents:
-                        raise ValueError(f"Refusing to modify path outside repo: '{rel_file}'")
+                    target_path = safe_path(scratch.root, rel_file)
                     if not target_path.is_file():
                         raise FileNotFoundError(f"Sweep target parameter file not found: '{rel_file}'")
                     doc = yaml.safe_load(target_path.read_text()) or {}
@@ -295,53 +318,46 @@ class TalosMcpService:
                     target_path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
                 msg = f"agent sweep [{branch_name}]: " + ", ".join(applied_summary[:4])
-                report = run_pipeline(
-                    repo,
-                    profile=profile,
-                    actor_type="agent",
-                    actor_id=self.agent_id,
-                    commit_message=msg,
+                report = self._run_in_workspace(
+                    repo, scratch, branch_name, parent, profile=profile, commit_message=msg,
                     max_atr_units=remaining_atr,
                 )
-                spent_atr = round(spent_atr + report.total_atr_units, 6)
+            spent_atr = round(spent_atr + report.total_atr_units, 6)
 
-                st_map = {s.stage: s.metrics for s in report.stages}
-                lap_m = st_map.get("lap_sim", {})
-                aero_map_m = st_map.get("aero_map", {})
-                w_lap = lap_m.get("weighted_lap_time_s")
-                delta_w = (
-                    round(float(w_lap) - float(base_weighted_lap), 4)
-                    if (w_lap is not None and base_weighted_lap is not None)
-                    else None
-                )
-                per_circuit = {
-                    k[: -len("_lap_time_s")]: v
-                    for k, v in lap_m.items()
-                    if k.endswith("_lap_time_s") and k != "weighted_lap_time_s"
+            st_map = {s.stage: s.metrics for s in report.stages}
+            lap_m = st_map.get("lap_sim", {})
+            aero_map_m = st_map.get("aero_map", {})
+            w_lap = lap_m.get("weighted_lap_time_s")
+            delta_w = (
+                round(float(w_lap) - float(base_weighted_lap), 4)
+                if (w_lap is not None and base_weighted_lap is not None)
+                else None
+            )
+            per_circuit = {
+                k[: -len("_lap_time_s")]: v
+                for k, v in lap_m.items()
+                if k.endswith("_lap_time_s") and k != "weighted_lap_time_s"
+            }
+
+            candidates_out.append(
+                {
+                    "candidate_index": idx,
+                    "branch": branch_name,
+                    "snapshot_id": report.snapshot_id,
+                    "overrides": grouped,
+                    "passed": report.passed,
+                    "gate_summary": report.gate_summary,
+                    "weighted_lap_time_s": w_lap,
+                    "delta_weighted_lap_time_s": delta_w,
+                    "circuit_lap_times_s": per_circuit,
+                    "cl": aero_map_m.get("cl"),
+                    "cd": aero_map_m.get("cd"),
+                    "l_over_d": aero_map_m.get("l_over_d"),
+                    "front_balance_pct": aero_map_m.get("front_balance_pct"),
+                    "atr_units": round(report.total_atr_units, 6),
+                    "cache_hits": report.cache_hits,
                 }
-
-                candidates_out.append(
-                    {
-                        "candidate_index": idx,
-                        "branch": branch_name,
-                        "snapshot_id": report.snapshot_id,
-                        "overrides": grouped,
-                        "passed": report.passed,
-                        "gate_summary": report.gate_summary,
-                        "weighted_lap_time_s": w_lap,
-                        "delta_weighted_lap_time_s": delta_w,
-                        "circuit_lap_times_s": per_circuit,
-                        "cl": aero_map_m.get("cl"),
-                        "cd": aero_map_m.get("cd"),
-                        "l_over_d": aero_map_m.get("l_over_d"),
-                        "front_balance_pct": aero_map_m.get("front_balance_pct"),
-                        "atr_units": round(report.total_atr_units, 6),
-                        "cache_hits": report.cache_hits,
-                    }
-                )
-        finally:
-            if orig_branch:
-                repo.checkout(orig_branch, force=True)
+            )
 
         # Rank passing candidates first, then fastest weighted lap time
         ranked = sorted(
@@ -426,9 +442,14 @@ def create_mcp_server(
     protected_branches: frozenset[str] = DEFAULT_PROTECTED_BRANCHES,
     host: str = "127.0.0.1",
     port: int = 8765,
+    server_repo: str | None = None,
+    server_ref: str = "HEAD",
 ) -> MCPServer:
     """Construct the official `MCPServer` instance with all 9 tools, 4 resources & 3 prompts."""
-    service = TalosMcpService(repo_path, protected_branches=protected_branches)
+    service = (
+        HostedMcpService(server_repo, server_ref)
+        if server_repo else TalosMcpService(repo_path, protected_branches=protected_branches)
+    )
     mcp = MCPServer(
         name="talos-ci",
         version="0.1.0",

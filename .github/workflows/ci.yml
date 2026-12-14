@@ -54,5 +54,59 @@ jobs:
       - name: Install & build
         working-directory: web
         run: |
-          npm install
+          npm ci
           npm run build
+      - name: Workbench unit tests
+        working-directory: web
+        run: npm test
+      - name: Static demo browser smoke
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts
+
+  workbench-server:
+    name: Containerized workbench
+    runs-on: ubuntu-latest
+    env:
+      TALOS_E2E_URL: http://127.0.0.1:8080
+      TALOS_E2E_PASSWORD: workbench smoke pass
+      TALOS_ACCOUNTS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build and start the container
+        run: |
+          docker compose build
+          printf '%s\n%s\n' "$TALOS_E2E_PASSWORD" "$TALOS_E2E_PASSWORD" |
+            docker compose run --rm -T talos server user add smoke-admin --admin
+          docker compose up -d
+          curl --fail --retry 10 --retry-all-errors "$TALOS_E2E_URL/api/health"
+      - name: Sync a demo repo via CLI
+        run: |
+          uv sync --locked
+          uv run python tests/workbench_smoke.py
+      - name: Verify hosted workflow in Chromium
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e -- e2e/hosted.spec.ts
+      - name: Switch the container to standalone mode
+        run: |
+          TALOS_ACCOUNTS=false docker compose up -d --force-recreate
+          curl --fail --retry 10 --retry-all-errors "$TALOS_E2E_URL/api/health"
+      - name: Verify the no-account Workbench in Chromium
+        working-directory: web
+        run: TALOS_STANDALONE_E2E_URL="$TALOS_E2E_URL" npm run test:e2e -- e2e/standalone.spec.ts
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop the container
+        if: always()
+        run: docker compose down --volumes

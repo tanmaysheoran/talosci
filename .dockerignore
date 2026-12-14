@@ -1,0 +1,11 @@
+.git
+.venv
+target
+**/__pycache__
+**/*.so
+web/node_modules
+web/dist
+web/test-results
+demo-mesh-repo
+.pytest_cache
+.ruff_cache

@@ -1,13 +1,15 @@
 import React, { useRef, useState } from "react";
 import { ResizeHandle } from "./ResizeHandle";
+import { ParameterValue } from "./ParameterValue";
 import type { DagNode, DagPayload } from "../types";
 
 interface DagGraphProps {
   dag: DagPayload | null;
   loading: boolean;
+  stages?: Record<string, string>;
 }
 
-export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
+export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement | null>(null);
   const [leftPct, setLeftPct] = useState<number>(50);
@@ -65,6 +67,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
               <button
                 type="button"
                 className={`dag-stage-btn ${activeNode.id === node.id ? "is-selected" : ""}`}
+                data-run-state={stages?.[node.id]}
                 onClick={() => setSelectedId(node.id)}
               >
                 <div
@@ -82,6 +85,9 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
                     {((node.compute?.wall_seconds ?? 0) * 1000).toFixed(1)} ms
                   </span>
                 </div>
+                {stages?.[node.id] && <div className="chart-readout">
+                  {stages[node.id] === "stage_started" ? "Running…" : stages[node.id].replaceAll("_", " ")}
+                </div>}
                 <div className="mono" style={{ fontSize: 11.5, color: "var(--ink-secondary)" }}>
                   {node.solver ? `${node.solver.name} v${node.solver.version}` : node.worker}
                 </div>
@@ -197,7 +203,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading }) => {
                   <tr key={k}>
                     <td style={{ color: "var(--ink-secondary)" }}>{k}</td>
                     <td className="right">
-                      {typeof v === "number" ? Number(v.toFixed(5)) : String(v)}
+                      {typeof v === "number" ? Number(v.toFixed(5)) : <ParameterValue value={v} />}
                     </td>
                   </tr>
                 ))}

@@ -1,18 +1,24 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { fetchMeshPreview } from "../api";
+import React, { useCallback, useEffect, useState } from "react";
+import type { ApiClient } from "../core/api";
+import { useResource } from "../core/useResource";
 import { LapCharts } from "../components/LapCharts";
 import { ReportModal, type ReportFormat } from "../components/ReportModal";
 import { ResizeHandle } from "../components/ResizeHandle";
 import { Viewport3D } from "../components/Viewport3D";
+import { GateStatus, GateSummaryStatus } from "../components/GateStatus";
+import { ParameterDiffItem } from "../components/ParameterValue";
 import type { ThemeSpec } from "../themes";
-import type { EnrichedDiffPayload, MetricDelta, PreviewMeshData } from "../types";
+import type { EnrichedDiffPayload, MetricDelta } from "../types";
 
 interface DiffReviewPageProps {
+  client: ApiClient;
+  repo: string;
   diff: EnrichedDiffPayload | null;
   baseRef: string;
   headRef: string;
   loading: boolean;
   theme: ThemeSpec;
+  onFloatReport?: (format: ReportFormat) => void;
 }
 
 type RailTab = "params" | "gates" | "geometry";
@@ -72,17 +78,17 @@ function renderMetricCell(
 }
 
 export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
+  client,
+  repo,
   diff,
   baseRef,
   headRef,
   loading,
   theme,
+  onFloatReport,
 }) => {
-  const [selectedMeshPath, setSelectedMeshPath] = useState<string>("");
-  const [baseMesh, setBaseMesh] = useState<PreviewMeshData | null>(null);
-  const [headMesh, setHeadMesh] = useState<PreviewMeshData | null>(null);
-  const [meshLoading, setMeshLoading] = useState(false);
-  const [selectedCircuit, setSelectedCircuit] = useState<string>("");
+  const [meshChoice, setMeshChoice] = useState("");
+  const [circuitChoice, setCircuitChoice] = useState("");
   const [railTab, setRailTab] = useState<RailTab>("params");
   const [reportFormat, setReportFormat] = useState<ReportFormat | null>(null);
 
@@ -104,72 +110,18 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
     }
   }, [railWidth, studioHeight]);
 
-  useEffect(() => {
-    if (!diff) return;
-    if (diff.mesh_paths.length > 0 && !diff.mesh_paths.includes(selectedMeshPath)) {
-      setSelectedMeshPath(diff.mesh_paths[0]);
-    }
-    if (diff.circuits.length > 0 && !diff.circuits.some((c) => c.circuit === selectedCircuit)) {
-      setSelectedCircuit(diff.circuits[0].circuit);
-    }
-  }, [diff, selectedMeshPath, selectedCircuit]);
-
-  useEffect(() => {
-    if (!diff || !selectedMeshPath) {
-      setBaseMesh(null);
-      setHeadMesh(null);
-      return;
-    }
-    let cancelled = false;
-    setMeshLoading(true);
-    Promise.all([
-      fetchMeshPreview(baseRef, selectedMeshPath, "base"),
-      fetchMeshPreview(headRef, selectedMeshPath, "head"),
-    ])
-      .then(([bm, hm]) => {
-        if (!cancelled) {
-          setBaseMesh(bm);
-          setHeadMesh(hm);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setMeshLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [diff, baseRef, headRef, selectedMeshPath]);
-
-  const activeMeshDiff = useMemo(() => {
-    if (!diff) return null;
-    const f = diff.files.find((x) => x.path === selectedMeshPath && x.mesh_diff);
-    return f?.mesh_diff ?? diff.files.find((x) => x.mesh_diff)?.mesh_diff ?? null;
-  }, [diff, selectedMeshPath]);
-
-  const allParamDiffs = useMemo(() => {
-    if (!diff) return [];
-    const rows: Array<{
-      file: string;
-      key: string;
-      oldVal: unknown;
-      newVal: unknown;
-      numericDelta: number | null | undefined;
-      pctDelta: number | null | undefined;
-    }> = [];
-    for (const f of diff.files) {
-      for (const pd of f.param_diffs ?? []) {
-        rows.push({
-          file: f.path,
-          key: pd.key_path,
-          oldVal: pd.old_value,
-          newVal: pd.new_value,
-          numericDelta: pd.numeric_delta,
-          pctDelta: pd.pct_delta,
-        });
-      }
-    }
-    return rows;
-  }, [diff]);
+  const selectedMeshPath = diff?.mesh_paths.includes(meshChoice) ? meshChoice : diff?.mesh_paths[0] ?? "";
+  const selectedCircuit = diff?.circuits.some(({ circuit }) => circuit === circuitChoice)
+    ? circuitChoice : diff?.circuits[0]?.circuit ?? "";
+  const baseId = diff?.base_snapshot.id ?? baseRef;
+  const headId = diff?.head_snapshot.id ?? headRef;
+  const loadMeshes = useCallback(() => Promise.all([
+    client.meshPreview(repo, baseId, selectedMeshPath, "base"),
+    client.meshPreview(repo, headId, selectedMeshPath, "head"),
+  ]), [client, repo, baseId, headId, selectedMeshPath]);
+  const { data: meshes, loading: meshLoading } = useResource(selectedMeshPath ? loadMeshes : null);
+  const [baseMesh, headMesh] = meshes ?? [null, null];
+  const activeMeshDiff = diff?.files.find((file) => file.path === selectedMeshPath)?.mesh_diff ?? null;
 
   const effectiveStudioHeight = expanded ? Math.max(studioHeight, 780) : studioHeight;
 
@@ -210,11 +162,10 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
     );
   }
 
-  const gs = diff.gate_summary;
+  const paramCount = diff.files.reduce((count, file) => count + (file.param_diffs?.length ?? 0), 0);
   const geomHead = diff.geometry_check.head;
   const violations = geomHead?.violations ?? [];
   const activeTrace = selectedCircuit ? diff.traces[selectedCircuit] ?? [] : [];
-  const gateState = gs.failed > 0 ? "fail" : gs.warned > 0 ? "warn" : "pass";
 
   return (
     <div className="workbench-root">
@@ -226,6 +177,8 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
           meshDiff={activeMeshDiff}
           geometryCheck={geomHead}
           meshPath={selectedMeshPath}
+          meshPaths={diff.mesh_paths}
+          selectMesh={setMeshChoice}
           baseLabel={baseRef}
           headLabel={headRef}
           loading={meshLoading || loading}
@@ -251,22 +204,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
         >
           <div className="inspector-head">
             <div className="inspector-head-row">
-              <span
-                className={`pill ${
-                  gateState === "fail"
-                    ? "pill-fail"
-                    : gateState === "warn"
-                      ? "pill-warn"
-                      : "pill-pass"
-                }`}
-              >
-                <span className={`status-dot ${gateState}`} />
-                {gs.failed > 0
-                  ? `${gs.failed} gate failed`
-                  : gs.warned > 0
-                    ? `${gs.passed} pass · ${gs.warned} warn`
-                    : `${gs.passed} gates pass`}
-              </span>
+              <span className="gate-summary">Gates <GateSummaryStatus summary={diff.gate_summary} /></span>
               <div style={{ display: "inline-flex", gap: 6 }}>
                 <button
                   type="button"
@@ -306,12 +244,12 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
             <div className="metric-cell">
               <div className="metric-label">Max Hausdorff</div>
               <div className="metric-value">
-                {activeMeshDiff ? `${activeMeshDiff.max_dev_mm.toFixed(2)} mm` : "0.00 mm"}
+                {activeMeshDiff ? `${activeMeshDiff.max_dev_mm.toFixed(2)} mm` : "—"}
               </div>
               <div className="metric-delta">
                 {activeMeshDiff
                   ? `p95 ${activeMeshDiff.p95_dev_mm.toFixed(2)} mm`
-                  : "Unchanged surface"}
+                  : "No deviation result"}
               </div>
             </div>
           </div>
@@ -325,7 +263,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
               onClick={() => setRailTab("params")}
             >
               Parameters
-              <span className="rail-tab-count">{allParamDiffs.length}</span>
+              <span className="rail-tab-count">{paramCount}</span>
             </button>
             <button
               type="button"
@@ -351,37 +289,34 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
           <div className="rail-scroll">
             {railTab === "params" && (
               <div className="kv-list">
-                {allParamDiffs.length === 0 ? (
+                {paramCount === 0 ? (
                   <div className="kv-row" style={{ color: "var(--ink-muted)" }}>
                     No YAML or JSON parameter changes.
                   </div>
                 ) : (
-                  allParamDiffs.map((r, i) => (
-                    <div key={i} className="param-row">
-                      <div className="param-row-top">
-                        <span className="param-key">{r.key}</span>
-                        <span className="param-file">{r.file}</span>
-                      </div>
-                      <div className="param-values">
-                        <span>
-                          <span style={{ color: "var(--ink-muted)" }}>{String(r.oldVal ?? "—")}</span>{" "}
-                          <span style={{ color: "var(--ink-muted)" }}>→</span>{" "}
-                          <strong style={{ color: "var(--ink-primary)" }}>
-                            {String(r.newVal ?? "—")}
-                          </strong>
-                        </span>
-                        {r.numericDelta !== null && r.numericDelta !== undefined && (
-                          <span className="pill mono">
-                            {r.numericDelta >= 0 ? "+" : ""}
-                            {Number(r.numericDelta.toFixed(4))}
-                            {r.pctDelta !== null && r.pctDelta !== undefined
-                              ? ` (${r.pctDelta >= 0 ? "+" : ""}${r.pctDelta.toFixed(1)}%)`
-                              : ""}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))
+                  [...diff.files]
+                    .filter((file) => Boolean(file.param_diffs?.length))
+                    .sort((a, b) => Number(a.path.startsWith("build/")) - Number(b.path.startsWith("build/")))
+                    .map((file) => (
+                      <section key={file.path} className="param-group">
+                        <header className="param-group-head">
+                          <span title={file.path}>{file.path}</span>
+                          <small>{file.param_diffs!.length}</small>
+                        </header>
+                        <div className="param-group-list">
+                          {file.param_diffs!.map((change) => (
+                            <ParameterDiffItem
+                              key={change.key_path}
+                              keyPath={change.key_path}
+                              oldValue={change.old_value}
+                              newValue={change.new_value}
+                              numericDelta={change.numeric_delta}
+                              pctDelta={change.pct_delta}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    ))
                 )}
               </div>
             )}
@@ -397,24 +332,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
                     <div key={g.name} className="gate-row">
                       <div className="gate-row-head">
                         <span className="gate-name">{g.name}</span>
-                        <span
-                          className={`pill ${
-                            g.status === "pass"
-                              ? "pill-pass"
-                              : g.status === "warn"
-                                ? "pill-warn"
-                                : g.status === "fail"
-                                  ? "pill-fail"
-                                  : ""
-                          }`}
-                        >
-                          <span
-                            className={`status-dot ${
-                              g.status === "skipped" ? "neutral" : g.status
-                            }`}
-                          />
-                          {g.status}
-                        </span>
+                        <GateStatus status={g.status} />
                       </div>
                       <div className="gate-expr">{g.expression}</div>
                       <div className="gate-detail">{g.detail}</div>
@@ -516,9 +434,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
           <div className="band-header">
             <div>
               <span className="band-title">Multi-circuit lap simulation</span>
-              <span className="band-sub" style={{ marginLeft: 12 }}>
-                Click any circuit row to inspect GPS track deltas · Drag dividers to resize charts
-              </span>
+                  <span className="band-sub" style={{ marginLeft: 12 }}>Choose a circuit to inspect its telemetry.</span>
             </div>
             <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
               Rust QSS G-G-V RK2
@@ -526,7 +442,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
           </div>
 
           <div className="circuits-table-wrap">
-            <table className="data-table mono">
+            <table className="data-table data-table--fit mono">
               <thead>
                 <tr>
                   <th>Circuit</th>
@@ -555,10 +471,12 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
                     <tr
                       key={c.circuit}
                       className={`is-clickable ${isSel ? "is-selected" : ""}`}
-                      onClick={() => setSelectedCircuit(c.circuit)}
+                      onClick={() => setCircuitChoice(c.circuit)}
                     >
                       <td style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
-                        {c.circuit}
+                        <button className="circuit-row-action" type="button" aria-pressed={isSel}>
+                          {c.circuit}
+                        </button>
                       </td>
                       <td style={{ color: "var(--ink-muted)" }}>{c.category}</td>
                       <td className="right">{c.base_lap_time_s?.toFixed(3) ?? "—"}</td>
@@ -620,9 +538,12 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
       {/* Rendered Markdown Engineering Report Modal */}
       {reportFormat && (
         <ReportModal
+          client={client}
+          repo={repo}
           baseRef={baseRef}
           headRef={headRef}
           initialFormat={reportFormat}
+          onFloat={onFloatReport}
           onClose={() => setReportFormat(null)}
         />
       )}

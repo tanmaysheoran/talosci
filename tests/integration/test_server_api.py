@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 from fastapi.testclient import TestClient
 from talos_ci import TalosRepository, run_pipeline
-from talos_ci.server import create_app, export_static_demo_json
+from talos_ci.server import ServerSettings, create_app, export_static_demo_json
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "assets" / "examples"
 
@@ -49,16 +49,19 @@ def _seed_two_branch_repo(tmp_path: Path, example: str = "fsae-rear-wing") -> Ta
 
 
 def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> None:
-    repo = _seed_two_branch_repo(tmp_path)
-    app = create_app(repo.root)
+    repo = _seed_two_branch_repo(tmp_path / "repo")
+    app = create_app(ServerSettings(initial_project=repo.root, projects_file=tmp_path / "projects.json"))
     client = TestClient(app)
+    project = client.get("/api/projects").json()["default"]
+    prefix = f"/api/repos/{project}"
 
     # 1. Health & Status
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.json()["ok"] is True
 
-    r_status = client.get("/api/status")
+    assert client.get("/api/status").status_code == 404
+    r_status = client.get(f"{prefix}/status")
     assert r_status.status_code == 200
     st = r_status.json()
     assert st["status"]["branch"] == "feat/flap-up"
@@ -66,13 +69,13 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert len(st["branches"]) == 2
 
     # 2. Snapshots
-    r_snaps = client.get("/api/snapshots?limit=20")
+    r_snaps = client.get(f"{prefix}/snapshots?limit=20")
     assert r_snaps.status_code == 200
     snaps = r_snaps.json()["snapshots"]
     assert len(snaps) >= 2
 
     # 3. Enriched Diff (YAML % + 3D Hausdorff heatmap + aero + circuits + aligned traces + gates)
-    r_diff = client.get("/api/diff?base=main&head=feat/flap-up&heatmap=true&traces=true")
+    r_diff = client.get(f"{prefix}/diff?base=main&head=feat/flap-up&heatmap=true&traces=true")
     assert r_diff.status_code == 200
     diff = r_diff.json()
     assert "build/rear_wing.stl" in diff["mesh_paths"]
@@ -89,7 +92,7 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
 
     # 4. Interactive 3D WebGL Mesh Preview directly from mesh-cells-v1 GEOM cells
     r_mesh = client.get(
-        "/api/mesh/preview?rev=feat/flap-up&path=build/rear_wing.stl&max_triangles=4000"
+        f"{prefix}/mesh/preview?rev=feat/flap-up&path=build/rear_wing.stl&max_triangles=4000"
     )
     assert r_mesh.status_code == 200
     pm = r_mesh.json()
@@ -100,14 +103,14 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert len(pm["indices"]) == pm["preview_triangle_count"] * 3
 
     # 5. DAG View
-    r_dag = client.get("/api/dag?rev=feat/flap-up")
+    r_dag = client.get(f"{prefix}/dag?rev=feat/flap-up")
     assert r_dag.status_code == 200
     dag = r_dag.json()
     assert [n["id"] for n in dag["nodes"]] == ["geometry", "aero", "aero_map", "lap_sim"]
     assert len(dag["edges"]) >= 3
 
     # 6. Audit Ledger
-    r_audit = client.get("/api/audit")
+    r_audit = client.get(f"{prefix}/audit")
     assert r_audit.status_code == 200
     audit = r_audit.json()
     assert audit["total_derivations"] >= 8
@@ -115,24 +118,36 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert audit["total_atr_units"] > 0.0
 
     # 7. Markdown & FSAE Design Reports
-    r_rep_md = client.get("/api/report?base=main&head=feat/flap-up&format=markdown")
+    r_rep_md = client.get(f"{prefix}/report?base=main&head=feat/flap-up&format=markdown")
     assert r_rep_md.status_code == 200
     assert "# TalosCI Engineering Review:" in r_rep_md.text
     assert "Hausdorff" in r_rep_md.text
 
-    r_rep_fsae = client.get("/api/report?base=main&head=feat/flap-up&format=fsae_design")
+    r_rep_fsae = client.get(f"{prefix}/report?base=main&head=feat/flap-up&format=fsae_design")
     assert r_rep_fsae.status_code == 200
     assert "Design Judge Verification Checklist" in r_rep_fsae.text
 
     # 8. Live Pipeline Trigger + WebSocket Log Stream
-    with client.websocket_connect("/ws/logs") as ws:
-        r_run = client.post("/api/run", json={"profile": "fast"})
-        assert r_run.status_code == 200
-        run_data = r_run.json()
-        assert run_data["cache_hits"] == 4
-        # Should receive streamed log messages over WebSocket
-        first_event = ws.receive_json()
-        assert "message" in first_event
+    with client:
+        r_run = client.post(f"{prefix}/runs", json={"profile": "fast"}, headers={"X-Talos-Request": "1"})
+        assert r_run.status_code == 202
+        run_id = r_run.json()["id"]
+        with client.websocket_connect(f"/ws/repos/{project}/runs/{run_id}") as ws:
+            events = []
+            while not events or events[-1]["type"] not in {"done", "error"}:
+                events.append(ws.receive_json())
+        assert events[-1]["type"] == "done", events
+        assert [event["seq"] for event in events] == list(range(len(events)))
+        assert client.get(f"{prefix}/runs/{run_id}").json()["report"]["cache_hits"] == 4
+
+    tree = client.get(f"{prefix}/tree", params={"rev": "main"}).json()
+    assert "params/wing.yaml" in {item["path"] for item in tree["entries"]}
+    file = client.get(f"{prefix}/file", params={"rev": tree["rev"], "path": "params/wing.yaml"})
+    assert file.status_code == 200
+    assert file.headers["x-talos-kind"] == "yaml"
+    assert yaml.safe_load(file.content)["flap"]["aoa_deg"] < yaml.safe_load(
+        (repo.root / "params" / "wing.yaml").read_bytes()
+    )["flap"]["aoa_deg"]
 
     # 9. Static Read-Only Demo Exporter (with real interactive 3D meshes!)
     demo_out = tmp_path / "demo-bundle.json"
@@ -143,3 +158,15 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert len(bundle["meshes"]["build/rear_wing.stl"]["base"]["positions"]) > 300
     assert len(bundle["meshes"]["build/rear_wing.stl"]["head"]["positions"]) > 300
     assert len(bundle["diff"]["circuits"]) >= 3
+
+
+def test_local_projects_open_by_path(tmp_path: Path) -> None:
+    app = create_app(ServerSettings(projects_file=tmp_path / "projects.json"))
+    client = TestClient(app)
+    assert client.get("/api/projects").json()["projects"] == []
+    for name in ("first", "second"):
+        repo = TalosRepository.init(tmp_path / name)
+        result = client.post("/api/projects", json={"path": str(repo.root)}, headers={"X-Talos-Request": "1"})
+        assert result.status_code == 201
+        assert client.get(f"/api/repos/{result.json()['id']}/status").json()["repo_root"] == str(repo.root)
+    assert [project["name"] for project in client.get("/api/projects").json()["projects"]] == ["second", "first"]

@@ -73,7 +73,8 @@ pub fn layout_key(content_hash: &Hash) -> String {
 }
 
 pub fn is_network_url(url: &str) -> bool {
-    url.starts_with("s3://") || url.starts_with("http://") || url.starts_with("https://")
+    url.split_once("://")
+        .is_some_and(|(scheme, _)| !scheme.eq_ignore_ascii_case("file"))
 }
 
 pub fn strip_file_url(url: &str) -> PathBuf {

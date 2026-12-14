@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use chrono::Utc;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
@@ -139,6 +139,14 @@ pub struct AuditLedger {
 }
 
 impl AuditLedger {
+    pub fn usage_by_actor(&self) -> Result<BTreeMap<String, f64>> {
+        let mut statement = self.conn.prepare(
+            "SELECT actor_id, SUM(atr_units) FROM audit_events WHERE atr_units > 0 GROUP BY actor_id",
+        )?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
@@ -174,15 +182,19 @@ impl AuditLedger {
     }
 
     pub fn append(&self, ev: &NewAuditEvent) -> Result<AuditEventRecord> {
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
         let timestamp = Utc::now().to_rfc3339();
-        let prev_hash: String = self
-            .conn
+        let prev_hash: String = tx
             .query_row(
                 "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1",
                 [],
                 |r| r.get(0),
             )
-            .unwrap_or_else(|_| GENESIS_HASH.to_string());
+            .optional()?
+            .unwrap_or_else(|| GENESIS_HASH.to_string());
 
         let event_hash = compute_event_hash(
             &prev_hash,
@@ -203,7 +215,7 @@ impl AuditLedger {
             &ev.gate_json,
         );
 
-        self.conn.execute(
+        tx.execute(
             "INSERT INTO audit_events (
                 timestamp, event_kind, actor_type, actor_id,
                 snapshot_id, derivation_id, derivation_key, stage, solver_digest,
@@ -230,7 +242,8 @@ impl AuditLedger {
                 event_hash,
             ],
         )?;
-        let seq = self.conn.last_insert_rowid();
+        let seq = tx.last_insert_rowid();
+        tx.commit()?;
 
         Ok(AuditEventRecord {
             seq,

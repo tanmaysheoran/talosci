@@ -1,0 +1,123 @@
+import { useCallback, useState, type FormEvent } from "react";
+import { Viewport3D } from "../../components/Viewport3D";
+import type { TabProps } from "../../core/registry";
+import { useResource } from "../../core/useResource";
+import type { BranchInfo } from "../../types";
+
+interface PendingMerge {
+  status: string;
+  parent?: string;
+  source?: string;
+  conflicts: { path: string; kind: string }[];
+}
+
+function ConflictPreview({ client, repo, theme, merge, path }: TabProps & { merge: PendingMerge; path: string }) {
+  const load = useCallback(() => Promise.all([
+    client.meshPreview(repo, merge.parent!, path),
+    client.meshPreview(repo, merge.source!, path),
+  ]), [client, repo, merge.parent, merge.source, path]);
+  const { data, loading } = useResource(load);
+  const [expanded, setExpanded] = useState(false);
+  return <div className="file-viewport">
+    <Viewport3D key={path} baseMesh={data?.[0] ?? null} headMesh={data?.[1] ?? null}
+      meshDiff={null} geometryCheck={null} meshPath={path} baseLabel="Ours" headLabel="Theirs"
+      loading={loading} expanded={expanded} onToggleExpand={() => setExpanded(!expanded)} theme={theme} initialMode="split" />
+  </div>;
+}
+
+export function BranchActions(host: TabProps & { branches: BranchInfo[] }) {
+  const { client, repo, branches, comparison, version, refreshMetadata, role, mode, selectHead, replaceRef } = host;
+  const [target, setTarget] = useState("");
+  const [source, setSource] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState("");
+  const branch = branches.find(({ name }) => name === target)?.name ||
+    branches.find(({ name }) => name === comparison.head)?.name || branches[0]?.name || "";
+  const sourceName = branches.find(({ name }) => name === source)?.name || "";
+  const query = `merge?branch=${encodeURIComponent(branch)}`;
+  const load = useCallback(() => client.repoData!<PendingMerge>(repo, query), [client, repo, query, version]);
+  const pending = useResource(branch && client.repoData ? load : null, query);
+  const targetProtected = mode === "server" && role !== "admin" && (branch === "main" || branch === "master");
+
+  async function mutate<T>(endpoint: string, method: string, body?: unknown): Promise<T | undefined> {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const result = await client.mutate!<T>(repo, endpoint, body, method);
+      refreshMetadata();
+      return result;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !comparison.head) return;
+    const form = event.currentTarget;
+    const name = String(new FormData(form).get("branchName")).trim();
+    if (!name) { setError("Enter a branch name."); return; }
+    const result = await mutate<{ name: string }>("branches", "POST", { name, start: comparison.head });
+    if (result) { form.reset(); setTarget(result.name); selectHead?.(result.name); setNotice(`Created ${result.name}.`); }
+  }
+
+  const conflicted = pending.data?.status === "conflict";
+  return (
+    <section className="section-panel account-form">
+      <h2>Branch operations</h2>
+      <form className="account-row" onSubmit={(event) => void create(event)}>
+        <label>Branch name<input name="branchName" required /></label>
+        <button className="btn" type="submit" disabled={busy || !comparison.head}>Create from head</button>
+      </form>
+      {!comparison.head && <p>Commit a snapshot before creating a branch.</p>}
+      <div className="account-row">
+        <label>Target branch<select className="ref-select" value={branch} disabled={!branches.length} onChange={(event) => { setTarget(event.target.value); setPreview(""); }}>
+          {branches.map(({ name }) => <option key={name}>{name}</option>)}
+        </select></label>
+        <label>Source branch<select className="ref-select" value={sourceName} disabled={branches.length < 2} onChange={(event) => setSource(event.target.value)}>
+          <option value="">Select source</option>{branches.map(({ name }) => <option key={name}>{name}</option>)}
+        </select></label>
+        <button className="btn" type="button" disabled={busy || pending.loading || !sourceName || !branch || sourceName === branch ||
+          conflicted || targetProtected} onClick={async () => {
+          const result = await mutate<PendingMerge>("merge", "POST", { branch, source: sourceName });
+          if (result && result.status !== "conflict") setNotice(`Merge: ${result.status.replaceAll("_", " ")}.`);
+        }}>Merge</button>
+        <button className="btn" type="button" disabled={busy || pending.loading || !branch || conflicted || targetProtected ||
+          branches.some(({ name, is_current }) => name === branch && is_current)} onClick={async () => {
+          if (!window.confirm(`Delete ${branch}?`)) return;
+          if (await mutate(`branches?name=${encodeURIComponent(branch)}`, "DELETE")) {
+            const next = branches.find(({ is_current }) => is_current) ?? branches.find(({ name }) => name !== branch);
+            if (next && (comparison.base === branch || comparison.head === branch)) replaceRef?.(branch, next.name);
+            setTarget("");
+            setNotice(`Deleted ${branch}.`);
+          }
+        }}>Delete branch</button>
+      </div>
+      {targetProtected && <p>Only project administrators can update {branch}.</p>}
+      {(error || pending.error) && <span role="alert">{error || pending.error}</span>}
+      {notice && <span role="status">{notice}</span>}
+      {conflicted && <div className="account-form">
+        <h3>Resolve merge conflicts</h3>
+        {pending.data?.conflicts.map(({ path, kind }) => <div className="account-row" key={path}>
+          <span>{path} · {kind}</span>
+          {path.toLowerCase().endsWith(".stl") && <button type="button" className="btn" onClick={() => setPreview(preview === path ? "" : path)}>Compare meshes</button>}
+          {(["ours", "theirs"] as const).map((side) => <button type="button" className="btn" key={side} disabled={busy}
+            onClick={() => void mutate("resolve", "POST", { branch, path, side })}>Choose {side}</button>)}
+        </div>)}
+        {pending.data && pending.data.conflicts.some(({ path }) => path === preview) &&
+          <ConflictPreview {...host} merge={pending.data} path={preview} />}
+        <div className="account-row">
+          <button type="button" className="btn btn-primary" disabled={busy || Boolean(pending.data?.conflicts.length)} onClick={async () => {
+            if (await mutate(query, "PUT")) setNotice("Merged successfully.");
+          }}>Finish merge</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => void mutate(query, "DELETE")}>Cancel merge</button>
+        </div>
+      </div>}
+    </section>
+  );
+}

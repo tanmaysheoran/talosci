@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from talos_ci.report.analysis import build_enriched_diff
@@ -87,12 +88,20 @@ def generate_review_report(
             delta_s = "—"
             if pd.get("numeric_delta") is not None:
                 delta_s = f"{pd['numeric_delta']:+.6g}{_fmt_pct(pd.get('pct_delta'))}"
+
+            def _fmt_param_val(v: object) -> str:
+                if v is None:
+                    return "—"
+                if isinstance(v, (dict, list)):
+                    return json.dumps(v, separators=(",", ":")).replace("|", "\\|")
+                return str(v).replace("|", "\\|")
+
             param_rows.append(
                 (
                     f["path"],
                     pd["key_path"],
-                    str(pd.get("old_value", "—")),
-                    str(pd.get("new_value", "—")),
+                    _fmt_param_val(pd.get("old_value")),
+                    _fmt_param_val(pd.get("new_value")),
                     delta_s,
                 )
             )

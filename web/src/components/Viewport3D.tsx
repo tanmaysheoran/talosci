@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ThemeSpec } from "../themes";
 import type { GeometryCheckReport, MeshGeomDiff, PreviewMeshData } from "../types";
+import "./Viewport3D.css";
 
 type DisplayMode = "heatmap_overlay" | "heatmap" | "overlay" | "split" | "head" | "base";
 type CameraPreset = "iso" | "front" | "side" | "top" | "rear";
@@ -18,6 +19,9 @@ interface Viewport3DProps {
   loading: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
+  initialMode?: DisplayMode;
+  meshPaths?: string[];
+  selectMesh?: (path: string) => void;
   theme: ThemeSpec;
 }
 
@@ -211,10 +215,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   loading,
   expanded,
   onToggleExpand,
+  initialMode = "heatmap_overlay",
+  meshPaths,
+  selectMesh,
   theme,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [mode, setMode] = useState<DisplayMode>("heatmap_overlay");
+  const [preferredMode, setMode] = useState<DisplayMode>(initialMode);
   const [activePreset, setActivePreset] = useState<CameraPreset>("iso");
   const [showWire, setShowWire] = useState(false);
   const [showLegalityBox, setShowLegalityBox] = useState(true);
@@ -255,6 +262,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   } | null>(null);
 
   const activeMesh = headMesh ?? baseMesh;
+  const hasMesh = activeMesh !== null;
+  const hasBoth = Boolean(headMesh && baseMesh);
+  const revisionLabel = hasBoth ? `${baseLabel} → ${headLabel}` : headMesh ? headLabel : baseLabel;
+  const mode: DisplayMode = hasBoth
+    ? (!meshDiff && preferredMode.startsWith("heatmap") ? "overlay" : preferredMode)
+    : headMesh ? "head" : "base";
   const maxDevMm = meshDiff?.max_dev_mm ?? 0;
   const hasViolations = (geometryCheck?.violations?.length ?? 0) > 0;
 
@@ -282,6 +295,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         endPos.add(new THREE.Vector3(0.01, -0.01, dist * 1.24));
         break;
     }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      ctx.animTarget = null;
+      camera.position.copy(endPos);
+      controls.target.copy(center);
+      controls.update();
+      return;
+    }
     ctx.animTarget = {
       startPos: camera.position.clone(),
       endPos,
@@ -292,31 +312,25 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
   }, []);
 
-  // Desktop CAD keyboard shortcuts
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey) {
-        return;
-      }
-      if (e.key === "1" || e.key === "r" || e.key === "R") moveCameraToPreset("iso");
-      else if (e.key === "2") moveCameraToPreset("front");
-      else if (e.key === "3") moveCameraToPreset("side");
-      else if (e.key === "4") moveCameraToPreset("top");
-      else if (e.key === "5") moveCameraToPreset("rear");
-      else if (e.key === "w" || e.key === "W") setShowWire((v) => !v);
-      else if (e.key === "l" || e.key === "L") setShowLegalityBox((v) => !v);
-      else if (e.key === "g" || e.key === "G") setShowGrid((v) => !v);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [moveCameraToPreset]);
+  function onViewportKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "1" || key === "r") moveCameraToPreset("iso");
+    else if (key === "2") moveCameraToPreset("front");
+    else if (key === "3") moveCameraToPreset("side");
+    else if (key === "4") moveCameraToPreset("top");
+    else if (key === "5") moveCameraToPreset("rear");
+    else if (key === "w") setShowWire((v) => !v);
+    else if (key === "l" && geometryCheck) setShowLegalityBox((v) => !v);
+    else if (key === "g") setShowGrid((v) => !v);
+  }
 
   // Initialize WebGL CAD scene once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
+    setWebglError(null);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -489,9 +503,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     renderer.domElement.addEventListener("dblclick", onDblClick);
 
     const ro = new ResizeObserver(() => {
-      const w = container.clientWidth || 760;
-      const h = container.clientHeight || 560;
-      camera.aspect = w / Math.max(h, 1);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     });
@@ -511,10 +526,15 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       controls.update();
       renderer.render(scene, camera);
     };
-    rafId = requestAnimationFrame(renderLoop);
+    const visibility = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(rafId);
+      if (entry.isIntersecting) rafId = requestAnimationFrame(renderLoop);
+    });
+    visibility.observe(container);
 
     return () => {
       cancelAnimationFrame(rafId);
+      visibility.disconnect();
       ro.disconnect();
       controls.removeEventListener("start", onControlStart);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
@@ -529,7 +549,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       sceneCtxRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moveCameraToPreset]);
+  }, [moveCameraToPreset, hasMesh]);
 
   // Upload decoded Base & Head geometries + legality box
   useEffect(() => {
@@ -683,6 +703,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       );
       ctx.controls.target.copy(center);
       ctx.controls.update();
+      setActivePreset("iso");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseMesh, headMesh, meshDiff, geometryCheck, hasViolations]);
@@ -814,17 +835,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     return () => clearTimeout(t);
   }, [expanded]);
 
-  const modeButtons: Array<{ id: DisplayMode; label: string }> = useMemo(
-    () => [
-      { id: "heatmap_overlay", label: "Heatmap + Base" },
-      { id: "heatmap", label: "Heatmap" },
-      { id: "overlay", label: "Overlay" },
-      { id: "split", label: "Dual" },
-      { id: "base", label: "Base" },
-      { id: "head", label: "Head" },
-    ],
-    []
-  );
+  const modeButtons: Array<{ id: DisplayMode; label: string }> = [
+    { id: "heatmap_overlay", label: "Heatmap + Base" },
+    { id: "heatmap", label: "Heatmap" },
+    { id: "overlay", label: "Wire overlay" },
+    { id: "split", label: "Solid overlay" },
+    { id: "base", label: "Base" },
+    { id: "head", label: "Head" },
+  ];
 
   const presets: Array<{ id: CameraPreset; label: string; keyHint: string }> = [
     { id: "iso", label: "Iso", keyHint: "1" },
@@ -834,11 +852,39 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     { id: "rear", label: "Rear", keyHint: "5" },
   ];
 
+  const meshControl = meshPaths && meshPaths.length > 1 && (
+    <select aria-label="Mesh file" className="ref-select cad-file-select" value={meshPath}
+      onChange={(event) => selectMesh?.(event.target.value)}>
+      {meshPaths.map((path) => <option key={path}>{path}</option>)}
+    </select>
+  );
+
+  if (!hasMesh) {
+    return <div className="cad-viewport cad-viewport--empty">
+      {meshControl && <div className="cad-empty-picker">{meshControl}</div>}
+      <div className="cad-empty" role="status">
+        {loading ? <span className="spinner" aria-hidden="true" /> : (
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
+            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9" strokeLinejoin="round" />
+          </svg>
+        )}
+        <strong>{loading ? "Loading geometry…" : "No mesh preview"}</strong>
+        {!loading && <span>
+          {meshPath ? "This STL could not be decoded for preview." : "Select a snapshot with an STL file or run the geometry pipeline."}
+        </span>}
+      </div>
+    </div>;
+  }
+
   return (
-    <div className="cad-viewport">
+    <div className={`cad-viewport ${expanded ? "cad-viewport--expanded" : ""}`}>
       <div
         ref={mountRef}
         className="cad-canvas-mount"
+        tabIndex={0}
+        aria-label="3D model. Use keys 1–5 for camera presets."
+        onKeyDown={onViewportKeyDown}
+        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         style={{
           opacity: loading ? 0.55 : 1,
           transition: "opacity 180ms ease",
@@ -849,14 +895,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       <div className="cad-hud-layer">
         <div className="cad-hud-top">
           <div className="cad-specimen">
-            <div className="cad-specimen-title">{meshPath || "No STL geometry"}</div>
+            {meshControl || <div className="cad-specimen-title" title={meshPath}>{meshPath}</div>}
             <div className="cad-specimen-meta">
               {activeMesh
                 ? `${activeMesh.preview_triangle_count.toLocaleString()} tris${
                     activeMesh.decimated
                       ? ` / ${activeMesh.original_triangle_count.toLocaleString()} GEOM`
                       : ""
-                  } · ${baseLabel} → ${headLabel}`
+                    }${revisionLabel ? ` · ${revisionLabel}` : ""}`
                 : "Select snapshots with an STL artifact"}
             </div>
             {loading && (
@@ -882,6 +928,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   type="button"
                   title={`${p.label} (${p.keyHint})`}
                   className={`cad-seg-btn ${activePreset === p.id ? "is-active" : ""}`}
+                  aria-pressed={activePreset === p.id}
+                  disabled={Boolean(webglError)}
                   onClick={() => moveCameraToPreset(p.id)}
                 >
                   {p.label}
@@ -938,25 +986,26 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             )}
           </div>
 
-          <div className="cad-dock" role="toolbar" aria-label="3D display controls">
-            <div style={{ display: "inline-flex", gap: 2 }}>
-              {modeButtons.map((b) => (
+          {!webglError && <div className="cad-dock" role="toolbar" aria-label="3D display controls">
+            {hasBoth && <div className="cad-mode-options">
+              {modeButtons.filter(({ id }) => meshDiff || !id.startsWith("heatmap")).map((b) => (
                 <button
                   key={b.id}
                   type="button"
                   className={`cad-seg-btn ${mode === b.id ? "is-active" : ""}`}
+                  aria-pressed={mode === b.id}
                   onClick={() => setMode(b.id)}
                 >
                   {b.label}
                 </button>
               ))}
-            </div>
+            </div>}
 
             {mode === "split" && (
               <>
                 <span className="cad-dock-divider" />
                 <label className="cad-opacity-wrap">
-                  <span>Base</span>
+                  <span>Base opacity</span>
                   <input
                     type="range"
                     min={0.1}
@@ -969,12 +1018,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               </>
             )}
 
-            <span className="cad-dock-divider" />
+            {hasBoth && <span className="cad-dock-divider" />}
 
             <div style={{ display: "inline-flex", gap: 2 }}>
               <button
                 type="button"
                 title="Wireframe (W)"
+                aria-pressed={showWire}
                 className={`cad-seg-btn ${showWire ? "is-active" : ""}`}
                 onClick={() => setShowWire((v) => !v)}
               >
@@ -984,6 +1034,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 <button
                   type="button"
                   title="Legality box (L)"
+                  aria-pressed={showLegalityBox}
                   className={`cad-seg-btn ${showLegalityBox ? "is-active" : ""}`}
                   onClick={() => setShowLegalityBox((v) => !v)}
                 >
@@ -993,6 +1044,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               <button
                 type="button"
                 title="Ground grid (G)"
+                aria-pressed={showGrid}
                 className={`cad-seg-btn ${showGrid ? "is-active" : ""}`}
                 onClick={() => setShowGrid((v) => !v)}
               >
@@ -1000,13 +1052,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               </button>
               <button
                 type="button"
+                aria-pressed={autoRotate}
                 className={`cad-seg-btn ${autoRotate ? "is-active" : ""}`}
                 onClick={() => setAutoRotate((v) => !v)}
               >
                 Spin
               </button>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

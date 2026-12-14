@@ -1,0 +1,143 @@
+"""Scratch workspaces with private staging and shared CAS and audit storage."""
+
+import re
+import shutil
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import RLock
+
+from fastapi import HTTPException
+
+from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
+from talos_ci.protection import check_branch_update
+from talos_ci.vcs import TalosRepository
+
+_locks: dict[Path, RLock] = {}
+_locks_guard = RLock()
+BRANCH = re.compile(r"[a-zA-Z0-9_-][a-zA-Z0-9_./-]{0,127}\Z")
+
+
+def repo_lock(repo: TalosRepository) -> RLock:
+    with _locks_guard:
+        return _locks.setdefault(repo.root, RLock())
+
+
+def branch_name(branch: str) -> str:
+    branch = branch.removeprefix("refs/heads/")
+    if (not BRANCH.fullmatch(branch) or branch == "HEAD"
+            or any(part in {"", ".", ".."} or part.endswith(".lock") for part in branch.split("/"))):
+        raise HTTPException(400, "Invalid branch name.")
+    return branch
+
+
+def branch_tip(repo: TalosRepository, branch: str) -> str | None:
+    return next((item["target"] for item in repo.branches() if item["name"] == branch), None)
+
+
+def protect_branch(branch: str, role: str, actor_type: str = "human") -> None:
+    try:
+        check_branch_update(branch, actor_type=actor_type, repo_admin=role == "admin")
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from exc
+
+
+def safe_path(root: Path, path: str) -> Path:
+    if (not path or "\\" in path or "\0" in path
+            or any(part in {"", ".", "..", ".talos"} for part in path.split("/"))):
+        raise ValueError(f"Invalid repository path: {path!r}")
+    resolved = (root / path).resolve()
+    if not resolved.is_relative_to(root.resolve()) or resolved.is_relative_to(root / ".talos"):
+        raise ValueError(f"Path escapes workspace: {path!r}")
+    return resolved
+
+
+def workspace_pipeline_config(root: Path) -> PipelineConfig:
+    config = load_pipeline_config(root / "talos.yaml")
+    for stage in config.stages.values():
+        for path in stage.inputs.values():
+            safe_path(root, path.split("#", 1)[0])
+        for path in stage.outputs.values():
+            safe_path(root, path)
+    return config
+
+
+def initialize_workspace(
+    source: TalosRepository, root: Path, parent: str | None, *, branch: str | None = None,
+    working: bool = False,
+) -> TalosRepository:
+    original = source.root / ".talos"
+    metadata = root / ".talos"
+    metadata.mkdir()
+    for name in ("store", "audit"):
+        (metadata / name).symlink_to(original / name, target_is_directory=True)
+    shutil.copyfile(original / "config.toml", metadata / "config.toml")
+    source.backup_workspace_index(metadata / "index.sqlite")
+
+    (metadata / "HEAD").write_text(f"ref: refs/heads/{branch}\n" if branch else f"{parent or ''}\n")
+    workspace = TalosRepository.open(root)
+    if parent and branch:
+        workspace.set_branch_ref(branch, parent)
+    paths = [entry["path"] for entry in source.snapshot_tree(parent)["entries"]] if parent else []
+    if working:
+        status = source.status()
+        paths.extend(status["untracked"])
+        paths.extend(entry["path"] for entry in status["staged"])
+    for path in dict.fromkeys(paths):
+        dest = safe_path(root, path)
+        if working:
+            original_path = safe_path(source.root, path)
+            if not original_path.is_file():
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(original_path, dest)
+        else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(source.read_snapshot_file(parent, path))
+    return workspace
+
+
+@contextmanager
+def workspace(source: TalosRepository, parent: str | None, **options):
+    with TemporaryDirectory(prefix="talos-workspace-") as path:
+        yield initialize_workspace(source, Path(path), parent, **options)
+
+
+def import_artifact_layout(source: TalosRepository, scratch: TalosRepository, artifact: str) -> None:
+    hash_id = scratch.get_artifact(artifact)["content_hash"]
+    if not source.has_raw_blob("layout", hash_id):
+        source.import_raw_blob("layout", hash_id, scratch.export_raw_blob("layout", hash_id))
+
+
+def publish_derivation(source: TalosRepository, scratch: TalosRepository, key: str) -> None:
+    entry = scratch.lookup_derivation(key)
+    deriv = entry["derivation"]
+    for artifact in (*deriv["inputs"].values(), *deriv["outputs"].values()):
+        import_artifact_layout(source, scratch, artifact)
+    source.index_imported_derivation(entry["id"])
+
+
+def enforce_locks(source: TalosRepository, changes: set[str], actor: str) -> None:
+    for lock in source.status()["locks"]:
+        if lock["path"] in changes and lock["owner"] != actor:
+            raise HTTPException(423, f'{lock["path"]} is locked by {lock["owner"]}.')
+
+
+def publish_snapshot(
+    source: TalosRepository, scratch: TalosRepository, branch: str,
+    parent: str | None, snapshot: str, actor: str,
+) -> None:
+    with repo_lock(source):
+        if branch_tip(source, branch) != parent:
+            raise HTTPException(409, "Branch moved since the selected snapshot.")
+        new = {entry["path"]: entry["artifact_id"] for entry in scratch.snapshot_tree(snapshot)["entries"]}
+        old = {
+            entry["path"]: entry["artifact_id"] for entry in source.snapshot_tree(parent)["entries"]
+        } if parent else {}
+        changes = {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
+        enforce_locks(source, changes, actor)
+        for path in changes & new.keys():
+            import_artifact_layout(source, scratch, new[path])
+        source.index_imported_snapshot(snapshot)
+        if not source.compare_and_swap_branch(branch, parent, snapshot):
+            raise HTTPException(409, "Branch moved since the selected snapshot.")

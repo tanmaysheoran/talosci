@@ -1,12 +1,13 @@
 import React from "react";
 import type { SnapshotsPayload } from "../types";
+import { GateSummaryStatus } from "../components/GateStatus";
 
 interface BranchesPageProps {
   data: SnapshotsPayload | null;
   loading: boolean;
   baseRef: string;
   headRef: string;
-  onSelectCompare: (base: string, head: string) => void;
+  onSelectCompare?: (base: string, head: string) => void;
 }
 
 export const BranchesPage: React.FC<BranchesPageProps> = ({
@@ -41,9 +42,9 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
       <section className="section-panel">
         <div className="section-panel-head">
           <span className="section-panel-title">Branches ({data.branches.length})</span>
-          <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+          {onSelectCompare && <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
             Assign base or head to compare any two branches in the 3D viewport
-          </span>
+          </span>}
         </div>
 
         <div className="branch-list">
@@ -51,31 +52,29 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
             <div key={b.name} className="branch-row">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="mono" style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
-                  {b.is_current && (
-                    <span className="status-dot pass" style={{ marginRight: 7 }} />
-                  )}
                   {b.name}
+                  {b.is_current && <small className="branch-current">current</small>}
                 </span>
                 <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
                   {b.target.slice(0, 10)}
                 </span>
               </div>
-              <div style={{ display: "flex", gap: 6 }}>
+              {onSelectCompare && <div style={{ display: "flex", gap: 6 }}>
                 <button
                   type="button"
                   className={`btn btn-sm ${baseRef === b.name ? "is-active" : ""}`}
-                  onClick={() => onSelectCompare(b.name, headRef)}
+                  onClick={() => onSelectCompare(b.name, headRef || b.name)}
                 >
                   Set base
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${headRef === b.name ? "is-active" : ""}`}
-                  onClick={() => onSelectCompare(baseRef, b.name)}
+                  onClick={() => onSelectCompare(baseRef || b.name, b.name)}
                 >
                   Set head
                 </button>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
@@ -85,26 +84,27 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
         <div className="section-panel-head">
           <span className="section-panel-title">Snapshot history ({data.snapshots.length})</span>
         </div>
-        <div style={{ overflowX: "auto" }}>
+        <div className="table-scroll">
           <table className="data-table mono">
             <thead>
               <tr>
-                <th>Snapshot</th>
+                <th className="col-fit">Snapshot</th>
                 <th>Message</th>
-                <th>Actor</th>
-                <th>Gates</th>
-                <th className="right">Derivations</th>
-                <th>Timestamp</th>
-                <th className="right">Compare</th>
+                <th className="col-fit">Actor</th>
+                <th className="col-fit">Gates</th>
+                <th className="right col-fit">Derivations</th>
+                <th className="col-fit">Timestamp</th>
+                {onSelectCompare && <th className="right col-fit">Compare</th>}
               </tr>
             </thead>
             <tbody>
               {data.snapshots.map((s) => {
-                const gs = s.gate_summary;
-                const gState = gs.failed > 0 ? "fail" : gs.warned > 0 ? "warn" : "pass";
+                const stamp = s.timestamp.length >= 16 && s.timestamp[10] === "T"
+                  ? s.timestamp.slice(0, 16).replace("T", " ")
+                  : s.timestamp;
                 return (
                   <tr key={s.id}>
-                    <td style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
+                    <td className="col-fit" style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
                       {s.id.slice(0, 12)}
                       {s.tags.length > 0 && (
                         <span className="pill" style={{ marginLeft: 8 }}>
@@ -115,7 +115,7 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
                     <td style={{ fontFamily: "var(--font-sans)", color: "var(--ink-primary)" }}>
                       {s.message}
                     </td>
-                    <td>
+                    <td className="col-fit">
                       <span
                         className={`pill ${s.actor_type === "agent" ? "pill-accent" : ""}`}
                       >
@@ -123,40 +123,29 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
                       </span>{" "}
                       <span style={{ color: "var(--ink-muted)", marginLeft: 4 }}>{s.author}</span>
                     </td>
-                    <td>
-                      <span
-                        className={`pill ${
-                          gState === "fail"
-                            ? "pill-fail"
-                            : gState === "warn"
-                              ? "pill-warn"
-                              : "pill-pass"
-                        }`}
-                      >
-                        <span className={`status-dot ${gState}`} />
-                        {gs.passed}P · {gs.warned}W · {gs.failed}F
-                      </span>
+                    <td className="col-fit">
+                      <GateSummaryStatus summary={s.gate_summary} />
                     </td>
-                    <td className="right">{s.derivation_count}</td>
-                    <td style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{s.timestamp}</td>
-                    <td className="right">
+                    <td className="right col-fit">{s.derivation_count}</td>
+                    <td className="col-fit" title={s.timestamp} style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{stamp}</td>
+                    {onSelectCompare && <td className="right col-fit">
                       <div style={{ display: "inline-flex", gap: 6 }}>
                         <button
                           type="button"
                           className="btn btn-sm"
-                          onClick={() => onSelectCompare(s.id, headRef)}
+                          onClick={() => onSelectCompare(s.id, headRef || s.id)}
                         >
                           Base
                         </button>
                         <button
                           type="button"
                           className="btn btn-sm"
-                          onClick={() => onSelectCompare(baseRef, s.id)}
+                          onClick={() => onSelectCompare(baseRef || s.id, s.id)}
                         >
                           Head
                         </button>
                       </div>
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}

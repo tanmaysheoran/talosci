@@ -662,4 +662,7 @@ To ensure TalosCI ships fast and stays sharp, **do NOT build** any of the follow
 - No proprietary CFD/FEA Navier-Stokes solver from scratch (wrap NeuralFoil/VLM + Dockerized OpenFOAM cleanly).
 - No fake 3-way binary CAD file merging (use locks + 3D visual diff + explicit resolution).
 - No live 1000Hz trackside telemetry database / Nominal-style rig streamer (defer to v1.0+ as a `telemetry_correlate` DAG plugin).
-- No multi-tenant SaaS billing, auth, or cloud Kubernetes scheduler before organic student/GT adoption exists.
+- Launch includes the self-hosted Workbench defined in [`WORKBENCH_PLAN.md`](./WORKBENCH_PLAN.md).
+  It opens without login by default. Accounts, project roles, and per-user ATR accounting are
+  available when explicitly enabled. SaaS billing, organisations, and multi-node/cloud
+  scheduling are out of scope.

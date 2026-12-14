@@ -20,17 +20,38 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "mcp>=1.2.0",
+    "argon2-cffi>=23.1",
+    "httpx>=0.28",
+    "websockets>=14",
 ]
 
 [project.scripts]
 talos = "talos_ci.cli.main:app"
+
+[project.entry-points."talos_ci.remote_backends"]
+file = "talos_ci.remote.s3:native_file_backend"
+s3 = "talos_ci.remote.s3:S3SigV4Backend"
+http = "talos_ci.remote.http:HttpRemoteBackend"
+https = "talos_ci.remote.http:HttpRemoteBackend"
+
+[project.entry-points."talos_ci.auth_providers"]
+password = "talos_ci.server.accounts:Accounts"
+
+[project.entry-points."talos_ci.workers"]
+"talos.workers.geometry" = "talos_ci.workers:GEOMETRY"
+neuralfoil_vlm = "talos_ci.workers:AERO_FAST"
+"talos.workers.aero_fast" = "talos_ci.workers:AERO_FAST"
+openfoam_simplefoam = "talos_ci.workers:AERO_OPENFOAM"
+"talos.workers.aero_openfoam" = "talos_ci.workers:AERO_OPENFOAM"
+"talos.workers.aero_map" = "talos_ci.workers:AERO_MAP"
+"talos.workers.lapsim_rust" = "talos_ci.workers:LAPSIM"
+"talos.workers.lapsim" = "talos_ci.workers:LAPSIM"
 
 [dependency-groups]
 dev = [
     "maturin>=1.7,<2.0",
     "pytest>=8.3.0",
     "ruff>=0.7.0",
-    "httpx>=0.28.0",
 ]
 
 [tool.maturin]

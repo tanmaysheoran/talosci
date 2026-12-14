@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use chrono::Utc;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, DatabaseName, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::cas::Hash;
@@ -59,6 +59,20 @@ pub struct SqliteIndex {
 }
 
 impl SqliteIndex {
+    pub fn backup_for_workspace(&self, path: &Path) -> Result<()> {
+        self.conn.backup(DatabaseName::Main, path, None)?;
+        let workspace = Self::open(path)?;
+        workspace.conn.execute_batch(
+            "BEGIN;
+             DELETE FROM staging;
+             DELETE FROM working_stat;
+             DELETE FROM conflicts;
+             DELETE FROM locks;
+             COMMIT;",
+        )?;
+        Ok(())
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -438,6 +452,28 @@ impl SqliteIndex {
             Some(hex) => Ok(Some(Hash::from_hex(&hex)?)),
             None => Ok(None),
         }
+    }
+
+    pub fn compare_and_swap_ref(
+        &self,
+        name: &str,
+        expected: Option<&Hash>,
+        target: &Hash,
+    ) -> Result<bool> {
+        let now = Utc::now().to_rfc3339();
+        let changed = match expected {
+            Some(old) => self.conn.execute(
+                "UPDATE refs SET target_snapshot_id = ?1, updated_at = ?2
+                 WHERE name = ?3 AND target_snapshot_id = ?4",
+                params![target.to_hex(), now, name, old.to_hex()],
+            )?,
+            None => self.conn.execute(
+                "INSERT INTO refs (name, target_snapshot_id, updated_at)
+                 VALUES (?1, ?2, ?3) ON CONFLICT(name) DO NOTHING",
+                params![name, target.to_hex(), now],
+            )?,
+        };
+        Ok(changed == 1)
     }
 
     pub fn delete_ref(&self, name: &str) -> Result<bool> {
