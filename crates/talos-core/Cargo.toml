@@ -1,0 +1,37 @@
+[package]
+name = "talos-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Core storage, mesh-cells-v1 codec, typed object model, SQLite index, and VCS engine for TalosCI"
+
+[dependencies]
+blake3.workspace = true
+chrono.workspace = true
+fastcdc.workspace = true
+globset.workspace = true
+hex.workspace = true
+memmap2.workspace = true
+rayon.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+
+[[bench]]
+name = "mesh_codec"
+harness = false

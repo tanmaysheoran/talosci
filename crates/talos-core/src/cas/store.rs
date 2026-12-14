@@ -1,0 +1,356 @@
+//! Content-addressed chunk storage (`ChunkSink` / `ChunkSource`, `InMemoryChunkStore`, `FsChunkStore`).
+//!
+//! Chunk identity is ALWAYS `BLAKE3(uncompressed_bytes)` so compression level or Zstd version
+//! never affects chunk hashes. On disk, each `.chk` file starts with a 1-byte framing tag:
+//! - `0x00` = raw uncompressed bytes follow
+//! - `0x01` = Zstd-compressed bytes follow
+
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
+
+use serde::{Deserialize, Serialize};
+use tempfile::NamedTempFile;
+
+use crate::cas::chunker::chunk_ranges;
+use crate::cas::hash::Hash;
+use crate::error::{Result, TalosError};
+
+const FLAG_RAW: u8 = 0x00;
+const FLAG_ZSTD: u8 = 0x01;
+const ZSTD_LEVEL: i32 = 3;
+/// Minimum byte length before attempting Zstd compression.
+const MIN_COMPRESS_LEN: usize = 128;
+
+/// Reference to a single chunk within a stream or blob.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChunkRef {
+    pub hash: Hash,
+    pub offset: u64,
+    pub size: u64,
+}
+
+/// Sink interface for writing chunks (isolated trait so mesh codec can run against memory or disk).
+pub trait ChunkSink: Send + Sync {
+    /// Store `bytes` as a single chunk (never passed through FastCDC).
+    fn put(&self, bytes: &[u8]) -> Result<ChunkRef>;
+
+    /// Split `bytes` with FastCDC and store each chunk, returning offset-ordered `ChunkRef`s.
+    fn put_stream(&self, bytes: &[u8]) -> Result<Vec<ChunkRef>> {
+        let ranges = chunk_ranges(bytes);
+        let mut refs = Vec::with_capacity(ranges.len());
+        for slice in ranges {
+            let mut r = self.put(&bytes[slice.offset..slice.offset + slice.length])?;
+            r.offset = slice.offset as u64;
+            refs.push(r);
+        }
+        Ok(refs)
+    }
+}
+
+/// Source interface for reading verified uncompressed chunk bytes by hash.
+pub trait ChunkSource: Send + Sync {
+    fn get(&self, hash: &Hash) -> Result<Vec<u8>>;
+    fn exists(&self, hash: &Hash) -> bool;
+
+    /// Read and concatenate a list of `ChunkRef`s into one contiguous buffer.
+    fn get_stream(&self, chunks: &[ChunkRef]) -> Result<Vec<u8>> {
+        let total: usize = chunks.iter().map(|c| c.size as usize).sum();
+        let mut out = Vec::with_capacity(total);
+        for c in chunks {
+            let bytes = self.get(&c.hash)?;
+            if bytes.len() as u64 != c.size {
+                return Err(TalosError::ChunkCorrupted {
+                    expected: format!("{} bytes ({})", c.size, c.hash),
+                    actual: format!("{} bytes", bytes.len()),
+                });
+            }
+            out.extend_from_slice(&bytes);
+        }
+        Ok(out)
+    }
+}
+
+/// Thread-safe in-memory chunk store for fast unit/property tests and in-memory benchmarks.
+#[derive(Debug, Default, Clone)]
+pub struct InMemoryChunkStore {
+    inner: Arc<RwLock<HashMap<Hash, Vec<u8>>>>,
+}
+
+impl InMemoryChunkStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.read().expect("lock poisoned").len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn stored_raw_bytes(&self) -> usize {
+        self.inner
+            .read()
+            .expect("lock poisoned")
+            .values()
+            .map(Vec::len)
+            .sum()
+    }
+
+    pub fn all_hashes(&self) -> Vec<Hash> {
+        self.inner
+            .read()
+            .expect("lock poisoned")
+            .keys()
+            .copied()
+            .collect()
+    }
+}
+
+impl ChunkSink for InMemoryChunkStore {
+    fn put(&self, bytes: &[u8]) -> Result<ChunkRef> {
+        let hash = Hash::of_bytes(bytes);
+        let mut map = self.inner.write().expect("lock poisoned");
+        map.entry(hash).or_insert_with(|| bytes.to_vec());
+        Ok(ChunkRef {
+            hash,
+            offset: 0,
+            size: bytes.len() as u64,
+        })
+    }
+}
+
+impl ChunkSource for InMemoryChunkStore {
+    fn get(&self, hash: &Hash) -> Result<Vec<u8>> {
+        self.inner
+            .read()
+            .expect("lock poisoned")
+            .get(hash)
+            .cloned()
+            .ok_or_else(|| TalosError::ChunkNotFound(hash.to_hex()))
+    }
+
+    fn exists(&self, hash: &Hash) -> bool {
+        self.inner.read().expect("lock poisoned").contains_key(hash)
+    }
+}
+
+/// On-disk sharded atomic chunk store (`.talos/store/chunks/<ab>/<cd>/<hash>.chk`).
+#[derive(Debug, Clone)]
+pub struct FsChunkStore {
+    root: PathBuf,
+}
+
+impl FsChunkStore {
+    pub fn new(chunks_root: impl Into<PathBuf>) -> Result<Self> {
+        let root = chunks_root.into();
+        fs::create_dir_all(&root)?;
+        Ok(Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn chunk_path(&self, hash: &Hash) -> PathBuf {
+        let (p1, p2) = hash.shard_prefix();
+        self.root
+            .join(p1)
+            .join(p2)
+            .join(format!("{}.chk", hash.to_hex()))
+    }
+
+    /// Return the on-disk compressed byte size of a chunk, if present.
+    pub fn disk_size(&self, hash: &Hash) -> Result<u64> {
+        let meta = fs::metadata(self.chunk_path(hash))?;
+        Ok(meta.len())
+    }
+
+    /// Delete a chunk from disk (used by `talos gc`). Returns reclaimed disk bytes.
+    pub fn delete(&self, hash: &Hash) -> Result<u64> {
+        let path = self.chunk_path(hash);
+        if !path.exists() {
+            return Ok(0);
+        }
+        let size = fs::metadata(&path)?.len();
+        fs::remove_file(&path)?;
+        Ok(size)
+    }
+
+    /// List every chunk hash currently present on disk.
+    pub fn list_all(&self) -> Result<Vec<Hash>> {
+        let mut hashes = Vec::new();
+        if !self.root.exists() {
+            return Ok(hashes);
+        }
+        for entry in walkdir::WalkDir::new(&self.root).min_depth(3).max_depth(3) {
+            let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
+            if entry.file_type().is_file() {
+                if let Some(stem) = entry.path().file_stem().and_then(|s| s.to_str()) {
+                    if entry.path().extension().and_then(|e| e.to_str()) == Some("chk") {
+                        if let Ok(h) = Hash::from_hex(stem) {
+                            hashes.push(h);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(hashes)
+    }
+}
+
+/// Encode raw bytes into our self-describing framed chunk payload.
+fn encode_chunk_frame(raw: &[u8]) -> Result<Vec<u8>> {
+    if raw.len() >= MIN_COMPRESS_LEN {
+        if let Ok(compressed) = zstd::bulk::compress(raw, ZSTD_LEVEL) {
+            // Only keep Zstd output if it saves at least 5% (automatically skips pre-compressed/random data).
+            if compressed.len() < (raw.len() * 95) / 100 {
+                let mut framed = Vec::with_capacity(1 + compressed.len());
+                framed.push(FLAG_ZSTD);
+                framed.extend_from_slice(&compressed);
+                return Ok(framed);
+            }
+        }
+    }
+    let mut framed = Vec::with_capacity(1 + raw.len());
+    framed.push(FLAG_RAW);
+    framed.extend_from_slice(raw);
+    Ok(framed)
+}
+
+/// Decode a framed chunk payload back to raw bytes.
+fn decode_chunk_frame(framed: &[u8], expected_hash: &Hash) -> Result<Vec<u8>> {
+    if framed.is_empty() {
+        return Err(TalosError::ChunkCorrupted {
+            expected: expected_hash.to_hex(),
+            actual: "empty chunk file".to_string(),
+        });
+    }
+    match framed[0] {
+        FLAG_RAW => Ok(framed[1..].to_vec()),
+        FLAG_ZSTD => {
+            zstd::stream::decode_all(&framed[1..]).map_err(|e| TalosError::ChunkCorrupted {
+                expected: expected_hash.to_hex(),
+                actual: format!("zstd decode failure: {e}"),
+            })
+        }
+        other => Err(TalosError::ChunkCorrupted {
+            expected: expected_hash.to_hex(),
+            actual: format!("unknown chunk frame tag 0x{other:02x}"),
+        }),
+    }
+}
+
+/// Atomic file write via temp file in same parent directory + fsync + rename.
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    let parent = path.parent().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no parent")
+    })?;
+    fs::create_dir_all(parent)?;
+    let mut tmp = NamedTempFile::new_in(parent)?;
+    tmp.write_all(bytes)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
+/// Helper to read a complete file into memory cleanly.
+pub fn read_file_bytes(path: &Path) -> Result<Vec<u8>> {
+    let mut f = File::open(path)?;
+    let len = f.metadata().map(|m| m.len() as usize).unwrap_or(0);
+    let mut buf = Vec::with_capacity(len);
+    std::io::Read::read_to_end(&mut f, &mut buf)?;
+    Ok(buf)
+}
+
+impl ChunkSink for FsChunkStore {
+    fn put(&self, bytes: &[u8]) -> Result<ChunkRef> {
+        let hash = Hash::of_bytes(bytes);
+        let path = self.chunk_path(&hash);
+        if !path.exists() {
+            let framed = encode_chunk_frame(bytes)?;
+            atomic_write(&path, &framed)?;
+        }
+        Ok(ChunkRef {
+            hash,
+            offset: 0,
+            size: bytes.len() as u64,
+        })
+    }
+}
+
+impl ChunkSource for FsChunkStore {
+    fn get(&self, hash: &Hash) -> Result<Vec<u8>> {
+        let path = self.chunk_path(hash);
+        if !path.exists() {
+            return Err(TalosError::ChunkNotFound(hash.to_hex()));
+        }
+        let framed = read_file_bytes(&path)?;
+        let raw = decode_chunk_frame(&framed, hash)?;
+        let actual = Hash::of_bytes(&raw);
+        if actual != *hash {
+            return Err(TalosError::ChunkCorrupted {
+                expected: hash.to_hex(),
+                actual: actual.to_hex(),
+            });
+        }
+        Ok(raw)
+    }
+
+    fn exists(&self, hash: &Hash) -> bool {
+        self.chunk_path(hash).exists()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fs_chunk_store_compresses_compressible_and_skips_incompressible() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FsChunkStore::new(dir.path().join("chunks")).unwrap();
+
+        // Highly compressible payload
+        let zeros = vec![0u8; 64 * 1024];
+        let r1 = store.put(&zeros).unwrap();
+        let on_disk_1 = store.disk_size(&r1.hash).unwrap();
+        assert!(
+            on_disk_1 < 512,
+            "expected strong zstd compression, got {on_disk_1}"
+        );
+        assert_eq!(store.get(&r1.hash).unwrap(), zeros);
+
+        // Incompressible pseudo-random payload
+        let mut rand_buf = vec![0u8; 4096];
+        let mut s: u64 = 0xdead_beef_cafe_babe;
+        for b in &mut rand_buf {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1);
+            *b = (s >> 56) as u8;
+        }
+        let r2 = store.put(&rand_buf).unwrap();
+        let raw_file = fs::read(store.chunk_path(&r2.hash)).unwrap();
+        assert_eq!(raw_file[0], FLAG_RAW);
+        assert_eq!(store.get(&r2.hash).unwrap(), rand_buf);
+    }
+
+    #[test]
+    fn fs_chunk_store_detects_bitflip_corruption() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FsChunkStore::new(dir.path().join("chunks")).unwrap();
+        let data = b"front_wing_endplate_v1".repeat(20);
+        let r = store.put(&data).unwrap();
+        let p = store.chunk_path(&r.hash);
+        let mut raw = fs::read(&p).unwrap();
+        let last = raw.len() - 1;
+        raw[last] ^= 0xFF;
+        fs::write(&p, raw).unwrap();
+
+        let err = store.get(&r.hash).unwrap_err();
+        assert!(matches!(err, TalosError::ChunkCorrupted { .. }));
+    }
+}

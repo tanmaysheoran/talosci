@@ -1,0 +1,217 @@
+//! Storage `Layout` objects (`raw-cdc` and `mesh-cells-v1`) per MESH_CODEC_PLAN.md §3.
+//!
+//! Splitting `Layout` out of `Artifact` keeps `artifact_id` and `derivation_key`
+//! completely independent of how raw bytes are stored or re-encoded.
+
+use serde::{Deserialize, Serialize};
+
+use crate::cas::hash::Hash;
+use crate::cas::store::ChunkRef;
+
+pub const ENCODING_RAW_CDC: &str = "raw-cdc";
+pub const ENCODING_MESH_CELLS_V1: &str = "mesh-cells-v1";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeadRef {
+    pub hash: Hash,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NormalMeta {
+    pub predictor: u8,
+}
+
+/// Per-cell layout entry in `mesh-cells-v1`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CellLayoutEntry {
+    pub geom: Hash,
+    pub geom_size: u64,
+    pub tri_count: u32,
+    pub vert_count: u32,
+    pub bbox_min: [f32; 3],
+    pub bbox_max: [f32; 3],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum AuxStreamLayout {
+    Trivial,
+    Stream { size: u64, chunks: Vec<ChunkRef> },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum OrdStreamLayout {
+    Identity,
+    Stream { size: u64, chunks: Vec<ChunkRef> },
+}
+
+/// Storage layout object keyed by `content_hash`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "encoding")]
+pub enum LayoutBody {
+    #[serde(rename = "raw-cdc")]
+    RawCdc { chunks: Vec<ChunkRef> },
+
+    #[serde(rename = "mesh-cells-v1")]
+    MeshCellsV1 {
+        frontend: String,
+        geom_hash: Hash,
+        triangle_count: u32,
+        head: HeadRef,
+        normals: NormalMeta,
+        cells: Vec<CellLayoutEntry>,
+        aux: AuxStreamLayout,
+        ord: OrdStreamLayout,
+    },
+}
+
+/// Top-level canonical JSON `Layout` object stored in `.talos/store/objects/`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Layout {
+    #[serde(rename = "type")]
+    pub obj_type: String,
+    pub schema_version: u32,
+    pub content_hash: Hash,
+    pub size_bytes: u64,
+    #[serde(flatten)]
+    pub body: LayoutBody,
+}
+
+impl Layout {
+    pub fn raw_cdc(content_hash: Hash, size_bytes: u64, chunks: Vec<ChunkRef>) -> Self {
+        Self {
+            obj_type: "layout".to_string(),
+            schema_version: 1,
+            content_hash,
+            size_bytes,
+            body: LayoutBody::RawCdc { chunks },
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn mesh_cells_v1(
+        content_hash: Hash,
+        size_bytes: u64,
+        frontend: String,
+        geom_hash: Hash,
+        triangle_count: u32,
+        head: HeadRef,
+        normals: NormalMeta,
+        cells: Vec<CellLayoutEntry>,
+        aux: AuxStreamLayout,
+        ord: OrdStreamLayout,
+    ) -> Self {
+        Self {
+            obj_type: "layout".to_string(),
+            schema_version: 1,
+            content_hash,
+            size_bytes,
+            body: LayoutBody::MeshCellsV1 {
+                frontend,
+                geom_hash,
+                triangle_count,
+                head,
+                normals,
+                cells,
+                aux,
+                ord,
+            },
+        }
+    }
+
+    pub fn encoding_name(&self) -> &'static str {
+        match &self.body {
+            LayoutBody::RawCdc { .. } => ENCODING_RAW_CDC,
+            LayoutBody::MeshCellsV1 { .. } => ENCODING_MESH_CELLS_V1,
+        }
+    }
+
+    /// Return every chunk hash referenced by this layout (used by `talos gc` and remote sync).
+    pub fn referenced_chunks(&self) -> Vec<Hash> {
+        let mut hashes = Vec::new();
+        match &self.body {
+            LayoutBody::RawCdc { chunks } => {
+                hashes.extend(chunks.iter().map(|c| c.hash));
+            }
+            LayoutBody::MeshCellsV1 {
+                head,
+                cells,
+                aux,
+                ord,
+                ..
+            } => {
+                hashes.push(head.hash);
+                hashes.extend(cells.iter().map(|c| c.geom));
+                if let AuxStreamLayout::Stream { chunks, .. } = aux {
+                    hashes.extend(chunks.iter().map(|c| c.hash));
+                }
+                if let OrdStreamLayout::Stream { chunks, .. } = ord {
+                    hashes.extend(chunks.iter().map(|c| c.hash));
+                }
+            }
+        }
+        hashes
+    }
+}
+
+/// Normalize `-0.0` to `+0.0` for deterministic JSON float formatting.
+#[inline]
+pub fn canon_f32(v: f32) -> f32 {
+    if v == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_raw_cdc_and_mesh_json_roundtrip() {
+        let ch = Hash::of_bytes(b"file");
+        let c1 = Hash::of_bytes(b"chunk1");
+        let raw = Layout::raw_cdc(
+            ch,
+            100,
+            vec![ChunkRef {
+                hash: c1,
+                offset: 0,
+                size: 100,
+            }],
+        );
+        let j = serde_json::to_string(&raw).unwrap();
+        let parsed: Layout = serde_json::from_str(&j).unwrap();
+        assert_eq!(parsed, raw);
+        assert_eq!(parsed.referenced_chunks(), vec![c1]);
+
+        let gh = Hash::of_bytes(b"geom");
+        let hh = Hash::of_bytes(b"head");
+        let mesh = Layout::mesh_cells_v1(
+            ch,
+            5084,
+            "stl-binary".to_string(),
+            gh,
+            100,
+            HeadRef { hash: hh, size: 84 },
+            NormalMeta { predictor: 1 },
+            vec![CellLayoutEntry {
+                geom: c1,
+                geom_size: 800,
+                tri_count: 100,
+                vert_count: 52,
+                bbox_min: [0.0, 0.0, 0.0],
+                bbox_max: [1.0, 1.0, 1.0],
+            }],
+            AuxStreamLayout::Trivial,
+            OrdStreamLayout::Identity,
+        );
+        let mj = serde_json::to_string(&mesh).unwrap();
+        let mparsed: Layout = serde_json::from_str(&mj).unwrap();
+        assert_eq!(mparsed, mesh);
+        assert_eq!(mparsed.referenced_chunks(), vec![hh, c1]);
+    }
+}

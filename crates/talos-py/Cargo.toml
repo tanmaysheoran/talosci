@@ -1,0 +1,19 @@
+[package]
+name = "talos-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "PyO3 native Python bindings for talos-core and talos-lapsim"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3.workspace = true
+serde_json.workspace = true
+talos-core = { path = "../talos-core" }
+talos-lapsim = { path = "../talos-lapsim" }
+tempfile.workspace = true
