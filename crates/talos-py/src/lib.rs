@@ -415,6 +415,53 @@ impl NativeRepo {
         serde_json::to_string(&payload).map_err(to_py_err)
     }
 
+    fn snapshot_tree_json(&self, rev: &str) -> PyResult<String> {
+        let tree = self.inner.snapshot_tree(rev).map_err(to_py_err)?;
+        serde_json::to_string(&tree).map_err(to_py_err)
+    }
+
+    fn get_snapshot_json(&self, rev: &str) -> PyResult<String> {
+        let (id, snap) = self.inner.get_snapshot(rev).map_err(to_py_err)?;
+        let payload = serde_json::json!({ "id": id.to_hex(), "snapshot": snap });
+        serde_json::to_string(&payload).map_err(to_py_err)
+    }
+
+    fn read_snapshot_file<'py>(
+        &self,
+        py: Python<'py>,
+        rev: &str,
+        rel_path: &str,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = self
+            .inner
+            .read_snapshot_file(rev, rel_path)
+            .map_err(to_py_err)?;
+        Ok(PyBytes::new(py, &bytes))
+    }
+
+    #[pyo3(signature = (rev, rel_path, max_triangles=40000))]
+    fn mesh_preview_at_rev_json(
+        &self,
+        rev: &str,
+        rel_path: &str,
+        max_triangles: u32,
+    ) -> PyResult<String> {
+        let rep = self
+            .inner
+            .mesh_preview_at_rev(rev, rel_path, max_triangles)
+            .map_err(to_py_err)?;
+        serde_json::to_string(&rep).map_err(to_py_err)
+    }
+
+    fn list_all_derivations_json(&self) -> PyResult<String> {
+        let list = self.inner.list_all_derivations().map_err(to_py_err)?;
+        let payload: Vec<serde_json::Value> = list
+            .into_iter()
+            .map(|(id, d)| serde_json::json!({ "id": id.to_hex(), "derivation": d }))
+            .collect();
+        serde_json::to_string(&payload).map_err(to_py_err)
+    }
+
     fn lineage_json(&self, target: &str) -> PyResult<String> {
         let rep = self.inner.lineage(target).map_err(to_py_err)?;
         serde_json::to_string(&rep).map_err(to_py_err)

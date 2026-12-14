@@ -1647,6 +1647,64 @@ impl TalosRepo {
         self.objects.get(artifact_id)
     }
 
+    /// Return all `TreeEntry` items for the snapshot resolved by `rev`.
+    pub fn snapshot_tree(&self, rev: &str) -> Result<Tree> {
+        let snap_id = self.resolve_rev(rev)?;
+        let snap: Snapshot = self.objects.get(&snap_id)?;
+        self.objects.get(&snap.tree_id)
+    }
+
+    /// Return the full `Snapshot` object + hash resolved by `rev`.
+    pub fn get_snapshot(&self, rev: &str) -> Result<(Hash, Snapshot)> {
+        let snap_id = self.resolve_rev(rev)?;
+        let snap: Snapshot = self.objects.get(&snap_id)?;
+        Ok((snap_id, snap))
+    }
+
+    /// Decode and return raw bytes of `rel_path` directly from historical snapshot `rev` (read-only).
+    pub fn read_snapshot_file(&self, rev: &str, raw_path: &str) -> Result<Vec<u8>> {
+        let rel = self.normalize_rel_path(raw_path)?;
+        let tree = self.snapshot_tree(rev)?;
+        let entry = tree
+            .entries
+            .iter()
+            .find(|e| e.path == rel)
+            .ok_or_else(|| TalosError::ObjectNotFound(format!("{rev}:{rel}")))?;
+        self.read_artifact_bytes(&entry.artifact_id)
+    }
+
+    /// Decode a reduced-resolution UI `PreviewMesh` for `rel_path` in historical snapshot `rev`.
+    pub fn mesh_preview_at_rev(
+        &self,
+        rev: &str,
+        raw_path: &str,
+        max_triangles: u32,
+    ) -> Result<PreviewMesh> {
+        let rel = self.normalize_rel_path(raw_path)?;
+        let tree = self.snapshot_tree(rev)?;
+        let entry = tree
+            .entries
+            .iter()
+            .find(|e| e.path == rel)
+            .ok_or_else(|| TalosError::ObjectNotFound(format!("{rev}:{rel}")))?;
+        let art: Artifact = self.objects.get(&entry.artifact_id)?;
+        let layout = self.load_layout(&art.content_hash)?;
+        decode_preview(&layout, &self.chunks, max_triangles)
+    }
+
+    /// List all stored `Derivation` objects in the index (for Audit & Compute Ledger views).
+    pub fn list_all_derivations(&self) -> Result<Vec<(Hash, Derivation)>> {
+        let ids = self.index.list_derivation_ids()?;
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            if let Ok(d) = self.objects.get::<Derivation>(&id) {
+                out.push((id, d));
+            }
+        }
+        out.sort_by(|a, b| b.1.created_at.cmp(&a.1.created_at));
+        Ok(out)
+    }
+
     /// Trace backward (upstream) and forward (downstream) through the Derivation DAG
     /// starting from a workspace path (resolved in HEAD) or an artifact/derivation hash.
     pub fn lineage(&self, target: &str) -> Result<LineageReport> {

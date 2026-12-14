@@ -194,6 +194,23 @@ class TalosRepository:
     def snapshot_derivations(self, rev: str) -> list[dict[str, Any]]:
         return json.loads(self._native.snapshot_derivations_json(rev))
 
+    def snapshot_tree(self, rev: str) -> dict[str, Any]:
+        return json.loads(self._native.snapshot_tree_json(rev))
+
+    def get_snapshot(self, rev: str) -> dict[str, Any]:
+        return json.loads(self._native.get_snapshot_json(rev))
+
+    def read_snapshot_file(self, rev: str, rel_path: str) -> bytes:
+        return bytes(self._native.read_snapshot_file(rev, rel_path))
+
+    def mesh_preview_at_rev(
+        self, rev: str, rel_path: str, *, max_triangles: int = 40_000
+    ) -> dict[str, Any]:
+        return json.loads(self._native.mesh_preview_at_rev_json(rev, rel_path, max_triangles))
+
+    def list_all_derivations(self) -> list[dict[str, Any]]:
+        return json.loads(self._native.list_all_derivations_json())
+
     def lineage(self, target: str) -> dict[str, Any]:
         return json.loads(self._native.lineage_json(target))
 

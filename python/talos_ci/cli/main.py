@@ -30,7 +30,13 @@ mesh_app = typer.Typer(
     help="Inspect, canonicalize, verify, preview, and benchmark mesh-cells-v1 artifacts.",
     no_args_is_help=True,
 )
+mcp_app = typer.Typer(
+    name="mcp",
+    help="Run the first-class TalosCI Model Context Protocol (MCP) server for AI engineering agents.",
+    no_args_is_help=True,
+)
 app.add_typer(mesh_app, name="mesh")
+app.add_typer(mcp_app, name="mcp")
 
 
 def _open_repo(repo_path: Path | None = None) -> TalosRepository:
@@ -739,6 +745,150 @@ def mesh_bench(
         console.print(
             f"  Flap edit cell reuse: {rep['flap_edit_cell_reuse_ratio'] * 100.0:.1f}%"
         )
+
+
+# ---- `talos ui`, `talos export-demo`, `talos report`, `talos mcp serve` (PLAN.md §2.5 & §2.6) ----
+
+
+@app.command()
+def ui(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host address."),
+    port: int = typer.Option(8080, "--port", "-p", help="Bind TCP port."),
+    open_browser: bool = typer.Option(
+        False, "--open/--no-open", help="Open the UI in the default browser."
+    ),
+    repo_path: Path | None = typer.Option(
+        None, "--repo", help="Path to Talos repository (defaults to cwd)."
+    ),
+) -> None:
+    """Launch the local FastAPI + React/Three.js Engineering Diff & Review UI."""
+    import webbrowser
+
+    import uvicorn
+
+    from talos_ci.server import create_app
+
+    repo = _open_repo(repo_path)
+    web_app = create_app(repo.root)
+    url = f"http://{host}:{port}"
+    console.print(
+        f"Starting [bold cyan]TalosCI Review UI[/bold cyan] for [bold]{repo.root}[/bold] -> {url}"
+    )
+    if open_browser:
+        webbrowser.open(url)
+    uvicorn.run(web_app, host=host, port=port)
+
+
+@app.command("export-demo")
+def export_demo(
+    base_ref: str = typer.Argument(..., help="Base revision (branch/tag/snapshot)."),
+    head_ref: str = typer.Argument(..., help="Head revision (branch/tag/snapshot)."),
+    out: Path = typer.Option(
+        Path("web/public/demo-data.json"),
+        "--out",
+        "-o",
+        help="Output static demo JSON path (includes full 3D WebGL preview meshes).",
+    ),
+    max_triangles: int = typer.Option(
+        30_000, "--max-triangles", help="Max triangles per 3D preview mesh in the static bundle."
+    ),
+    repo_path: Path | None = typer.Option(
+        None, "--repo", help="Path to Talos repository (defaults to cwd)."
+    ),
+) -> None:
+    """Export a self-contained static demo bundle (with interactive 3D meshes) for read-only hosting."""
+    from talos_ci.server import export_static_demo_json
+
+    repo = _open_repo(repo_path)
+    try:
+        dest = export_static_demo_json(
+            repo,
+            base_ref,
+            head_ref,
+            out,
+            max_preview_triangles=max_triangles,
+        )
+    except RuntimeError as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    size_kb = dest.stat().st_size / 1024.0
+    console.print(
+        f"Exported static interactive 3D demo bundle -> [bold]{dest}[/bold] ({size_kb:.1f} KiB)"
+    )
+
+
+@app.command()
+def report(
+    base_ref: str = typer.Argument(..., help="Base revision (branch/tag/snapshot)."),
+    head_ref: str = typer.Argument(..., help="Head revision (branch/tag/snapshot)."),
+    fmt: str = typer.Option(
+        "markdown",
+        "--format",
+        "-f",
+        help="Report format: 'markdown' (engineering PR review) or 'fsae_design' (FSAE design brief).",
+    ),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Write report to file instead of stdout."),
+    repo_path: Path | None = typer.Option(
+        None, "--repo", help="Path to Talos repository (defaults to cwd)."
+    ),
+) -> None:
+    """Generate a provenance-backed Markdown engineering PR or FSAE Design Event report."""
+    from talos_ci.report import generate_review_report
+
+    if fmt not in ("markdown", "fsae_design"):
+        err_console.print(f"[red]error:[/red] unknown format '{fmt}' (use 'markdown' or 'fsae_design')")
+        raise typer.Exit(2)
+    repo = _open_repo(repo_path)
+    try:
+        md = generate_review_report(
+            repo,
+            base_ref,
+            head_ref,
+            format="fsae_design" if fmt == "fsae_design" else "markdown",
+        )
+    except RuntimeError as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md)
+        console.print(f"Wrote engineering report -> [bold]{out}[/bold]")
+    else:
+        typer.echo(md)
+
+
+@mcp_app.command("serve")
+def mcp_serve(
+    transport: str = typer.Option(
+        "stdio",
+        "--transport",
+        "-t",
+        help="MCP transport: 'stdio' (default for Claude/Cursor/Codex) or 'http' (streamable HTTP).",
+    ),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host for HTTP transport."),
+    port: int = typer.Option(8765, "--port", "-p", help="Bind port for HTTP transport."),
+    repo_path: Path | None = typer.Option(
+        None, "--repo", help="Path to Talos repository (defaults to cwd)."
+    ),
+) -> None:
+    """Start the TalosCI Model Context Protocol (MCP) server."""
+    from talos_ci.mcp_server import create_mcp_server
+
+    repo = _open_repo(repo_path)
+    server = create_mcp_server(repo.root, host=host, port=port)
+    if transport == "stdio":
+        server.run(transport="stdio")
+    elif transport in ("http", "streamable-http"):
+        err_console.print(
+            f"Starting [bold cyan]TalosCI MCP Server[/bold cyan] (streamable-http) "
+            f"for {repo.root} -> http://{host}:{port}/mcp"
+        )
+        server.run(transport="streamable-http", host=host, port=port)
+    else:
+        err_console.print(
+            f"[red]error:[/red] unsupported transport '{transport}' (use 'stdio' or 'http')"
+        )
+        raise typer.Exit(2)
 
 
 if __name__ == "__main__":
