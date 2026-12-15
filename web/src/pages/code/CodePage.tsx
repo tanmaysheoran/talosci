@@ -290,7 +290,7 @@ export const CodePage: React.FC = () => {
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th className="col-fit">Type</th>
+                    <th className="col-fit right">Type</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -322,7 +322,7 @@ export const CodePage: React.FC = () => {
                           )}
                         </Link>
                       </td>
-                      <td className="col-fit muted">Folder</td>
+                      <td className="col-fit right muted">Folder</td>
                     </tr>
                   ))}
                   {listing.files.map((file) => {
@@ -350,8 +350,26 @@ export const CodePage: React.FC = () => {
                             )}
                           </Link>
                         </td>
-                        <td className="col-fit muted mono">
-                          {isCad ? (lower.endsWith(".stl") ? "3D STL" : "3D STEP") : file.name.includes(".") ? file.name.split(".").pop() : "file"}
+                        <td className="col-fit right muted mono">
+                          {isCad
+                            ? lower.endsWith(".stl")
+                              ? "3D STL"
+                              : "3D STEP"
+                            : lower.endsWith(".yaml") || lower.endsWith(".yml")
+                              ? "YAML"
+                              : lower.endsWith(".json")
+                                ? "JSON"
+                                : lower.endsWith(".md")
+                                  ? "Markdown"
+                                  : lower.endsWith(".py")
+                                    ? "Python"
+                                    : lower.endsWith(".parquet")
+                                      ? "Parquet"
+                                      : lower.endsWith(".csv")
+                                        ? "CSV"
+                                        : file.name.includes(".")
+                                          ? file.name.split(".").pop()!.toUpperCase()
+                                          : "File"}
                         </td>
                       </tr>
                     );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { LapCharts } from "../../components/LapCharts";
 import type { ApiClient } from "../../core/api";
+import { humanizeCircuit } from "../../core/formatLabel";
 import type { Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import type { TraceDiffPoint } from "../../types";
@@ -129,12 +130,12 @@ export function ReplayViewer({ client, repo, comparison: { base, head }, version
             <span>Circuit</span>
             <select className="ref-select" aria-label="Replay circuit" value={circuit}
               onChange={(event) => setSelected(event.target.value)}>
-              {circuits.map((name) => <option key={name} value={name}>{CIRCUIT_NAMES[name] ?? name}</option>)}
+              {circuits.map((name) => <option key={name} value={name}>{CIRCUIT_NAMES[name] ?? humanizeCircuit(name)}</option>)}
             </select>
           </label>}
         </div>
         {circuit && data ? (
-          <Playback key={JSON.stringify([repo, base, head, circuit])} circuit={CIRCUIT_NAMES[circuit] ?? circuit} trace={data.traces[circuit]} />
+          <Playback key={JSON.stringify([repo, base, head, circuit])} circuit={CIRCUIT_NAMES[circuit] ?? humanizeCircuit(circuit)} trace={data.traces[circuit]} />
         ) : <div className="replay-empty" role={error ? "alert" : "status"}>
           {error ?? (loading ? "Loading stored telemetry…" : "Select two snapshots with stored lap traces.")}
         </div>}

@@ -13,6 +13,7 @@ import {
 import { RepoProvider, useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { Icon, type IconName } from "../components/Icon";
+import { humanizeProfile } from "../core/formatLabel";
 
 const RepoShell: React.FC = () => {
   const { staticDemo, mode } = useSession();
@@ -87,7 +88,11 @@ const RepoShell: React.FC = () => {
                 {repoName}
               </Link>
               {role && mode === "server" && <span className="pill">{role}</span>}
-              {regProfile && <span className="reg-tag">{regProfile}</span>}
+              {regProfile && (
+                <span className="reg-tag" title={regProfile}>
+                  {humanizeProfile(regProfile)}
+                </span>
+              )}
             </div>
             {project?.description && (
               <p className="repo-description">{project.description}</p>

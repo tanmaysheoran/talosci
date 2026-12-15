@@ -130,6 +130,10 @@ describe("parameterDiff helpers", () => {
     expect(byQuery).toHaveLength(1);
     expect(byQuery[0].param_diffs?.map((d) => d.key_path)).toEqual(["flap.aoa_deg"]);
 
+    const byHumanLabel = filterDiffs(files, "angle of attack", false);
+    expect(byHumanLabel).toHaveLength(1);
+    expect(byHumanLabel[0].param_diffs?.map((d) => d.key_path)).toEqual(["flap.aoa_deg"]);
+
     const withoutNeg = filterDiffs(files, "", true);
     expect(withoutNeg[0].param_diffs?.map((d) => d.key_path)).toEqual(["flap.aoa_deg"]);
   });

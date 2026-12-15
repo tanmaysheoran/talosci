@@ -87,7 +87,7 @@ test("standalone starter supports branch, edit, Actions run, compare, merge, del
   await expect(page.getByText("Pipeline run completed")).toBeVisible({ timeout: 30_000 });
 
   await page.goto(`${server}/${project}/compare/main...angle-test`);
-  await expect(page.getByText("flap.aoa_deg", { exact: true })).toBeVisible();
+  await expect(page.locator('.param-row[data-key="flap.aoa_deg"]')).toContainText("Flap · Angle of attack (°)");
 
   await selectRepoTab(page, "Branches");
   await page.getByLabel("Target branch").selectOption("main");

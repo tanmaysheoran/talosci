@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from "react";
+import { humanizeIdentifier, humanizeKeyPath } from "../core/formatLabel";
 import type { FileDiff, ParamDiff } from "../types";
+import {
+  extractParameterImpact,
+  GridExplorerCard,
+  GridVisualPanel,
+  ParameterImpactChart,
+  RecordsSeriesChart,
+  type ImpactItem,
+} from "./ParameterCharts";
 import {
   formatScalar,
   formatSigned,
@@ -127,12 +136,27 @@ const ChangeGutter: React.FC<{ change?: ParamDiff["change"] }> = ({ change }) =>
 };
 
 interface ParamRowProps {
+  filePath: string;
   leaf: string;
+  inGroup: boolean;
   diff: ParamDiff;
   fileMaxAbsPct: number;
+  highlighted?: boolean;
+  onActivateGrid?: (id: string) => void;
 }
 
-const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) => {
+function displayParamLabel(leaf: string, inGroup: boolean): string {
+  return inGroup ? humanizeIdentifier(leaf) : humanizeKeyPath(leaf);
+}
+
+const GridDiffRow: React.FC<ParamRowProps> = ({
+  filePath,
+  leaf,
+  inGroup,
+  diff,
+  highlighted,
+  onActivateGrid,
+}) => {
   const [open, setOpen] = useState(false);
   const [gridView, setGridView] = useState<"delta" | "head" | "base">("delta");
   const oldGrid = diff.old_value as number[][];
@@ -141,12 +165,20 @@ const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) 
   const cols = newGrid[0].length;
   const { delta, mean, maxAbs } = useMemo(() => gridDelta(oldGrid, newGrid), [oldGrid, newGrid]);
   const negligible = isNegligible(diff);
+  const label = displayParamLabel(leaf, inGroup);
+  const rowId = `${filePath}::${diff.key_path}`;
+
+  function handleToggle() {
+    setOpen((v) => !v);
+    onActivateGrid?.(rowId);
+  }
 
   return (
     <>
       <tr
-        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${negligible ? "is-negligible" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${negligible ? "is-negligible" : ""} ${highlighted ? "is-highlighted" : ""}`}
+        data-key={diff.key_path}
+        onClick={handleToggle}
       >
         <td className="param-col-key">
           <button
@@ -155,7 +187,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) 
             aria-expanded={open}
             onClick={(e) => {
               e.stopPropagation();
-              setOpen((v) => !v);
+              handleToggle();
             }}
           >
             <span className="param-caret" aria-hidden="true">
@@ -163,7 +195,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) 
             </span>
             <ChangeGutter change={diff.change} />
             <span className="param-key" title={diff.key_path}>
-              {leaf}
+              {label}
             </span>
           </button>
         </td>
@@ -184,66 +216,14 @@ const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) 
         <tr className="param-detail">
           <td colSpan={6}>
             <div className="param-structured-body">
-              <div className="param-structured-bar">
-                <div className="cad-seg-bar" role="group" aria-label={`${diff.key_path} matrix view`}>
-                  {(["delta", "head", "base"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={gridView === mode}
-                      className={`cad-seg-btn ${gridView === mode ? "is-active" : ""}`}
-                      onClick={() => setGridView(mode)}
-                    >
-                      {mode === "delta" ? "Delta" : mode === "head" ? "Head" : "Base"}
-                    </button>
-                  ))}
-                </div>
-                <span className="param-structured-range">
-                  {gridView === "delta"
-                    ? `Δ ${gridRange(delta)}`
-                    : gridRange(gridView === "head" ? newGrid : oldGrid)}
-                </span>
-              </div>
-              <div className="value-scroll">
-                <table className="value-grid" aria-label={`${diff.key_path} ${gridView} matrix`}>
-                  <thead>
-                    <tr>
-                      <th aria-label="Row" />
-                      {Array.from({ length: cols }, (_, c) => (
-                        <th key={c} scope="col">
-                          C{c + 1}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {newGrid.map((row, r) => (
-                      <tr key={r}>
-                        <th scope="row">R{r + 1}</th>
-                        {row.map((headVal, c) => {
-                          const baseVal = oldGrid[r][c];
-                          const d = delta[r][c];
-                          const text =
-                            gridView === "delta"
-                              ? formatSigned(d)
-                              : formatScalar(gridView === "head" ? headVal : baseVal);
-                          const cellCls =
-                            gridView === "delta" ? tintClass(tintBucket(d, maxAbs)) : undefined;
-                          return (
-                            <td
-                              key={c}
-                              className={cellCls}
-                              title={`Base: ${baseVal} → Head: ${headVal} (Δ ${formatSigned(d, 5)})`}
-                            >
-                              {text}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <GridVisualPanel
+                oldGrid={oldGrid}
+                newGrid={newGrid}
+                label={label}
+                keyPath={diff.key_path}
+                mode={gridView}
+                onModeChange={setGridView}
+              />
             </div>
           </td>
         </tr>
@@ -252,7 +232,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct: _ }) 
   );
 };
 
-const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
+const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
   const [open, setOpen] = useState(false);
   const [changedOnly, setChangedOnly] = useState(false);
   const oldRecs = diff.old_value as Record<string, unknown>[];
@@ -265,11 +245,13 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
     changedOnly && changedColumns.size > 0
       ? columns.filter((col) => changedColumns.has(col))
       : columns;
+  const label = displayParamLabel(leaf, inGroup);
 
   return (
     <>
       <tr
-        className={`param-row param-row--expandable ${open ? "is-open" : ""}`}
+        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${highlighted ? "is-highlighted" : ""}`}
+        data-key={diff.key_path}
         onClick={() => setOpen((v) => !v)}
       >
         <td className="param-col-key">
@@ -287,7 +269,7 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
             </span>
             <ChangeGutter change={diff.change} />
             <span className="param-key" title={diff.key_path}>
-              {leaf}
+              {label}
             </span>
           </button>
         </td>
@@ -305,6 +287,12 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
         <tr className="param-detail">
           <td colSpan={6}>
             <div className="param-structured-body">
+              <RecordsSeriesChart
+                oldRecords={oldRecs}
+                newRecords={newRecs}
+                changedColumns={changedColumns}
+                label={label}
+              />
               {columns.length > 8 && (
                 <div className="param-structured-bar">
                   <label className="param-inline-check">
@@ -317,8 +305,8 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
                   </label>
                 </div>
               )}
-              <div className="value-scroll">
-                <table className="value-grid value-records" aria-label={`${diff.key_path} records diff`}>
+              <div className="value-scroll value-scroll--compact">
+                <table className="value-grid value-grid--compact value-records" aria-label={`${diff.key_path} records diff`}>
                   <thead>
                     <tr>
                       <th scope="col">#</th>
@@ -326,9 +314,11 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
                         <th
                           key={col}
                           scope="col"
+                          title={col}
+                          data-col={col}
                           className={changedColumns.has(col) ? undefined : "is-unchanged-col"}
                         >
-                          {col}
+                          {humanizeIdentifier(col, { compact: true })}
                         </th>
                       ))}
                     </tr>
@@ -380,7 +370,7 @@ const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
   );
 };
 
-const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
+const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
   const [open, setOpen] = useState(false);
   const [sideView, setSideView] = useState<"head" | "base">(
     isStructuredValue(diff.new_value) ? "head" : "base",
@@ -391,11 +381,13 @@ const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
   const { summary, detail } = summarizeValue(primary);
   const hasBoth = isStructuredValue(diff.old_value) && isStructuredValue(diff.new_value);
   const activeValue = sideView === "head" ? diff.new_value : diff.old_value;
+  const label = displayParamLabel(leaf, inGroup);
 
   return (
     <>
       <tr
-        className={`param-row param-row--expandable ${open ? "is-open" : ""}`}
+        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${highlighted ? "is-highlighted" : ""}`}
+        data-key={diff.key_path}
         onClick={() => setOpen((v) => !v)}
       >
         <td className="param-col-key">
@@ -413,7 +405,7 @@ const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
             </span>
             <ChangeGutter change={diff.change} />
             <span className="param-key" title={diff.key_path}>
-              {leaf}
+              {label}
             </span>
           </button>
         </td>
@@ -429,7 +421,7 @@ const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
             <div className="param-structured-body">
               {hasBoth && (
                 <div className="param-structured-bar">
-                  <div className="cad-seg-bar" role="group" aria-label={`${diff.key_path} snapshot`}>
+                  <div className="cad-seg-bar" role="group" aria-label={`${label} snapshot`}>
                     {(["head", "base"] as const).map((side) => (
                       <button
                         key={side}
@@ -444,7 +436,7 @@ const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
                   </div>
                 </div>
               )}
-              <div className="value-scroll">
+              <div className="value-scroll value-scroll--compact">
                 {isStructuredValue(activeValue) ? (
                   <StructuredBody value={activeValue as object} label={`${diff.key_path} ${sideView}`} />
                 ) : (
@@ -459,18 +451,19 @@ const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
   );
 };
 
-const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
+const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
   const oldVec = diff.old_value as number[];
   const newVec = diff.new_value as number[];
   const pairs = oldVec.map((ov, i) => formatPair(ov, newVec[i]));
   const deltas = newVec.map((nv, i) => formatSigned(nv - oldVec[i]));
+  const label = displayParamLabel(leaf, inGroup);
 
   return (
-    <tr className="param-row">
+    <tr className={`param-row ${highlighted ? "is-highlighted" : ""}`} data-key={diff.key_path}>
       <td className="param-col-key">
         <ChangeGutter change={diff.change} />
         <span className="param-key" title={diff.key_path}>
-          {leaf}
+          {label}
         </span>
       </td>
       <td className="param-col-num param-col-base" title={`[${oldVec.join(", ")}]`}>
@@ -506,7 +499,7 @@ const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, diff }) => {
   );
 };
 
-const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct }) => {
+const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, fileMaxAbsPct, highlighted }) => {
   const isAdded = diff.change === "added";
   const isRemoved = diff.change === "removed";
   const bothNumeric =
@@ -533,13 +526,17 @@ const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, diff, fileMaxAbsPct }) =
   const pct = typeof diff.pct_delta === "number" && Number.isFinite(diff.pct_delta) ? diff.pct_delta : null;
   const pctText = pct !== null ? formatPct(pct) : "";
   const negligible = isNegligible(diff);
+  const label = displayParamLabel(leaf, inGroup);
 
   return (
-    <tr className={`param-row ${negligible ? "is-negligible" : ""}`}>
+    <tr
+      className={`param-row ${negligible ? "is-negligible" : ""} ${highlighted ? "is-highlighted" : ""}`}
+      data-key={diff.key_path}
+    >
       <td className="param-col-key">
         <ChangeGutter change={diff.change} />
         <span className="param-key" title={diff.key_path}>
-          {leaf}
+          {label}
         </span>
       </td>
       <td
@@ -586,9 +583,17 @@ interface FileGroupProps {
   file: FileDiff;
   isOpen: boolean;
   onToggle: () => void;
+  highlightedId: string | null;
+  onActivateGrid: (id: string) => void;
 }
 
-const FileParamGroup: React.FC<FileGroupProps> = ({ file, isOpen, onToggle }) => {
+const FileParamGroup: React.FC<FileGroupProps> = ({
+  file,
+  isOpen,
+  onToggle,
+  highlightedId,
+  onActivateGrid,
+}) => {
   const diffs = file.param_diffs ?? [];
   const groups = useMemo(() => groupByPrefix(diffs), [diffs]);
   const largest = useMemo(() => largestPctDiff(diffs), [diffs]);
@@ -625,7 +630,7 @@ const FileParamGroup: React.FC<FileGroupProps> = ({ file, isOpen, onToggle }) =>
           </small>
           {!isOpen && largest && typeof largest.pct_delta === "number" && (
             <small className="param-group-hint">
-              · largest {largest.key_path} {formatPct(largest.pct_delta)}
+              · largest {humanizeKeyPath(largest.key_path, { compact: true })} {formatPct(largest.pct_delta)}
             </small>
           )}
         </span>
@@ -637,7 +642,7 @@ const FileParamGroup: React.FC<FileGroupProps> = ({ file, isOpen, onToggle }) =>
             <thead>
               <tr>
                 <th scope="col" className="param-col-key">
-                  Key
+                  Parameter
                 </th>
                 <th scope="col" className="param-col-num param-col-base">
                   Base
@@ -658,17 +663,21 @@ const FileParamGroup: React.FC<FileGroupProps> = ({ file, isOpen, onToggle }) =>
               <tbody key={group.prefix ?? `__root_${idx}`}>
                 {group.prefix !== null && (
                   <tr className="param-subhead">
-                    <th colSpan={6} scope="colgroup">
-                      {group.prefix}
+                    <th colSpan={6} scope="colgroup" title={group.prefix}>
+                      {humanizeKeyPath(group.prefix)}
                     </th>
                   </tr>
                 )}
                 {group.rows.map(({ leaf, diff }) => (
                   <ParamRow
                     key={diff.key_path}
+                    filePath={file.path}
                     leaf={leaf}
+                    inGroup={group.prefix !== null}
                     diff={diff}
                     fileMaxAbsPct={fileMaxAbsPct}
+                    highlighted={highlightedId === `${file.path}::${diff.key_path}`}
+                    onActivateGrid={onActivateGrid}
                   />
                 ))}
               </tbody>
@@ -694,6 +703,8 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
   const [query, setQuery] = useState("");
   const [hideNegligible, setHideNegligible] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [activeGridId, setActiveGridId] = useState<string | null>(null);
 
   const totalCount = useMemo(
     () => files.reduce((sum, f) => sum + (f.param_diffs?.length ?? 0), 0),
@@ -713,7 +724,12 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
     [filtered],
   );
   const { inputs, outputs } = useMemo(() => splitFiles(filtered), [filtered]);
+  const { items: impactItems, grids: gridEntries } = useMemo(
+    () => extractParameterImpact(inputs, outputs),
+    [inputs, outputs],
+  );
 
+  const hasVisuals = impactItems.length > 0 || gridEntries.length > 0;
   const isFiltering = query.trim().length > 0;
 
   function isGroupOpen(file: FileDiff): boolean {
@@ -725,6 +741,14 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
   function toggleGroup(file: FileDiff) {
     const current = isGroupOpen(file);
     setOverrides((prev) => ({ ...prev, [file.path]: !current }));
+  }
+
+  function handleSelectImpact(item: ImpactItem) {
+    setOverrides((prev) => ({ ...prev, [item.filePath]: true }));
+    setHighlightedId(item.id);
+    if (item.kind === "grid") {
+      setActiveGridId(item.id);
+    }
   }
 
   const allVisible = [...inputs, ...outputs];
@@ -759,7 +783,7 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
                 className="param-filter-input"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter keys…"
+                placeholder="Filter parameters…"
                 aria-label="Filter parameter keys"
               />
             )}
@@ -787,32 +811,56 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
       ) : allVisible.length === 0 ? (
         <div className="params-empty">No parameters match.</div>
       ) : (
-        <div className="params-body">
-          {inputs.length > 0 && (
-            <div className="params-block">
-              <div className="params-block-label">Inputs</div>
-              {inputs.map((file) => (
-                <FileParamGroup
-                  key={file.path}
-                  file={file}
-                  isOpen={isGroupOpen(file)}
-                  onToggle={() => toggleGroup(file)}
-                />
-              ))}
-            </div>
-          )}
-          {outputs.length > 0 && (
-            <div className="params-block">
-              <div className="params-block-label">Pipeline outputs</div>
-              {outputs.map((file) => (
-                <FileParamGroup
-                  key={file.path}
-                  file={file}
-                  isOpen={isGroupOpen(file)}
-                  onToggle={() => toggleGroup(file)}
-                />
-              ))}
-            </div>
+        <div className={`params-workbench ${hasVisuals ? "" : "params-workbench--single"}`}>
+          <div className="params-tables-pane">
+            {inputs.length > 0 && (
+              <div className="params-block">
+                <div className="params-block-label">Inputs</div>
+                {inputs.map((file) => (
+                  <FileParamGroup
+                    key={file.path}
+                    file={file}
+                    isOpen={isGroupOpen(file)}
+                    onToggle={() => toggleGroup(file)}
+                    highlightedId={highlightedId}
+                    onActivateGrid={setActiveGridId}
+                  />
+                ))}
+              </div>
+            )}
+            {outputs.length > 0 && (
+              <div className="params-block">
+                <div className="params-block-label">Pipeline outputs</div>
+                {outputs.map((file) => (
+                  <FileParamGroup
+                    key={file.path}
+                    file={file}
+                    isOpen={isGroupOpen(file)}
+                    onToggle={() => toggleGroup(file)}
+                    highlightedId={highlightedId}
+                    onActivateGrid={setActiveGridId}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {hasVisuals && (
+            <aside className="params-visual-pane" aria-label="Parameter change graphs">
+              <ParameterImpactChart
+                items={impactItems}
+                activeId={highlightedId}
+                onSelectItem={handleSelectImpact}
+              />
+              <GridExplorerCard
+                grids={gridEntries}
+                activeGridId={activeGridId}
+                onSelectGrid={(gridId) => {
+                  setActiveGridId(gridId);
+                  setHighlightedId(gridId);
+                }}
+              />
+            </aside>
           )}
         </div>
       )}

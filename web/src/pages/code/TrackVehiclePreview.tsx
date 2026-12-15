@@ -2,6 +2,7 @@ import React, { useCallback, useState, type FormEvent } from "react";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { Dialog } from "../../components/Dialog";
+import { humanizeCircuit } from "../../core/formatLabel";
 import { useResource } from "../../core/useResource";
 
 interface LapPreviewItem {
@@ -128,7 +129,7 @@ export const TrackVehiclePreview: React.FC<{ rev: string; path: string }> = ({ r
               <tbody>
                 {results.map((r) => (
                   <tr key={r.circuit}>
-                    <td>{r.circuit}</td>
+                    <td title={r.circuit}>{humanizeCircuit(r.circuit)}</td>
                     <td className="right col-fit">{r.track_length_m.toFixed(0)} m</td>
                     <td className="right col-fit"><strong>{r.lap_time_s.toFixed(3)} s</strong></td>
                     <td className="right col-fit">{r.top_speed_kmh.toFixed(1)} km/h</td>

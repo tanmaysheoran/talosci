@@ -1,5 +1,12 @@
 import React, { useMemo } from "react";
 import { GateStatus } from "../../components/GateStatus";
+import {
+  humanizeGateSeverity,
+  humanizeIdentifier,
+  humanizeProfile,
+  humanizeSentence,
+  humanizeStage,
+} from "../../core/formatLabel";
 import type { GateEval, GeometryCheckReport, MeshGeomDiff } from "../../types";
 
 export type RailTab = "gates" | "geometry";
@@ -71,21 +78,35 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
               </div>
             ) : (
               sortedGates.map((g) => (
-                <div key={g.name} className="gate-row">
+                <div key={g.name} className="gate-row" data-gate={g.name}>
                   <div className="gate-row-head">
-                    <span className="gate-name">{g.name}</span>
+                    <span className="gate-name" title={g.name}>
+                      {humanizeIdentifier(g.name)}
+                    </span>
                     <GateStatus status={g.status} />
                   </div>
                   {(g.stage || g.severity || g.compare_to) && (
                     <div className="gate-meta">
-                      <span>
-                        {[g.stage, g.severity].filter(Boolean).join(" · ")}
+                      <span className="gate-meta-tags">
+                        {g.stage && <span>{humanizeStage(g.stage)}</span>}
+                        {g.severity && (
+                          <span
+                            className={`gate-severity gate-severity--${g.severity === "fail" ? "blocking" : "advisory"}`}
+                            title={
+                              g.severity === "fail"
+                                ? "Blocking gate — failure prevents merge"
+                                : "Advisory gate — reports a warning"
+                            }
+                          >
+                            {humanizeGateSeverity(g.severity)}
+                          </span>
+                        )}
                       </span>
                       {g.compare_to && <span>vs {g.compare_to}</span>}
                     </div>
                   )}
                   <div className="gate-expr">{g.expression}</div>
-                  <div className="gate-detail">{g.detail}</div>
+                  <div className="gate-detail">{humanizeSentence(g.detail)}</div>
                 </div>
               ))
             )}
@@ -99,7 +120,10 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
               <span className="kv-val">
                 {violations.length === 0 ? (
                   <span className="delta-good">
-                    {geometryCheck?.regulation_profile ?? "Compliant"} (0 violations)
+                    {geometryCheck?.regulation_profile
+                      ? humanizeProfile(geometryCheck.regulation_profile)
+                      : "Compliant"}{" "}
+                    (0 violations)
                   </span>
                 ) : (
                   <span className="delta-bad">{violations.length} violations</span>
@@ -110,7 +134,9 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
               <>
                 <div className="kv-row">
                   <span className="kv-key">Storage codec</span>
-                  <span className="kv-val">{activeMeshDiff.encoding_b}</span>
+                  <span className="kv-val" title={activeMeshDiff.encoding_b}>
+                    {humanizeProfile(activeMeshDiff.encoding_b)}
+                  </span>
                 </div>
                 <div className="kv-row">
                   <span className="kv-key">Watertight manifold</span>

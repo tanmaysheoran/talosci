@@ -6,7 +6,10 @@ import { yaml } from "@codemirror/lang-yaml";
 import { markdown } from "@codemirror/lang-markdown";
 import { parquetReadObjects } from "hyparquet";
 import { MarkdownDocument } from "../../components/MarkdownDocument";
-import { formatScalar, ParameterValue } from "../../components/ParameterValue";
+import { DeltaBar } from "../../components/ParameterDiffTable";
+import { formatPct } from "../../components/parameterDiff";
+import { formatScalar, formatSigned, ParameterValue } from "../../components/ParameterValue";
+import { humanizeIdentifier, humanizeKeyPath } from "../../core/formatLabel";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { Viewport3D } from "../../components/Viewport3D";
 import type { FileResource, ViewerProps } from "../../core/registry";
@@ -131,10 +134,47 @@ export function YamlDiffViewer({ client, repo, resource }: Props) {
       </form>
       {data?.length ? (
         <div className="table-scroll table-scroll--fit">
-          <table className="data-table data-table--fit"><thead><tr><th>Key</th><th>Base</th><th>Selected snapshot</th></tr></thead>
-            <tbody>{data.map((change) => <tr key={change.key_path}><th>{change.key_path}</th>
-              <td><ParameterValue value={change.old_value} /></td><td><ParameterValue value={change.new_value} /></td>
-            </tr>)}</tbody>
+          <table className="data-table data-table--fit">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th className="right">Base</th>
+                <th className="right">Selected snapshot</th>
+                <th className="right">Δ</th>
+                <th aria-label="Magnitude" />
+              </tr>
+            </thead>
+            <tbody>
+              {(() => {
+                const maxAbsPct = data.reduce((m, item) => {
+                  const p = typeof item.pct_delta === "number" && Number.isFinite(item.pct_delta) ? Math.abs(item.pct_delta) : 0;
+                  return Math.max(m, p);
+                }, 0);
+                return data.map((change) => {
+                  const pct = typeof change.pct_delta === "number" && Number.isFinite(change.pct_delta) ? change.pct_delta : null;
+                  const numDelta =
+                    typeof change.numeric_delta === "number" && Number.isFinite(change.numeric_delta)
+                      ? change.numeric_delta
+                      : typeof change.old_value === "number" && typeof change.new_value === "number"
+                        ? change.new_value - change.old_value
+                        : null;
+                  return (
+                    <tr key={change.key_path} data-key={change.key_path}>
+                      <th title={change.key_path}>{humanizeKeyPath(change.key_path)}</th>
+                      <td className="right"><ParameterValue value={change.old_value} /></td>
+                      <td className="right"><ParameterValue value={change.new_value} /></td>
+                      <td className="right mono">
+                        {numDelta !== null ? formatSigned(numDelta) : "—"}
+                        {pct !== null ? ` (${formatPct(pct)})` : ""}
+                      </td>
+                      <td>
+                        {pct !== null && maxAbsPct > 0 && <DeltaBar value={pct} maxAbs={maxAbsPct} />}
+                      </td>
+                    </tr>
+                  );
+                });
+              })()}
+            </tbody>
           </table>
         </div>
       ) : <p role={error ? "alert" : "status"}>{error ?? (loading ? "Comparing YAML…" : "No parameter changes.")}</p>}
@@ -168,7 +208,7 @@ export function ParquetViewer({ resource }: Props) {
       {loading && <p role="status">Reading Parquet…</p>}
       {column && <div>
         <select className="ref-select" aria-label="Chart column" value={column} onChange={(event) => setSelected(event.target.value)}>
-          {numeric.map((name) => <option key={name}>{name}</option>)}
+          {numeric.map((name) => <option key={name} value={name}>{humanizeIdentifier(name)}</option>)}
         </select>
         <svg className="parquet-chart" viewBox="0 0 660 140" role="img" aria-label={`${column} across sampled rows`}>
           <polyline fill="none" stroke="var(--accent)" strokeWidth="2"
@@ -176,7 +216,7 @@ export function ParquetViewer({ resource }: Props) {
         </svg>
       </div>}
       {data !== null && <><p>{data.length ? `Showing ${data.length} rows (up to 200)` : "No rows."}</p>
-        {data.length > 0 && <div className="parquet-table-wrap"><table className="data-table data-table--fit mono"><thead><tr>{columns.map((name) => <th key={name}>{name}</th>)}</tr></thead>
+        {data.length > 0 && <div className="parquet-table-wrap"><table className="data-table data-table--fit mono"><thead><tr>{columns.map((name) => <th key={name} title={name}>{humanizeIdentifier(name, { compact: true })}</th>)}</tr></thead>
           <tbody>{data.map((row, index) => <tr key={index}>{columns.map((name) => {
             const cell = row[name];
             if (cell !== null && typeof cell === "object") {

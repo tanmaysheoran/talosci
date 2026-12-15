@@ -81,7 +81,9 @@ test("branch, edit AoA, run in Actions, compare, and merge", async ({ page }) =>
   await expect(page.getByText("Pipeline run completed")).toBeVisible({ timeout: 30_000 });
 
   await page.goto(`${server}/workbench-demo/compare/main...${feature}`);
-  await expect(page.getByText("flap.aoa_deg", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.param-row[data-key="flap.aoa_deg"]')).toContainText("Flap · Angle of attack (°)", {
+    timeout: 30_000,
+  });
 
   await selectRepoTab(page, "Branches");
   await page.getByLabel("Target branch").selectOption("main");

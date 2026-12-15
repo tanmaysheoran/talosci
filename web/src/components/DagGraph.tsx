@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { humanizeIdentifier, humanizeProfile, humanizeStage } from "../core/formatLabel";
 import { ResizeHandle } from "./ResizeHandle";
 import { ParameterValue } from "./ParameterValue";
 import type { DagNode, DagPayload } from "../types";
@@ -57,7 +58,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
           </div>
           <span className="pill mono">
             {loading && <span className="spinner" style={{ width: 11, height: 11 }} />}
-            {dag.project?.regulation_profile ?? "custom"} · {dag.nodes.length} stages
+            {dag.project?.regulation_profile ? humanizeProfile(dag.project.regulation_profile) : "Custom"} · {dag.nodes.length} stages
           </span>
         </div>
 
@@ -78,8 +79,8 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
                     marginBottom: 6,
                   }}
                 >
-                  <span className="mono" style={{ fontWeight: 600, fontSize: 13 }}>
-                    {node.id}
+                  <span style={{ fontWeight: 600, fontSize: 13 }} title={node.id}>
+                    {humanizeStage(node.id)}
                   </span>
                   <span className="mono delta-good" style={{ fontSize: 11.5 }}>
                     {((node.compute?.wall_seconds ?? 0) * 1000).toFixed(1)} ms
@@ -125,7 +126,9 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
       >
         <div style={{ flex: `0 0 ${leftPct}%`, minWidth: 260, overflow: "hidden" }}>
           <div className="section-panel-head">
-            <span className="section-panel-title">Stage provenance · {activeNode.id}</span>
+            <span className="section-panel-title" title={activeNode.id}>
+              Stage provenance · {humanizeStage(activeNode.id)}
+            </span>
             <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
               {activeNode.derivation_id?.slice(0, 12) ?? "—"}
             </span>
@@ -154,7 +157,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
               <div className="kv-val">
                 {Object.entries(activeNode.input_artifacts).map(([k, h]) => (
                   <div key={k}>
-                    <span style={{ color: "var(--ink-muted)" }}>{k}</span> {h.slice(0, 14)}
+                    <span className="muted" title={k}>{humanizeIdentifier(k)}</span> {h.slice(0, 14)}
                   </div>
                 ))}
               </div>
@@ -164,7 +167,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
               <div className="kv-val">
                 {Object.entries(activeNode.output_artifacts).map(([k, h]) => (
                   <div key={k}>
-                    <span style={{ color: "var(--ink-muted)" }}>{k}</span> {h.slice(0, 14)}
+                    <span className="muted" title={k}>{humanizeIdentifier(k)}</span> {h.slice(0, 14)}
                   </div>
                 ))}
               </div>
@@ -190,25 +193,21 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
               {activeNode.created_at ?? ""}
             </span>
           </div>
-          <div style={{ overflowX: "auto" }}>
-            <table className="data-table mono">
-              <thead>
-                <tr>
-                  <th>Metric</th>
-                  <th className="right">Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(activeNode.metrics).map(([k, v]) => (
-                  <tr key={k}>
-                    <td style={{ color: "var(--ink-secondary)" }}>{k}</td>
-                    <td className="right">
-                      {typeof v === "number" ? Number(v.toFixed(5)) : <ParameterValue value={v} />}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="kv-list">
+            {Object.entries(activeNode.metrics).map(([k, v]) => (
+              <div key={k} className="kv-row">
+                <span className="kv-key" title={k}>{humanizeIdentifier(k)}</span>
+                <span className="kv-val">
+                  {typeof v === "number"
+                    ? Number(v.toFixed(5))
+                    : typeof v === "boolean"
+                      ? v
+                        ? "Yes"
+                        : "No"
+                      : <ParameterValue value={v} />}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>

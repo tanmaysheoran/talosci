@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { humanizeIdentifier } from "../core/formatLabel";
 
 export function isStructuredValue(value: unknown): boolean {
   return value !== null && typeof value === "object";
@@ -173,7 +174,7 @@ export function recordColumns(records: Record<string, unknown>[]): string[] {
 export function NumericGridTable({ rows, label }: { rows: number[][]; label: string }) {
   const cols = rows[0]?.length ?? 0;
   return (
-    <table className="value-grid" aria-label={label}>
+    <table className="value-grid value-grid--compact" aria-label={label}>
       <thead>
         <tr>
           <th aria-label="Row" />
@@ -197,10 +198,14 @@ export function NumericGridTable({ rows, label }: { rows: number[][]; label: str
 export function RecordArrayTable({ records, label }: { records: Record<string, unknown>[]; label: string }) {
   const columns = recordColumns(records);
   return (
-    <table className="value-grid value-records" aria-label={label}>
+    <table className="value-grid value-grid--compact value-records" aria-label={label}>
       <thead>
         <tr>
-          {columns.map((col) => <th key={col} scope="col">{col}</th>)}
+          {columns.map((col) => (
+            <th key={col} scope="col" title={col} data-col={col}>
+              {humanizeIdentifier(col, { compact: true })}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -238,17 +243,52 @@ export function summarizeValue(value: object): { summary: string; detail?: strin
 export function StructuredBody({ value, label }: { value: object; label: string }) {
   if (isNumericGrid(value)) return <NumericGridTable rows={value} label={label} />;
   if (isNumericVector(value)) {
+    const min = Math.min(...value);
+    const max = Math.max(...value);
+    const span = Math.max(max - min, 1e-6);
+    const w = 180;
+    const h = 56;
+    const padX = 10;
+    const padY = 10;
+    const pts = value.length >= 2
+      ? value
+          .map((v, i) => {
+            const x = padX + (i / (value.length - 1)) * (w - padX * 2);
+            const y = padY + (1 - (v - min) / span) * (h - padY * 2);
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ")
+      : "";
     return (
-      <table className="value-grid" aria-label={label}>
-        <thead>
-          <tr><th>Index</th><th>Value</th></tr>
-        </thead>
-        <tbody>
-          {value.map((item, idx) => (
-            <tr key={idx}><th scope="row">#{idx + 1}</th><td title={String(item)}>{formatScalar(item)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="vector-structured-split">
+        <table className="value-grid value-grid--compact" aria-label={label}>
+          <thead>
+            <tr><th>Index</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            {value.map((item, idx) => (
+              <tr key={idx}><th scope="row">#{idx + 1}</th><td title={String(item)}>{formatScalar(item)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        {pts && (
+          <div className="vector-spark-card">
+            <svg className="vector-spark-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${label} profile`}>
+              <polyline points={pts} className="grid-line-head grid-series-stroke-0 is-emphasized" />
+              {value.map((v, i) => {
+                const x = padX + (i / (value.length - 1)) * (w - padX * 2);
+                const y = padY + (1 - (v - min) / span) * (h - padY * 2);
+                return (
+                  <circle key={i} cx={x} cy={y} r="2.4" className="grid-point-head grid-series-fill-0">
+                    <title>{`#${i + 1}: ${formatScalar(v)}`}</title>
+                  </circle>
+                );
+              })}
+            </svg>
+            <span className="vector-spark-range mono">{vectorRange(value)}</span>
+          </div>
+        )}
+      </div>
     );
   }
   if (isRecordArray(value)) return <RecordArrayTable records={value} label={label} />;

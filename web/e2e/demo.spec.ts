@@ -43,45 +43,49 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await selectCompareMode(page, "Review");
 
   await expect(page.locator(".status-dot")).toHaveCount(0);
-  await expect(page.locator(".gate-summary .gate-status-warn")).toHaveText("warn");
+  await expect(page.locator(".gate-summary .gate-status-warn")).toHaveText("Warning");
 
   const paramsSection = page.locator(".params-section");
   const firstGroupTitle = paramsSection.locator(".param-group-head .param-group-path").first();
   await expect(firstGroupTitle).toHaveText("params/wing.yaml");
+  await expect(paramsSection.locator(".param-chart-card").first()).toBeVisible();
 
-  // Expand build/aero_map.json and inspect cd_grid
+  // Expand build/aero_map.json and inspect Drag map (CD grid)
   await paramsSection.locator(".param-group-head", { hasText: "build/aero_map.json" }).click();
-  const cdGridRow = paramsSection.locator(".param-row", { hasText: "cd_grid" }).first();
+  const cdGridRow = paramsSection.locator('.param-row[data-key="cd_grid"]').first();
+  await expect(cdGridRow).toContainText("Drag map (CD grid)");
   await expect(cdGridRow).toContainText("3 × 2 grid");
   await cdGridRow.click();
   await expect(paramsSection.locator(".param-detail .value-grid").first()).toBeVisible();
+  await expect(paramsSection.locator(".param-detail .grid-profile-svg").first()).toBeVisible();
 
   // Expand build/aero_polar.json and inspect points record array
   await paramsSection.locator(".param-group-head", { hasText: "build/aero_polar.json" }).click();
-  const pointsRow = paramsSection.locator(".param-row", { hasText: "points" }).first();
+  const pointsRow = paramsSection.locator('.param-row[data-key="points"]').first();
   await expect(pointsRow).toContainText("6 records");
   await pointsRow.click();
   await expect(
-    paramsSection.locator(".param-detail .value-records th", { hasText: "ride_height_mm" }).first(),
-  ).toBeVisible();
+    paramsSection.locator('.param-detail .value-records th[data-col="ride_height_mm"]').first(),
+  ).toHaveText("Ride height (mm)");
 
   // Close-value pair (surface_area_mm2) displays distinct Base and Head strings
   await paramsSection.locator(".param-group-head", { hasText: "build/geometry_check.json" }).click();
-  const areaRow = paramsSection.locator(".param-row", { hasText: "surface_area_mm2" }).first();
+  const areaRow = paramsSection.locator('.param-row[data-key$="surface_area_mm2"]').first();
   const baseText = await areaRow.locator(".param-col-base").innerText();
   const headText = await areaRow.locator(".param-col-head").innerText();
   expect(baseText).not.toBe(headText);
 
   await expect(paramsSection).not.toContainText("[object Object]");
 
-  // Filter keys by substring
+  // Filter keys by substring (matches both raw key and humanized label)
   const filterInput = paramsSection.getByLabel("Filter parameter keys");
   await filterInput.fill("aoa");
   await expect(paramsSection.locator(".param-row")).toHaveCount(1);
   await filterInput.fill("");
 
   await page.getByRole("tab", { name: /Gates/ }).click();
-  await expect(page.locator(".gate-row .gate-status-pass").first()).toHaveText("pass");
+  await expect(page.locator(".gate-row .gate-status-pass").first()).toHaveText("Passed");
+  await expect(page.locator(".gate-row .gate-severity").first()).toHaveText(/Blocking|Advisory/);
 
   // Narrow viewport has zero horizontal overflow on Review
   await page.setViewportSize({ width: 390, height: 844 });
@@ -92,7 +96,7 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await selectCompareMode(page, "Report");
   await expect(page).toHaveURL(/view=report/);
   await expect(page.locator(".md-table").first()).toBeVisible();
-  await expect(page.locator(".md-table td .gate-status-pass").first()).toHaveText("pass");
+  await expect(page.locator(".md-table td .gate-status-pass").first()).toHaveText("Passed");
   await page.getByRole("button", { name: "FSAE brief", exact: true }).click();
   await expect(page.locator(".contains-task-list input[type='checkbox']")).toHaveCount(4);
 

@@ -12,13 +12,13 @@
     <img src="https://img.shields.io/badge/CFD-OpenFOAM%202406%20%2B%20Slurm-162a17" alt="OpenFOAM 2406 + Slurm" />
   </p>
   <p>
+    <a href="https://talosci.com">talosci.com</a> ·
     <a href="#workbench-walkthrough">UI Walkthrough</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#distributed-compute--slurm-hpc">Remote Workers &amp; Slurm</a> ·
     <a href="#cli-reference">CLI Reference</a> ·
-    <a href="./docs/DEPLOYMENT.md">Production Guide</a> ·
-    <a href="./index.html">Project Showcase Page</a>
+    <a href="./docs/DEPLOYMENT.md">Production Guide</a>
   </p>
 </div>
 

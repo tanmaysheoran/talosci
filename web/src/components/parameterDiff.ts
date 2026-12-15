@@ -1,3 +1,4 @@
+import { humanizeKeyPath } from "../core/formatLabel";
 import type { FileDiff, ParamDiff } from "../types";
 import {
   formatScalar,
@@ -237,7 +238,7 @@ export function filterDiffs(
     const matched = diffs.filter((diff) => {
       if (hideNegligible && isNegligible(diff)) return false;
       if (!needle) return true;
-      return `${file.path} ${diff.key_path}`.toLowerCase().includes(needle);
+      return `${file.path} ${diff.key_path} ${humanizeKeyPath(diff.key_path)}`.toLowerCase().includes(needle);
     });
     if (matched.length > 0) {
       out.push({ ...file, param_diffs: matched });

@@ -1,5 +1,6 @@
 import React from "react";
 import { parseAuthor } from "../core/author";
+import { humanizeStage } from "../core/formatLabel";
 import type { AuditPayload } from "../types";
 
 export interface AuditLedgerPageProps {
@@ -141,7 +142,7 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
                     <td className="col-fit" style={{ color: "var(--ink-primary)", fontWeight: 500 }}>
                       {e.derivation_id.slice(0, 12)}
                     </td>
-                    <td className="col-fit">{e.stage}</td>
+                    <td className="col-fit" title={e.stage}>{humanizeStage(e.stage)}</td>
                     <td style={{ color: "var(--ink-secondary)" }}>
                       {e.solver} {e.solver_version}
                     </td>

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { LapCharts } from "../../components/LapCharts";
 import { DeltaBar } from "../../components/ParameterDiffTable";
+import { humanizeCircuit, humanizeIdentifier } from "../../core/formatLabel";
 import type { CircuitDiffRow, MetricDelta, TraceDiffPoint } from "../../types";
 
 export interface CircuitsBandProps {
@@ -124,10 +125,12 @@ export const CircuitsBand: React.FC<CircuitsBandProps> = ({
                       aria-pressed={isSel}
                       title="Show telemetry"
                     >
-                      {c.circuit}
+                      {humanizeCircuit(c.circuit)}
                     </button>
                   </td>
-                  <td className="circuits-suite-cell circuits-col-fit">{c.category}</td>
+                  <td className="circuits-suite-cell circuits-col-fit" title={c.category}>
+                    {humanizeIdentifier(c.category)}
+                  </td>
                   <td className="right circuits-col-fit">
                     {c.base_lap_time_s?.toFixed(3) ?? "—"}
                   </td>
@@ -191,7 +194,7 @@ export const CircuitsBand: React.FC<CircuitsBandProps> = ({
       </div>
 
       {selectedCircuit && (
-        <LapCharts circuitName={selectedCircuit} trace={activeTrace} loading={loading} />
+        <LapCharts circuitName={humanizeCircuit(selectedCircuit)} trace={activeTrace} loading={loading} />
       )}
     </section>
   );

@@ -6,10 +6,16 @@ import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
 import { ConvergenceCharts, extractTelemetrySeries } from "../components/ConvergenceCharts";
 import { DagGraph } from "../components/DagGraph";
+import { GateStatus } from "../components/GateStatus";
 import { Icon } from "../components/Icon";
 import { ErrorState, LoadingState } from "../components/StatusMessage";
 import { Viewport3D } from "../components/Viewport3D";
 import { appRoot, eventSeq, type RunEvent } from "../core/api";
+import {
+  humanizeIdentifier,
+  humanizeSentence,
+  humanizeStage,
+} from "../core/formatLabel";
 import { useResource } from "../core/useResource";
 import type { ForceSample, ResidualSample, SurfaceFieldBundle } from "../types";
 
@@ -374,18 +380,27 @@ export const RunPage: React.FC = () => {
                   const stageOutputs = Object.entries(stage.outputs || {});
                   return (
                     <tr key={stage.stage}>
-                      <td className="col-fit"><strong>{stage.stage}</strong></td>
+                      <td className="col-fit" title={stage.stage}>
+                        <strong>{humanizeStage(stage.stage)}</strong>
+                      </td>
                       <td className="col-fit">
                         <span className={`pill ${stage.cache_hit ? "" : "pill-accent"}`}>
-                          {stage.cache_hit ? "cache hit" : "computed"}
+                          {stage.cache_hit ? "Cache hit" : "Computed"}
                         </span>
                       </td>
                       <td className="right col-fit">{(stage.wall_seconds * 1000).toFixed(1)} ms</td>
                       <td>
                         <div className="pill-list">
                           {metricPairs.map(([k, v]) => (
-                            <span key={k} className="pill">
-                              {k}={typeof v === "number" ? Number(v.toFixed(4)) : String(v)}
+                            <span key={k} className="pill" title={`${k}=${String(v)}`}>
+                              {humanizeIdentifier(k, { compact: true })}{" "}
+                              {typeof v === "number"
+                                ? Number(v.toFixed(4))
+                                : typeof v === "boolean"
+                                  ? v
+                                    ? "Yes"
+                                    : "No"
+                                  : String(v)}
                             </span>
                           ))}
                         </div>
@@ -398,20 +413,22 @@ export const RunPage: React.FC = () => {
                               `api/repos/${encodeURIComponent(repo)}/runs/${encodeURIComponent(run.id)}/outputs/${encodeURIComponent(stage.stage)}/${encodeURIComponent(name)}`,
                               appRoot(),
                             ).toString();
+                            const label = humanizeIdentifier(name);
                             if (committedRev && configuredPath) {
                               return (
                                 <Link
                                   key={name}
                                   to={blobPath(repo, run.branch || committedRev, configuredPath)}
                                   className="btn btn-sm"
+                                  title={name}
                                 >
-                                  {name}
+                                  {label}
                                 </Link>
                               );
                             }
                             return (
-                              <a key={name} href={rawHref} download className="btn btn-sm">
-                                {name}
+                              <a key={name} href={rawHref} download className="btn btn-sm" title={name}>
+                                {label}
                               </a>
                             );
                           })}
@@ -431,27 +448,35 @@ export const RunPage: React.FC = () => {
           <div className="section-panel-head">
             <span className="section-panel-title">Gates ({reportObj.gates.length})</span>
           </div>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Gate</th>
-                  <th className="col-fit">Status</th>
-                  <th>Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reportObj.gates.map((gate) => (
-                  <tr key={gate.name}>
-                    <td className="mono">{gate.name}</td>
-                    <td className="col-fit">
-                      <span className={`pill run-state-pill state-${gate.status}`}>{gate.status}</span>
-                    </td>
-                    <td>{gate.detail}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div
+            className={`gates-card-grid ${
+              reportObj.gates.length % 3 === 0
+                ? "gates-card-grid--cols-3"
+                : reportObj.gates.length % 2 === 0
+                  ? "gates-card-grid--cols-2"
+                  : ""
+            }`}
+          >
+            {reportObj.gates.map((gate) => {
+              const status =
+                gate.status === "pass" ||
+                gate.status === "warn" ||
+                gate.status === "fail" ||
+                gate.status === "skipped"
+                  ? gate.status
+                  : "none";
+              return (
+                <div key={gate.name} className="gate-card" data-gate={gate.name}>
+                  <div className="gate-row-head">
+                    <span className="gate-name" title={gate.name}>
+                      {humanizeIdentifier(gate.name)}
+                    </span>
+                    <GateStatus status={status} />
+                  </div>
+                  <div className="gate-detail">{humanizeSentence(gate.detail)}</div>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
