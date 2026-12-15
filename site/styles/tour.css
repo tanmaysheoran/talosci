@@ -1,0 +1,241 @@
+/* ==========================================================================
+   Section 3: Interactive Multi-Mode Workbench Tour (4 Live HTML Mockups)
+   ========================================================================== */
+
+.tour-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tour-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms var(--ease-out);
+}
+.tour-tab:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .tour-tab:hover { color: var(--ink); }
+}
+.tour-tab.is-active {
+  background: var(--ink);
+  color: var(--ink-inv);
+}
+
+.tour-stage { margin-top: 28px; }
+.tour-panel { display: none; }
+.tour-panel.is-active { display: block; animation: panelEnter 240ms var(--ease-out); }
+@keyframes panelEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Tour 1: Interactive Lap Replay Mockup */
+.replay-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 16px;
+  background: #0d1016;
+  border-bottom: 1px solid var(--line);
+}
+.replay-scrubber {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.replay-scrubber input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.replay-gap {
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.replay-gap span { font-size: 10.5px; color: var(--ink-3); }
+.replay-gap strong { font-size: 15px; color: var(--ok); }
+.replay-deck {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.35fr) minmax(200px, 0.75fr);
+  background: var(--line);
+  gap: 1px;
+}
+.replay-cell {
+  background: #0a0c10;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.replay-cell__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.replay-cell__title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.replay-cell__val { font-size: 11px; color: var(--ink-2); }
+
+/* Tour 2: CFD Convergence & Interactive DAG */
+.dag-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #0b0d13;
+}
+.dag-node {
+  flex: 1 0 180px;
+  appearance: none;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 140ms var(--ease-out);
+}
+.dag-node:active { transform: scale(0.985); }
+.dag-node.is-active {
+  border-color: var(--accent-border);
+  background: rgba(140, 180, 255, 0.07);
+}
+.dag-node__top { display: flex; justify-content: space-between; align-items: center; }
+.dag-node__name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.dag-node__ms { font-size: 11px; color: var(--ok); }
+.dag-node__sub { font-size: 11px; color: var(--ink-2); }
+.dag-node__key { font-size: 10.5px; color: var(--ink-3); margin-top: 4px; }
+.dag-arrow { display: grid; place-items: center; color: var(--ink-3); flex-shrink: 0; }
+.cfd-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+.cfd-pane { background: #0a0c10; padding: 14px 16px; }
+.cfd-pane__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Tour 3: Pull Request & 3D Pin */
+.pr-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  gap: 1px;
+  background: var(--line);
+}
+.pr-main, .pr-side {
+  background: #0a0c10;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pr-box {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: #0e1118;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pr-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pr-handle { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--ink); }
+.pr-body { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.pr-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+/* Tour 4: Mesh Cells & ATR Audit */
+.audit-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.audit-card { background: #0a0c10; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.budget-bar {
+  height: 7px;
+  border-radius: 99px;
+  background: var(--bg-control);
+  overflow: hidden;
+}
+.budget-bar__fill {
+  height: 100%;
+  width: 24%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent-strong), var(--accent));
+}
+.cell-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+}
+.cell-sq {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: rgba(140, 180, 255, 0.12);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-3);
+}
+.cell-sq.is-changed {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: var(--warn);
+}
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.audit-table th, .audit-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.audit-table th { font-size: 11px; color: var(--ink-3); font-weight: 600; background: #0d1016; }
+.audit-table .r { text-align: right; }

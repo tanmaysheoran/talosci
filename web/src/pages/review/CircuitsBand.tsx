@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
-import { LapCharts } from "../../components/LapCharts";
-import { DeltaBar } from "../../components/ParameterDiffTable";
+import { LapCharts } from "../../components/charts/LapCharts";
+import { DeltaBar } from "../../components/diff/ParameterDiffTable";
 import { humanizeCircuit, humanizeIdentifier } from "../../core/formatLabel";
 import type { CircuitDiffRow, MetricDelta, TraceDiffPoint } from "../../types";
 

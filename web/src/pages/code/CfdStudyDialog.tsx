@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { runPath } from "../../app/paths";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/ui/Dialog";
 
 export interface CfdStudyDialogProps {
   open: boolean;

@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   rust:
     name: Rust (${{ matrix.os }})
@@ -14,10 +18,11 @@ jobs:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all -- --check
@@ -31,26 +36,29 @@ jobs:
     name: Python + PyO3
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: astral-sh/setup-uv@v5
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10
       - name: Sync dependencies
-        run: uv sync --dev --no-install-project
+        run: uv sync --dev --no-install-project --locked
       - name: Build PyO3 extension
-        run: uv run maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+        run: uv run --no-sync maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
       - name: Lint Python
-        run: uv run ruff check python tests
+        run: uv run --no-sync ruff check python tests
       - name: Run Python tests & physics benchmarks
-        run: uv run pytest -v
+        run: uv run --no-sync pytest -v
 
   web:
     name: Web UI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
       - name: Install & build
         working-directory: web
         run: |
@@ -63,7 +71,23 @@ jobs:
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts
+          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts
+
+  site:
+    name: Site & Deploy Configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+      - name: Verify showcase site assets, JS syntax, and README links
+        run: python3 scripts/check-site.py
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose config --quiet
+          docker compose -f deploy/compose.prod.yaml config --quiet
+          docker compose -f compose.yaml -f deploy/compose.docker-workers.yaml config --quiet
 
   workbench-server:
     name: Containerized workbench
@@ -73,12 +97,15 @@ jobs:
       TALOS_E2E_PASSWORD: workbench smoke pass
       TALOS_ACCOUNTS: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: astral-sh/setup-uv@v5
-      - uses: actions/setup-node@v4
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
       - name: Build and start the container
         run: |
           docker compose build
@@ -89,12 +116,11 @@ jobs:
       - name: Sync a demo repo via CLI
         run: |
           uv sync --locked
-          uv run python tests/workbench_smoke.py
+          uv run --no-sync python tests/workbench_smoke.py
       - name: Verify hosted workflow in Chromium
         working-directory: web
         run: |
           npm ci
-          npm run build
           npx playwright install --with-deps chromium
           npm run test:e2e -- e2e/hosted.spec.ts
       - name: Switch the container to standalone mode
@@ -106,7 +132,9 @@ jobs:
         run: TALOS_STANDALONE_E2E_URL="$TALOS_E2E_URL" npm run test:e2e -- e2e/standalone.spec.ts
       - name: Container logs
         if: failure()
-        run: docker compose logs
+        run: |
+          if [ -f compose.yaml ]; then docker compose logs; fi
       - name: Stop the container
         if: always()
-        run: docker compose down --volumes
+        run: |
+          if [ -f compose.yaml ]; then docker compose down --volumes; fi

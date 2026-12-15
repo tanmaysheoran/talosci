@@ -2,9 +2,9 @@ import React, { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { comparePath, newProjectPath, repoPath } from "../app/paths";
 import { useSession } from "../app/SessionContext";
-import { GateSummaryStatus } from "../components/GateStatus";
-import { Icon } from "../components/Icon";
-import { EmptyState, ErrorState, LoadingState } from "../components/StatusMessage";
+import { GateSummaryStatus } from "../components/diff/GateStatus";
+import { Icon } from "../components/ui/Icon";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
 
 function formatRelativeTime(iso?: string | null): string {
   if (!iso) return "—";

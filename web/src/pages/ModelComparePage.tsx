@@ -5,8 +5,8 @@ import { useMeshPair } from "../core/useMeshPair";
 import {
   ModelCompareViewport,
   type ModelCompareMode,
-} from "../components/ModelCompareViewport";
-import { EmptyState } from "../components/StatusMessage";
+} from "../components/cad/ModelCompareViewport";
+import { EmptyState } from "../components/ui/StatusMessage";
 import type { ThemeSpec } from "../themes";
 import type { EnrichedDiffPayload, MeshGeomDiff } from "../types";
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
-import { ErrorState } from "../components/StatusMessage";
+import { ErrorState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
 import { AuditLedgerPage } from "./AuditLedgerPage";
 

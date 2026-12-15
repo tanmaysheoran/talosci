@@ -6,6 +6,12 @@ target
 web/node_modules
 web/dist
 web/test-results
+site
+docs/media
 demo-mesh-repo
 .pytest_cache
 .ruff_cache
+.agents
+.opencode
+.taste-skill
+shots

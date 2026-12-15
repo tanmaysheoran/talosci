@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { LapCharts } from "../../components/LapCharts";
+import { LapCharts } from "../../components/charts/LapCharts";
 import type { ApiClient } from "../../core/api";
 import { humanizeCircuit } from "../../core/formatLabel";
 import type { Comparison } from "../../core/registry";

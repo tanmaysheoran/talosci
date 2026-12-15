@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import type { ApiClient } from "../core/api";
 import { useMeshPair } from "../core/useMeshPair";
-import { ParameterDiffSection } from "../components/ParameterDiffTable";
-import { ReportModal, type ReportFormat } from "../components/ReportModal";
-import { ResizeHandle } from "../components/ResizeHandle";
-import { Viewport3D } from "../components/Viewport3D";
+import { ParameterDiffSection } from "../components/diff/ParameterDiffTable";
+import { ReportModal, type ReportFormat } from "../components/diff/ReportModal";
+import { ResizeHandle } from "../components/ui/ResizeHandle";
+import { Viewport3D } from "../components/cad/Viewport3D";
 import type { ThemeSpec } from "../themes";
 import type { EnrichedDiffPayload } from "../types";
 import { CircuitsBand } from "./review/CircuitsBand";

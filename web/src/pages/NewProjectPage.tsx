@@ -2,7 +2,7 @@ import React, { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { dashboardPath, repoPath } from "../app/paths";
 import { useSession } from "../app/SessionContext";
-import { Icon } from "../components/Icon";
+import { Icon } from "../components/ui/Icon";
 import type { ProjectTemplate } from "../core/api";
 import { fromFileList, type StagedUploadFile } from "../core/dropFiles";
 import { uploadFilesToRepo } from "../core/upload";

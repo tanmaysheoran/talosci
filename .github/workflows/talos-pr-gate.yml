@@ -33,18 +33,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10
 
       - name: Install Python 3.13 & TalosCI native extension
         run: |
           uv sync --dev --no-install-project --python 3.13
-          uv run --python 3.13 maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+          uv run --no-sync --python 3.13 maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Run Talos simulation DAG & evaluate regression gates
         id: talos_run
@@ -65,14 +66,14 @@ jobs:
           talos report "${{ inputs.base_ref }}" HEAD --fsae-design --html --out talos-design-pack.html
 
       - name: Upload HTML Design Evidence Pack artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: talos-design-evidence-pack
           path: ${{ inputs.repo_dir }}/talos-design-pack.html
 
       - name: Post or update PR engineering summary comment
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');

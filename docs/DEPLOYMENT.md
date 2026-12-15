@@ -10,18 +10,18 @@ export TALOS_ACCOUNTS=true
 export TALOS_WORKER_MODE=hybrid
 export TALOS_WORKER_SECRET="$(openssl rand -hex 24)"
 
-docker compose -f compose.prod.yaml up -d
+docker compose -f deploy/compose.prod.yaml up -d
 ```
 
 Create the initial admin account (or let the first SSO login provision the initial admin):
 
 ```bash
-docker compose -f compose.prod.yaml exec talos talos server user add lead --admin --data /data
+docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead --admin --data /data
 ```
 
 ## 2. Single Sign-On (OIDC & GitHub OAuth2)
 
-Set either or both sets of environment variables before launching `compose.prod.yaml`:
+Set either or both sets of environment variables before launching `deploy/compose.prod.yaml`:
 
 - **Generic OIDC (Google, Keycloak, university Microsoft Entra ID / Azure AD)**:
   - `TALOS_OIDC_ISSUER` (e.g. `https://accounts.google.com` or `https://login.microsoftonline.com/<tenant>/v2.0`)

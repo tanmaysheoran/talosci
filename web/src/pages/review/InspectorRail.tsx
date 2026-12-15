@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { GateStatus } from "../../components/GateStatus";
+import { GateStatus } from "../../components/diff/GateStatus";
 import {
   humanizeGateSeverity,
   humanizeIdentifier,

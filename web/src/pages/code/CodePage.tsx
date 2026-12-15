@@ -8,12 +8,12 @@ import {
 } from "../../app/paths";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
-import { Dialog } from "../../components/Dialog";
-import { GateSummaryStatus } from "../../components/GateStatus";
-import { Icon } from "../../components/Icon";
-import { MarkdownDocument } from "../../components/MarkdownDocument";
-import { RefPicker } from "../../components/RefPicker";
-import { EmptyState, ErrorState, LoadingState } from "../../components/StatusMessage";
+import { Dialog } from "../../components/ui/Dialog";
+import { GateSummaryStatus } from "../../components/diff/GateStatus";
+import { Icon } from "../../components/ui/Icon";
+import { MarkdownDocument } from "../../components/ui/MarkdownDocument";
+import { RefPicker } from "../../components/ui/RefPicker";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/StatusMessage";
 import { parseAuthor } from "../../core/author";
 import type { StagedUploadFile } from "../../core/dropFiles";
 import { listDirectory, pathBreadcrumbs } from "../../core/tree";

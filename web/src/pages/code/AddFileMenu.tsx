@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/ui/Icon";
 import { fromFileList, type StagedUploadFile } from "../../core/dropFiles";
 
 export const AddFileMenu: React.FC<{

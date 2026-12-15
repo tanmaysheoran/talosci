@@ -1,7 +1,7 @@
 # `mesh-cells-v1` Storage & Diff Format Specification
 
 > Frozen companion specification for TalosCI Part 1 (`crates/talos-core/src/mesh/`).
-> See [`MESH_CODEC_PLAN.md`](../../MESH_CODEC_PLAN.md) for the design rationale.
+> See [`MESH_CODEC_PLAN.md`](../plans/MESH_CODEC_PLAN.md) for the design rationale.
 
 ## 1. Guarantees
 

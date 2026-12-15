@@ -1,6 +1,6 @@
 import React from "react";
-import { GateSummaryStatus } from "../../components/GateStatus";
-import type { ReportFormat } from "../../components/ReportModal";
+import { GateSummaryStatus } from "../../components/diff/GateStatus";
+import type { ReportFormat } from "../../components/diff/ReportModal";
 import { parseAuthor } from "../../core/author";
 import type { EnrichedDiffPayload, MeshGeomDiff, MetricDelta } from "../../types";
 

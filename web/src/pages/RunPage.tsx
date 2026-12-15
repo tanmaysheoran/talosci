@@ -4,12 +4,12 @@ import { actionsPath, blobPath, comparePath, runPath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
-import { ConvergenceCharts, extractTelemetrySeries } from "../components/ConvergenceCharts";
-import { DagGraph } from "../components/DagGraph";
-import { GateStatus } from "../components/GateStatus";
-import { Icon } from "../components/Icon";
-import { ErrorState, LoadingState } from "../components/StatusMessage";
-import { Viewport3D } from "../components/Viewport3D";
+import { ConvergenceCharts, extractTelemetrySeries } from "../components/charts/ConvergenceCharts";
+import { DagGraph } from "../components/charts/DagGraph";
+import { GateStatus } from "../components/diff/GateStatus";
+import { Icon } from "../components/ui/Icon";
+import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
+import { Viewport3D } from "../components/cad/Viewport3D";
 import { appRoot, eventSeq, type RunEvent } from "../core/api";
 import {
   humanizeIdentifier,

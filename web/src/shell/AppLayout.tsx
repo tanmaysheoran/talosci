@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate } from "react-router";
 import { accountSettingsPath, dashboardPath, newProjectPath, repoPath } from "../app/paths";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
-import { Icon } from "../components/Icon";
+import { Icon } from "../components/ui/Icon";
 import { THEME_LIST, type ThemeId } from "../themes";
 
 export const AppLayout: React.FC = () => {

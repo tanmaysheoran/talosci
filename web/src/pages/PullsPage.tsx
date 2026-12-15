@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { pullDetailPath, runPath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
-import { Dialog } from "../components/Dialog";
-import { Icon } from "../components/Icon";
-import { EmptyState, ErrorState, LoadingState } from "../components/StatusMessage";
+import { Dialog } from "../components/ui/Dialog";
+import { Icon } from "../components/ui/Icon";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
 
 export interface PullSummary {

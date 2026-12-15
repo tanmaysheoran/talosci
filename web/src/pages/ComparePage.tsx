@@ -4,10 +4,10 @@ import { comparePath, parseRange, pullsPath, treePath, type CompareView } from "
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
-import { Icon } from "../components/Icon";
-import { RefPicker } from "../components/RefPicker";
-import { ReportViewer } from "../components/ReportModal";
-import { EmptyState, ErrorState } from "../components/StatusMessage";
+import { Icon } from "../components/ui/Icon";
+import { RefPicker } from "../components/ui/RefPicker";
+import { ReportViewer } from "../components/diff/ReportModal";
+import { EmptyState, ErrorState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
 import { ReplayViewer } from "../viewers/replay/ReplayViewer";
 import { BranchActions } from "../viewers/review/BranchActions";

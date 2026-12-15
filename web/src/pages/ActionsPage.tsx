@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { runPath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
-import { Icon } from "../components/Icon";
-import { RunWorkflowDialog } from "../components/RunWorkflowDialog";
-import { EmptyState, ErrorState, LoadingState } from "../components/StatusMessage";
+import { Icon } from "../components/ui/Icon";
+import { RunWorkflowDialog } from "../components/ui/RunWorkflowDialog";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
 
 function fmtDuration(seconds?: number | null): string {

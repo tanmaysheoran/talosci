@@ -1,7 +1,7 @@
 import React, { useCallback, useState, type FormEvent } from "react";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/ui/Dialog";
 import { humanizeCircuit } from "../../core/formatLabel";
 import { useResource } from "../../core/useResource";
 

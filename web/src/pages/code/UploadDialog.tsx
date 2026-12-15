@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
+import { Dialog } from "../../components/ui/Dialog";
+import { Icon } from "../../components/ui/Icon";
 import type { ApiClient } from "../../core/api";
 import { fromFileList, type StagedUploadFile } from "../../core/dropFiles";
 import {

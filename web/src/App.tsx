@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { RouterProvider, type DataRouter } from "react-router";
 import { SessionProvider } from "./app/SessionContext";
 import { ThemeProvider } from "./app/ThemeContext";
-import { ConfirmProvider } from "./components/Dialog";
+import { ConfirmProvider } from "./components/ui/Dialog";
 import { HttpApiClient, type ApiClient, type Session } from "./core/api";
 import { ApiContext } from "./core/ApiContext";
 import { Login } from "./shell/Login";

@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TalosCI — Version control and simulation CI for motorsport</title>
+<meta name="description" content="Open-source Rust engineering VCS, cached OpenFOAM CFD pipelines, 3D STL and STEP Hausdorff diffs, and 2.7 ms lap simulation for motorsport teams.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TalosCI — Version control and simulation CI for motorsport">
+<meta property="og:description" content="Open-source Rust engineering VCS, cached OpenFOAM CFD pipelines, 3D CAD diffs, and 2.7 ms lap simulation for motorsport teams.">
+<meta property="og:url" content="https://talosci.com/">
+<meta property="og:image" content="https://talosci.com/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#07080b">
+<link rel="canonical" href="https://talosci.com/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/hero.css">
+<link rel="stylesheet" href="styles/workbench.css">
+<link rel="stylesheet" href="styles/tour.css">
+<link rel="stylesheet" href="styles/sections.css">
+<link rel="stylesheet" href="styles/responsive.css">
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
+<script defer src="scripts/runtime.js"></script>
+<script defer src="scripts/nav.js"></script>
+<script defer src="scripts/wing-viewport.js"></script>
+<script defer src="scripts/param-workbench.js"></script>
+<script defer src="scripts/tour.js"></script>
+<script defer src="scripts/motion.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#top">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="brand" href="#top">
+      <span class="brand__mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <circle cx="6.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+          <circle cx="17.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+          <circle cx="6.5" cy="17.5" r="4.5" fill="#8cb4ff"/>
+          <rect x="13" y="13" width="9" height="9" rx="1.5" fill="#f2f4f8"/>
+        </svg>
+      </span>
+      TalosCI
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <a class="nav__link" href="#workbench">Parameters</a>
+      <a class="nav__link" href="#tour">Workbench</a>
+      <a class="nav__link" href="#engines">Architecture</a>
+      <a class="nav__link" href="#install">Quickstart</a>
+      <a class="nav__link" href="#questions">FAQ</a>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      <a class="btn btn--primary btn--sm" href="#install">Start locally</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-sheet" aria-label="Open menu">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2 5h12M2 11h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<nav class="nav__sheet" id="nav-sheet" aria-label="Mobile navigation">
+  <a href="#workbench">Parameters &amp; aero maps</a>
+  <a href="#tour">Interactive workbench</a>
+  <a href="#engines">Architecture</a>
+  <a href="#install">Quickstart</a>
+  <a href="#questions">Questions</a>
+  <a href="https://github.com/tanmaysheoran/talosci">GitHub repository</a>
+</nav>
+
+<main id="top">
+  <!-- ======================================================================
+       HERO: Carbon-obsidian studio + live interactive 3D Wing Compare Workbench
+       ====================================================================== -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="hero__grid-bg" aria-hidden="true"></div>
+    <div class="wrap hero__wrap">
+      <div class="hero__head">
+        <h1 class="hero__title" id="hero-h" data-hero-in>
+          <span class="hero__line">Version control for</span>
+          <span class="hero__line dim">motorsport CAD</span>
+        </h1>
+        <div class="hero__subrow" data-hero-in>
+          <p class="hero__lead">
+            Track binary STL and STEP assemblies, run cached OpenFOAM CFD and Rust lap simulations, and gate every aero branch with 3D Hausdorff diffs before merge.
+          </p>
+          <div class="hero__cta">
+            <a class="btn btn--primary" href="#install">
+              Start with TalosCI
+              <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+            <a class="btn btn--secondary" href="#workbench">Explore live workbench</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-fidelity interactive Hero Workbench Replica -->
+      <div class="wb-shell" id="hero-wb" data-hero-in>
+        <div class="wb-topbar">
+          <div class="wb-topbar__left">
+            <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="wb-crumb">
+              Projects <span>/</span> <strong>fsae-wing</strong>
+              <span class="wb-tag">FSAE 2026</span>
+            </span>
+          </div>
+          <div class="wb-navtabs" aria-hidden="true">
+            <span class="wb-navtab">Code</span>
+            <span class="wb-navtab">Pulls</span>
+            <span class="wb-navtab is-active">Compare</span>
+            <span class="wb-navtab">Actions</span>
+            <span class="wb-navtab">Branches</span>
+            <span class="wb-navtab">Audit</span>
+          </div>
+        </div>
+
+        <div class="wb-commitbar">
+          <div>
+            <div class="wb-commit-title">Increase flap angle by 6 degrees</div>
+            <div class="wb-commit-meta mono">01b7fd38 &rarr; e6189a5b · @aero-lead (human) · mesh-cells-v1</div>
+          </div>
+          <div class="wb-refs">
+            <span class="wb-refpill">Base <strong>main</strong></span>
+            <span style="color:var(--ink-3)" aria-hidden="true">&#8644;</span>
+            <span class="wb-refpill">Head <strong>feat/high-df</strong></span>
+            <span class="badge-pass">Passed 6/6</span>
+          </div>
+        </div>
+
+        <div class="wb-kpis">
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Weighted lap</span>
+            <span class="wb-kpi__val mono">12.016 s</span>
+            <span class="wb-kpi__delta is-good mono">&minus;0.003 s (&minus;0.0%)</span>
+            <span class="wb-kpi__was mono">was 12.019 s</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car L/D</span>
+            <span class="wb-kpi__val mono">3.824</span>
+            <span class="wb-kpi__delta is-bad mono">&minus;0.023 (&minus;0.6%)</span>
+            <span class="wb-kpi__was mono">was 3.847</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car CL</span>
+            <span class="wb-kpi__val mono">&minus;2.533</span>
+            <span class="wb-kpi__delta is-good mono">&minus;0.012 (+0.5% DF)</span>
+            <span class="wb-kpi__was mono">was &minus;2.521</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car CD</span>
+            <span class="wb-kpi__val mono">0.662</span>
+            <span class="wb-kpi__delta is-bad mono">+0.007 (+1.1%)</span>
+            <span class="wb-kpi__was mono">was 0.655</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Front balance</span>
+            <span class="wb-kpi__val mono">45.00%</span>
+            <span class="wb-kpi__delta mono">&minus;0.24% (&minus;0.5%)</span>
+            <span class="wb-kpi__was mono">was 45.25%</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Max Hausdorff</span>
+            <span class="wb-kpi__val mono">15.10 mm</span>
+            <span class="wb-kpi__delta mono">p95 14.36 mm</span>
+            <span class="wb-kpi__was mono">94.4% reused</span>
+          </div>
+        </div>
+
+        <div class="wb-studio">
+          <div class="wb-viewport">
+            <canvas class="wb-canvas" id="wing-canvas" role="img" aria-label="Interactive 3D FSAE dual-element rear wing showing 15.10 mm Hausdorff surface deviation heatmap inside the FSAE 2026 legality envelope. Drag to orbit or select camera presets."></canvas>
+            <div class="wb-hud-tl">
+              <strong>build/rear_wing.stl</strong>
+              <span>7,864 tris · main &rarr; feat/high-df · drag to orbit</span>
+            </div>
+            <div class="wb-hud-tr" role="group" aria-label="3D camera presets">
+              <button class="wb-seg is-active" type="button" data-cam="iso" aria-pressed="true">Iso</button>
+              <button class="wb-seg" type="button" data-cam="front" aria-pressed="false">Front</button>
+              <button class="wb-seg" type="button" data-cam="side" aria-pressed="false">Side</button>
+              <button class="wb-seg" type="button" data-cam="top" aria-pressed="false">Top</button>
+            </div>
+            <div class="wb-hud-legend" aria-hidden="true">
+              <div class="wb-hud-legend__top mono"><span>Hausdorff &Delta;</span><strong>15.10 mm</strong></div>
+              <div class="wb-hud-legend__bar"></div>
+              <div class="wb-hud-legend__ticks mono"><span>0.0</span><span>p95 14.4</span><span>15.1</span></div>
+            </div>
+            <div class="wb-dock" role="group" aria-label="3D shading modes">
+              <button class="wb-seg is-active" type="button" data-mode="heatmap" aria-pressed="true">Heatmap + Base</button>
+              <button class="wb-seg" type="button" data-mode="wire" aria-pressed="false">Wire overlay</button>
+              <button class="wb-seg" type="button" data-mode="solid" aria-pressed="false">Solid</button>
+              <span class="wb-dock-sep" aria-hidden="true"></span>
+              <button class="wb-seg is-active" type="button" data-toggle="legality" aria-pressed="true">Legality</button>
+              <button class="wb-seg is-active" type="button" data-toggle="grid" aria-pressed="true">Grid</button>
+              <button class="wb-seg" type="button" data-toggle="spin" aria-pressed="false">Spin</button>
+            </div>
+          </div>
+
+          <aside class="wb-rail" aria-label="Gates and geometry inspector">
+            <div class="wb-rail__tabs" role="tablist" aria-label="Inspector tabs">
+              <button class="wb-rail__tab is-active" type="button" role="tab" id="rail-tab-gates" aria-selected="true" aria-controls="rail-gates">
+                Gates <span class="wb-rail__count">6</span>
+              </button>
+              <button class="wb-rail__tab" type="button" role="tab" id="rail-tab-geom" aria-selected="false" aria-controls="rail-geom">
+                Geometry
+              </button>
+            </div>
+            <div class="wb-rail__body">
+              <div id="rail-gates" role="tabpanel" aria-labelledby="rail-tab-gates">
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Watertight geometry</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.watertight == true</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Legality box compliance</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.legality_violations == 0</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Solver convergence</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Aero</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.converged == true and metrics.residual_p_final &lt; 1e-4</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Aero balance window</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Aero map</span><span class="gate-sev gate-sev--adv">Advisory</span></div>
+                  <div class="gate-item__expr">43.0 &lt;= metrics.front_balance_pct &lt;= 47.0</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+              </div>
+              <div id="rail-geom" role="tabpanel" aria-labelledby="rail-tab-geom" hidden>
+                <div class="kv-list">
+                  <div class="kv-row"><span class="kv-row__k">Regulation box</span><span class="kv-row__v is-good">FSAE 2026 (0 violations)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Storage codec</span><span class="kv-row__v">Mesh Cells v1</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Watertight manifold</span><span class="kv-row__v is-good">Valid</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Triangles</span><span class="kv-row__v">7,864 &rarr; 7,864</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Frontal area</span><span class="kv-row__v">0.1304 m&sup2; (+12.80%)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Spatial cells reused</span><span class="kv-row__v">17/18 (94.4%)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Bounding box &Delta;</span><span class="kv-row__v">X +0.0 · Y +0.0 · Z +15.1 mm</span></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <dl class="hero-specs" aria-label="Platform technical specifications" data-hero-in>
+        <div class="hero-spec">
+          <dt class="mono">Engine</dt>
+          <dd><strong>Rust VCS</strong><span>Content-addressed · Apache 2.0</span></dd>
+        </div>
+        <div class="hero-spec">
+          <dt class="mono">CFD Solver</dt>
+          <dd><strong>OpenFOAM 2406</strong><span>Cached Docker &amp; Slurm MPI</span></dd>
+        </div>
+        <div class="hero-spec">
+          <dt class="mono">Geometry</dt>
+          <dd><strong>STL &amp; STEP CAD</strong><span>OpenCASCADE · Hausdorff diffs</span></dd>
+        </div>
+        <div class="hero-spec">
+          <dt class="mono">Lap Simulation</dt>
+          <dd><strong>2.7 ms / lap</strong><span>Rust QSS G-G-V RK2</span></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 2 (INVERSE ALABASTER MIST): Live Parameter Workbench & Aero Map
+       ====================================================================== -->
+  <section class="sec sec--inv" id="workbench" aria-labelledby="wb-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-head__copy">
+          <span class="sec-kicker">01 · Interactive parameter workbench</span>
+          <h2 class="sec-h2" id="wb-h">See every delta as a graph. <span class="dim">Touch the real diff engine.</span></h2>
+          <p class="sec-p">Semantic YAML inputs and solver output matrices pair compact tables beside synchronized diverging delta bars and 2D aero map plots. Click any parameter, switch matrices, or hover cells below.</p>
+        </div>
+        <div class="pw-segbar" role="group" aria-label="Preview workbench theme">
+          <button class="pw-seg is-active" type="button" data-pw-theme="light" aria-pressed="true">Daylight</button>
+          <button class="pw-seg" type="button" data-pw-theme="dark" aria-pressed="false">Obsidian</button>
+        </div>
+      </div>
+
+      <div class="pw-frame" id="pw-frame" data-reveal>
+        <div class="pw-header">
+          <div class="pw-title-group">
+            <span class="pw-title">Parameter changes</span>
+            <span class="pw-count">51</span>
+          </div>
+          <div class="pw-controls">
+            <span class="pw-range">Click any impact bar or hover matrix cells to inspect exact shifts</span>
+          </div>
+        </div>
+
+        <div class="pw-grid">
+          <div class="pw-left">
+            <div class="pw-block-lbl">Inputs</div>
+            <div class="pw-file-head">
+              <span>&#9662; params/wing.yaml</span>
+              <small>1 change</small>
+            </div>
+            <table class="pw-table">
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th class="r">Base</th>
+                  <th class="r">Head</th>
+                  <th class="r">&Delta;</th>
+                  <th class="r">&Delta;%</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-pw-row="flap.aoa_deg">
+                  <td class="pw-param-name">Flap · Angle of attack (&deg;)</td>
+                  <td class="r pw-base">18</td>
+                  <td class="r pw-head">24</td>
+                  <td class="r">+6</td>
+                  <td class="r">+33.3%</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="pw-block-lbl">Pipeline outputs</div>
+            <div class="pw-file-head">
+              <span>&#9662; build/aero_map.json</span>
+              <small>6 changes</small>
+            </div>
+            <table class="pw-table">
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th class="r">Base</th>
+                  <th class="r">Head</th>
+                  <th class="r">&Delta;</th>
+                  <th class="r">&Delta;%</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-pw-row="cd">
+                  <td class="pw-param-name">Drag coefficient (CD)</td>
+                  <td class="r pw-base">0.65534</td>
+                  <td class="r pw-head">0.66241</td>
+                  <td class="r">+0.00707</td>
+                  <td class="r">+1.1%</td>
+                </tr>
+                <tr data-pw-row="cd_grid" data-pw-grid="cd_map">
+                  <td class="pw-param-name">&#9662; Drag map (CD grid)</td>
+                  <td class="r" colspan="2"><span class="pw-pill">3 &times; 2 grid</span><span class="pw-range">0.6624 – 0.66283</span></td>
+                  <td class="r" colspan="2"><span class="pw-range">mean +0.007044</span></td>
+                </tr>
+                <tr data-pw-row="cl">
+                  <td class="pw-param-name">Lift coefficient (CL)</td>
+                  <td class="r pw-base">&minus;2.5212</td>
+                  <td class="r pw-head">&minus;2.5332</td>
+                  <td class="r">&minus;0.01197</td>
+                  <td class="r">+0.5%</td>
+                </tr>
+                <tr data-pw-row="cl_grid" data-pw-grid="cl_map">
+                  <td class="pw-param-name">&#9656; Lift map (CL grid)</td>
+                  <td class="r" colspan="2"><span class="pw-pill">3 &times; 2 grid</span><span class="pw-range">&minus;2.6388 – &minus;2.4251</span></td>
+                  <td class="r" colspan="2"><span class="pw-range">mean &minus;0.01192</span></td>
+                </tr>
+                <tr data-pw-row="front_balance_grid" data-pw-grid="bal_map">
+                  <td class="pw-param-name">&#9656; Front balance map</td>
+                  <td class="r" colspan="2"><span class="pw-pill">3 &times; 2 grid</span><span class="pw-range">44.333 – 45.669</span></td>
+                  <td class="r" colspan="2"><span class="pw-range">mean &minus;0.2416</span></td>
+                </tr>
+                <tr data-pw-row="front_balance_pct">
+                  <td class="pw-param-name">Front balance (%)</td>
+                  <td class="r pw-base">45.245</td>
+                  <td class="r pw-head">45.003</td>
+                  <td class="r">&minus;0.2421</td>
+                  <td class="r">&minus;0.5%</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="pw-file-head pw-file-head--collapsed">
+              <span>&#9656; build/aero_polar.json</span>
+              <small>8 changes · largest Nominal · CD +20.0%</small>
+            </div>
+            <div class="pw-file-head pw-file-head--collapsed">
+              <span>&#9656; build/geometry_check.json</span>
+              <small>6 changes · largest Frontal area (m&sup2;) +12.8%</small>
+            </div>
+            <div class="pw-file-head pw-file-head--collapsed">
+              <span>&#9656; build/lap_results.json</span>
+              <small>30 changes · 4 FSAE tracks · weighted &minus;0.003 s</small>
+            </div>
+          </div>
+
+          <div class="pw-right">
+            <div class="pw-card">
+              <div class="pw-card__head">
+                <span class="pw-card__title">Parameter impact (&Delta;%)</span>
+                <span class="pw-card__readout mono" id="imp-readout">46 numeric shifts</span>
+              </div>
+              <div class="imp-axis mono" aria-hidden="true">
+                <span></span>
+                <span class="imp-axis__ticks"><span>&minus;33%</span><span>0%</span><span>+33%</span></span>
+                <span></span>
+              </div>
+              <div class="imp-list" id="imp-list" role="list" aria-label="Parameter delta chart"></div>
+            </div>
+
+            <div class="pw-card">
+              <div class="pw-card__head">
+                <span class="pw-card__title">Aero map matrices <span class="pw-pill" style="margin-left:6px">3 &times; 2</span></span>
+                <div class="pw-segbar" role="tablist" aria-label="Select 2D aero map matrix">
+                  <button class="pw-seg is-active" type="button" role="tab" data-mx-id="cd_map" aria-selected="true">CD (Full car)</button>
+                  <button class="pw-seg" type="button" role="tab" data-mx-id="cl_map" aria-selected="false">CL (Full car)</button>
+                  <button class="pw-seg" type="button" role="tab" data-mx-id="bal_map" aria-selected="false">Balance</button>
+                  <button class="pw-seg" type="button" role="tab" data-mx-id="cd_polar" aria-selected="false">CD (Wing)</button>
+                </div>
+              </div>
+              <div class="pw-card__head">
+                <div class="pw-segbar" role="group" aria-label="Matrix value view">
+                  <button class="pw-seg" type="button" data-mx-mode="delta" aria-pressed="false">Delta</button>
+                  <button class="pw-seg is-active" type="button" data-mx-mode="head" aria-pressed="true">Head</button>
+                  <button class="pw-seg" type="button" data-mx-mode="base" aria-pressed="false">Base</button>
+                </div>
+                <span class="pw-card__readout mono" id="mx-readout">0.6624 – 0.66283</span>
+              </div>
+              <div class="mx-split">
+                <div>
+                  <table class="mx-table" id="mx-table" aria-label="Active aero map matrix"></table>
+                  <div class="mx-stats mono" id="mx-stats"></div>
+                </div>
+                <div class="mx-chart-box">
+                  <div class="mx-chart-top">
+                    <span id="mx-chart-lbl">Base (dashed) vs Head (solid)</span>
+                    <span class="mx-series">
+                      <span><i style="background:#3b82f6"></i>C1</span>
+                      <span><i style="background:#f59e0b"></i>C2</span>
+                    </span>
+                  </div>
+                  <svg id="mx-svg" viewBox="0 0 330 144" role="img" aria-label="Aero map comparison graph"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 3: Interactive 4-Screen Workbench Tour (Zero blurry videos)
+       ====================================================================== -->
+  <section class="sec" id="tour" aria-labelledby="tour-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-head__copy">
+          <span class="sec-kicker">02 · Full engineering loop</span>
+          <h2 class="sec-h2" id="tour-h">Every surface built for <span class="dim">hardware teams</span></h2>
+          <p class="sec-p">Switch between four live interactive screens from the TalosCI workbench — lap replay, CFD convergence, pull requests with 3D surface pins, and the FIA ATR compute ledger.</p>
+        </div>
+        <div class="tour-tabs" role="tablist" aria-label="Workbench screens">
+          <button class="tour-tab is-active" type="button" role="tab" id="tab-replay" aria-selected="true" aria-controls="panel-replay">Lap replay</button>
+          <button class="tour-tab" type="button" role="tab" id="tab-cfd" aria-selected="false" aria-controls="panel-cfd">CFD &amp; DAG</button>
+          <button class="tour-tab" type="button" role="tab" id="tab-pr" aria-selected="false" aria-controls="panel-pr">Pull requests</button>
+          <button class="tour-tab" type="button" role="tab" id="tab-audit" aria-selected="false" aria-controls="panel-audit">Storage &amp; ATR</button>
+        </div>
+      </div>
+
+      <div class="tour-stage" data-reveal>
+        <!-- TOUR TAB 1: Interactive Synchronized Lap Replay -->
+        <div class="tour-panel is-active" id="panel-replay" role="tabpanel" aria-labelledby="tab-replay">
+          <div class="wb-shell">
+            <div class="wb-topbar">
+              <div class="wb-topbar__left">
+                <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="wb-crumb"><strong>Lap replay</strong> <span>·</span> FSAE Autocross (742 m) <span>·</span> Rust QSS G-G-V RK2</span>
+              </div>
+              <div class="wb-refs">
+                <span class="wb-tag">Base: main</span>
+                <span class="badge-info mono">Head: feat/high-df</span>
+              </div>
+            </div>
+
+            <div class="replay-controls">
+              <button class="btn btn--primary btn--sm" type="button" id="rp-play" aria-label="Play or pause lap replay">Play</button>
+              <div class="wb-hud-tr" style="position:static" role="group" aria-label="Playback speed">
+                <button class="wb-seg is-active" type="button" data-rp-speed="1">1&times;</button>
+                <button class="wb-seg" type="button" data-rp-speed="2">2&times;</button>
+              </div>
+              <label class="replay-scrubber">
+                <span class="mono" style="font-size:11.5px;color:var(--ink-2)" id="rp-clock">6.42 s / 15.52 s</span>
+                <input type="range" id="rp-range" min="0" max="100" value="42" aria-label="Scrub lap distance">
+              </label>
+              <div class="replay-gap">
+                <span>Live gap</span>
+                <strong class="mono" id="rp-gap">&minus;0.084 s</strong>
+              </div>
+            </div>
+
+            <div class="replay-deck">
+              <div class="replay-cell">
+                <div class="replay-cell__head">
+                  <span class="replay-cell__title">Track map · FSAE Autocross</span>
+                  <span class="replay-cell__val mono" id="rp-dist">312 m</span>
+                </div>
+                <svg id="rp-map" viewBox="0 0 260 200" role="img" aria-label="2D FSAE Autocross circuit showing base and head branch positions"></svg>
+              </div>
+              <div class="replay-cell">
+                <div class="replay-cell__head">
+                  <span class="replay-cell__title">Speed trace &amp; cumulative &Delta;t</span>
+                  <span class="replay-cell__val mono" id="rp-spd">94.8 km/h (+1.9)</span>
+                </div>
+                <svg id="rp-trace" viewBox="0 0 420 200" role="img" aria-label="Speed trace and time delta chart across lap distance"></svg>
+              </div>
+              <div class="replay-cell">
+                <div class="replay-cell__head">
+                  <span class="replay-cell__title">G-G friction envelope</span>
+                  <span class="replay-cell__val mono" id="rp-g">1.84 g lat</span>
+                </div>
+                <svg id="rp-gg" viewBox="0 0 200 200" role="img" aria-label="Lateral versus longitudinal acceleration friction circle"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOUR TAB 2: Interactive Simulation DAG & CFD Convergence -->
+        <div class="tour-panel" id="panel-cfd" role="tabpanel" aria-labelledby="tab-cfd">
+          <div class="wb-shell">
+            <div class="wb-topbar">
+              <div class="wb-topbar__left">
+                <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="wb-crumb">Actions <span>/</span> <strong>openfoam-2406 pipeline</strong> <span class="badge-pass">Completed</span></span>
+              </div>
+              <span class="wb-tag">FSAE 2026 · 4 stages · 0.0320 AU</span>
+            </div>
+
+            <div class="dag-rail" role="tablist" aria-label="Pipeline stages">
+              <button class="dag-node" type="button" role="tab" data-dag="geometry" aria-selected="false">
+                <div class="dag-node__top"><span class="dag-node__name">Geometry</span><span class="dag-node__ms mono">46.0 ms</span></div>
+                <span class="dag-node__sub mono">talos-geometry v0.1.0</span>
+                <span class="dag-node__key mono">cache hit · key 681f5ea0 · 0.0050 AU</span>
+              </button>
+              <span class="dag-arrow" aria-hidden="true">&rarr;</span>
+              <button class="dag-node is-active" type="button" role="tab" data-dag="aero" aria-selected="true">
+                <div class="dag-node__top"><span class="dag-node__name">Aero (OpenFOAM)</span><span class="dag-node__ms mono">14.2 s</span></div>
+                <span class="dag-node__sub mono">simpleFoam 2406 · 8 MPI</span>
+                <span class="dag-node__key mono">computed · key f9f88e1a · 0.0200 AU</span>
+              </button>
+              <span class="dag-arrow" aria-hidden="true">&rarr;</span>
+              <button class="dag-node" type="button" role="tab" data-dag="aero_map" aria-selected="false">
+                <div class="dag-node__top"><span class="dag-node__name">Aero map</span><span class="dag-node__ms mono">1.9 ms</span></div>
+                <span class="dag-node__sub mono">talos-aero-map v0.1.0</span>
+                <span class="dag-node__key mono">computed · key c8ed32a3 · 0.0020 AU</span>
+              </button>
+              <span class="dag-arrow" aria-hidden="true">&rarr;</span>
+              <button class="dag-node" type="button" role="tab" data-dag="lap_sim" aria-selected="false">
+                <div class="dag-node__top"><span class="dag-node__name">Lap simulation</span><span class="dag-node__ms mono">10.6 ms</span></div>
+                <span class="dag-node__sub mono">talos-lapsim-rust v0.1.0</span>
+                <span class="dag-node__key mono">computed · key fe220ed0 · 0.0050 AU</span>
+              </button>
+            </div>
+
+            <div class="cfd-split">
+              <div class="cfd-pane">
+                <div class="cfd-pane__head">
+                  <span id="dag-detail-title">Stage metrics · Aero (OpenFOAM)</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-3)" id="dag-detail-hash">derivation 439e073c0b1f</span>
+                </div>
+                <div class="kv-list" id="dag-kv"></div>
+              </div>
+              <div class="cfd-pane">
+                <div class="cfd-pane__head">
+                  <span>OpenFOAM residuals (log&#8321;&#8320;)</span>
+                  <span class="mono" style="font-size:11px;color:var(--accent)">iter 400 · p=6.4e-5 · Ux=1.8e-5</span>
+                </div>
+                <svg id="cfd-svg" viewBox="0 0 420 185" role="img" aria-label="OpenFOAM log10 residual convergence dropping below 1e-4 target threshold"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOUR TAB 3: Pull Requests, 3D Surface Pins & Binary CAD Locks -->
+        <div class="tour-panel" id="panel-pr" role="tabpanel" aria-labelledby="tab-pr">
+          <div class="wb-shell">
+            <div class="wb-topbar">
+              <div class="wb-topbar__left">
+                <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="wb-crumb">Pulls <span>/</span> <strong>#1 · Increase flap angle by 6 degrees</strong> <span class="badge-pass" id="pr-state-badge">Open</span></span>
+              </div>
+              <span class="wb-tag">feat/high-df &rarr; main</span>
+            </div>
+
+            <div class="pr-layout">
+              <div class="pr-main">
+                <div class="pr-box">
+                  <div class="pr-box__head">
+                    <span style="font-weight:600">Merge readiness</span>
+                    <span class="badge-pass">6 / 6 gates passed</span>
+                  </div>
+                  <p class="pr-body">All blocking geometry, convergence, and lap-time checks satisfied. Zero legality box violations under FSAE 2026.</p>
+                  <div class="pr-check-row"><span>Watertight geometry &amp; legality envelope</span><span class="badge-pass">Passed</span></div>
+                  <div class="pr-check-row"><span>OpenFOAM 2406 residual convergence (&lt; 1e-4)</span><span class="badge-pass">Passed</span></div>
+                  <div class="pr-check-row"><span>Weighted lap delta (&minus;0.003 s across 4 FSAE events)</span><span class="badge-pass">Passed</span></div>
+                  <div style="display:flex;gap:8px;margin-top:4px">
+                    <button class="btn btn--primary btn--sm" type="button" id="pr-merge-btn">Merge into main</button>
+                    <span class="mono" style="align-self:center;font-size:11.5px;color:var(--ink-3)" id="pr-merge-note">Fast-forward ready · webhook → Discord #aero</span>
+                  </div>
+                </div>
+
+                <div class="pr-box">
+                  <div class="pr-box__head">
+                    <span class="pr-handle">@aero-lead</span>
+                    <div style="display:inline-flex;gap:6px;flex-wrap:wrap">
+                      <span class="wb-tag">build/rear_wing.stl</span>
+                      <span class="badge-info mono">3D pin (182.4, 0.0, 912.5 mm)</span>
+                    </div>
+                  </div>
+                  <p class="pr-body">Suction peak on the upper flap trailing edge stays attached at 24&deg;. Keep slot gap at 21.5 mm and verify endplate mount clearance before CNC layup.</p>
+                </div>
+              </div>
+
+              <div class="pr-side">
+                <div class="pr-box">
+                  <div class="pr-box__head"><span style="font-weight:600">Binary CAD locks</span><span class="badge-warn">1 active</span></div>
+                  <div class="kv-list">
+                    <div class="kv-row"><span class="kv-row__k">Path</span><span class="kv-row__v">cad/wing_mount.step</span></div>
+                    <div class="kv-row"><span class="kv-row__k">Owner</span><span class="kv-row__v">@aero-lead</span></div>
+                    <div class="kv-row"><span class="kv-row__k">Branch</span><span class="kv-row__v">feat/high-df</span></div>
+                    <div class="kv-row"><span class="kv-row__k">Reason</span><span class="kv-row__v">Endplate boss edits</span></div>
+                  </div>
+                </div>
+                <div class="pr-box">
+                  <div class="pr-box__head"><span style="font-weight:600">Review policy</span></div>
+                  <div class="kv-list">
+                    <div class="kv-row"><span class="kv-row__k">Required approvals</span><span class="kv-row__v is-good">1 / 1 met</span></div>
+                    <div class="kv-row"><span class="kv-row__k">Blocking gates</span><span class="kv-row__v is-good">Enforced</span></div>
+                    <div class="kv-row"><span class="kv-row__k">Signed ledger</span><span class="kv-row__v">BLAKE3</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOUR TAB 4: Spatial Mesh Storage & FIA ATR Compute Ledger -->
+        <div class="tour-panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
+          <div class="wb-shell">
+            <div class="wb-topbar">
+              <div class="wb-topbar__left">
+                <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="wb-crumb">Audit <span>/</span> <strong>Storage &amp; FIA ATR compute ledger</strong></span>
+              </div>
+              <span class="badge-pass">Chain verified · BLAKE3 WAL</span>
+            </div>
+
+            <div class="audit-top">
+              <div class="audit-card">
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <strong style="font-size:13px">ATR compute budget</strong>
+                  <span class="mono" style="font-size:12px;color:var(--ink-2)">12.0420 / 50.0 AU</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar__fill"></div></div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:6px">
+                  <div><div style="font-size:11px;color:var(--ink-3)">Human</div><div class="mono" style="font-size:14px;font-weight:600">5.12 AU</div></div>
+                  <div><div style="font-size:11px;color:var(--ink-3)">CI runner</div><div class="mono" style="font-size:14px;font-weight:600">6.88 AU</div></div>
+                  <div><div style="font-size:11px;color:var(--ink-3)">AI agent (MCP)</div><div class="mono" style="font-size:14px;font-weight:600;color:var(--accent)">0.04 AU</div></div>
+                </div>
+              </div>
+
+              <div class="audit-card">
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <strong style="font-size:13px">mesh-cells-v1 spatial deduplication</strong>
+                  <span class="mono" style="font-size:12px;color:var(--ok)">17 / 18 cells reused (94.4%)</span>
+                </div>
+                <div class="cell-grid" aria-label="18 spatial mesh cells, 17 reused and 1 modified on flap trailing edge">
+                  <span class="cell-sq">C01</span><span class="cell-sq">C02</span><span class="cell-sq">C03</span><span class="cell-sq">C04</span><span class="cell-sq">C05</span><span class="cell-sq">C06</span><span class="cell-sq">C07</span><span class="cell-sq">C08</span><span class="cell-sq">C09</span>
+                  <span class="cell-sq">C10</span><span class="cell-sq">C11</span><span class="cell-sq is-changed">C12</span><span class="cell-sq">C13</span><span class="cell-sq">C14</span><span class="cell-sq">C15</span><span class="cell-sq">C16</span><span class="cell-sq">C17</span><span class="cell-sq">C18</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-3)">Only cell <span class="mono" style="color:var(--warn)">C12</span> (upper flap AoA shift) re-encoded and uploaded to S3/R2 CAS.</div>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto">
+              <table class="audit-table mono">
+                <thead>
+                  <tr>
+                    <th>Derivation</th>
+                    <th>Stage</th>
+                    <th>Solver</th>
+                    <th>Actor</th>
+                    <th class="r">Wall</th>
+                    <th class="r">ATR (AU)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>26c39bfd456b</td><td>Geometry</td><td>talos-geometry 0.1.0</td><td><span class="badge-neutral">human</span> @aero-lead</td><td class="r">46.0 ms</td><td class="r">0.0050</td></tr>
+                  <tr><td>439e073c0b1f</td><td>Aero</td><td>openfoam 2406 (MPI)</td><td><span class="badge-neutral">ci</span> slurm-aero-01</td><td class="r">14.2 s</td><td class="r">0.0200</td></tr>
+                  <tr><td>3a3bf45ea255</td><td>Aero map</td><td>talos-aero-map 0.1.0</td><td><span class="badge-neutral">ci</span> slurm-aero-01</td><td class="r">1.9 ms</td><td class="r">0.0020</td></tr>
+                  <tr><td>9e569f8af658</td><td>Lap simulation</td><td>talos-lapsim-rust 0.1.0</td><td><span class="badge-info">agent</span> mcp-sweep</td><td class="r">10.6 ms</td><td class="r">0.0050</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 4: Four Core Engines (Clean 2x2 Architectural Grid)
+       ====================================================================== -->
+  <section class="sec sec--alt" id="engines" aria-labelledby="engines-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-head__copy">
+          <span class="sec-kicker">03 · Architecture</span>
+          <h2 class="sec-h2" id="engines-h">Built on Rust storage and real solvers. <span class="dim">One commit graph.</span></h2>
+        </div>
+      </div>
+
+      <div class="cap-grid">
+        <article class="cap-card" data-reveal>
+          <span class="cap-card__num">01 / STORAGE</span>
+          <h3>Deduplicate binary STL and STEP meshes</h3>
+          <p>Written from scratch in Rust — never wrapping Git or DVC. The <code>mesh-cells-v1</code> codec canonicalizes STL geometry into spatial cells and caches OpenCASCADE STEP tessellations under BLAKE3 hashes.</p>
+          <div class="cap-spec">
+            <span class="cap-chip"><img class="icon-inv" src="icons/rust.svg" width="14" height="14" loading="lazy" alt="">Rust PyO3</span>
+            <span class="cap-chip">FastCDC + BLAKE3</span>
+            <span class="cap-chip">OpenCASCADE STEP</span>
+          </div>
+        </article>
+
+        <article class="cap-card" data-reveal>
+          <span class="cap-card__num">02 / PHYSICS</span>
+          <h3>Cached multi-fidelity CFD and lap simulation</h3>
+          <p>Selective YAML <code>#section</code> keys skip unchanged stages automatically. Stream live OpenFOAM residual curves and 3D C<sub>p</sub> surfaces, then evaluate 2.7 ms Rust QSS G-G-V laps on F1, FSAE, or custom GPS/GPX tracks.</p>
+          <div class="cap-spec">
+            <span class="cap-chip"><img src="icons/docker.svg" width="14" height="14" loading="lazy" alt="">OpenFOAM 2406</span>
+            <span class="cap-chip">NeuralFoil VLM</span>
+            <span class="cap-chip">2.7 ms / lap</span>
+          </div>
+        </article>
+
+        <article class="cap-card" data-reveal>
+          <span class="cap-card__num">03 / COMPUTE</span>
+          <h3>Dispatch lab workstations and Slurm clusters</h3>
+          <p>Host the control plane on a single machine and pull heavy CFD runs onto lab Docker boxes or university Slurm partitions with Apptainer — outbound HTTPS polling, zero inbound firewall holes.</p>
+          <div class="cap-spec">
+            <span class="cap-chip"><img src="icons/linux-tux.svg" width="14" height="14" loading="lazy" alt="">Slurm + Apptainer</span>
+            <span class="cap-chip">MPI parallel</span>
+            <span class="cap-chip">CAS garbage collection</span>
+          </div>
+        </article>
+
+        <article class="cap-card" data-reveal>
+          <span class="cap-card__num">04 / OPERATIONS</span>
+          <h3>SSO, webhooks, S3 sync, and guarded MCP</h3>
+          <p>Authenticate with OIDC or GitHub, send signed gate notifications to Discord or Slack, replicate CAS chunks to AWS S3 or Cloudflare R2, and enforce hard ATR compute caps on AI agents over MCP.</p>
+          <div class="cap-spec">
+            <span class="cap-chip"><img class="icon-inv" src="icons/github.svg" width="14" height="14" loading="lazy" alt="">OIDC / GitHub</span>
+            <span class="cap-chip"><img src="icons/aws.svg" width="14" height="14" loading="lazy" alt="">S3 / R2</span>
+            <span class="cap-chip"><img src="icons/python.svg" width="14" height="14" loading="lazy" alt="">Guarded MCP</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 5: Architectural Manifesto
+       ====================================================================== -->
+  <section class="sec" id="manifesto" aria-labelledby="manifesto-h">
+    <div class="wrap">
+      <span class="sec-kicker" id="manifesto-h">04 · Why standalone VCS</span>
+      <p class="manifesto-quote" data-split-words aria-label="Git tracks source lines, not 200 MB STEP assemblies or turbulent wake meshes. TalosCI stores geometry, CFD derivations, and lap times in one hash-verified graph so every aero gain traces to a commit.">
+        Git tracks source lines, not 200 MB STEP assemblies or turbulent wake meshes. <strong>TalosCI</strong> stores geometry, CFD derivations, and lap times in one hash-verified graph so every aero gain traces to a commit.
+      </p>
+      <ul class="spec-rows" data-reveal>
+        <li><span class="spec-rows__k">Tamper-evident FIA ATR compute ledger</span><span class="spec-rows__v">BLAKE3 hash-chained SQLite WAL</span></li>
+        <li><span class="spec-rows__k">Custom regulation &amp; keep-out envelopes</span><span class="spec-rows__v">FSAE 2026 · F1 · GT3 · YAML keep-out boxes</span></li>
+        <li><span class="spec-rows__k">Zero seat fees or cloud lock-in</span><span class="spec-rows__v">Apache 2.0 · runs air-gapped with --offline</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 6: Quickstart CLI + Realistic Run Output
+       ====================================================================== -->
+  <section class="sec sec--alt" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <div class="qs-grid">
+        <div>
+          <span class="sec-kicker">05 · Quickstart</span>
+          <h2 class="sec-h2" id="install-h">Start in two minutes</h2>
+          <p class="sec-p">Build the Rust PyO3 core and React workbench locally, or launch the team server with Docker OpenFOAM workers and Slurm runners.</p>
+          <p style="margin-top:16px">
+            <a class="btn btn--secondary btn--sm" href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">
+              Production deployment guide
+              <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </p>
+
+          <div class="qs-term" aria-label="Sample talos run CLI output">
+            <div class="qs-term__head">
+              <span>~/fsae-wing · feat/high-df</span>
+              <span class="qs-term__ok">6 passed · 0 fail</span>
+            </div>
+            <div class="qs-term__body">
+              <div class="qs-term__line"><b>$ talos run --profile fast --commit "flap +6 deg"</b><span></span></div>
+              <div class="qs-term__line"><span><span class="qs-term__ok">&#10003;</span> Geometry · FSAE 2026 watertight</span><span>46.0 ms</span></div>
+              <div class="qs-term__line"><span><span class="qs-term__ok">&#10003;</span> Aero · CL &minus;2.533 · CD 0.662</span><span>5.2 ms</span></div>
+              <div class="qs-term__line"><span><span class="qs-term__ok">&#10003;</span> Aero map · 3 &times; 2 ride-height/yaw grid</span><span>1.9 ms</span></div>
+              <div class="qs-term__line"><span><span class="qs-term__ok">&#10003;</span> Lap simulation · 4 FSAE tracks (&minus;0.003 s)</span><span>10.6 ms</span></div>
+              <div class="qs-term__line" style="padding-top:6px;border-top:1px solid var(--line)"><b>Committed e6189a5b · 0.0320 AU logged</b><span class="qs-term__ok">63.7 ms</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="qs-stack" data-reveal>
+          <div class="qs-block">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img class="icon-inv" src="icons/rust.svg" width="15" height="15" loading="lazy" alt="">1. Build and run an FSAE rear wing pipeline</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy build and quickstart commands">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>uv sync --dev --no-install-project --python 3.13
+uv run maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+npm --prefix web install &amp;&amp; npm --prefix web run build
+talos init ./fsae-wing --example fsae-rear-wing &amp;&amp; cd fsae-wing
+talos run --profile fast --commit "baseline: fsae rear wing"</pre>
+          </div>
+
+          <div class="qs-block">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="icons/docker.svg" width="15" height="15" loading="lazy" alt="">2. Host the team workbench with OpenFOAM 2406</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy hosted workbench commands">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>docker pull opencfd/openfoam-default:2406
+talos serve --data ./talos-data --host 0.0.0.0 --port 8080 --allow-docker-workers</pre>
+          </div>
+
+          <div class="qs-block">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="icons/linux-tux.svg" width="15" height="15" loading="lazy" alt="">3. Connect a remote lab workstation or Slurm cluster</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy remote worker command">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>talos worker start --server https://talos.yourteam.edu \
+  --worker-secret "$TALOS_WORKER_SECRET" --executor slurm --slurm-partition aero</pre>
+          </div>
+
+          <div class="qs-block">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="icons/python.svg" width="15" height="15" loading="lazy" alt="">4. Attach Claude Code, Cursor, or Codex via guarded MCP</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy MCP command">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>talos mcp serve --transport stdio --repo ./fsae-wing</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 7: Questions (Open editorial FAQ)
+       ====================================================================== -->
+  <section class="sec" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="faq-grid">
+        <div>
+          <span class="sec-kicker">06 · Details</span>
+          <h2 class="sec-h2" id="questions-h">Questions</h2>
+          <p class="sec-p">Direct engineering answers on CAD formats, solvers, current limits, and licensing.</p>
+        </div>
+        <div class="faq-list" data-reveal>
+          <div class="faq-item">
+            <h3>Does TalosCI wrap Git or DVC underneath?</h3>
+            <p>No. Talos VCS is built from scratch in Rust with FastCDC chunking, BLAKE3 hashing, SQLite WAL indexing, and lossless <code>mesh-cells-v1</code> STL storage.</p>
+          </div>
+          <div class="faq-item">
+            <h3>Which CAD and track formats work out of the box?</h3>
+            <p>Binary and ASCII STL, STEP and IGES assemblies via OpenCASCADE, OpenFOAM case folders, and GPS, XY, MoTeC CSV, or GPX custom tracks.</p>
+          </div>
+          <div class="faq-item">
+            <h3>Can it dispatch OpenFOAM jobs to university Slurm clusters?</h3>
+            <p>Yes. Run <code>talos worker start --executor slurm</code> with Apptainer or Singularity on a login node to pull runs over outbound HTTPS without opening inbound ports.</p>
+          </div>
+          <div class="faq-item">
+            <h3>What does TalosCI not do today?</h3>
+            <p>It does not edit B-Rep CAD feature trees inside the browser, and the control plane runs on single-node SQLite WAL while compute workers scale horizontally.</p>
+          </div>
+          <div class="faq-item">
+            <h3>How is TalosCI licensed for Formula Student teams?</h3>
+            <p>Apache 2.0 open source. Student teams, university aero labs, and commercial motorsport groups can self-host the complete stack with zero seat fees.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer" id="contact">
+  <div class="wrap">
+    <div class="close-box">
+      <div>
+        <h2>Version your next aero package</h2>
+        <p>Apache 2.0 open source. Runs on one laptop or a Slurm cluster.</p>
+      </div>
+      <a class="btn btn--primary" href="#install">
+        Start with TalosCI
+        <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+    <p class="close-word" aria-hidden="true">TalosCI</p>
+
+    <div class="footer-cols">
+      <div>
+        <a class="brand" href="#top">
+          <span class="brand__mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <circle cx="6.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+              <circle cx="17.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+              <circle cx="6.5" cy="17.5" r="4.5" fill="#8cb4ff"/>
+              <rect x="13" y="13" width="9" height="9" rx="1.5" fill="#f2f4f8"/>
+            </svg>
+          </span>
+          TalosCI
+        </a>
+        <p style="margin:12px 0 0;font-size:14px;color:var(--ink-3);max-width:30ch">Engineering version control and simulation CI for motorsport.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Workbench</h3>
+        <ul>
+          <li><a href="#top">3D CAD compare</a></li>
+          <li><a href="#workbench">Parameter graphs</a></li>
+          <li><a href="#tour">Lap replay &amp; CFD</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Architecture</h3>
+        <ul>
+          <li><a href="#engines">Core engines</a></li>
+          <li><a href="#manifesto">Why standalone VCS</a></li>
+          <li><a href="#questions">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Docs</h3>
+        <ul>
+          <li><a href="#install">Quickstart</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Deployment guide</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/mesh-cells-v1.md">mesh-cells-v1 spec</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/tanmaysheoran/talosci">GitHub</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/LICENSE">Apache 2.0</a></li>
+          <li><a href="https://arp244.dev">arp244.dev</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-legal">
+      <span>&copy; 2026 TalosCI · Apache 2.0 License</span>
+      <span>Built in Rust, Python, and Three.js</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

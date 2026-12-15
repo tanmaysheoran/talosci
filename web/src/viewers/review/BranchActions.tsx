@@ -1,6 +1,6 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { useConfirm } from "../../components/Dialog";
-import { Viewport3D } from "../../components/Viewport3D";
+import { useConfirm } from "../../components/ui/Dialog";
+import { Viewport3D } from "../../components/cad/Viewport3D";
 import type { ApiClient, Project, ProjectList } from "../../core/api";
 import type { Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";

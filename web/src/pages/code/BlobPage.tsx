@@ -4,7 +4,7 @@ import { blobPath, splitRefPath, treePath } from "../../app/paths";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/ui/Icon";
 import { pathBreadcrumbs } from "../../core/tree";
 import { FileTab } from "../../viewers/files/FileTab";
 import { ModelPage } from "./ModelPage";

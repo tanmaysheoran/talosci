@@ -2,9 +2,9 @@ import React from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { commitsPath, comparePath, treePath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
-import { GateSummaryStatus } from "../components/GateStatus";
-import { RefPicker } from "../components/RefPicker";
-import { EmptyState, LoadingState } from "../components/StatusMessage";
+import { GateSummaryStatus } from "../components/diff/GateStatus";
+import { RefPicker } from "../components/ui/RefPicker";
+import { EmptyState, LoadingState } from "../components/ui/StatusMessage";
 import { parseAuthor } from "../core/author";
 
 export const CommitsPage: React.FC = () => {

@@ -12,7 +12,7 @@ import {
 } from "../app/paths";
 import { RepoProvider, useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
-import { Icon, type IconName } from "../components/Icon";
+import { Icon, type IconName } from "../components/ui/Icon";
 import { humanizeProfile } from "../core/formatLabel";
 
 const RepoShell: React.FC = () => {

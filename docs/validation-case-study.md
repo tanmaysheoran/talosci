@@ -43,7 +43,7 @@ Measured directly via `talos run --profile fast` on the real MIT-licensed GPS F1
 
 ## 4. Spatial Binary STL Storage Codec (`mesh-cells-v1`)
 
-Measured in `--release` mode on real-world CAD STLs (`49 KB` to `48 MB` / 1,000,000 triangles, detailed in [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)):
+Measured in `--release` mode on real-world CAD STLs (`49 KB` to `48 MB` / 1,000,000 triangles, detailed in [`docs/spec/mesh-cells-v1.md`](./spec/mesh-cells-v1.md)):
 
 - **88 MiB raw multi-mesh corpus → 14 MiB** `.talos/` CAS store (**6.3× reduction** vs raw, saving **>40%** over FastCDC + Zstd alone).
 - **Order- & presentation-invariant re-export:** Re-exporting a shuffled/rotated 3DBenchy reuses **100% of `GEOM` chunks** and triggers instant `geometry_identical = true` in `talos diff`.

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
-import { ErrorState, LoadingState } from "../components/StatusMessage";
+import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
 
 interface Member {

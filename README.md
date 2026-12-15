@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="favicon.svg" alt="TalosCI" width="56" height="56" />
+  <img src="site/favicon.svg" alt="TalosCI" width="56" height="56" />
   <h1>TalosCI</h1>
   <p><strong>Open-source Engineering Version Control System &amp; Simulation CI/CD Platform for Motorsport</strong></p>
   <p>
@@ -25,7 +25,7 @@
 <br />
 
 <p align="center">
-  <img src="assets/media/shot-compare.jpg" alt="TalosCI Branch Comparison showing lap delta, aero CL/CD metrics, 3D Hausdorff surface heatmap, and passing regression gates" width="100%" />
+  <img src="docs/media/shot-compare.jpg" alt="TalosCI Branch Comparison showing lap delta, aero CL/CD metrics, 3D Hausdorff surface heatmap, and passing regression gates" width="100%" />
 </p>
 
 > **Git tracks lines of text.** TalosCI tracks 3D CAD meshes, multi-fidelity aerodynamics, vehicle setups, and lap times in one hash-verified graph — built from scratch in Rust + Python + Three.js for Formula Student / FSAE teams, university aero labs, GT3/WEC groups, and motorsport engineers.
@@ -34,32 +34,32 @@
 
 ## Workbench Walkthrough
 
-Explore the live React + Three.js workbench in [index.html](./index.html) or watch the recorded 1280×720 walkthrough captures directly:
+Explore the showcase website in [`site/index.html`](./site/index.html) (hosted at [talosci.com](https://talosci.com)) or watch the recorded 1280×720 walkthrough captures directly:
 
-- **[Walkthrough 1 — 3D CAD Analysis, Branch Compare &amp; Synchronized Lap Replay](./assets/media/walkthrough-review.webm)** (`walkthrough-review.webm`)
-- **[Walkthrough 2 — Pull Requests with 3D Pins, Actions Pipeline DAG &amp; Storage GC](./assets/media/walkthrough-workflow.webm)** (`walkthrough-workflow.webm`)
+- **[Walkthrough 1 — 3D CAD Analysis, Branch Compare &amp; Synchronized Lap Replay](./docs/media/walkthrough-review.webm)** (`walkthrough-review.webm`)
+- **[Walkthrough 2 — Pull Requests with 3D Pins, Actions Pipeline DAG &amp; Storage GC](./docs/media/walkthrough-workflow.webm)** (`walkthrough-workflow.webm`)
 
 <table>
   <tr>
     <td width="50%">
-      <img src="assets/media/shot-model3d.jpg" alt="3D STL and STEP Model Analysis with FSAE 2026 Legality Envelope" />
+      <img src="docs/media/shot-model3d.jpg" alt="3D STL and STEP Model Analysis with FSAE 2026 Legality Envelope" />
       <br />
       <strong>3D CAD &amp; Legality Envelope</strong> — Native binary/ASCII STL and OpenCASCADE STEP/IGES inspection, assembly part trees, watertight checks, and custom regulation keep-out overlays.
     </td>
     <td width="50%">
-      <img src="assets/media/shot-models-diff.jpg" alt="Side-by-side 3D model comparison between main and feat/high-df" />
+      <img src="docs/media/shot-models-diff.jpg" alt="Side-by-side 3D model comparison between main and feat/high-df" />
       <br />
       <strong>Dual 3D Model Compare</strong> — Synchronized Side-by-Side, Swipe, Onion-Skin, and Rust Cell-BVH Hausdorff deviation modes across any two branches or commits.
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="assets/media/shot-replay.jpg" alt="Two-branch synchronized lap replay with track map, speed trace, and G-G envelope" />
+      <img src="docs/media/shot-replay.jpg" alt="Two-branch synchronized lap replay with track map, speed trace, and G-G envelope" />
       <br />
       <strong>Synchronized Lap Replay</strong> — Play two branches head-to-head on built-in F1/FSAE circuits or imported GPS, XY, MoTeC CSV, and GPX tracks with live delta &amp; G-G traces.
     </td>
     <td width="50%">
-      <img src="assets/media/shot-pr.jpg" alt="Pull Request #1 with 3D surface pin comment, CI gates, and merge readiness" />
+      <img src="docs/media/shot-pr.jpg" alt="Pull Request #1 with 3D surface pin comment, CI gates, and merge readiness" />
       <br />
       <strong>Pull Requests &amp; 3D Surface Pins</strong> — Shift+click any CAD surface to pin review comments in `(X, Y, Z mm)`, enforce auto-CI merge gates, lock STEP files, and notify Discord/Slack.
     </td>
@@ -104,7 +104,7 @@ flowchart LR
    - **Rust Lap-Sim (`talos-lapsim`):** Quasi-steady-state G-G-V lap simulator (`~2.7 ms/circuit`) with built-in MIT-licensed GPS F1 (`monza`, `spa`, `monaco`) &amp; Formula Student SLAM circuits plus instant browser preview and GPS/XY/MoTeC CSV &amp; GPX track import.
 3. **Team Collaboration &amp; Production Ops (`python/talos_ci/server`, `web/`):**
    - **Pull Requests:** Review approvals, 3D-pinned CAD comments, auto-CI merge gates, inline CAD lock badges, and SSRF-checked Discord, Slack, and HMAC-SHA256 webhooks.
-   - **Auth &amp; Security:** Generic OIDC Discovery (PKCE + JWKS RS256/ES256 + domain allowlists), GitHub OAuth2 (org allowlists), per-repo RBAC, sliding-window rate limiting, and Caddy TLS Compose stack ([`compose.prod.yaml`](./compose.prod.yaml)).
+   - **Auth &amp; Security:** Generic OIDC Discovery (PKCE + JWKS RS256/ES256 + domain allowlists), GitHub OAuth2 (org allowlists), per-repo RBAC, sliding-window rate limiting, and Caddy TLS Compose stack ([`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml)).
    - **Guarded MCP Server (`talos mcp serve`):** 9 engineering tools over `stdio` or Streamable HTTP with protected-branch enforcement and hard `budgets.agent_max_atr_units` caps.
 
 ---
@@ -158,9 +158,9 @@ docker pull opencfd/openfoam-default:2406
 talos serve --data ./talos-data --host 0.0.0.0 --port 8080 --allow-docker-workers
 ```
 
-For multi-user accounts, OIDC/GitHub SSO, and automatic HTTPS with Caddy, see [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`compose.prod.yaml`](./compose.prod.yaml).
+For multi-user accounts, OIDC/GitHub SSO, and automatic HTTPS with Caddy, see [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml).
 
-> **Security note:** `--allow-docker-workers` (or `compose.docker-workers.yaml`) grants Docker container execution on the host — use only on trusted team servers or offload CFD to isolated remote workers below.
+> **Security note:** `--allow-docker-workers` (or `deploy/compose.docker-workers.yaml`) grants Docker container execution on the host — use only on trusted team servers or offload CFD to isolated remote workers below.
 
 ---
 
@@ -225,10 +225,10 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 
 ## Documentation, Specs &amp; License
 
-- **Project Showcase Page:** [`index.html`](./index.html)
-- **Production Deployment, SSO &amp; Backups:** [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`compose.prod.yaml`](./compose.prod.yaml) · [`scripts/backup-talos.sh`](./scripts/backup-talos.sh)
+- **Project Showcase Website:** [`site/`](./site/index.html)
+- **Production Deployment, SSO &amp; Backups:** [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml) · [`scripts/backup-talos.sh`](./scripts/backup-talos.sh)
 - **Validation Benchmarks &amp; Case Study:** [`docs/validation-case-study.md`](./docs/validation-case-study.md)
 - **Spatial Mesh Codec Specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)
-- **Workbench Plan &amp; Plugin Example:** [`WORKBENCH_PLAN.md`](./WORKBENCH_PLAN.md) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
+- **Architecture Plans &amp; Plugin Example:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
 - **Track Attributions (MIT):** [`assets/tracks/ATTRIBUTION.md`](./assets/tracks/ATTRIBUTION.md)
 - **License:** [Apache License 2.0](./LICENSE)

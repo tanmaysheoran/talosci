@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/ui/Icon";
 import { extractDroppedFiles, type StagedUploadFile } from "../../core/dropFiles";
 
 export const DropZone: React.FC<{

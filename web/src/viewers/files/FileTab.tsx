@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useConfirm } from "../../components/Dialog";
+import { useConfirm } from "../../components/ui/Dialog";
 import type { ApiClient, Project, ProjectList, Session } from "../../core/api";
 import { canWrite, type Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
-import { Icon } from "../../components/Icon";
+import { Icon } from "../../components/ui/Icon";
 import { useResource } from "../../core/useResource";
 import { CfdStudyDialog } from "./CfdStudyDialog";
 

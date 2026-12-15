@@ -1,6 +1,6 @@
 import React from "react";
 import type { SnapshotsPayload } from "../types";
-import { GateSummaryStatus } from "../components/GateStatus";
+import { GateSummaryStatus } from "../components/diff/GateStatus";
 
 interface BranchesPageProps {
   data: SnapshotsPayload | null;
