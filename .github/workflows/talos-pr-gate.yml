@@ -43,7 +43,7 @@ jobs:
 
       - name: Install Python 3.13 & TalosCI native extension
         run: |
-          uv sync --dev --no-install-project --python 3.13
+          uv sync --dev --all-extras --no-install-project --python 3.13
           uv run --no-sync --python 3.13 maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
