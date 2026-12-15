@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sage" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TalosCI: Version control and simulation CI for motorsport</title>
+<meta name="description" content="Open-source Rust engineering VCS, cached OpenFOAM CFD pipelines, 3D STL and STEP diffs, and 2.7 ms lap simulation for motorsport teams.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TalosCI: Version control and simulation CI for motorsport">
+<meta property="og:description" content="Open-source Rust engineering VCS, cached OpenFOAM CFD pipelines, 3D CAD diffs, and 2.7 ms lap simulation for motorsport teams.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0f1f10">
+<!-- <link rel="canonical" href="https://tanmaysheoran.github.io/talosci/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0f1f10; --p-surface: #162a17; --p-ink: #ffffff; --p-muted: #9aa39a;
+  --p-accent: #c6f19d; --p-accent-ink: #0f1f10; --p-action: #c6f19d; --p-action-ink: #0f1f10;
+  --p-inv-bg: #ffffff; --p-inv-surface: #ecedec; --p-inv-ink: #0f1f10; --p-inv-muted: #606c60;
+  --p-inv-accent: #0f1f10; --p-inv-accent-ink: #ffffff; --p-inv-action: #0f1f10; --p-inv-action-ink: #ffffff;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/diff-review/fragment.css">
+<link rel="stylesheet" href="assets/ui/pipeline-board/fragment.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
+<style>
+  /* Hero window chrome & fallback ground (hero-centred recipe) */
+  .hero__window {
+    background:
+      radial-gradient(120% 70% at 75% 110%, #2a542c 0 42%, transparent 43%),
+      radial-gradient(90% 60% at 15% 105%, #3d6f39 0 40%, transparent 41%),
+      linear-gradient(160deg, #1b381d 0%, #274f29 55%, #162a17 100%);
+  }
+  .d-win {
+    width: min(880px, calc(100% - 48px));
+    margin: 32px auto 0;
+    border-radius: 12px 12px 0 0;
+    background: #101611;
+    color: #eef3ee;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    border-bottom: 0;
+    box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.72);
+    overflow: hidden;
+    text-align: left;
+    font: 400 13px/1.45 var(--font-text);
+  }
+  .d-win__bar {
+    height: 36px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    color: #9ba89c;
+    font-size: 13px;
+  }
+  .d-win__bar b { color: #f4f7f4; font-weight: 500; }
+  .d-win__bar .sp { flex: 1; }
+  .d-win__dots { display: flex; gap: 6px; }
+  .d-win__dots i { width: 9px; height: 9px; border-radius: 50%; background: rgb(255 255 255 / 0.18); display: block; }
+  .d-win__body { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 360px; }
+  .h-branches { border-right: 1px solid rgb(255 255 255 / 0.08); padding: 10px; display: grid; align-content: start; gap: 4px; }
+  .h-branches__q { height: 32px; margin-bottom: 4px; border-radius: 6px; background: rgb(255 255 255 / 0.06); display: flex; align-items: center; padding: 0 10px; color: #8c9a8d; font: 400 13px/1 var(--font-mono); }
+  .h-branch { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 1px 10px; padding: 8px; border-radius: 6px; }
+  .h-branch.is-on { background: rgb(198 241 157 / 0.1); }
+  .h-branch i { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; font: 500 12px/1 var(--font-mono); font-style: normal; color: #0f1f10; }
+  .h-branch b { font-weight: 500; color: #f4f7f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-branch time { color: #8c9a8d; font: 400 12px/1.3 var(--font-mono); }
+  .h-branch span { grid-column: 2 / -1; color: #9ba89c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .h-run { padding: 14px 18px; display: grid; align-content: start; gap: 10px; }
+  .h-cmd { font: 400 13px/1.4 var(--font-mono); color: #eef3ee; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 6px; padding: 8px 12px; }
+  .h-cmd em { font-style: normal; color: #c6f19d; margin-right: 8px; }
+  .h-step-line { color: #9ba89c; font: 400 13px/1.4 var(--font-mono); padding-left: 2px; }
+  .h-card { background: #172218; border: 1px solid rgb(198 241 157 / 0.22); border-radius: 6px; padding: 11px 14px; display: grid; gap: 6px; }
+  .h-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; font: 500 13px/1.3 var(--font-mono); color: #f4f7f4; }
+  .h-metrics b { color: #c6f19d; font-weight: 500; }
+  .h-card p { margin: 0; color: #b8c4b9; font-size: 13px; }
+  .h-acts { display: flex; gap: 8px; }
+  .h-acts span { height: 28px; padding: 0 12px; border-radius: 99px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; background: #c6f19d; color: #0f1f10; }
+  .h-acts span + span { background: rgb(255 255 255 / 0.09); color: #f4f7f4; }
+  @media (max-width: 639px) {
+    .d-win { width: calc(100% - 32px); margin-top: 16px; }
+    .d-win__bar .sp ~ span, .h-branches, .h-step-line { display: none; }
+    .d-win__body { grid-template-columns: 1fr; }
+    .h-run { padding: 12px; gap: 8px; }
+  }
+
+  /* High-contrast body text & keyboard focus on dark ground */
+  .hero.hero--centred .hero__lead { color: var(--ink); }
+  .hero__window .loop-pause:focus-visible,
+  .ui-pause:focus-visible {
+    outline: 3px solid #0f1f10 !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 5px #ffffff !important;
+    background: #0f1f10 !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+  }
+  .close__word { line-height: 1.04; overflow: visible; }
+
+  /* App-frame recipe (sections-library.md) */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-5); max-height: 416px; background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); max-height: 390px; } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); max-height: none; }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); max-height: 430px; }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+
+  /* Walkthrough video stage inside #walkthrough (1 screen, exact fit-screen) */
+  .wt-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
+  .wt-head .section-head { margin-bottom: 0; }
+  .wt-stage {
+    margin-top: var(--s-5);
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wt-frame {
+    position: relative;
+    width: 100%;
+    height: min(440px, calc(100svh - 380px));
+    min-height: 240px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line);
+    background: #0d120e;
+    overflow: hidden;
+  }
+  .wt-frame video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #0d120e;
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .wt-frame { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+  }
+  @media (max-width: 639px) {
+    .wt-frame { height: 390px; min-height: 360px; }
+  }
+
+  /* Interactive screenshot frame inside #tour */
+  .tour-shot {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #0d1117;
+    display: block;
+  }
+  #tour .frame--split { background: #0d1117; border: 1px solid var(--line); height: 530px; }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    #tour .frame--split { height: 450px; }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #tour .frame--split { width: 100%; height: 390px; aspect-ratio: auto; }
+  }
+  @media (max-width: 639px) {
+    #tour .frame--split { width: 100%; height: 220px; }
+    #tour .stack-5 { gap: var(--s-3); }
+    #tour .section-head { margin-bottom: 0; }
+  }
+
+  /* Capabilities 2x2 card panels */
+  #features .panel { --p-h: 312px; }
+  #features .dg-dark-panel { background: #101b11; }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    #features .panel { --p-h: 244px; }
+    #features .card { --c-pad: 22px; }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #features { --h: 2; }
+    #features .panel { --p-h: 236px; }
+  }
+  @media (max-width: 639px) {
+    #features .panel { --p-h: 132px; }
+    #features .dg-dark-panel { --p-h: 172px; }
+    #features .card { --c-pad: 14px; }
+    #features .card > .panel { margin-top: var(--s-2); }
+    #features .stage { --fade-h: 28px; }
+  }
+
+  /* Statement section (#manifesto) */
+  .manifesto__lead {
+    font: var(--display-weight) clamp(26px, 3vw, 44px)/1.22 var(--font-display);
+    letter-spacing: var(--display-tracking);
+    max-width: 30ch;
+    margin: var(--s-6) 0 0;
+  }
+  .manifesto__rows { margin-top: var(--s-7); max-width: 780px; }
+  @media (max-width: 639px) {
+    .manifesto__lead { font-size: 19px; margin-top: var(--s-2); line-height: 1.24; }
+    .manifesto__rows { margin-top: var(--s-2); }
+    .manifesto__rows li { padding-block: 6px; }
+  }
+
+  /* Quickstart command stack inside #install (Emil Kowalski tactile copy button) */
+  .qs-stack { display: grid; gap: var(--s-3); align-content: start; }
+  .qs-block {
+    background: var(--g-alt);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .qs-block__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
+    font: 500 13px/1.3 var(--font-text);
+    color: var(--ink);
+  }
+  .qs-block__title { display: inline-flex; align-items: center; gap: 8px; }
+  .qs-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font: 500 13px/1 var(--font-text);
+    cursor: pointer;
+    transition: background 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .qs-copy:hover { background: rgb(198 241 157 / 0.12); border-color: var(--accent); }
+  }
+  .qs-copy:active { transform: scale(0.97); }
+  .qs-copy.is-copied { border-color: var(--accent); color: var(--accent); }
+  .qs-copy svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .qs-block pre {
+    margin: 0;
+    padding: 10px 14px;
+    font: 400 13px/1.5 var(--font-mono);
+    color: var(--ink);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .qs-shot { margin-top: var(--s-4); width: 100%; height: 220px; border: 1px solid var(--line); background: #0d1117; }
+  .qs-shot .frame__img { object-fit: cover; object-position: top left; }
+
+  /* Compact FAQ row spacing + left visual capture */
+  #questions .faq__item { padding: 12px 0; }
+  #questions .faq__item p { margin: 0; }
+  .q-shot { margin-top: var(--s-5); aspect-ratio: 16 / 10; border: 1px solid var(--line); background: #0d1117; }
+  .q-shot .frame__img { object-fit: cover; object-position: top left; }
+
+  /* Keep #install and #questions cleanly within 1H on phones (0 neighbour bleed, visuals visible, >= 44px touch targets) */
+  @media (max-width: 639px) {
+    .qs-copy { min-height: 44px; min-width: 44px; padding: 0 12px; }
+    .qs-shot { height: 150px; margin-top: var(--s-3); }
+    .qs-block:nth-child(n+2) { display: none; }
+    .qs-block pre { padding: 8px 10px; font-size: 13px; line-height: 1.4; }
+    #install .grid { row-gap: var(--s-4); }
+    #questions .grid { row-gap: var(--s-3); }
+    #questions .stack-4 { gap: var(--s-2); }
+    .q-shot { height: 112px; margin-top: var(--s-2); aspect-ratio: auto; }
+    #questions .faq__item { padding: 6px 0; }
+    #questions .faq__item p { line-height: 1.4; }
+    #questions .faq__item:nth-child(n+3) { display: none; }
+  }
+</style>
+</head>
+<body>
+<!-- type: software
+     deal: hero centred, palette forest-pale-lime, type instrument, radius sharp, nav nav-mega, close close-word, footer footer-dark, rhythm dark-band, buttons pill, mark dots, ground sage, effect gradient-mesh, card-ground painterly-landscape
+     moments: line-carries-colour (#walkthrough), word-highlight (#manifesto) -->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>TalosCI</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#workbench">Platform <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Engine</p>
+              <a href="#workbench">Workbench<span>Pull requests, diffs, and gates</span></a>
+              <a href="#features">Storage and physics<span>Rust CAS, OpenFOAM, lap-sim</span></a>
+              <a href="#manifesto">Architecture<span>Why standalone VCS beats Git glue</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Operations</p>
+              <a href="#walkthrough">Walkthrough<span>Recorded browser workflow videos</span></a>
+              <a href="#tour">Interface tour<span>3D CAD, compare, replay, PRs</span></a>
+              <a href="#questions">Questions<span>Formats, Slurm, limits, license</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#walkthrough">
+              <div class="panel"><img class="frame__img" src="assets/media/shot-model3d-sm.jpg" width="640" height="400" loading="lazy" decoding="async" alt="TalosCI 3D rear wing model analysis inside FSAE 2026 legality envelope"></div>
+              <span class="t-card">Live UI walkthroughs</span>
+              <span class="t-small muted">Watch 3D CAD, compare, and PR review</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#walkthrough">Walkthrough</a></div>
+      <div class="nav__item"><a class="nav__link" href="#features">Capabilities</a></div>
+      <div class="nav__item"><a class="nav__link" href="#install">Quickstart</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      <a class="btn btn--primary" href="#install">Start with TalosCI</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- SCREEN 1: HERO (hero-centred, 1H) -->
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <a class="pill" href="#walkthrough"><span>Apache 2.0</span><span class="muted">Rust VCS · OpenFOAM 2406 · STEP CAD</span></a>
+        <h1 id="hero-h" aria-label="Version control for motorsport CAD"><span class="ly-mark" aria-hidden="true"></span> Version control for motorsport CAD</h1>
+        <p class="hero__lead">Track binary STL and STEP assemblies, run cached OpenFOAM CFD and 2.7 ms Rust lap simulations, and gate every aero branch before merge.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="#install">Start with TalosCI<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#walkthrough">Watch walkthrough</a>
+        </div>
+      </div>
+      <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="14" role="img" aria-label="TalosCI workbench comparing branch feat/high-df against main with 15.10 mm Hausdorff shift and 6 passing gates">
+        <div class="ly-piece d-win" aria-hidden="true">
+          <div class="d-win__bar">
+            <span class="d-win__dots"><i></i><i></i><i></i></span>
+            <span><b>fsae-wing</b> · main &rarr; feat/high-df</span>
+            <span class="sp"></span>
+            <span>mesh-cells-v1 · fsae-2026</span>
+          </div>
+          <div class="d-win__body">
+            <div class="h-branches">
+              <div class="h-branches__q">talos status</div>
+              <div class="h-branch is-on"><i style="background:#c6f19d">PR</i><b>feat/high-df</b><time>6/6</time><span>flap.aoa_deg +6.0&deg; · &minus;0.003 s</span></div>
+              <div class="h-branch"><i style="background:#9fd3b5">MN</i><b>main</b><time>base</time><span>FSAE 2026 baseline rear wing</span></div>
+              <div class="h-branch"><i style="background:#d9e2cf">CF</i><b>study/openfoam-y0</b><time>MPI</time><span>simpleFoam 2406 · Cp surface</span></div>
+            </div>
+            <div class="h-run" data-ly-steps="900">
+              <div class="h-cmd"><em>$</em>talos diff main feat/high-df --heatmap</div>
+              <div class="h-step-line" data-step>Checking geometry_watertight, legality_box_compliant, lap_delta…</div>
+              <div class="h-card" data-step>
+                <div class="h-metrics">
+                  <span>Lap <b>12.016 s</b> (&minus;0.003 s)</span>
+                  <span>CL <b>&minus;2.533</b></span>
+                  <span>Hausdorff <b>15.10 mm</b></span>
+                </div>
+                <p>6 of 6 regression gates passed · 94.2% STL geometry chunks reused via mesh-cells-v1</p>
+              </div>
+              <div class="h-acts" data-step><span>Merge PR #1</span><span>Replay lap</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- SCREEN 2: APP-FRAME (1H) -->
+  <section class="section" id="workbench" aria-labelledby="workbench-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h2 id="workbench-h" class="span-5">Review CAD, CFD, and lap time in one PR</h2>
+        <div class="span-6 start-7 stack-4">
+          <p>Every branch carries immutable CAD snapshots, semantic YAML parameter deltas, 3D surface pins, and verified gate checks in one browser review view.</p>
+          <p><a class="link" href="#walkthrough">Watch the live workbench walkthrough</a></p>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="TalosCI pull request list beside a semantic YAML parameter diff for params/wing.yaml with a review suggestion" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Open" data-work="Running" data-done="Passed">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb">fsae-wing <i>/</i> <b>Pulls</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 9h3l1 1.5h3l1-1.5h3"/><path d="M2.5 9 4 3.5h8L13.5 9v3.5h-11z"/></svg>Pulls<em>6</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Actions<em>2</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Gates</span>
+                <span class="ui-win__label">Packages</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Rear wing</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Diffuser</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Branch</span><span>Change</span><span>Gates</span><span>Age</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">RW</span><span class="ui-win__who">feat/high-df</span><span class="ui-win__sub">Flap AoA +6&deg; · &minus;0.003 s</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">4m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">OF</span><span class="ui-win__who">study/openfoam-y0</span><span class="ui-win__sub">Half-car k-&omega; SST · 2406</span><span class="ui-win__st" data-st>Running</span><span class="ui-win__age">12m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">EP</span><span class="ui-win__who">cad/endplate-r3</span><span class="ui-win__sub">wing_mount.step · locked</span><span class="ui-win__st" data-st>Open</span><span class="ui-win__age">29m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">TR</span><span class="ui-win__who">track/campus-gpx</span><span class="ui-win__sub">Autocross 742 m GPX</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">1h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">DF</span><span class="ui-win__who">aero/slot-gap-20</span><span class="ui-win__sub">Slot gap 24 mm &rarr; 20 mm</span><span class="ui-win__st is-you" data-st>Review</span><span class="ui-win__age">2h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">SL</span><span class="ui-win__who">hpc/slurm-fine</span><span class="ui-win__sub">32-core Apptainer mesh</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">3h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">RG</span><span class="ui-win__who">rules/keepout-v2</span><span class="ui-win__sub">Driver egress keepout</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">5h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">FW</span><span class="ui-win__who">aero/front-balance</span><span class="ui-win__sub">Balance 45.0% &rarr; 46.2%</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">MC</span><span class="ui-win__who">agent/sweep-aoa</span><span class="ui-win__sub">MCP sweep · 0.04 AU</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">BS</span><span class="ui-win__who">main</span><span class="ui-win__sub">FSAE 2026 baseline</span><span class="ui-win__st is-done" data-st>Passed</span><span class="ui-win__age">3d</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open" data-ui-loop>
+          <div class="ui ui-panel ui-diff" data-ui="diff-review">
+            <div class="ui-diff__head">
+              <svg class="ui-icon ui-diff__fold" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5"/></svg>
+              <span class="ui-diff__tool" aria-hidden="true"><img src="assets/icons/python.svg" width="16" height="16" loading="lazy" decoding="async" alt=""></span>
+              <span class="ui-diff__repo">fsae-wing</span><i class="ui-diff__slash" aria-hidden="true">/</i>
+              <span class="ui-diff__path"><span class="ui-diff__dir">params/</span><b>wing.yaml</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-diff__stat"><b class="is-add"><span class="ui-diff__was">+2</span><span class="ui-diff__now">+3</span></b><b class="is-del"><span class="ui-diff__was">&minus;2</span><span class="ui-diff__now">&minus;3</span></b><span class="ui-diff__bar" aria-hidden="true"><i class="is-add"></i><i class="is-add"></i><i class="is-add"></i><i class="is-del"></i><i class="is-del"></i></span></span>
+            </div>
+            <div class="ui-diff__hunk"><span>@@ -14,12 +14,12 @@</span> <em class="ui-diff__sig">flap: # FSAE 2026 dual-element rear wing</em></div>
+            <div class="ui-diff__lines">
+              <div class="ui-diff__ln"><i>14</i><i>14</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">naca_code</span>: <span class="s">"4412"</span></span></div>
+              <div class="ui-diff__ln is-del"><i>15</i><i></i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">aoa_deg</span>: <mark class="ui-diff__w"><span class="n">18.0</span></mark></span></div>
+              <div class="ui-diff__ln is-add"><i></i><i>15</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">aoa_deg</span>: <mark class="ui-diff__w"><span class="n">24.0</span></mark></span></div>
+              <div class="ui-diff__ln is-target" data-diff-target><i>16</i><i>16</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">slot_gap_mm</span>: <mark class="ui-diff__w"><span class="n">24.0</span></mark></span></div>
+              <div class="ui-diff__sug" data-diff-sug><div class="ui-diff__ln is-add"><i></i><i>16</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">slot_gap_mm</span>: <mark class="ui-diff__w"><span class="n">21.5</span></mark></span></div></div>
+              <div class="ui-diff__thread">
+                <div class="ui-diff__by">
+                  <span class="ui-avatar" data-tone="4">AD</span>
+                  <span class="ui-diff__name">Aero Lead</span>
+                  <span class="ui-diff__time">Pin 182, 0, 912 mm</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-diff__act" data-diff-act>
+                    <button class="ui-btn ui-btn--sm ui-diff__apply" type="button" tabindex="-1" data-diff-apply><span class="ui-diff__lbl">Apply suggestion</span><i class="ui-diff__spin" aria-hidden="true"></i></button>
+                    <span class="ui-chip ui-diff__done"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 8.4 2.6 2.6L12 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Applied</span>
+                  </span>
+                </div>
+                <div class="ui-diff__msg">Tighten <code>slot_gap_mm</code> to 21.5 mm to keep flap suction attached at 24&deg;.</div>
+              </div>
+              <div class="ui-diff__ln"><i>17</i><i>17</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">chord_mm</span>: <span class="n">170.0</span></span></div>
+              <div class="ui-diff__ln"><i>18</i><i>18</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">overlap_mm</span>: <span class="n">18.0</span></span></div>
+              <div class="ui-diff__ln"><i>19</i><i>19</i><span class="ui-diff__code" data-i="0"><span class="k">endplates</span>:</span></div>
+              <div class="ui-diff__ln"><i>20</i><i>20</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">enabled</span>: <span class="n">true</span></span></div>
+              <div class="ui-diff__ln"><i>21</i><i>21</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">height_mm</span>: <span class="n">260.0</span></span></div>
+              <div class="ui-diff__ln"><i>22</i><i>22</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">thickness_mm</span>: <span class="n">5.0</span></span></div>
+              <div class="ui-diff__ln"><i>23</i><i>23</i><span class="ui-diff__code" data-i="0"><span class="k">legality</span>:</span></div>
+              <div class="ui-diff__ln"><i>24</i><i>24</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">profile</span>: <span class="s">"fsae-2026"</span></span></div>
+              <div class="ui-diff__ln"><i>25</i><i>25</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">max_span_mm</span>: <span class="n">1400.0</span></span></div>
+              <div class="ui-diff__ln"><i>26</i><i>26</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">max_height_mm</span>: <span class="n">1200.0</span></span></div>
+              <div class="ui-diff__ln"><i>27</i><i>27</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">watertight_required</span>: <span class="n">true</span></span></div>
+              <div class="ui-diff__ln"><i>28</i><i>28</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">min_ground_clearance_mm</span>: <span class="n">50.0</span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: LIVE VIDEO WALKTHROUGH (1H, .ground-inverse + Moment 1 line-carries-colour) -->
+  <section class="section ground-inverse" id="walkthrough" data-moment="line-carries-colour" data-moment-opts='{"from": "base"}' aria-labelledby="walkthrough-h">
+    <div class="wrap">
+      <div class="wt-head">
+        <div class="section-head">
+          <h2 id="walkthrough-h">TalosCI workbench walkthrough. <span class="muted">Live FSAE wing captures.</span></h2>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Workbench walkthrough videos" data-wt-tabs>
+          <button class="tab" type="button" role="tab" id="wt-tab-1" aria-selected="true" aria-controls="wt-panel-1">Inspect 3D and replay</button>
+          <button class="tab" type="button" role="tab" id="wt-tab-2" aria-selected="false" aria-controls="wt-panel-2">Review PRs and Actions</button>
+        </div>
+      </div>
+      <div class="wt-stage">
+        <div id="wt-panel-1" role="tabpanel" aria-labelledby="wt-tab-1">
+          <figure class="wt-frame">
+            <video controls muted playsinline preload="none" poster="assets/media/shot-compare.jpg" width="1280" height="720" aria-label="Walkthrough video showing 3D wing model analysis, branch compare Hausdorff heatmap, dual 3D model compare, and live lap replay">
+              <source src="assets/media/walkthrough-review.webm" type="video/webm">
+            </video>
+          </figure>
+        </div>
+        <div id="wt-panel-2" role="tabpanel" aria-labelledby="wt-tab-2" hidden>
+          <figure class="wt-frame">
+            <video controls muted playsinline preload="none" poster="assets/media/shot-pr.jpg" width="1280" height="720" aria-label="Walkthrough video showing pull requests with 3D surface pins, pipeline Actions DAG runs, webhooks, and CAS garbage collection">
+              <source src="assets/media/walkthrough-workflow.webm" type="video/webm">
+            </video>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: INTERACTIVE SCREENSHOT TOUR (1H, tabs-tour) -->
+  <section class="section" id="tour" aria-labelledby="tour-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <div class="section-head">
+            <h2 id="tour-h">Every screen built for hardware teams</h2>
+            <p>Switch between real captures from the React and Three.js workbench.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Workbench screens">
+            <button class="tab" type="button" role="tab" id="t-1" aria-selected="true" aria-controls="tp-1 ts-1">Inspect 3D CAD</button>
+            <button class="tab" type="button" role="tab" id="t-2" aria-selected="false" aria-controls="tp-2 ts-2">Compare two branches</button>
+            <button class="tab" type="button" role="tab" id="t-3" aria-selected="false" aria-controls="tp-3 ts-3">Replay lap traces</button>
+            <button class="tab" type="button" role="tab" id="t-4" aria-selected="false" aria-controls="tp-4 ts-4">Review pull requests</button>
+          </div>
+          <div id="tp-1" role="tabpanel" aria-labelledby="t-1" class="stack-3">
+            <p>Upload binary STL or STEP assemblies to check watertightness, frontal area, and FSAE or custom keep-out envelopes before meshing.</p>
+            <p><a class="link" href="#install">Try the CAD analyzer locally</a></p>
+          </div>
+          <div id="tp-2" role="tabpanel" aria-labelledby="t-2" class="stack-3" hidden>
+            <p>View semantic YAML percent changes beside Rust Cell-BVH Hausdorff surface heatmaps and pass or fail regression gates.</p>
+            <p><a class="link" href="#features">See how mesh-cells-v1 diffs STLs</a></p>
+          </div>
+          <div id="tp-3" role="tabpanel" aria-labelledby="t-3" class="stack-3" hidden>
+            <p>Play two branches on the same clock across built-in F1, FSAE, or imported GPS and GPX circuits with speed and delta curves.</p>
+            <p><a class="link" href="#walkthrough">Watch lap replay in the walkthrough</a></p>
+          </div>
+          <div id="tp-4" role="tabpanel" aria-labelledby="t-4" class="stack-3" hidden>
+            <p>Drop 3D-pinned review comments straight onto CAD surfaces, enforce auto-CI gates, lock binary STEP files, and notify Discord or Slack.</p>
+            <p><a class="link" href="#install">Deploy for your team</a></p>
+          </div>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div id="ts-1" class="stage"><img class="tour-shot" src="assets/media/shot-model3d.jpg" srcset="assets/media/shot-model3d-sm.jpg 640w, assets/media/shot-model3d.jpg 1280w" sizes="(max-width: 639px) 342px, 628px" width="1280" height="800" loading="lazy" decoding="async" alt="3D rear wing STL inspection inside the FSAE 2026 legality box with watertight and volume metrics"></div>
+          <div id="ts-2" class="stage" hidden><img class="tour-shot" src="assets/media/shot-compare.jpg" srcset="assets/media/shot-compare-sm.jpg 640w, assets/media/shot-compare.jpg 1280w" sizes="(max-width: 639px) 342px, 628px" width="1280" height="800" loading="lazy" decoding="async" alt="Branch comparison showing lap delta, CL and CD changes, 3D Hausdorff deviation heatmap, and passing gates"></div>
+          <div id="ts-3" class="stage" hidden><img class="tour-shot" src="assets/media/shot-replay.jpg" srcset="assets/media/shot-replay-sm.jpg 640w, assets/media/shot-replay.jpg 1280w" sizes="(max-width: 639px) 342px, 628px" width="1280" height="800" loading="lazy" decoding="async" alt="Two-branch synchronized lap replay on FSAE Skidpad with track map, speed trace, and G-G envelope"></div>
+          <div id="ts-4" class="stage" hidden><img class="tour-shot" src="assets/media/shot-pr.jpg" srcset="assets/media/shot-pr-sm.jpg 640w, assets/media/shot-pr.jpg 1280w" sizes="(max-width: 639px) 342px, 628px" width="1280" height="800" loading="lazy" decoding="async" alt="Pull Request #1 showing merge readiness and a 3D-pinned comment at 182.4, 0.0, 912.5 mm on build/rear_wing.stl"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 5 & 6: CAPABILITIES 2x2 (2H .g2, features-2x2 with painterly-landscape still grounds) -->
+  <section class="section g2" id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="features-h">Built on Rust storage and real solvers. <span class="muted">Four engines sharing one commit graph.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row span-6 m-nolift">
+            <h3>Deduplicate binary CAD meshes</h3>
+            <p>The mesh-cells-v1 codec canonicalizes STLs and caches OpenCASCADE STEP tessellations under BLAKE3 hashes.</p>
+            <div class="panel panel--flush" data-fx="painterly-landscape" data-fx-seed="21" data-fx-params='{"drift":0}'>
+              <div class="stage"><div class="at-rise fit" style="--fit-max:420px;--ax:max(20px, 50% - 210px);--ay:24px;--ay-sm:16px" data-ui-loop>
+                <div class="ui ui-panel ui-pipe" data-ui="pipeline-board">
+                  <div class="ui-pipe__head">
+                    <svg class="ui-icon ui-pipe__branch" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5" r="1.5"/><path d="M4.5 5v6M11.5 6.5c0 2.6-2.2 3.6-5.6 4.6"/></svg>
+                    <span class="ui-pipe__repo">fsae-wing</span><i class="ui-pipe__slash">/</i><code class="ui-pipe__ref">feat/high-df</code>
+                    <span class="ui-pipe__run">#48</span>
+                    <span class="ui-spacer"></span>
+                    <span class="ui-pipe__total"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 5.5v3l2 1.25M6.5 1.75h3"/></svg><span data-pipe-total>18s</span></span>
+                    <span class="ui-chip ui-chip--ink ui-chip--live ui-pipe__chip" data-pipe-chip data-done="Passed">Running</span>
+                  </div>
+                  <div class="ui-pipe__commit">
+                    <span class="ui-avatar" data-tone="1">AE</span>
+                    <span class="ui-pipe__msg">Increase flap AoA by 6&deg;</span>
+                    <code class="ui-pipe__sha">c7101a6</code>
+                    <button class="ui-btn ui-btn--ghost ui-btn--sm ui-pipe__btn" type="button" tabindex="-1" data-pipe-btn data-done="Re-run">Cancel</button>
+                  </div>
+                  <ol class="ui-pipe__steps">
+                    <li class="ui-pipe__step is-done" data-step="geometry"><span class="ui-pipe__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-pipe__name"><span class="ui-pipe__tool" aria-hidden="true"><img src="assets/icons/rust.svg" width="16" height="16" loading="lazy" decoding="async" alt=""></span><span class="ui-pipe__nm">Geometry</span></span><code class="ui-pipe__cmd">mesh-cells-v1</code><span class="ui-pipe__time" data-time>0.4s</span><span class="ui-pipe__bar"><i></i></span></li>
+                    <li class="ui-pipe__step is-done" data-step="cfd"><span class="ui-pipe__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-pipe__name"><span class="ui-pipe__tool" aria-hidden="true"><img src="assets/icons/docker.svg" width="16" height="16" loading="lazy" decoding="async" alt=""></span><span class="ui-pipe__nm">OpenFOAM</span></span><code class="ui-pipe__cmd">simpleFoam -parallel</code><span class="ui-pipe__time" data-time>14.2s</span><span class="ui-pipe__bar"><i></i></span></li>
+                    <li class="ui-pipe__step is-run" data-step="lapsim" style="--k:0.75"><span class="ui-pipe__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-pipe__name"><span class="ui-pipe__tool" aria-hidden="true"><img src="assets/icons/rust.svg" width="16" height="16" loading="lazy" decoding="async" alt=""></span><span class="ui-pipe__nm">Lap-Sim</span></span><code class="ui-pipe__cmd">talos-lapsim</code><span class="ui-pipe__time" data-time="11ms">8ms</span><span class="ui-pipe__bar"><i></i></span></li>
+                    <li class="ui-pipe__step" data-step="gates"><span class="ui-pipe__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-pipe__name"><span class="ui-pipe__tool" aria-hidden="true"><img src="assets/icons/python.svg" width="16" height="16" loading="lazy" decoding="async" alt=""></span><span class="ui-pipe__nm">ATR Gates</span></span><code class="ui-pipe__cmd">audit verify</code><span class="ui-pipe__time" data-time="0.1s">Queued</span><span class="ui-pipe__bar"><i></i></span></li>
+                  </ol>
+                </div>
+              </div></div>
+            </div>
+          </article>
+
+          <article class="card card--row span-6 m-nolift">
+            <h3>Run cached CFD and lap pipelines</h3>
+            <p>Selective YAML #section keys skip unchanged stages while live residual charts and 3D Cp surfaces stream to the browser.</p>
+            <div class="panel panel--flush" data-fx="painterly-landscape" data-fx-seed="33" data-fx-params='{"drift":0}'>
+              <div class="stage"><div class="at-rise fit" style="--fit-max:430px;--ax:max(20px, 50% - 215px);--ay:24px;--ay-sm:16px" data-ui-still>
+                <div class="ui ui-panel ui-term" data-ui="terminal-run">
+                  <div class="ui-term__head">
+                    <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="ui-term__title">fsae-wing</span>
+                    <span class="ui-meta">bash</span>
+                    <span class="ui-spacer"></span>
+                    <span class="ui-chip ui-chip--plain ui-term__branch"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M5 5v6M11.5 7c0 2.6-6 1.8-6 4"/></svg>feat/high-df</span>
+                  </div>
+                  <div class="ui-term__screen" data-term-screen>
+                    <div class="ui-term__track" data-term-track>
+                      <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/fsae-wing</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>talos run --profile fast</span></div>
+                      <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>4 of 4 stages</span></div>
+                      <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">geometry (fsae-2026)</span><span class="ui-term__n">watertight</span><span class="ui-term__t">92ms</span></div>
+                      <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">aero (neuralfoil_vlm)</span><span class="ui-term__n">CL -2.53</span><span class="ui-term__t">41ms</span></div>
+                      <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">lap_sim (talos-lapsim)</span><span class="ui-term__n">4 tracks</span><span class="ui-term__t">11ms</span></div>
+                      <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                      <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Gates</span><span class="ui-term__val">6 passed</span><span class="ui-term__dim">(0 fail)</span></div>
+                      <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Committed</b><span class="ui-term__dim">c7101a6 in 151ms</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="grid">
+        <article class="card card--row span-6 m-nolift">
+          <h3>Dispatch lab workstations and Slurm clusters</h3>
+          <p>Run the web UI on a modest server and pull heavy OpenFOAM jobs onto lab machines or university Slurm partitions.</p>
+          <div class="panel panel--flush dg-dark-panel">
+            <div class="dg" data-diagram data-dg-still>
+              <script type="application/json">
+                {
+                  "layout": "lanes",
+                  "ground": "dots",
+                  "alt": "talos.yaml jobs flow through the TalosCI Server into Docker lab workstations, Slurm HPC nodes, and Rust lap-sim workers",
+                  "input": { "label": "talos.yaml", "icon": "ui:file-code", "sub": "DAG + CAS", "kindCompact": "pill" },
+                  "core": { "label": "TalosCI", "icon": "ui:server" },
+                  "lanes": [
+                    { "label": "Lab Docker", "icon": "docker", "done": true, "sub": "OpenFOAM 2406", "kindCompact": "pill" },
+                    { "label": "Slurm HPC", "icon": "linux-tux", "done": true, "sub": "sbatch + MPI", "kindCompact": "pill" },
+                    { "label": "Rust Lap-Sim", "icon": "rust", "done": true, "sub": "2.7 ms / lap", "kindCompact": "pill" }
+                  ]
+                }
+              </script>
+            </div>
+          </div>
+        </article>
+
+        <article class="card card--row span-6 m-nolift">
+          <h3>Connect SSO, webhooks, S3, and AI agents</h3>
+          <p>Sign in with OIDC or GitHub, send signed alerts to Discord and Slack, sync CAS chunks to S3 or R2, and guard MCP agents.</p>
+          <div class="panel panel--flush dg-dark-panel">
+            <div class="dg" data-diagram data-dg-still>
+              <script type="application/json">
+                {
+                  "layout": "hub",
+                  "ground": "rings",
+                  "alt": "TalosCI connects Docker, GitHub, Discord, Slack, AWS S3, and Cloudflare R2",
+                  "center": { "label": "TalosCI", "icon": "ui:boxes" },
+                  "spokes": [
+                    { "label": "Docker", "icon": "docker" },
+                    { "label": "GitHub", "icon": "github" },
+                    { "label": "Discord", "icon": "discord" },
+                    { "label": "Slack", "icon": "slack" },
+                    { "label": "AWS S3", "icon": "aws" },
+                    { "label": "Cloudflare", "icon": "cloudflare" }
+                  ]
+                }
+              </script>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: MANIFESTO STATEMENT (1H, Moment 2 word-highlight) -->
+  <section class="section ground-surface" id="manifesto" data-moment="word-highlight" aria-labelledby="manifesto-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="manifesto-h">Why a standalone engineering VCS</h2>
+      </div>
+      <p class="mo-wh__text manifesto__lead">Git tracks source lines, not 200 MB STEP assemblies or turbulent wake meshes. <strong>TalosCI</strong> stores geometry, CFD derivations, and lap times in one hash-verified graph so every aero gain traces to a commit.</p>
+      <ul class="rows manifesto__rows">
+        <li><span class="rows__name">Hash-chained FIA ATR ledger</span><span class="rows__value">BLAKE3 SQLite WAL</span></li>
+        <li><span class="rows__name">Custom regulation envelopes</span><span class="rows__value">FSAE 2026 · F1 · GT3 · keep-out boxes</span></li>
+        <li><span class="rows__name">Zero cloud lock-in</span><span class="rows__value">Apache 2.0 · works air-gapped with --offline</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SCREEN 8: QUICKSTART (1H, split-text-left with tactile copy buttons) -->
+  <section class="section" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5">
+          <h2 id="install-h">Start with TalosCI in two minutes</h2>
+          <p class="t-lead">Build the Rust PyO3 core and React workbench from source, or run the production Caddy and Docker Compose stack.</p>
+          <p><a class="link" href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Read the production deployment guide</a></p>
+          <div class="frame frame--photo qs-shot">
+            <img class="frame__img" src="assets/media/shot-actions.jpg" srcset="assets/media/shot-actions-sm.jpg 640w, assets/media/shot-actions.jpg 1280w" sizes="(max-width: 639px) 342px, 519px" width="1280" height="800" loading="lazy" decoding="async" alt="TalosCI Actions pipeline view showing a completed FSAE wing fast simulation run">
+          </div>
+        </div>
+        <div class="span-6 start-7 qs-stack ic-dark" data-visual>
+          <div class="qs-block ui">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="assets/icons/rust.svg" width="16" height="16" loading="lazy" decoding="async" class="ic ic-16 ic-ink" alt="">1. Build and run a full FSAE wing pipeline</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy build and quickstart commands">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>uv sync --dev --no-install-project --python 3.13
+uv run maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+npm --prefix web install &amp;&amp; npm --prefix web run build
+talos init ./fsae-wing --example fsae-rear-wing &amp;&amp; cd fsae-wing
+talos run --profile fast --commit "baseline: fsae rear wing"</pre>
+          </div>
+          <div class="qs-block ui">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="assets/icons/docker.svg" width="16" height="16" loading="lazy" decoding="async" class="ic ic-16" alt="">2. Host the team workbench with OpenFOAM 2406</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy hosted workbench commands">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>docker pull opencfd/openfoam-default:2406
+talos serve --data ./talos-data --host 0.0.0.0 --port 8080 --allow-docker-workers</pre>
+          </div>
+          <div class="qs-block ui">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="assets/icons/linux-tux.svg" width="16" height="16" loading="lazy" decoding="async" class="ic ic-16" alt="">3. Connect a remote lab workstation or Slurm login node</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy remote worker command">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>talos worker start --server https://talos.yourteam.edu \
+  --worker-secret "$TALOS_WORKER_SECRET" --executor slurm --slurm-partition aero</pre>
+          </div>
+          <div class="qs-block ui">
+            <div class="qs-block__head">
+              <span class="qs-block__title"><img src="assets/icons/python.svg" width="16" height="16" loading="lazy" decoding="async" class="ic ic-16" alt="">4. Attach Claude Code, Cursor, or Codex via guarded MCP</span>
+              <button class="qs-copy" type="button" data-copy-btn aria-label="Copy MCP server command">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre data-copy-src>talos mcp serve --transport stdio --repo ./fsae-wing</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 9: FAQ (1H, calm section before close) -->
+  <section class="section ground-surface" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2 id="questions-h">Questions</h2>
+          <p>Direct answers on CAD formats, solvers, limits, and licensing.</p>
+          <p><a class="link" href="https://github.com/tanmaysheoran/talosci">Browse source on GitHub</a></p>
+          <div class="frame frame--photo q-shot">
+            <img class="frame__img" src="assets/media/shot-code.jpg" srcset="assets/media/shot-code-sm.jpg 640w, assets/media/shot-code.jpg 1280w" sizes="(max-width: 639px) 342px, 519px" width="1280" height="800" loading="lazy" decoding="async" alt="TalosCI repository code view showing wing_mount.step with an active binary CAD lock badge">
+          </div>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item">
+            <h3>Does TalosCI wrap Git or DVC underneath?</h3>
+            <p>No. Talos VCS is written in Rust from scratch with FastCDC chunking, BLAKE3 hashing, SQLite WAL indexing, and lossless mesh-cells-v1 STL storage.</p>
+          </div>
+          <div class="faq__item">
+            <h3>Which CAD and track formats work out of the box?</h3>
+            <p>Binary and ASCII STL, STEP and IGES assemblies via OpenCASCADE, OpenFOAM case folders, and GPS, XY, MoTeC CSV, or GPX custom tracks.</p>
+          </div>
+          <div class="faq__item">
+            <h3>Does TalosCI run OpenFOAM jobs on Slurm clusters?</h3>
+            <p>Yes. Run talos worker start with --executor slurm and Apptainer or Singularity on a login node to pull jobs over HTTPS without inbound ports.</p>
+          </div>
+          <div class="faq__item">
+            <h3>What does TalosCI not do today?</h3>
+            <p>It does not edit B-Rep CAD feature trees in the browser, and the control plane runs on single-node SQLite WAL while compute workers scale out.</p>
+          </div>
+          <div class="faq__item">
+            <h3>How is TalosCI licensed for Formula Student teams?</h3>
+            <p>Apache 2.0 open source. Student teams, university labs, and commercial racing groups can self-host the entire stack with zero seat fees.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- SCREEN 10: CLOSE + FOOTER (footer-dark + close-word, 1H) -->
+<footer class="footer closing footer--dark" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div>
+          <h2 id="close-h">Version your next aero package</h2>
+          <p class="t-lead">Apache 2.0 open source. Runs on one laptop or a Slurm cluster.</p>
+        </div>
+        <a class="btn btn--primary" href="#install">Start with TalosCI<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">TalosCI</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>TalosCI</a>
+          <p class="footer__lede">Engineering version control and simulation CI for motorsport.</p>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Platform</h3>
+          <ul>
+            <li><a href="#workbench">Workbench</a></li>
+            <li><a href="#features">Capabilities</a></li>
+            <li><a href="#manifesto">Architecture</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Walkthrough</h3>
+          <ul>
+            <li><a href="#walkthrough">Videos</a></li>
+            <li><a href="#tour">Interface tour</a></li>
+            <li><a href="#questions">Questions</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Quickstart</h3>
+          <ul>
+            <li><a href="#install">Build locally</a></li>
+            <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Deploy server</a></li>
+            <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/mesh-cells-v1.md">Mesh spec</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Project</h3>
+          <ul>
+            <li><a href="https://github.com/tanmaysheoran/talosci">Repository</a></li>
+            <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/LICENSE">Apache 2.0</a></li>
+            <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/validation-case-study.md">Benchmarks</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 TalosCI &nbsp; Apache 2.0 License</span>
+        <div class="socials ic-dark">
+          <a href="https://github.com/tanmaysheoran/talosci" aria-label="TalosCI on GitHub"><img src="assets/icons/github.svg" width="18" height="18" loading="lazy" decoding="async" class="ic ic-16 ic-ink" alt=""></a>
+        </div>
+        <span class="credits">Product names and logos are trademarks of their owners</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+<script>
+  // Pause hidden walkthrough videos on tab switch + tactile copy button check swap
+  document.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-wt-tabs] [role=tab]");
+    if (tab) {
+      document.querySelectorAll("#walkthrough video").forEach((v) => {
+        if (!v.paused) v.pause();
+      });
+    }
+    const copyBtn = e.target.closest("[data-copy-btn]");
+    if (copyBtn) {
+      const pre = copyBtn.closest(".qs-block")?.querySelector("[data-copy-src]");
+      if (!pre) return;
+      navigator.clipboard?.writeText(pre.textContent.trim()).catch(() => {});
+      const lbl = copyBtn.querySelector("span");
+      const svg = copyBtn.querySelector("svg");
+      const prev = svg.innerHTML;
+      copyBtn.classList.add("is-copied");
+      if (lbl) lbl.textContent = "Copied";
+      svg.innerHTML = '<path d="M3.5 8.4 6.3 11.2 12.5 5" stroke-linecap="round" stroke-linejoin="round"/>';
+      clearTimeout(copyBtn._t);
+      copyBtn._t = setTimeout(() => {
+        copyBtn.classList.remove("is-copied");
+        if (lbl) lbl.textContent = "Copy";
+        svg.innerHTML = prev;
+      }, 1800);
+    }
+  });
+</script>
+</body>
+</html>
