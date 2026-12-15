@@ -12,6 +12,9 @@ profiles:
   fast:
     aero_worker: neuralfoil_vlm
     circuits: [monza, spa, monaco]
+  cfd:
+    aero_worker: openfoam_simplefoam
+    circuits: [monza, spa, monaco]
 
 stages:
   geometry:

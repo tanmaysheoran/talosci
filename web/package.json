@@ -16,12 +16,12 @@
     "@codemirror/lang-yaml": "^6.1.4",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
-    "dockview": "^4.13.1",
     "hyparquet": "^1.35.1",
     "hyparquet-compressors": "^1.1.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
+    "react-router": "^8.5.4",
     "remark-gfm": "^4.0.1",
     "three": "^0.172.0"
   },

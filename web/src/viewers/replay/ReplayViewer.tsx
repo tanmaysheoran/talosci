@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { LapCharts } from "../../components/LapCharts";
-import type { TabProps } from "../../core/registry";
+import type { ApiClient } from "../../core/api";
+import type { Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import type { TraceDiffPoint } from "../../types";
 import { advanceClock, sampleTrace } from "./trace";
@@ -100,7 +101,14 @@ function Playback({ circuit, trace }: { circuit: string; trace: TraceDiffPoint[]
   );
 }
 
-export function ReplayViewer({ client, repo, comparison: { base, head }, version }: TabProps) {
+export interface ReplayViewerProps {
+  client: ApiClient;
+  repo: string;
+  comparison: Comparison;
+  version?: number;
+}
+
+export function ReplayViewer({ client, repo, comparison: { base, head }, version }: ReplayViewerProps) {
   const load = useCallback(() => client.diff(repo, base, head), [client, repo, base, head, version]);
   const { data, error, loading } = useResource(base && head ? load : null);
   const [selected, setSelected] = useState("");

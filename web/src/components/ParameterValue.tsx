@@ -34,13 +34,13 @@ export function formatScalar(value: unknown): string {
   return String(value);
 }
 
-function formatSigned(value: number, precision = 4): string {
+export function formatSigned(value: number, precision = 4): string {
   const formatted = Number(value.toPrecision(precision));
   if (Object.is(formatted, -0) || formatted === 0) return "0";
   return `${formatted > 0 ? "+" : ""}${formatted}`;
 }
 
-function gridRange(rows: number[][]): string {
+export function gridRange(rows: number[][]): string {
   let min = Infinity;
   let max = -Infinity;
   for (const row of rows) {
@@ -156,7 +156,7 @@ export function parseStructuredText(text: string): { ok: true; value: unknown } 
   }
 }
 
-function recordColumns(records: Record<string, unknown>[]): string[] {
+export function recordColumns(records: Record<string, unknown>[]): string[] {
   const seen = new Set<string>();
   const cols: string[] = [];
   for (const record of records) {
@@ -170,7 +170,7 @@ function recordColumns(records: Record<string, unknown>[]): string[] {
   return cols;
 }
 
-function NumericGridTable({ rows, label }: { rows: number[][]; label: string }) {
+export function NumericGridTable({ rows, label }: { rows: number[][]; label: string }) {
   const cols = rows[0]?.length ?? 0;
   return (
     <table className="value-grid" aria-label={label}>
@@ -194,7 +194,7 @@ function NumericGridTable({ rows, label }: { rows: number[][]; label: string }) 
   );
 }
 
-function RecordArrayTable({ records, label }: { records: Record<string, unknown>[]; label: string }) {
+export function RecordArrayTable({ records, label }: { records: Record<string, unknown>[]; label: string }) {
   const columns = recordColumns(records);
   return (
     <table className="value-grid value-records" aria-label={label}>
@@ -217,7 +217,7 @@ function RecordArrayTable({ records, label }: { records: Record<string, unknown>
   );
 }
 
-function summarizeValue(value: object): { summary: string; detail?: string } {
+export function summarizeValue(value: object): { summary: string; detail?: string } {
   if (isNumericGrid(value)) {
     return { summary: `${value.length} × ${value[0].length} grid`, detail: gridRange(value) };
   }
@@ -235,7 +235,7 @@ function summarizeValue(value: object): { summary: string; detail?: string } {
   return { summary: `${count} ${count === 1 ? "field" : "fields"}` };
 }
 
-function StructuredBody({ value, label }: { value: object; label: string }) {
+export function StructuredBody({ value, label }: { value: object; label: string }) {
   if (isNumericGrid(value)) return <NumericGridTable rows={value} label={label} />;
   if (isNumericVector(value)) {
     return (
@@ -274,167 +274,5 @@ export function ParameterValue({ value }: { value: unknown }) {
       <summary>{summary}{detail && <small>{detail}</small>}</summary>
       {open && <div className="value-scroll"><StructuredBody value={obj} label={`${summary}, exact values`} /></div>}
     </details>
-  );
-}
-
-interface ParameterDiffItemProps {
-  keyPath: string;
-  oldValue: unknown;
-  newValue: unknown;
-  numericDelta?: number | null;
-  pctDelta?: number | null;
-}
-
-export function ParameterDiffItem({ keyPath, oldValue, newValue, numericDelta, pctDelta }: ParameterDiffItemProps) {
-  const [open, setOpen] = useState(false);
-  const [gridView, setGridView] = useState<"delta" | "head" | "base">("delta");
-  const [sideView, setSideView] = useState<"head" | "base">("head");
-
-  // Matching-dimension 2D numeric grids (cd_grid, cl_grid, front_balance_grid)
-  if (isNumericGrid(oldValue) && isNumericGrid(newValue)
-    && oldValue.length === newValue.length && oldValue[0].length === newValue[0].length) {
-    const rows = newValue.length;
-    const cols = newValue[0].length;
-    const deltaGrid = newValue.map((row, r) => row.map((val, c) => val - oldValue[r][c]));
-    let sum = 0;
-    for (const row of deltaGrid) for (const d of row) sum += d;
-    const meanDelta = sum / (rows * cols);
-
-    return (
-      <details className="param-structured" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="param-structured-summary">
-          <span className="param-key">{keyPath}</span>
-          <span className="param-structured-meta">
-            <span className="param-badge">{rows} × {cols} grid</span>
-            <span className="param-delta">mean Δ {formatSigned(meanDelta)}</span>
-          </span>
-        </summary>
-        {open && (
-          <div className="param-structured-body">
-            <div className="param-structured-bar">
-              <div className="cad-seg-bar" role="group" aria-label={`${keyPath} matrix view`}>
-                {(["delta", "head", "base"] as const).map((mode) => (
-                  <button key={mode} type="button" aria-pressed={gridView === mode}
-                    className={`cad-seg-btn ${gridView === mode ? "is-active" : ""}`}
-                    onClick={() => setGridView(mode)}>
-                    {mode === "delta" ? "Delta" : mode === "head" ? "Head" : "Base"}
-                  </button>
-                ))}
-              </div>
-              <span className="param-structured-range">
-                {gridView === "delta" ? `Δ ${gridRange(deltaGrid)}` : gridRange(gridView === "head" ? newValue : oldValue)}
-              </span>
-            </div>
-            <div className="value-scroll">
-              <table className="value-grid" aria-label={`${keyPath} ${gridView} matrix`}>
-                <thead>
-                  <tr>
-                    <th aria-label="Row" />
-                    {Array.from({ length: cols }, (_, c) => <th key={c} scope="col">C{c + 1}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {newValue.map((row, r) => (
-                    <tr key={r}>
-                      <th scope="row">R{r + 1}</th>
-                      {row.map((headVal, c) => {
-                        const baseVal = oldValue[r][c];
-                        const delta = deltaGrid[r][c];
-                        const text = gridView === "delta" ? formatSigned(delta)
-                          : formatScalar(gridView === "head" ? headVal : baseVal);
-                        return (
-                          <td key={c} title={`Base: ${baseVal} → Head: ${headVal} (Δ ${formatSigned(delta, 5)})`}>
-                            {text}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </details>
-    );
-  }
-
-  // Short 1D numeric vectors (e.g. sector_times_s)
-  if (isNumericVector(oldValue) && isNumericVector(newValue) && oldValue.length <= 4 && newValue.length <= 4) {
-    const deltas = oldValue.length === newValue.length
-      ? newValue.map((v, i) => formatSigned(v - oldValue[i]))
-      : null;
-    return (
-      <div className="param-item param-item--stack">
-        <div className="param-item-head">
-          <span className="param-key">{keyPath}</span>
-          {deltas && <span className="param-delta">Δ [{deltas.join(", ")}]</span>}
-        </div>
-        <div className="param-flow">
-          <span className="param-old" title={`[${oldValue.join(", ")}]`}>[{oldValue.map((v) => formatScalar(v)).join(", ")}]</span>
-          <span className="param-arrow" aria-hidden="true">→</span>
-          <span className="param-new" title={`[${newValue.join(", ")}]`}>[{newValue.map((v) => formatScalar(v)).join(", ")}]</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Other structured values (e.g. points record arrays, nested dicts)
-  if (isStructuredValue(oldValue) || isStructuredValue(newValue)) {
-    const primary = isStructuredValue(newValue) ? (newValue as object) : (oldValue as object);
-    const { summary, detail } = summarizeValue(primary);
-    const hasBoth = isStructuredValue(oldValue) && isStructuredValue(newValue);
-    const activeValue = sideView === "head" ? newValue : oldValue;
-    return (
-      <details className="param-structured" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="param-structured-summary">
-          <span className="param-key">{keyPath}</span>
-          <span className="param-structured-meta">
-            <span className="param-badge">{summary}</span>
-            {detail && <span className="param-structured-range">{detail}</span>}
-          </span>
-        </summary>
-        {open && (
-          <div className="param-structured-body">
-            {hasBoth && (
-              <div className="param-structured-bar">
-                <div className="cad-seg-bar" role="group" aria-label={`${keyPath} snapshot`}>
-                  {(["head", "base"] as const).map((side) => (
-                    <button key={side} type="button" aria-pressed={sideView === side}
-                      className={`cad-seg-btn ${sideView === side ? "is-active" : ""}`}
-                      onClick={() => setSideView(side)}>
-                      {side === "head" ? "Head" : "Base"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="value-scroll">
-              {isStructuredValue(activeValue)
-                ? <StructuredBody value={activeValue as object} label={`${keyPath} ${sideView}`} />
-                : <span className="scalar-value">{formatScalar(activeValue)}</span>}
-            </div>
-          </div>
-        )}
-      </details>
-    );
-  }
-
-  // Scalar parameter row
-  return (
-    <div className="param-item">
-      <span className="param-key">{keyPath}</span>
-      <div className="param-flow">
-        <span className="param-old" title={oldValue == null ? undefined : String(oldValue)}>{formatScalar(oldValue)}</span>
-        <span className="param-arrow" aria-hidden="true">→</span>
-        <span className="param-new" title={newValue == null ? undefined : String(newValue)}>{formatScalar(newValue)}</span>
-        {numericDelta != null && (
-          <span className="param-delta">
-            {numericDelta > 0 ? "+" : ""}{Number(numericDelta.toFixed(4))}
-            {pctDelta != null && ` (${pctDelta >= 0 ? "+" : ""}${pctDelta.toFixed(1)}%)`}
-          </span>
-        )}
-      </div>
-    </div>
   );
 }

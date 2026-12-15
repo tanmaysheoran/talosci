@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { parseRoute } from "../app/legacyUrl";
 import { Registry, type FileResource } from "./registry";
-import { formatRoute, parseRoute, tabId } from "./router";
 
-describe("workbench routes", () => {
-  it("round-trips an active file tab, arbitrary paths and branch names", () => {
-    const file = { type: "file", rev: "feat/flap-up", path: "params/wing + trim #2.yaml" };
-    const route = { repo: "wing", base: "main", head: file.rev, tabs: [{ type: "replay" }, file], active: tabId(file) };
-    expect(parseRoute(formatRoute(route))).toEqual(route);
-  });
-
+describe("legacy route parser", () => {
   it("ignores invalid tabs and coalesces duplicates", () => {
     const params = new URLSearchParams();
     params.append("tab", "corrupt");

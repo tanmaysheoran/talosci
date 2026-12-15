@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
+from talos_ci.cad_tools import cad_capabilities
 from talos_ci.server.accounts import ROLE_LEVELS, SESSION_SECONDS, User
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -60,9 +61,23 @@ class Login(BaseModel):
     token_label: str | None = Field(default=None, min_length=1, max_length=128)
 
 
+def _session_capabilities(request: Request) -> dict:
+    pool = getattr(request.app.state, "worker_pool", None)
+    mode = getattr(request.app.state.projects.settings, "worker_execution_mode", "hybrid")
+    return {
+        "docker": getattr(request.app.state, "docker_capability", {"enabled": False, "available": False}),
+        "cad": cad_capabilities(),
+        "workers": pool.online_summary(mode) if pool is not None else {"mode": mode, "online": 0, "docker_online": 0},
+    }
+
+
 @router.get("/session")
 def session(request: Request, user: CurrentUser) -> dict:
-    return {"user": user, "mode": request.app.state.projects.settings.mode}
+    return {
+        "user": user,
+        "mode": request.app.state.projects.settings.mode,
+        "capabilities": _session_capabilities(request),
+    }
 
 
 @account_router.post("/session")
@@ -77,9 +92,31 @@ def login(body: Login, request: Request, response: Response) -> dict:
     if previous:
         accounts.delete_session(previous)
     secret = accounts.session(user)
+    secure_cookie = (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
     response.set_cookie(COOKIE, secret, max_age=SESSION_SECONDS, httponly=True,
-                        samesite="lax", secure=request.url.scheme == "https")
-    return {"user": user, "mode": "server"}
+                        samesite="lax", secure=secure_cookie)
+    return {
+        "user": user,
+        "mode": "server",
+        "capabilities": _session_capabilities(request),
+    }
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=128)
+    email: str | None = Field(default=None, max_length=254)
+
+
+@account_router.patch("/account/profile")
+def update_profile(body: ProfileUpdate, request: Request, user: CurrentUser) -> dict:
+    accounts = request.app.state.accounts
+    if accounts is None:
+        raise HTTPException(404, "Server accounts are unavailable in local mode.")
+    try:
+        updated = accounts.update_profile(user.username, body.display_name, body.email)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"user": updated}
 
 
 @account_router.delete("/session")

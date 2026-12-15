@@ -337,9 +337,11 @@ def pull_remote(
     *,
     branch: str | None = None,
     lazy: bool = False,
+    force: bool = False,
+    merge: bool = False,
     s3_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Pull a branch from either a Rust `LocalFsRemote` or an S3/R2/MinIO remote."""
+    """Pull a branch from either a Rust `LocalFsRemote` or an S3/R2/MinIO/HTTP remote."""
     spec = _remote_spec(repo, remote_name)
     url = spec["url"]
     repo.check_remote_allowed(url)
@@ -358,6 +360,8 @@ def pull_remote(
 
     chunks_tx = chunks_skip = layouts_tx = layouts_skip = objs_tx = objs_skip = 0
     lazy_deferred = bytes_tx = bytes_dedup = 0
+    pull_status = "updated"
+    merge_report: dict[str, Any] | None = None
 
     try:
         tip = backend.get_ref(ref_name)
@@ -445,15 +449,48 @@ def pull_remote(
             repo.index_imported_derivation(did)
 
         clean_branch = target_branch.removeprefix("refs/heads/")
-        repo.set_branch_ref(clean_branch, tip)
+        tracking_remote = "origin" if remote_name.startswith(("http://", "https://")) else remote_name
+        repo.set_remote_ref(tracking_remote, clean_branch, tip)
+
+        local_tip = repo.get_ref(f"refs/heads/{clean_branch}")
+        if local_tip is None:
+            repo.set_branch_ref(clean_branch, tip)
+            pull_status = "created"
+        elif local_tip == tip:
+            pull_status = "up_to_date"
+        elif repo.is_ancestor(local_tip, tip):
+            st = repo.status()
+            on_branch = st.get("branch") == clean_branch
+            dirty = bool(st.get("staged") or st.get("modified") or st.get("deleted"))
+            if on_branch and dirty and not force:
+                raise RuntimeError(
+                    "Working tree has uncommitted changes. Commit, clean, or pass --force to fast-forward."
+                )
+            repo.set_branch_ref(clean_branch, tip)
+            if on_branch:
+                repo.checkout(clean_branch, lazy=lazy, force=True)
+            pull_status = "fast_forward"
+        elif repo.is_ancestor(tip, local_tip):
+            pull_status = "already_ahead"
+        else:
+            tracking_ref = f"{tracking_remote}/{clean_branch}"
+            if merge:
+                merge_report = repo.merge(tracking_ref)
+                pull_status = f"merged:{merge_report['status']}"
+            else:
+                raise RuntimeError(
+                    f"Local branch '{clean_branch}' and '{tracking_ref}' have diverged. "
+                    f"Run `talos merge {tracking_ref}` (or `talos pull --merge`)."
+                )
     finally:
         backend.close()
 
-    return {
+    result: dict[str, Any] = {
         "direction": "pull",
         "remote": remote_name,
         "branch": clean_branch,
         "snapshot_id": tip,
+        "status": pull_status,
         "objects_transferred": objs_tx,
         "objects_skipped": objs_skip,
         "layouts_transferred": layouts_tx,
@@ -464,24 +501,60 @@ def pull_remote(
         "bytes_transferred": bytes_tx,
         "bytes_deduplicated": bytes_dedup,
     }
+    if merge_report is not None:
+        result["merge_report"] = merge_report
+    return result
+
+
+def default_clone_dest(source_url: str) -> Path:
+    parsed = urlparse(source_url)
+    raw_path = parsed.path if "://" in source_url else source_url
+    name = raw_path.rstrip("/").rsplit("/", 1)[-1]
+    for suffix in (".talos", ".git"):
+        name = name.removesuffix(suffix)
+    if not name or name in {".", ".."}:
+        raise ValueError(f"Could not infer destination directory from '{source_url}'; pass DEST explicitly.")
+    return Path(name)
 
 
 def clone_remote(
     source_url: str,
-    dest: str | Path,
+    dest: str | Path | None = None,
     *,
-    branch: str = "main",
+    branch: str | None = None,
     lazy: bool = False,
     endpoint: str | None = None,
     region: str | None = None,
     s3_client: httpx.Client | None = None,
 ) -> tuple[TalosRepository, dict[str, Any]]:
-    """Clone a Talos repository from `file://` / path or `s3://` remote into `dest`."""
-    if "://" not in source_url or urlparse(source_url).scheme == "file":
-        return TalosRepository.clone_local_remote(source_url, dest, branch=branch, lazy=lazy)
+    """Clone a Talos repository from `file://` / path, `s3://`, or Talos HTTP remote into `dest`."""
+    target_dest = Path(dest) if dest is not None else default_clone_dest(source_url)
+    parsed = urlparse(source_url)
 
-    repo = TalosRepository.init(dest, offline=False)
+    if "://" not in source_url or parsed.scheme == "file":
+        chosen = branch or "main"
+        return TalosRepository.clone_local_remote(source_url, target_dest, branch=chosen, lazy=lazy)
+
+    remote_branches: list[dict[str, str]] = []
+    chosen_branch = branch
+    if parsed.scheme in {"http", "https"}:
+        backend = _backend(source_url, spec={"url": source_url}, client=s3_client)
+        assert backend is not None
+        try:
+            info = backend.repo_info()
+            remote_branches = list(info.get("branches") or [])
+            if chosen_branch is None:
+                chosen_branch = info.get("default_branch") or "main"
+        finally:
+            backend.close()
+    else:
+        chosen_branch = chosen_branch or "main"
+
+    repo = TalosRepository.init(target_dest, offline=False)
     repo.remote_add("origin", source_url, endpoint=endpoint, region=region)
-    rep = pull_remote(repo, "origin", branch=branch, lazy=lazy, s3_client=s3_client)
-    repo.checkout(branch, lazy=lazy, force=True)
+    rep = pull_remote(repo, "origin", branch=chosen_branch, lazy=lazy, s3_client=s3_client)
+    for b in remote_branches:
+        if b.get("name") and b.get("target"):
+            repo.set_remote_ref("origin", b["name"], b["target"])
+    repo.checkout(chosen_branch, lazy=lazy, force=True)
     return repo, rep

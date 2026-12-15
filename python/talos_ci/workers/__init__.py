@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
@@ -10,6 +11,25 @@ from pathlib import Path
 from typing import Any
 
 from talos_ci.vcs import TalosRepository
+
+
+class RunCancelledError(RuntimeError):
+    """Raised when a running pipeline or worker is cancelled."""
+
+
+@dataclass
+class WorkerRuntime:
+    """Optional live runtime services injected by the server/runner."""
+
+    run_id: str = ""
+    log: Callable[[str], None] = lambda _line: None
+    emit_telemetry: Callable[[dict[str, Any]], None] = lambda _payload: None
+    cancel: threading.Event = field(default_factory=threading.Event)
+    work_dir: Path | None = None
+    docker_policy: Any = None
+    stage_name: str = ""
+    executor: str = "docker"
+    slurm_config: dict[str, Any] | None = None
 
 
 @dataclass
@@ -25,6 +45,7 @@ class WorkerContext:
     input_artifact_ids: dict[str, str]
     outputs: dict[str, Path]
     params: dict[str, Any]
+    runtime: WorkerRuntime | None = None
 
 
 @dataclass
@@ -55,7 +76,8 @@ class WorkerSpec:
 
 GEOMETRY = WorkerSpec("talos_ci.workers.geometry:run_geometry_worker", "talos-geometry:v0.1.0:naca4-endplate-canon")
 AERO_FAST = WorkerSpec("talos_ci.workers.aero_fast:run_aero_fast_worker", "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1")
-AERO_OPENFOAM = WorkerSpec("talos_ci.workers.aero_openfoam:run_openfoam_worker", "openfoam-simplefoam:v2406:komega-sst-v1", hosted=False)
+AERO_OPENFOAM = WorkerSpec("talos_ci.workers.aero_openfoam:run_openfoam_worker", "openfoam-simplefoam:v2406:komega-sst-v3", hosted=False)
+OPENFOAM_CASE = WorkerSpec("talos_ci.workers.openfoam_case:run_openfoam_case_worker", "openfoam-case:v2406:v1", hosted=False)
 AERO_MAP = WorkerSpec("talos_ci.workers.aero_map:run_aero_map_worker", "talos-aero-map:v0.1.0:full-car-balance")
 LAPSIM = WorkerSpec("talos_ci.workers.lapsim:run_lapsim_worker", "talos-lapsim-rust:v0.1.0:qss-ggv-rk2")
 
@@ -90,9 +112,11 @@ def resolve_worker(worker_name: str) -> tuple[WorkerFn, str]:
 
 
 __all__ = [
+    "RunCancelledError",
     "WorkerContext",
     "WorkerFn",
     "WorkerResult",
+    "WorkerRuntime",
     "WorkerSpec",
     "get_worker_digest",
     "load_worker_fn",

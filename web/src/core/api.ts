@@ -3,16 +3,101 @@ import type {
   SnapshotsPayload, StaticDemoBundle,
 } from "../types";
 
+export interface ProjectSnapshotSummary {
+  id: string;
+  message: string;
+  author: string;
+  actor_type: string;
+  timestamp: string;
+  gate_summary: { passed: number; warned: number; failed: number };
+}
+
+export interface RunRecord {
+  id: string;
+  kind?: string;
+  title?: string;
+  profile: string;
+  state: string;
+  rev: string | null;
+  branch?: string | null;
+  actor: string;
+  actor_type?: string;
+  created_at?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  duration_seconds?: number | null;
+  atr_units?: number | null;
+  passed?: boolean | null;
+  report?: Record<string, unknown> | null;
+  error?: string | null;
+  request?: Record<string, unknown> | null;
+  config?: Record<string, unknown> | null;
+  stages?: Record<string, Record<string, unknown>>;
+}
+
 export interface Project {
   id: string;
   name: string;
   path?: string;
   role?: "read" | "write" | "admin";
+  description?: string;
+  regulation_profile?: string | null;
+  branch_count?: number;
+  latest_snapshot?: ProjectSnapshotSummary | null;
+  updated_at?: string | null;
+  last_run?: RunRecord | null;
+  error?: string;
+}
+
+export interface DockerCapability {
+  enabled: boolean;
+  available: boolean;
+  reason?: string;
+  images?: string[];
+  default_image?: string;
+  max_cpus?: number;
+  max_memory_gb?: number;
+}
+
+export interface CadCapability {
+  step_enabled: boolean;
+  backend?: string | null;
+  extensions?: string[];
+  qualities?: string[];
+  reason?: string;
+}
+
+export interface WorkersCapability {
+  mode: "local" | "remote" | "hybrid";
+  online: number;
+  docker_online: number;
+}
+
+export interface AuthProviderInfo {
+  id: string;
+  name: string;
+  login_url: string;
+}
+
+export interface AuthProvidersResponse {
+  mode: string;
+  password_enabled: boolean;
+  providers: AuthProviderInfo[];
 }
 
 export interface Session {
-  user: { username: string; admin: boolean };
+  user: {
+    username: string;
+    admin: boolean;
+    display_name?: string | null;
+    email?: string | null;
+  };
   mode: "local" | "server" | "standalone";
+  capabilities?: {
+    docker?: DockerCapability;
+    cad?: CadCapability;
+    workers?: WorkersCapability;
+  };
 }
 
 export interface ProjectList {
@@ -24,6 +109,7 @@ export interface ProjectList {
 export type ProjectTemplate = "fsae-rear-wing" | "f1-rear-wing";
 
 export interface RunEvent {
+  seq?: number;
   timestamp: string;
   level: string;
   type?: string;
@@ -49,24 +135,49 @@ export interface RunOptions {
 
 export type ReportFormat = "markdown" | "fsae_design";
 
+export interface CreateProjectOptions {
+  description?: string;
+  regulationProfile?: string;
+}
+
 export interface ApiClient {
   readonly demoRefs?: { base: string; head: string };
-  projects(): Promise<ProjectList>;
-  createProject?(name: string, template?: ProjectTemplate): Promise<Project>;
+  projects(summary?: boolean): Promise<ProjectList>;
+  createProject?(name: string, template?: ProjectTemplate, options?: CreateProjectOptions): Promise<Project>;
   openProject(path: string): Promise<Project>;
   status(repo: string): Promise<RepoStatusPayload>;
   snapshots(repo: string): Promise<SnapshotsPayload>;
   diff(repo: string, base: string, head: string): Promise<EnrichedDiffPayload>;
-  meshPreview(repo: string, rev: string, path: string, side?: "base" | "head"): Promise<PreviewMeshData | null>;
+  meshPreview(
+    repo: string,
+    rev: string,
+    path: string,
+    side?: "base" | "head",
+    extra?: Record<string, string>,
+  ): Promise<PreviewMeshData | null>;
   dag(repo: string, rev: string): Promise<DagPayload>;
   audit(repo: string, actor?: string): Promise<AuditPayload>;
   report(repo: string, base: string, head: string, format: ReportFormat): Promise<string>;
   tree(repo: string, rev: string): Promise<Tree>;
   file(repo: string, rev: string, path: string): Promise<FileData>;
   run(repo: string, profile: string, onEvent: (event: RunEvent) => void, signal: AbortSignal, options?: RunOptions): Promise<void>;
+  startRun?(repo: string, profile: string, options?: RunOptions): Promise<RunRecord>;
+  listRuns?(repo: string, query?: Record<string, string>): Promise<{ runs: RunRecord[] }>;
+  getRun?(repo: string, runId: string): Promise<RunRecord>;
+  cancelRun?(repo: string, runId: string): Promise<RunRecord>;
+  getRunLog?(repo: string, runId: string): Promise<string>;
+  streamRun?(
+    repo: string,
+    runId: string,
+    onEvent: (event: RunEvent) => void,
+    signal: AbortSignal,
+    options?: { after?: number },
+  ): Promise<void>;
   mutate?<T>(repo: string, path: string, body?: unknown, method?: string): Promise<T>;
-  repoData?<T>(repo: string, path: string): Promise<T>;
+  repoData?<T>(repo: string, path: string, query?: Record<string, string>): Promise<T>;
   account?<T>(path: string, body?: unknown, method?: string): Promise<T>;
+  updateProfile?(profile: { display_name?: string | null; email?: string | null }): Promise<{ user: Session["user"] }>;
+  fileUrl?(repo: string, rev: string, path: string): string;
 }
 
 export class HttpError extends Error {
@@ -82,8 +193,37 @@ async function checked(response: Response): Promise<Response> {
     ? message.detail : `Request failed (${response.status})`);
 }
 
+export function appRoot(): URL {
+  if (typeof document !== "undefined" && document.baseURI) {
+    return new URL("./", document.baseURI);
+  }
+  if (typeof window !== "undefined" && window.location?.href) {
+    return new URL(import.meta.env.BASE_URL ?? "./", window.location.href);
+  }
+  return new URL("http://127.0.0.1/");
+}
+
+export function eventSeq(event: RunEvent): number | null {
+  if (typeof event.seq === "number" && Number.isFinite(event.seq)) return event.seq;
+  const metaSeq = event.meta?.seq;
+  if (typeof metaSeq === "number" && Number.isFinite(metaSeq)) return metaSeq;
+  return null;
+}
+
+export function createEventDeduper(initialLastSeq = -1): (event: RunEvent) => boolean {
+  let lastSeq = initialLastSeq;
+  return (event: RunEvent) => {
+    const seq = eventSeq(event);
+    if (seq === null) return true;
+    if (seq <= lastSeq) return false;
+    lastSeq = seq;
+    return true;
+  };
+}
+
 export class HttpApiClient implements ApiClient {
-  constructor(private readonly base = new URL(import.meta.env.BASE_URL, window.location.href)) {}
+  readonly demoRefs = undefined;
+  constructor(private readonly base = appRoot()) {}
 
   private url(path: string, query?: Record<string, string>): URL {
     const url = new URL(path, this.base);
@@ -111,18 +251,32 @@ export class HttpApiClient implements ApiClient {
     });
   }
 
-  projects = () => this.json<ProjectList>("api/projects");
+  projects = (summary = false) =>
+    this.json<ProjectList>("api/projects", summary ? { summary: "1" } : undefined);
   session = () => this.json<Session>("api/session");
+  authProviders = () => this.json<AuthProvidersResponse>("api/auth/providers");
+  authLoginUrl = (loginUrl: string) => this.url(loginUrl.replace(/^\/+/, "")).toString();
   login = (username: string, password: string) => this.write<Session>("api/session", { username, password });
   logout = () => this.write("api/session", undefined, "DELETE");
   account = <T,>(path: string, body?: unknown, method?: string) => method
     ? this.write<T>(`api/admin/${path}`, body, method)
     : this.json<T>(`api/admin/${path}`);
+  updateProfile = (profile: { display_name?: string | null; email?: string | null }) =>
+    this.write<{ user: Session["user"] }>("api/account/profile", profile, "PATCH");
   openProject = (path: string) => this.write<Project>("api/projects", { path });
-  createProject = (name: string, template?: ProjectTemplate) => this.write<Project>("api/projects", { name, template });
+  createProject = (name: string, template?: ProjectTemplate, options?: CreateProjectOptions) =>
+    this.write<Project>("api/projects", {
+      name,
+      template,
+      description: options?.description,
+      regulation_profile: options?.regulationProfile,
+    });
   mutate = <T,>(repo: string, path: string, body?: unknown, method?: string) =>
     this.write<T>(this.endpoint(repo, path), body, method);
-  repoData = <T,>(repo: string, path: string) => this.json<T>(this.endpoint(repo, path));
+  repoData = <T,>(repo: string, path: string, query?: Record<string, string>) =>
+    this.json<T>(this.endpoint(repo, path), query);
+  fileUrl = (repo: string, rev: string, path: string) =>
+    this.url(this.endpoint(repo, "file"), { rev, path }).toString();
   status = (repo: string) => this.json<RepoStatusPayload>(this.endpoint(repo, "status"));
   snapshots = (repo: string) => this.json<SnapshotsPayload>(this.endpoint(repo, "snapshots"));
   diff = (repo: string, base: string, head: string) =>
@@ -145,37 +299,87 @@ export class HttpApiClient implements ApiClient {
     };
   }
 
-  async meshPreview(repo: string, rev: string, path: string) {
+  async meshPreview(
+    repo: string,
+    rev: string,
+    path: string,
+    _side?: "base" | "head",
+    extra?: Record<string, string>,
+  ) {
     try {
-      return await this.json<PreviewMeshData>(this.endpoint(repo, "mesh/preview"), { rev, path });
-    } catch {
-      return null;
+      return await this.json<PreviewMeshData>(this.endpoint(repo, "mesh/preview"), {
+        rev,
+        path,
+        ...(extra ?? {}),
+      });
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) return null;
+      throw error;
     }
   }
 
-  async run(repo: string, profile: string, onEvent: (event: RunEvent) => void, signal: AbortSignal, options: RunOptions = {}) {
-    const { id } = await this.write<{ id: string }>(this.endpoint(repo, "runs"), {
+  async startRun(repo: string, profile: string, options: RunOptions = {}): Promise<RunRecord> {
+    return this.write<RunRecord>(this.endpoint(repo, "runs"), {
       profile, rev: options.rev, commit_message: options.commitMessage,
     });
+  }
+
+  listRuns = (repo: string, query?: Record<string, string>) =>
+    this.json<{ runs: RunRecord[] }>(this.endpoint(repo, "runs"), query);
+
+  getRun = (repo: string, runId: string) =>
+    this.json<RunRecord>(this.endpoint(repo, `runs/${encodeURIComponent(runId)}`));
+
+  cancelRun = (repo: string, runId: string) =>
+    this.write<RunRecord>(this.endpoint(repo, `runs/${encodeURIComponent(runId)}/cancel`), {});
+
+  getRunLog = async (repo: string, runId: string) =>
+    (await this.request(this.endpoint(repo, `runs/${encodeURIComponent(runId)}/log`))).text();
+
+  async streamRun(
+    repo: string,
+    runId: string,
+    onEvent: (event: RunEvent) => void,
+    signal: AbortSignal,
+    options: { after?: number } = {},
+  ): Promise<void> {
     if (signal.aborted) return;
-    const url = this.url(`ws/repos/${encodeURIComponent(repo)}/runs/${encodeURIComponent(id)}`);
+    const query = options.after !== undefined && options.after >= 0 ? { after: String(options.after) } : undefined;
+    const url = this.url(`ws/repos/${encodeURIComponent(repo)}/runs/${encodeURIComponent(runId)}`, query);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const accept = createEventDeduper(options.after ?? -1);
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(url);
+      let settled = false;
       const abort = () => socket.close();
       socket.onmessage = ({ data }) => {
         const event = JSON.parse(data) as RunEvent;
+        if (!accept(event)) return;
         onEvent(event);
-        if (event.type === "done") { resolve(); socket.close(); }
-        if (event.type === "error") { reject(new Error(event.message)); socket.close(); }
+        if (event.type === "done") {
+          settled = true;
+          resolve();
+          socket.close();
+        }
+        if (event.type === "error") {
+          settled = true;
+          reject(new Error(event.message));
+          socket.close();
+        }
       };
       socket.onclose = () => {
         signal.removeEventListener("abort", abort);
+        if (settled) return;
         if (signal.aborted) resolve();
         else reject(new Error("The run event stream disconnected."));
       };
       signal.addEventListener("abort", abort, { once: true });
     });
+  }
+
+  async run(repo: string, profile: string, onEvent: (event: RunEvent) => void, signal: AbortSignal, options: RunOptions = {}) {
+    const { id } = await this.startRun(repo, profile, options);
+    await this.streamRun(repo, id, onEvent, signal);
   }
 }
 

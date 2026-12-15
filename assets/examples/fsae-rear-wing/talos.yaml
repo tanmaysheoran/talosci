@@ -12,6 +12,9 @@ profiles:
   fast:
     aero_worker: neuralfoil_vlm
     circuits: [fsae_skidpad, fsae_accel_75m, fsae_autocross, fsae_endurance]
+  cfd:
+    aero_worker: openfoam_simplefoam
+    circuits: [fsae_skidpad, fsae_accel_75m, fsae_autocross, fsae_endurance]
 
 stages:
   geometry:

@@ -15,7 +15,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 
-from talos_ci.vcs import simulate_suite
+from talos_ci.track_tools import load_track_spec
+from talos_ci.vcs import builtin_circuits, simulate_custom_track, simulate_suite
 from talos_ci.workers import WorkerContext, WorkerResult
 
 # Warm PyArrow's internal C++ type registry once on module load so stage execution
@@ -138,7 +139,28 @@ def run_lapsim_worker(ctx: WorkerContext) -> WorkerResult:
     ]
     custom_weights = ctx.params.get("circuit_weights", {})
 
-    suite_results = simulate_suite(circuits, vehicle_params, aero_map)
+    builtin_set = set(builtin_circuits())
+    builtin_to_run: list[str] = []
+    custom_specs: list[dict[str, Any]] = []
+
+    for entry in circuits:
+        if entry in builtin_set:
+            builtin_to_run.append(entry)
+        else:
+            candidate = (ctx.repo_root / entry).resolve()
+            if not candidate.is_relative_to(ctx.repo_root.resolve()) or not candidate.is_file():
+                raise ValueError(f"Unknown built-in circuit or missing track file: '{entry}'")
+            custom_specs.append(load_track_spec(candidate.read_bytes(), candidate.name))
+
+    track_input = ctx.inputs.get("track")
+    if track_input is not None and track_input.is_file():
+        custom_specs.append(load_track_spec(track_input.read_bytes(), track_input.name))
+
+    suite_results: list[dict[str, Any]] = []
+    if builtin_to_run:
+        suite_results.extend(simulate_suite(builtin_to_run, vehicle_params, aero_map))
+    for spec in custom_specs:
+        suite_results.append(simulate_custom_track(spec, vehicle_params, aero_map))
 
     weighted_num = 0.0
     weighted_den = 0.0

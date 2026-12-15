@@ -1,8 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ThemeSpec } from "../themes";
-import type { GeometryCheckReport, MeshGeomDiff, PreviewMeshData } from "../types";
+import type {
+  GeometryCheckReport,
+  MeshGeomDiff,
+  PreviewMeshData,
+  SurfaceFieldBundle,
+} from "../types";
+import {
+  buildBufferGeometry,
+  buildScalarFieldGeometry,
+  deviationToRgb,
+  type FieldPalette,
+} from "./three/meshGeometry";
 import "./Viewport3D.css";
 
 type DisplayMode = "heatmap_overlay" | "heatmap" | "overlay" | "split" | "head" | "base";
@@ -19,9 +30,13 @@ interface Viewport3DProps {
   loading: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
+  onOpenCompare?: () => void;
   initialMode?: DisplayMode;
   meshPaths?: string[];
   selectMesh?: (path: string) => void;
+  surfaceField?: SurfaceFieldBundle | null;
+  pins?: Array<{ id: string | number; label: string; point_mm: [number, number, number] }>;
+  onPinPoint?: (point: [number, number, number]) => void;
   theme: ThemeSpec;
 }
 
@@ -30,178 +45,9 @@ interface ProbeInfo {
   y: number;
   z: number;
   devMm: number | null;
-}
-
-function deviationToRgb(
-  tRaw: number,
-  unchangedRgb: [number, number, number]
-): [number, number, number] {
-  const t = Math.max(0, Math.min(1, tRaw));
-  if (t <= 0.002) {
-    return unchangedRgb;
-  }
-  const stops: Array<[number, [number, number, number]]> = [
-    [0.0, [0.15, 0.39, 0.92]], // cobalt
-    [0.32, [0.06, 0.72, 0.51]], // emerald
-    [0.65, [0.96, 0.62, 0.04]], // amber
-    [1.0, [0.94, 0.27, 0.27]], // crimson
-  ];
-  for (let i = 0; i < stops.length - 1; i++) {
-    const [t0, c0] = stops[i];
-    const [t1, c1] = stops[i + 1];
-    if (t >= t0 && t <= t1) {
-      const u = (t - t0) / Math.max(t1 - t0, 1e-6);
-      return [
-        c0[0] + (c1[0] - c0[0]) * u,
-        c0[1] + (c1[1] - c0[1]) * u,
-        c0[2] + (c1[2] - c0[2]) * u,
-      ];
-    }
-  }
-  return [0.94, 0.27, 0.27];
-}
-
-function buildBufferGeometry(
-  mesh: PreviewMeshData,
-  baseMeshForCompare: PreviewMeshData | null,
-  meshDiff: MeshGeomDiff | null,
-  computeHeatmap: boolean,
-  unchangedRgb: [number, number, number]
-): { geometry: THREE.BufferGeometry; vertexDevs: Float32Array | null } {
-  const geom = new THREE.BufferGeometry();
-  const pos = new Float32Array(mesh.positions);
-  const idx = new Uint32Array(mesh.indices);
-  geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geom.setIndex(new THREE.BufferAttribute(idx, 1));
-
-  if (mesh.normals && mesh.normals.length === mesh.positions.length) {
-    geom.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(mesh.normals), 3));
-  } else {
-    geom.computeVertexNormals();
-  }
-
-  let vertexDevs: Float32Array | null = null;
-
-  if (computeHeatmap) {
-    const vCount = pos.length / 3;
-    const devs = new Float32Array(vCount);
-    const colors = new Float32Array(vCount * 3);
-    const maxDev = Math.max(meshDiff?.max_dev_mm ?? 0, 1e-4);
-    const samples = meshDiff?.heatmap_samples ?? [];
-
-    const baseVertSet = new Set<string>();
-    if (baseMeshForCompare && baseMeshForCompare.positions.length > 0) {
-      const bp = baseMeshForCompare.positions;
-      for (let i = 0; i < bp.length; i += 3) {
-        baseVertSet.add(
-          `${Math.round(bp[i] * 20)},${Math.round(bp[i + 1] * 20)},${Math.round(bp[i + 2] * 20)}`
-        );
-      }
-    }
-
-    const cellSize = Math.max(
-      12,
-      Math.max(
-        mesh.bbox_max[0] - mesh.bbox_min[0],
-        mesh.bbox_max[1] - mesh.bbox_min[1],
-        mesh.bbox_max[2] - mesh.bbox_min[2]
-      ) / 28
-    );
-    const invCell = 1 / cellSize;
-    const grid = new Map<string, number[]>();
-    for (let s = 0; s < samples.length; s++) {
-      const pt = samples[s][0];
-      const key = `${Math.floor(pt[0] * invCell)},${Math.floor(pt[1] * invCell)},${Math.floor(pt[2] * invCell)}`;
-      let arr = grid.get(key);
-      if (!arr) {
-        arr = [];
-        grid.set(key, arr);
-      }
-      arr.push(s);
-    }
-
-    const cMin = meshDiff?.change_bbox_min ?? null;
-    const cMax = meshDiff?.change_bbox_max ?? null;
-    const pad = 2.0;
-
-    for (let v = 0; v < vCount; v++) {
-      const x = pos[v * 3];
-      const y = pos[v * 3 + 1];
-      const z = pos[v * 3 + 2];
-
-      let dev = 0;
-      if (meshDiff && !meshDiff.geometry_identical && samples.length > 0) {
-        const keyBase = `${Math.round(x * 20)},${Math.round(y * 20)},${Math.round(z * 20)}`;
-        const insideChangeBox =
-          !cMin ||
-          !cMax ||
-          (x >= cMin[0] - pad &&
-            x <= cMax[0] + pad &&
-            y >= cMin[1] - pad &&
-            y <= cMax[1] + pad &&
-            z >= cMin[2] - pad &&
-            z <= cMax[2] + pad);
-
-        if (!baseVertSet.has(keyBase) && insideChangeBox) {
-          const gx = Math.floor(x * invCell);
-          const gy = Math.floor(y * invCell);
-          const gz = Math.floor(z * invCell);
-          let bestD2 = Infinity;
-          let bestDev = 0;
-
-          for (let dx = -1; dx <= 1; dx++) {
-            for (let dy = -1; dy <= 1; dy++) {
-              for (let dz = -1; dz <= 1; dz++) {
-                const bucket = grid.get(`${gx + dx},${gy + dy},${gz + dz}`);
-                if (!bucket) continue;
-                for (let bi = 0; bi < bucket.length; bi++) {
-                  const sIdx = bucket[bi];
-                  const sp = samples[sIdx][0];
-                  const d2 =
-                    (x - sp[0]) * (x - sp[0]) +
-                    (y - sp[1]) * (y - sp[1]) +
-                    (z - sp[2]) * (z - sp[2]);
-                  if (d2 < bestD2) {
-                    bestD2 = d2;
-                    bestDev = samples[sIdx][1];
-                  }
-                }
-              }
-            }
-          }
-
-          if (bestD2 === Infinity) {
-            const step = Math.max(1, Math.floor(samples.length / 256));
-            for (let s = 0; s < samples.length; s += step) {
-              const sp = samples[s][0];
-              const d2 =
-                (x - sp[0]) * (x - sp[0]) +
-                (y - sp[1]) * (y - sp[1]) +
-                (z - sp[2]) * (z - sp[2]);
-              if (d2 < bestD2) {
-                bestD2 = d2;
-                bestDev = samples[s][1];
-              }
-            }
-          }
-          dev = bestDev;
-        }
-      }
-
-      devs[v] = dev;
-      const [r, g, b] = deviationToRgb(dev / maxDev, unchangedRgb);
-      colors[v * 3] = r;
-      colors[v * 3 + 1] = g;
-      colors[v * 3 + 2] = b;
-    }
-
-    geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    vertexDevs = devs;
-  }
-
-  geom.computeBoundingBox();
-  geom.computeBoundingSphere();
-  return { geometry: geom, vertexDevs };
+  fieldVal?: number | null;
+  fieldLabel?: string;
+  fieldUnit?: string;
 }
 
 export const Viewport3D: React.FC<Viewport3DProps> = ({
@@ -215,9 +61,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   loading,
   expanded,
   onToggleExpand,
+  onOpenCompare,
   initialMode = "heatmap_overlay",
   meshPaths,
   selectMesh,
+  surfaceField = null,
+  pins,
+  onPinPoint,
   theme,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -226,10 +76,43 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const [showWire, setShowWire] = useState(false);
   const [showLegalityBox, setShowLegalityBox] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [showSlices, setShowSlices] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
   const [baseOpacity, setBaseOpacity] = useState(0.42);
   const [probe, setProbe] = useState<ProbeInfo | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+
+  const availableFields = useMemo(() => {
+    const map = new Map<string, { label: string; unit: string; min: number; max: number }>();
+    const sources = [
+      ...(surfaceField?.surface ? [surfaceField.surface] : []),
+      ...(surfaceField?.slices ?? []),
+    ];
+    for (const src of sources) {
+      for (const [k, f] of Object.entries(src.fields || {})) {
+        const cur = map.get(k);
+        if (!cur) {
+          map.set(k, { label: f.label, unit: f.unit, min: f.min, max: f.max });
+        } else {
+          cur.min = Math.min(cur.min, f.min);
+          cur.max = Math.max(cur.max, f.max);
+        }
+      }
+    }
+    return map;
+  }, [surfaceField]);
+
+  const fieldKeys = useMemo(() => Array.from(availableFields.keys()), [availableFields]);
+  const [selectedField, setSelectedField] = useState<string>("cp");
+  const activeFieldKey = fieldKeys.includes(selectedField) ? selectedField : (fieldKeys[0] ?? "");
+  const activeFieldMeta = activeFieldKey ? availableFields.get(activeFieldKey) ?? null : null;
+  const fieldPalette: FieldPalette =
+    activeFieldKey === "u_mag_ms" || activeFieldKey === "wss_pa" ? "viridis" : "diverging";
+
+  const onPinPointRef = useRef(onPinPoint);
+  onPinPointRef.current = onPinPoint;
+  const activeFieldMetaRef = useRef(activeFieldMeta);
+  activeFieldMetaRef.current = activeFieldMeta;
 
   const sceneCtxRef = useRef<{
     renderer: THREE.WebGLRenderer;
@@ -244,7 +127,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     headWire: THREE.Mesh | null;
     baseSolid: THREE.Mesh | null;
     baseWire: THREE.Mesh | null;
-    legalityLines: THREE.LineSegments | null;
+    fieldSurfaceMesh: THREE.Mesh | null;
+    fieldSurfaceValues: Float32Array | null;
+    fieldSliceMeshes: THREE.Mesh[];
+    legalityLines: THREE.LineSegments[];
     gridHelper: THREE.GridHelper | null;
     probeMarker: THREE.Mesh;
     headVertexDevs: Float32Array | null;
@@ -261,8 +147,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     } | null;
   } | null>(null);
 
+  const hasSurfaceField = Boolean(
+    surfaceField && (surfaceField.surface || (surfaceField.slices && surfaceField.slices.length > 0)),
+  );
   const activeMesh = headMesh ?? baseMesh;
-  const hasMesh = activeMesh !== null;
+  const hasMesh = activeMesh !== null || hasSurfaceField;
   const hasBoth = Boolean(headMesh && baseMesh);
   const revisionLabel = hasBoth ? `${baseLabel} → ${headLabel}` : headMesh ? headLabel : baseLabel;
   const mode: DisplayMode = hasBoth
@@ -414,7 +303,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       headWire: null as THREE.Mesh | null,
       baseSolid: null as THREE.Mesh | null,
       baseWire: null as THREE.Mesh | null,
-      legalityLines: null as THREE.LineSegments | null,
+      fieldSurfaceMesh: null as THREE.Mesh | null,
+      fieldSurfaceValues: null as Float32Array | null,
+      fieldSliceMeshes: [] as THREE.Mesh[],
+      legalityLines: [] as THREE.LineSegments[],
       gridHelper: null as THREE.GridHelper | null,
       probeMarker,
       headVertexDevs: null as Float32Array | null,
@@ -455,11 +347,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const onPointerMove = (ev: PointerEvent) => {
       if (pointerDown) return;
       const targetMesh =
-        ctx.headSolid && ctx.headSolid.visible
-          ? ctx.headSolid
-          : ctx.baseSolid && ctx.baseSolid.visible
-            ? ctx.baseSolid
-            : null;
+        ctx.fieldSurfaceMesh && ctx.fieldSurfaceMesh.visible
+          ? ctx.fieldSurfaceMesh
+          : ctx.headSolid && ctx.headSolid.visible
+            ? ctx.headSolid
+            : ctx.baseSolid && ctx.baseSolid.visible
+              ? ctx.baseSolid
+              : null;
       if (!targetMesh) {
         ctx.probeMarker.visible = false;
         setProbe(null);
@@ -475,7 +369,19 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         ctx.probeMarker.position.copy(hit.point);
         ctx.probeMarker.visible = true;
         let devMm: number | null = null;
+        let fieldVal: number | null = null;
         if (
+          targetMesh === ctx.fieldSurfaceMesh &&
+          ctx.fieldSurfaceValues &&
+          hit.face &&
+          ctx.fieldSurfaceValues.length > hit.face.c
+        ) {
+          fieldVal =
+            (ctx.fieldSurfaceValues[hit.face.a] +
+              ctx.fieldSurfaceValues[hit.face.b] +
+              ctx.fieldSurfaceValues[hit.face.c]) /
+            3;
+        } else if (
           targetMesh === ctx.headSolid &&
           ctx.headVertexDevs &&
           hit.face &&
@@ -487,10 +393,45 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               ctx.headVertexDevs[hit.face.c]) /
             3;
         }
-        setProbe({ x: hit.point.x, y: hit.point.y, z: hit.point.z, devMm });
+        const fMeta = activeFieldMetaRef.current;
+        setProbe({
+          x: hit.point.x,
+          y: hit.point.y,
+          z: hit.point.z,
+          devMm,
+          fieldVal,
+          fieldLabel: fMeta?.label,
+          fieldUnit: fMeta?.unit,
+        });
       } else {
         ctx.probeMarker.visible = false;
         setProbe(null);
+      }
+    };
+
+    const onClick = (ev: MouseEvent) => {
+      if (!ev.shiftKey || !onPinPointRef.current) return;
+      const targetMesh =
+        ctx.fieldSurfaceMesh && ctx.fieldSurfaceMesh.visible
+          ? ctx.fieldSurfaceMesh
+          : ctx.headSolid && ctx.headSolid.visible
+            ? ctx.headSolid
+            : ctx.baseSolid && ctx.baseSolid.visible
+              ? ctx.baseSolid
+              : null;
+      if (!targetMesh) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(targetMesh, false);
+      if (hits.length > 0) {
+        const p = hits[0].point;
+        onPinPointRef.current([
+          Number(p.x.toFixed(1)),
+          Number(p.y.toFixed(1)),
+          Number(p.z.toFixed(1)),
+        ]);
       }
     };
 
@@ -500,6 +441,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     window.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+    renderer.domElement.addEventListener("click", onClick);
     renderer.domElement.addEventListener("dblclick", onDblClick);
 
     const ro = new ResizeObserver(() => {
@@ -541,6 +483,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       window.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+      renderer.domElement.removeEventListener("click", onClick);
       renderer.domElement.removeEventListener("dblclick", onDblClick);
       controls.dispose();
       probeGeom.dispose();
@@ -569,11 +512,51 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     ctx.headWire = null;
     ctx.baseSolid = null;
     ctx.baseWire = null;
-    ctx.legalityLines = null;
+    ctx.fieldSurfaceMesh = null;
+    ctx.fieldSurfaceValues = null;
+    ctx.fieldSliceMeshes = [];
+    ctx.legalityLines = [];
     ctx.gridHelper = null;
     ctx.headVertexDevs = null;
 
     const unionBox = new THREE.Box3();
+
+    if (surfaceField && activeFieldKey) {
+      if (surfaceField.surface && surfaceField.surface.positions.length > 0) {
+        const { geometry, vertexValues } = buildScalarFieldGeometry(
+          surfaceField.surface,
+          activeFieldKey,
+          fieldPalette,
+        );
+        if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
+        const sfMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.36,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
+        });
+        const sfMesh = new THREE.Mesh(geometry, sfMat);
+        ctx.rootGroup.add(sfMesh);
+        ctx.fieldSurfaceMesh = sfMesh;
+        ctx.fieldSurfaceValues = vertexValues;
+      }
+      for (const slice of surfaceField.slices ?? []) {
+        if (!slice.positions.length || !slice.fields[activeFieldKey]) continue;
+        const { geometry } = buildScalarFieldGeometry(slice, activeFieldKey, fieldPalette);
+        if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
+        const sliceMat = new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const sliceMesh = new THREE.Mesh(geometry, sliceMat);
+        sliceMesh.visible = showSlices;
+        ctx.rootGroup.add(sliceMesh);
+        ctx.fieldSliceMeshes.push(sliceMesh);
+      }
+    }
 
     if (headMesh && headMesh.positions.length > 0) {
       const { geometry, vertexDevs } = buildBufferGeometry(
@@ -666,7 +649,37 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         0.5 * (box.z[0] + box.z[1])
       );
       ctx.rootGroup.add(lines);
-      ctx.legalityLines = lines;
+      ctx.legalityLines.push(lines);
+    }
+
+    for (const ko of geometryCheck?.keepout_boxes_mm ?? []) {
+      const sx = Math.max(ko.x[1] - ko.x[0], 1);
+      const sy = Math.max(ko.y[1] - ko.y[0], 1);
+      const sz = Math.max(ko.z[1] - ko.z[0], 1);
+      const boxGeo = new THREE.BoxGeometry(sx, sy, sz);
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      boxGeo.dispose();
+      const koMat = new THREE.LineBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const koLines = new THREE.LineSegments(edges, koMat);
+      koLines.position.set(
+        0.5 * (ko.x[0] + ko.x[1]),
+        0.5 * (ko.y[0] + ko.y[1]),
+        0.5 * (ko.z[0] + ko.z[1]),
+      );
+      ctx.rootGroup.add(koLines);
+      ctx.legalityLines.push(koLines);
+    }
+
+    for (const pin of pins ?? []) {
+      const pGeo = new THREE.SphereGeometry(6, 14, 14);
+      const pMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const pMesh = new THREE.Mesh(pGeo, pMat);
+      pMesh.position.set(pin.point_mm[0], pin.point_mm[1], pin.point_mm[2]);
+      ctx.rootGroup.add(pMesh);
     }
 
     if (!unionBox.isEmpty()) {
@@ -706,7 +719,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       setActivePreset("iso");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseMesh, headMesh, meshDiff, geometryCheck, hasViolations]);
+  }, [baseMesh, headMesh, meshDiff, geometryCheck, hasViolations, surfaceField, activeFieldKey, fieldPalette, pins]);
 
   // Live theme sync onto the WebGL studio without resetting user camera orbit!
   useEffect(() => {
@@ -729,8 +742,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       m.color.setHex(theme.three.baseWire);
       m.opacity = theme.three.baseWireOpacity;
     }
-    if (ctx.legalityLines && !hasViolations) {
-      (ctx.legalityLines.material as THREE.LineBasicMaterial).color.setHex(theme.three.legalityOk);
+    if (ctx.legalityLines[0] && !hasViolations) {
+      (ctx.legalityLines[0].material as THREE.LineBasicMaterial).color.setHex(theme.three.legalityOk);
     }
     if (ctx.gridHelper) {
       const vis = ctx.gridHelper.visible;
@@ -801,8 +814,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.baseWire.visible =
         mode === "heatmap_overlay" || mode === "overlay" || (mode === "base" && showWire);
     }
-    if (ctx.legalityLines) {
-      ctx.legalityLines.visible = showLegalityBox;
+    for (const line of ctx.legalityLines) {
+      line.visible = showLegalityBox;
+    }
+    for (const sl of ctx.fieldSliceMeshes) {
+      sl.visible = showSlices;
     }
     if (ctx.gridHelper) {
       ctx.gridHelper.visible = showGrid;
@@ -813,11 +829,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     mode,
     showWire,
     showLegalityBox,
+    showSlices,
     showGrid,
     autoRotate,
     baseOpacity,
     baseMesh,
     headMesh,
+    surfaceField,
     theme,
   ]);
 
@@ -936,6 +954,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 </button>
               ))}
             </div>
+            {onOpenCompare && hasBoth && (
+              <button type="button" className="btn btn-sm" onClick={onOpenCompare}>
+                Compare models
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={onToggleExpand}>
               {expanded ? "Compact" : "Expand"}
             </button>
@@ -948,6 +971,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               {probe ? (
                 <div className="cad-probe">
                   X {probe.x.toFixed(1)} · Y {probe.y.toFixed(1)} · Z {probe.z.toFixed(1)} mm
+                  {probe.fieldVal !== null && probe.fieldVal !== undefined && (
+                    <span className="cad-probe-field">
+                      {probe.fieldLabel || activeFieldKey}: {probe.fieldVal.toFixed(3)} {probe.fieldUnit || ""}
+                    </span>
+                  )}
                   {probe.devMm !== null && (
                     <span
                       style={{
@@ -970,6 +998,21 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               )}
             </div>
 
+            {hasSurfaceField && activeFieldMeta && (
+              <div className="cad-legend">
+                <div className="cad-legend-title">
+                  <span>{activeFieldMeta.label}</span>
+                  <span className="mono">{activeFieldMeta.unit}</span>
+                </div>
+                <div className={`cad-legend-bar cad-legend-bar--${fieldPalette}`} />
+                <div className="cad-legend-ticks">
+                  <span>{activeFieldMeta.min.toFixed(2)}</span>
+                  <span>{((activeFieldMeta.min + activeFieldMeta.max) * 0.5).toFixed(2)}</span>
+                  <span>{activeFieldMeta.max.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
+
             {(mode === "heatmap_overlay" || mode === "heatmap") && meshDiff && (
               <div className="cad-legend">
                 <div className="cad-legend-title">
@@ -987,6 +1030,38 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </div>
 
           {!webglError && <div className="cad-dock" role="toolbar" aria-label="3D display controls">
+            {hasSurfaceField && fieldKeys.length > 0 && (
+              <>
+                <div className="cad-mode-options" role="group" aria-label="CFD field">
+                  {fieldKeys.map((k) => {
+                    const meta = availableFields.get(k);
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`cad-seg-btn ${activeFieldKey === k ? "is-active" : ""}`}
+                        aria-pressed={activeFieldKey === k}
+                        onClick={() => setSelectedField(k)}
+                      >
+                        {meta ? meta.label.split(" ")[0] : k}
+                      </button>
+                    );
+                  })}
+                  {(surfaceField?.slices?.length ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className={`cad-seg-btn ${showSlices ? "is-active" : ""}`}
+                      aria-pressed={showSlices}
+                      onClick={() => setShowSlices((v) => !v)}
+                    >
+                      Slices ({surfaceField?.slices?.length})
+                    </button>
+                  )}
+                </div>
+                <span className="cad-dock-divider" />
+              </>
+            )}
+
             {hasBoth && <div className="cad-mode-options">
               {modeButtons.filter(({ id }) => meshDiff || !id.startsWith("heatmap")).map((b) => (
                 <button

@@ -1,7 +1,10 @@
 import { useCallback, useState, type FormEvent } from "react";
+import { useConfirm } from "../../components/Dialog";
 import { Viewport3D } from "../../components/Viewport3D";
-import type { TabProps } from "../../core/registry";
+import type { ApiClient, Project, ProjectList } from "../../core/api";
+import type { Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
+import type { ThemeSpec } from "../../themes";
 import type { BranchInfo } from "../../types";
 
 interface PendingMerge {
@@ -11,7 +14,27 @@ interface PendingMerge {
   conflicts: { path: string; kind: string }[];
 }
 
-function ConflictPreview({ client, repo, theme, merge, path }: TabProps & { merge: PendingMerge; path: string }) {
+export interface BranchActionsProps {
+  client: ApiClient;
+  repo: string;
+  theme: ThemeSpec;
+  branches: BranchInfo[];
+  comparison: Comparison;
+  version?: number;
+  role?: Project["role"];
+  mode?: ProjectList["mode"];
+  refreshMetadata: () => void;
+  selectHead?: (head: string) => void;
+  replaceRef?: (ref: string, replacement: string) => void;
+}
+
+function ConflictPreview({
+  client,
+  repo,
+  theme,
+  merge,
+  path,
+}: Pick<BranchActionsProps, "client" | "repo" | "theme"> & { merge: PendingMerge; path: string }) {
   const load = useCallback(() => Promise.all([
     client.meshPreview(repo, merge.parent!, path),
     client.meshPreview(repo, merge.source!, path),
@@ -25,8 +48,9 @@ function ConflictPreview({ client, repo, theme, merge, path }: TabProps & { merg
   </div>;
 }
 
-export function BranchActions(host: TabProps & { branches: BranchInfo[] }) {
+export function BranchActions(host: BranchActionsProps) {
   const { client, repo, branches, comparison, version, refreshMetadata, role, mode, selectHead, replaceRef } = host;
+  const confirm = useConfirm();
   const [target, setTarget] = useState("");
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
@@ -89,7 +113,7 @@ export function BranchActions(host: TabProps & { branches: BranchInfo[] }) {
         }}>Merge</button>
         <button className="btn" type="button" disabled={busy || pending.loading || !branch || conflicted || targetProtected ||
           branches.some(({ name, is_current }) => name === branch && is_current)} onClick={async () => {
-          if (!window.confirm(`Delete ${branch}?`)) return;
+          if (!await confirm({ title: "Delete branch", message: `Delete branch "${branch}"?`, confirmLabel: "Delete", danger: true })) return;
           if (await mutate(`branches?name=${encodeURIComponent(branch)}`, "DELETE")) {
             const next = branches.find(({ is_current }) => is_current) ?? branches.find(({ name }) => name !== branch);
             if (next && (comparison.base === branch || comparison.head === branch)) replaceRef?.(branch, next.name);

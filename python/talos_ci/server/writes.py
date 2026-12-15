@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from talos_ci.server.auth import CurrentUser, require_repo_role
+from talos_ci.server.commits import CommitPlan, commit_changes
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import (
     branch_name,
@@ -20,7 +21,6 @@ from talos_ci.server.workspaces import (
     publish_snapshot,
     repo_lock,
     safe_path,
-    workspace,
 )
 from talos_ci.vcs import TalosRepository
 
@@ -111,28 +111,37 @@ def commit(repo: str, body: Commit, repository: Repository, request: Request, us
     changes = {item.path: item.text for item in body.changes}
     if not body.message.strip() or len(changes) != len(body.changes):
         raise HTTPException(400, "Provide a message and at most one change per path.")
-    with repo_lock(repository):
-        parent = branch_tip(repository, branch)
-        if parent != body.parent:
-            raise HTTPException(409, "Branch moved since the selected snapshot. Reopen the file at the new tip.")
-        enforce_locks(repository, set(changes), user.username)
-        try:
-            with workspace(repository, parent, branch=branch) as scratch:
-                for path, text in changes.items():
-                    dest = path_at(scratch.root, path)
-                    if text is None:
-                        dest.unlink(missing_ok=True)
-                    else:
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        dest.write_text(text, encoding="utf-8")
-                scratch.add(list(changes))
-                if set(changes) != {item["path"] for item in scratch.status()["staged"]}:
-                    raise HTTPException(422, "Some changes are ignored or match the existing snapshot.")
-                snapshot = scratch.commit(body.message, author=user.username)
-                publish_snapshot(repository, scratch, branch, parent, snapshot, user.username)
-        except (RuntimeError, OSError, ValueError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-    return {"snapshot_id": snapshot, "branch": branch}
+    files_to_write = {
+        path: text.encode("utf-8") for path, text in changes.items() if text is not None
+    }
+    paths_to_delete = {path for path, text in changes.items() if text is None}
+    work_dir = request.app.state.projects.settings.effective_work_dir
+    result = commit_changes(
+        repository,
+        CommitPlan(
+            branch=branch,
+            parent=body.parent,
+            actor=user.username,
+            author=user.commit_author,
+            message=body.message,
+            files_to_write=files_to_write,
+            paths_to_delete=paths_to_delete,
+            allow_replace=True,
+            require_all_staged=True,
+            work_dir=work_dir,
+        ),
+    )
+    from talos_ci.server.pulls import on_branch_updated
+
+    on_branch_updated(
+        request,
+        repo,
+        repository,
+        branch=result.branch,
+        snapshot_id=result.snapshot_id,
+        actor=user.username,
+    )
+    return {"snapshot_id": result.snapshot_id, "branch": result.branch}
 
 
 @router.get("/merge")
@@ -169,7 +178,7 @@ def merge(repo: str, body: Merge, repository: Repository, request: Request, user
         keep = False
         try:
             scratch = initialize_workspace(repository, scratch_path, parent, branch=branch)
-            report = scratch.merge(source, author=user.username)
+            report = scratch.merge(source, author=user.commit_author)
             if report["status"] == "conflict":
                 state = {"branch": branch, "parent": parent, "source": source, "actor": user.username}
                 (location / "state.json").write_text(json.dumps(state))
@@ -229,7 +238,7 @@ def complete_merge(repo: str, branch: str, repository: Repository, request: Requ
         if status["conflicts"]:
             raise HTTPException(409, "Resolve all conflicts before completing the merge.")
         enforce_locks(repository, {item["path"] for item in status["staged"]}, user.username)
-        snapshot = scratch.commit(f"Merge {state['source'][:12]} into {branch}", author=user.username)
+        snapshot = scratch.commit(f"Merge {state['source'][:12]} into {branch}", author=user.commit_author)
         publish_snapshot(repository, scratch, branch, state["parent"], snapshot, user.username)
         shutil.rmtree(location)
         return {"status": "merged", "snapshot_id": snapshot, "conflicts": []}

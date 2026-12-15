@@ -1,0 +1,13 @@
+{$TALOS_DOMAIN:localhost} {
+	encode zstd gzip
+
+	request_body {
+		max_size 512MB
+	}
+
+	reverse_proxy talos:8080 {
+		flush_interval -1
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}

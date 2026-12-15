@@ -5,9 +5,10 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,13 @@ from talos_ci._native import blake3_hex
 from talos_ci.pipeline.gates import GateEvalResult, evaluate_gates
 from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
 from talos_ci.vcs import TalosRepository, derivation_key
-from talos_ci.workers import WorkerContext, get_worker_digest, load_worker_fn
+from talos_ci.workers import (
+    RunCancelledError,
+    WorkerContext,
+    WorkerRuntime,
+    get_worker_digest,
+    load_worker_fn,
+)
 
 
 @dataclass
@@ -82,40 +89,107 @@ class PipelineRunReport:
         }
 
 
+MAX_DIR_INPUT_FILES = 5000
+MAX_DIR_INPUT_BYTES = 2 * 1024 * 1024 * 1024
+_DIR_JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
+
+
+@dataclass
+class ResolvedInput:
+    path: Path
+    artifact_id: str
+    key_hash: str | None = None
+    members: dict[str, str] = field(default_factory=dict)
+
+
+def _is_dir_junk(rel_path: str) -> bool:
+    parts = [p for p in rel_path.split("/") if p]
+    if not parts:
+        return True
+    if any(p in {".talos", "__MACOSX"} for p in parts):
+        return True
+    last = parts[-1]
+    return last.lower() in _DIR_JUNK_NAMES or last.startswith("._")
+
+
 def _resolve_input_ref(
     repo: TalosRepository,
     config: PipelineConfig,
     src_ref: str,
     stage_outputs_artifacts: dict[str, dict[str, str]],
     stage_outputs_paths: dict[str, dict[str, Path]],
-) -> tuple[Path, str, str | None]:
-    """Resolve a stage input string into `(file_path, artifact_id, optional_section_hash)`.
+) -> ResolvedInput:
+    """Resolve a stage input string into `ResolvedInput(path, artifact_id, key_hash, members)`.
 
     Supports:
     - Upstream stage output reference: `<stage>.<output_key>` (e.g. `geometry.mesh`)
     - Workspace file path: `params/wing.yaml`
-    - Workspace file section selector: `params/vehicle.yaml#chassis_aero` — resolves the
-      file path for reading, while hashing ONLY the selected YAML/JSON sub-section for
-      `derivation_key` invariance (so editing unrelated sections like `tires` does NOT
-      invalidate `aero_map`!).
+    - Workspace file section selector: `params/vehicle.yaml#chassis_aero`
+    - Workspace folder path (e.g. `cases/motorbike` or `cases/motorbike/`): ingests each member
+      file and a canonical `talos.directory.v1` manifest for content-addressed caching & lineage.
     """
     if "." in src_ref and "/" not in src_ref and "#" not in src_ref:
         maybe_stage, maybe_out = src_ref.split(".", 1)
         if maybe_stage in config.stages and maybe_out in config.stages[maybe_stage].outputs:
             art_id = stage_outputs_artifacts[maybe_stage][maybe_out]
             out_path = stage_outputs_paths[maybe_stage][maybe_out]
-            return out_path, art_id, None
+            return ResolvedInput(path=out_path, artifact_id=art_id)
 
     section_path: str | None = None
     rel_file = src_ref
     if "#" in src_ref:
         rel_file, section_path = src_ref.split("#", 1)
 
-    abs_path = (repo.root / rel_file).resolve()
+    rel_clean = rel_file.rstrip("/") if rel_file not in {"", "."} else "."
+    abs_path = (repo.root / rel_clean).resolve()
+    if not abs_path.is_relative_to(repo.root.resolve()):
+        raise ValueError(f"Pipeline input escapes repository: {src_ref!r}")
     if not abs_path.exists():
-        raise FileNotFoundError(f"Pipeline input file not found: {rel_file}")
+        raise FileNotFoundError(f"Pipeline input not found: {rel_file}")
 
-    ingested = repo.ingest_file(rel_file)
+    if abs_path.is_dir():
+        if section_path:
+            raise ValueError(f"Section selector '#{section_path}' is not valid for folder input '{rel_file}'.")
+        entries: list[list[str]] = []
+        members: dict[str, str] = {}
+        total_bytes = 0
+        for child in sorted(abs_path.rglob("*")):
+            if child.is_symlink() or not child.is_file():
+                continue
+            rel_in_repo = child.relative_to(repo.root.resolve()).as_posix()
+            if _is_dir_junk(rel_in_repo):
+                continue
+            rel_in_dir = child.relative_to(abs_path).as_posix()
+            if len(entries) >= MAX_DIR_INPUT_FILES:
+                raise ValueError(
+                    f"Folder input '{rel_file}' exceeds maximum file limit ({MAX_DIR_INPUT_FILES})."
+                )
+            total_bytes += child.stat().st_size
+            if total_bytes > MAX_DIR_INPUT_BYTES:
+                raise ValueError(
+                    f"Folder input '{rel_file}' exceeds maximum byte limit ({MAX_DIR_INPUT_BYTES})."
+                )
+            ing = repo.ingest_file(rel_in_repo)
+            aid = ing["artifact_id"]
+            entries.append([rel_in_dir, aid])
+            members[rel_in_dir] = aid
+        manifest_obj = {"type": "talos.directory.v1", "entries": entries}
+        manifest_bytes = json.dumps(manifest_obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        manifest_name = (
+            f"{rel_clean}/.talos-directory-manifest.json"
+            if rel_clean != "."
+            else ".talos-directory-manifest.json"
+        )
+        manifest_ing = repo.ingest_bytes(manifest_name, manifest_bytes)
+        manifest_aid = manifest_ing["artifact_id"]
+        return ResolvedInput(
+            path=abs_path,
+            artifact_id=manifest_aid,
+            key_hash=manifest_aid,
+            members=members,
+        )
+
+    ingested = repo.ingest_file(rel_clean)
     artifact_id = ingested["artifact_id"]
 
     if section_path:
@@ -125,9 +199,9 @@ def _resolve_input_ref(
             cur = cur.get(key, {}) if isinstance(cur, dict) else {}
         canonical = json.dumps(cur, sort_keys=True, separators=(",", ":")).encode("utf-8")
         section_hash = blake3_hex(canonical)
-        return abs_path, artifact_id, section_hash
+        return ResolvedInput(path=abs_path, artifact_id=artifact_id, key_hash=section_hash)
 
-    return abs_path, artifact_id, None
+    return ResolvedInput(path=abs_path, artifact_id=artifact_id)
 
 
 def run_pipeline(
@@ -135,17 +209,26 @@ def run_pipeline(
     *,
     profile: str = "fast",
     config_path: Path | None = None,
+    config: PipelineConfig | None = None,
     actor_type: str = "human",
     actor_id: str | None = None,
     commit_message: str | None = None,
     max_atr_units: float | None = None,
     stage_outputs_on_commit: bool = True,
     on_event: Callable[[str, dict[str, Any]], None] | None = None,
+    cancel: threading.Event | None = None,
+    runtime: WorkerRuntime | None = None,
 ) -> PipelineRunReport:
     """Execute the `talos.yaml` DAG with content-addressed `Derivation` memoization and gates."""
     t_pipeline_start = time.perf_counter()
-    cfg_file = config_path or (repo.root / "talos.yaml")
-    config = load_pipeline_config(cfg_file)
+    config_from_file = config is None
+    if config is None:
+        cfg_file = config_path or (repo.root / "talos.yaml")
+        config = load_pipeline_config(cfg_file)
+
+    cancel_event = cancel or (runtime.cancel if runtime is not None else None)
+    if cancel_event is not None and cancel_event.is_set():
+        raise RunCancelledError("Pipeline run was cancelled.")
 
     if config.profiles and profile not in config.profiles:
         raise ValueError(
@@ -177,6 +260,8 @@ def run_pipeline(
     cache_misses = 0
 
     for stage_name in order:
+        if cancel_event is not None and cancel_event.is_set():
+            raise RunCancelledError(f"Pipeline run was cancelled before stage '{stage_name}'.")
         if on_event:
             on_event("stage_started", {"stage": stage_name})
         st_cfg = config.stages[stage_name]
@@ -190,18 +275,24 @@ def run_pipeline(
         key_inputs: dict[str, str] = {}
 
         for in_name, src_ref in sorted(st_cfg.inputs.items()):
-            path, art_id, section_hash = _resolve_input_ref(
+            resolved = _resolve_input_ref(
                 repo, config, src_ref, stage_outputs_artifacts, stage_outputs_paths
             )
-            input_paths[in_name] = path
-            input_artifact_ids[in_name] = art_id
-            # When `#section` selector is used, key strictly on the section hash!
-            key_inputs[in_name] = section_hash if section_hash is not None else art_id
+            input_paths[in_name] = resolved.path
+            input_artifact_ids[in_name] = resolved.artifact_id
+            for rel_member, member_aid in resolved.members.items():
+                input_artifact_ids[f"{in_name}/{rel_member}"] = member_aid
+            # When `#section` selector or directory manifest is used, key on key_hash!
+            key_inputs[in_name] = resolved.key_hash if resolved.key_hash is not None else resolved.artifact_id
 
-        # Include regulation_profile in geometry cache key so rulebook switches invalidate cleanly
+        # Include regulation_profile & custom regulations in geometry cache key so rulebook switches invalidate cleanly
         key_params = dict(resolved_params)
         if stage_name == "geometry":
             key_params["_regulation_profile"] = config.project.regulation_profile
+            if config.project.regulations is not None:
+                reg_dict = config.project.regulations.model_dump(exclude_none=True)
+                key_params["_project_regulations"] = reg_dict
+                resolved_params = {**resolved_params, "_project_regulations": reg_dict}
 
         dkey = derivation_key(stage_name, key_inputs, key_params, solver_digest)
         output_paths: dict[str, Path] = {
@@ -230,6 +321,25 @@ def run_pipeline(
             # CACHE MISS -> lazily load worker, enforce budget cap, ingest outputs, store Derivation
             worker_fn = load_worker_fn(worker_name)
             t_stage_start = time.perf_counter()
+            stage_runtime = (
+                WorkerRuntime(
+                    run_id=runtime.run_id,
+                    log=runtime.log,
+                    emit_telemetry=runtime.emit_telemetry,
+                    cancel=cancel_event or runtime.cancel,
+                    work_dir=runtime.work_dir,
+                    docker_policy=runtime.docker_policy,
+                    stage_name=stage_name,
+                    executor=runtime.executor,
+                    slurm_config=runtime.slurm_config,
+                )
+                if runtime is not None
+                else (
+                    WorkerRuntime(cancel=cancel_event, stage_name=stage_name)
+                    if cancel_event is not None
+                    else None
+                )
+            )
             ctx = WorkerContext(
                 repo=repo,
                 repo_root=repo.root,
@@ -240,8 +350,11 @@ def run_pipeline(
                 input_artifact_ids=input_artifact_ids,
                 outputs=output_paths,
                 params=resolved_params,
+                runtime=stage_runtime,
             )
             wres = worker_fn(ctx)
+            if cancel_event is not None and cancel_event.is_set():
+                raise RunCancelledError(f"Pipeline run was cancelled during stage '{stage_name}'.")
             wall_s = time.perf_counter() - t_stage_start
 
             out_artifacts = {}
@@ -343,13 +456,15 @@ def run_pipeline(
     if commit_message is not None:
         if stage_outputs_on_commit:
             # Stage all pipeline config/inputs + outputs that exist in workspace
-            to_stage: list[str] = ["talos.yaml"]
+            to_stage: list[str] = ["talos.yaml"] if config_from_file and (repo.root / "talos.yaml").is_file() else []
             for st_cfg in config.stages.values():
                 for src in st_cfg.inputs.values():
                     if "#" in src:
                         src = src.split("#", 1)[0]
-                    if (repo.root / src).is_file():
-                        to_stage.append(src)
+                    src_clean = src.rstrip("/")
+                    target = repo.root / src_clean
+                    if target.is_file():
+                        to_stage.append(src_clean)
             to_stage.extend(all_output_rel_paths)
             # Deduplicate preserving order
             seen: set[str] = set()

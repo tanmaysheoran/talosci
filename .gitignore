@@ -28,7 +28,13 @@ web/playwright-report/
 .talos/
 demo-mesh-repo/
 
-# Local scratch / session notes
+# Local scratch / session notes / design check caches
 notes.txt
 .DS_Store
 *.swp
+.taste-skill/
+shots/
+.opencode/
+session-*.md
+2026-12-14-*.txt
+REVIEW_UI_PLAN.md

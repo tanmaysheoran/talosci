@@ -13,13 +13,15 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import struct
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
 import yaml
 
+from talos_ci.cad_tools import is_step_path, tessellate_step_bytes
+from talos_ci.stl_tools import write_binary_stl
 from talos_ci.vcs import canonicalize_stl
 from talos_ci.workers import WorkerContext, WorkerResult
 
@@ -207,45 +209,6 @@ def _box_triangles(
     return [(v[a], v[b], v[c]) for a, b, c in faces]
 
 
-def write_binary_stl(
-    out_path: Path,
-    tris: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
-    header_text: str = "talos-parametric-wing",
-) -> None:
-    """Write raw binary STL bytes using vectorized NumPy structured array."""
-    n = len(tris)
-    dtype = np.dtype(
-        [
-            ("normal", "<f4", (3,)),
-            ("v0", "<f4", (3,)),
-            ("v1", "<f4", (3,)),
-            ("v2", "<f4", (3,)),
-            ("attr", "<u2"),
-        ]
-    )
-    arr = np.zeros(n, dtype=dtype)
-    v0 = np.array([t[0] for t in tris], dtype=np.float32)
-    v1 = np.array([t[1] for t in tris], dtype=np.float32)
-    v2 = np.array([t[2] for t in tris], dtype=np.float32)
-    cross = np.cross(v1 - v0, v2 - v0)
-    norms = np.linalg.norm(cross, axis=1, keepdims=True)
-    safe_norms = np.where(norms > 1e-12, norms, 1.0)
-    normals = np.where(norms > 1e-12, cross / safe_norms, 0.0).astype(np.float32)
-
-    arr["normal"] = normals
-    arr["v0"] = v0
-    arr["v1"] = v1
-    arr["v2"] = v2
-    arr["attr"] = 0
-
-    header = header_text.encode("ascii", errors="ignore")[:80].ljust(80, b"\x00")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("wb") as fh:
-        fh.write(header)
-        fh.write(struct.pack("<I", n))
-        fh.write(arr.tobytes())
-
-
 def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dict[str, Any]:
     """Generate a canonical watertight multi-element wing STL from `wing.yaml` spec."""
     main_cfg = spec.get("mainplane", {})
@@ -334,26 +297,162 @@ def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dic
     }
 
 
+def resolve_regulation_rules(
+    regulation_profile: str,
+    custom_rules: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Merge built-in regulation boxes with optional custom `talos.yaml` `project.regulations` overrides."""
+    base_name = regulation_profile
+    if custom_rules and custom_rules.get("extends"):
+        base_name = str(custom_rules["extends"])
+    base_box = LEGALITY_BOXES_MM.get(base_name)
+    merged_box: dict[str, tuple[float, float]] | None = (
+        {k: (float(v[0]), float(v[1])) for k, v in base_box.items()} if base_box else None
+    )
+    if custom_rules and isinstance(custom_rules.get("box_mm"), dict):
+        merged_box = dict(merged_box or {})
+        for axis in ("x", "y", "z"):
+            if axis in custom_rules["box_mm"]:
+                pair = custom_rules["box_mm"][axis]
+                merged_box[axis] = (float(pair[0]), float(pair[1]))
+        if not all(a in merged_box for a in ("x", "y", "z")):
+            merged_box = None
+
+    if merged_box is None and not custom_rules:
+        return None
+
+    keepouts: list[dict[str, Any]] = []
+    if custom_rules and isinstance(custom_rules.get("keepout_boxes_mm"), list):
+        for ko in custom_rules["keepout_boxes_mm"]:
+            if isinstance(ko, dict) and all(a in ko for a in ("x", "y", "z")):
+                keepouts.append(
+                    {
+                        "name": str(ko.get("name") or "keepout"),
+                        "x": [float(ko["x"][0]), float(ko["x"][1])],
+                        "y": [float(ko["y"][0]), float(ko["y"][1])],
+                        "z": [float(ko["z"][0]), float(ko["z"][1])],
+                    }
+                )
+
+    return {
+        "regulation_profile": regulation_profile,
+        "box_mm": merged_box,
+        "keepout_boxes_mm": keepouts,
+        "max_frontal_area_m2": (
+            float(custom_rules["max_frontal_area_m2"])
+            if custom_rules and custom_rules.get("max_frontal_area_m2") is not None
+            else None
+        ),
+        "min_ground_clearance_mm": (
+            float(custom_rules["min_ground_clearance_mm"])
+            if custom_rules and custom_rules.get("min_ground_clearance_mm") is not None
+            else None
+        ),
+    }
+
+
+def _boxes_overlap(
+    a_min: list[float],
+    a_max: list[float],
+    ko: dict[str, Any],
+    tol: float = 1e-3,
+) -> bool:
+    return (
+        a_min[0] < ko["x"][1] - tol
+        and a_max[0] > ko["x"][0] + tol
+        and a_min[1] < ko["y"][1] - tol
+        and a_max[1] > ko["y"][0] + tol
+        and a_min[2] < ko["z"][1] - tol
+        and a_max[2] > ko["z"][0] + tol
+    )
+
+
 def check_legality_box(
     bbox_min_mm: list[float],
     bbox_max_mm: list[float],
     regulation_profile: str,
+    *,
+    custom_rules: dict[str, Any] | None = None,
+    frontal_area_m2: float | None = None,
 ) -> list[str]:
-    """Check 3D bounding box against FIA/FSAE aerodynamic legality envelope."""
-    box = LEGALITY_BOXES_MM.get(regulation_profile, LEGALITY_BOXES_MM["fsae-2026"])
+    """Check 3D bounding box against built-in or custom `talos.yaml` regulation rules."""
+    resolved = resolve_regulation_rules(regulation_profile, custom_rules)
+    if resolved is None:
+        resolved = resolve_regulation_rules("fsae-2026")
+    assert resolved is not None
     violations: list[str] = []
-    axes = [("x", 0), ("y", 1), ("z", 2)]
-    for axis_name, idx in axes:
-        lo, hi = box[axis_name]
-        if bbox_min_mm[idx] < lo - 1e-3:
-            violations.append(
-                f"{axis_name}_min {bbox_min_mm[idx]:.2f} mm < limit {lo:.2f} mm ({regulation_profile})"
-            )
-        if bbox_max_mm[idx] > hi + 1e-3:
-            violations.append(
-                f"{axis_name}_max {bbox_max_mm[idx]:.2f} mm > limit {hi:.2f} mm ({regulation_profile})"
-            )
+    box = resolved.get("box_mm")
+    if box:
+        for axis_name, idx in (("x", 0), ("y", 1), ("z", 2)):
+            lo, hi = box[axis_name]
+            if bbox_min_mm[idx] < lo - 1e-3:
+                violations.append(
+                    f"{axis_name}_min {bbox_min_mm[idx]:.2f} mm < limit {lo:.2f} mm ({regulation_profile})"
+                )
+            if bbox_max_mm[idx] > hi + 1e-3:
+                violations.append(
+                    f"{axis_name}_max {bbox_max_mm[idx]:.2f} mm > limit {hi:.2f} mm ({regulation_profile})"
+                )
+    for ko in resolved.get("keepout_boxes_mm", []):
+        if _boxes_overlap(bbox_min_mm, bbox_max_mm, ko):
+            violations.append(f"Geometry intersects keep-out zone '{ko['name']}' ({regulation_profile})")
+    min_gc = resolved.get("min_ground_clearance_mm")
+    if min_gc is not None and bbox_min_mm[2] < min_gc - 1e-3:
+        violations.append(
+            f"Ground clearance z_min {bbox_min_mm[2]:.2f} mm < minimum {min_gc:.2f} mm ({regulation_profile})"
+        )
+    max_fa = resolved.get("max_frontal_area_m2")
+    if max_fa is not None and frontal_area_m2 is not None and frontal_area_m2 > max_fa + 1e-6:
+        violations.append(
+            f"Frontal area {frontal_area_m2:.4f} m² > max {max_fa:.4f} m² ({regulation_profile})"
+        )
     return violations
+
+
+def legality_margins(
+    bbox_min_mm: list[float],
+    bbox_max_mm: list[float],
+    regulation_profile: str,
+    *,
+    custom_rules: dict[str, Any] | None = None,
+    frontal_area_m2: float | None = None,
+) -> dict[str, Any]:
+    """Return legality box limits, keep-out zones, signed margins (mm), and violations."""
+    resolved = resolve_regulation_rules(regulation_profile, custom_rules)
+    if resolved is None or not resolved.get("box_mm"):
+        return {
+            "known": False,
+            "regulation_profile": regulation_profile,
+            "legality_box_mm": None,
+            "keepout_boxes_mm": [],
+            "margins_mm": None,
+            "violations": [],
+            "compliant": None,
+        }
+    box = resolved["box_mm"]
+    margins: dict[str, dict[str, float]] = {}
+    for axis_name, idx in (("x", 0), ("y", 1), ("z", 2)):
+        lo, hi = box[axis_name]
+        margins[axis_name] = {
+            "min_margin_mm": round(float(bbox_min_mm[idx]) - lo, 3),
+            "max_margin_mm": round(hi - float(bbox_max_mm[idx]), 3),
+        }
+    violations = check_legality_box(
+        bbox_min_mm,
+        bbox_max_mm,
+        regulation_profile,
+        custom_rules=custom_rules,
+        frontal_area_m2=frontal_area_m2,
+    )
+    return {
+        "known": True,
+        "regulation_profile": regulation_profile,
+        "legality_box_mm": {k: [v[0], v[1]] for k, v in box.items()},
+        "keepout_boxes_mm": resolved.get("keepout_boxes_mm", []),
+        "margins_mm": margins,
+        "violations": violations,
+        "compliant": len(violations) == 0,
+    }
 
 
 def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
@@ -374,15 +473,39 @@ def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
             src = (ctx.repo_root / spec["cad_file"]).resolve()
             if not src.is_relative_to(ctx.repo_root) or src.is_relative_to(ctx.repo_root / ".talos"):
                 raise ValueError("cad_file must be within the project workspace.")
-            shutil.copy2(src, mesh_out)
-            gen_info = {"mode": "bring_your_own_cad", "source": str(spec["cad_file"])}
+            if is_step_path(str(src)):
+                q = str(spec.get("tessellation_quality", ctx.params.get("tessellation_quality", "standard")))
+                with TemporaryDirectory(prefix="talos-step-") as tmp_dir:
+                    manifest = tessellate_step_bytes(src.read_bytes(), Path(tmp_dir), filename=src.name, quality=q)
+                    shutil.copy2(Path(tmp_dir) / "combined.stl", mesh_out)
+                gen_info = {
+                    "mode": "step_cad_tessellation",
+                    "source": str(spec["cad_file"]),
+                    "quality": q,
+                    "parts": manifest.get("parts", []),
+                }
+            else:
+                shutil.copy2(src, mesh_out)
+                gen_info = {"mode": "bring_your_own_cad", "source": str(spec["cad_file"])}
         else:
             gen_info = generate_multi_element_wing_stl(spec, mesh_out)
     elif cad_path is not None:
-        shutil.copy2(cad_path, mesh_out)
-        gen_info = {"mode": "bring_your_own_cad", "source": str(cad_path)}
+        if is_step_path(str(cad_path)):
+            q = str(ctx.params.get("tessellation_quality", "standard"))
+            with TemporaryDirectory(prefix="talos-step-") as tmp_dir:
+                manifest = tessellate_step_bytes(cad_path.read_bytes(), Path(tmp_dir), filename=cad_path.name, quality=q)
+                shutil.copy2(Path(tmp_dir) / "combined.stl", mesh_out)
+            gen_info = {
+                "mode": "step_cad_tessellation",
+                "source": str(cad_path),
+                "quality": q,
+                "parts": manifest.get("parts", []),
+            }
+        else:
+            shutil.copy2(cad_path, mesh_out)
+            gen_info = {"mode": "bring_your_own_cad", "source": str(cad_path)}
     else:
-        raise ValueError("geometry stage requires either a 'spec' YAML or a 'cad'/'mesh' STL input")
+        raise ValueError("geometry stage requires either a 'spec' YAML or a 'cad'/'mesh' STL/STEP input")
 
     # Ingest generated STL via Rust core so we get exact Rust semantic_meta!
     rel_mesh = str(mesh_out.resolve().relative_to(ctx.repo_root.resolve()))
@@ -392,7 +515,22 @@ def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
 
     bbox_min = sem.get("bbox_min_mm", [0.0, 0.0, 0.0])
     bbox_max = sem.get("bbox_max_mm", [0.0, 0.0, 0.0])
-    violations = check_legality_box(bbox_min, bbox_max, ctx.regulation_profile)
+    custom_rules = ctx.params.get("_project_regulations") if isinstance(ctx.params.get("_project_regulations"), dict) else None
+    frontal_area = float(sem.get("frontal_area_m2", 0.0))
+    leg = legality_margins(
+        bbox_min,
+        bbox_max,
+        ctx.regulation_profile,
+        custom_rules=custom_rules,
+        frontal_area_m2=frontal_area,
+    )
+    violations = check_legality_box(
+        bbox_min,
+        bbox_max,
+        ctx.regulation_profile,
+        custom_rules=custom_rules,
+        frontal_area_m2=frontal_area,
+    )
 
     metrics = {
         "watertight": bool(sem.get("watertight", False)),
@@ -414,9 +552,9 @@ def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
             "regulation_profile": ctx.regulation_profile,
             "generation": gen_info,
             "semantic_meta": sem,
-            "legality_box_mm": LEGALITY_BOXES_MM.get(
-                ctx.regulation_profile, LEGALITY_BOXES_MM["fsae-2026"]
-            ),
+            "legality_box_mm": leg.get("legality_box_mm")
+            or LEGALITY_BOXES_MM.get(ctx.regulation_profile, LEGALITY_BOXES_MM["fsae-2026"]),
+            "keepout_boxes_mm": leg.get("keepout_boxes_mm", []),
             "violations": violations,
             "metrics": metrics,
         }

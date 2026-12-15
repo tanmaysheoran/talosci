@@ -1,0 +1,54 @@
+# Production Docker Compose stack for TalosCI with Caddy automatic TLS + WebSocket support.
+#
+# Usage:
+#   TALOS_DOMAIN=talos.yourteam.edu \
+#   TALOS_ACCOUNTS=true \
+#   TALOS_WORKER_MODE=hybrid \
+#   TALOS_WORKER_SECRET=$(openssl rand -hex 24) \
+#     docker compose -f compose.prod.yaml up -d
+services:
+  talos:
+    build: .
+    restart: unless-stopped
+    environment:
+      TALOS_DATA_DIR: /data
+      TALOS_ACCOUNTS: "${TALOS_ACCOUNTS:-true}"
+      TALOS_WORKER_MODE: "${TALOS_WORKER_MODE:-hybrid}"
+      TALOS_WORKER_SECRET: "${TALOS_WORKER_SECRET:-}"
+      TALOS_OIDC_ISSUER: "${TALOS_OIDC_ISSUER:-}"
+      TALOS_OIDC_CLIENT_ID: "${TALOS_OIDC_CLIENT_ID:-}"
+      TALOS_OIDC_CLIENT_SECRET: "${TALOS_OIDC_CLIENT_SECRET:-}"
+      TALOS_OIDC_DISPLAY_NAME: "${TALOS_OIDC_DISPLAY_NAME:-SSO}"
+      TALOS_GITHUB_CLIENT_ID: "${TALOS_GITHUB_CLIENT_ID:-}"
+      TALOS_GITHUB_CLIENT_SECRET: "${TALOS_GITHUB_CLIENT_SECRET:-}"
+    volumes:
+      - talos-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      talos:
+        condition: service_healthy
+    environment:
+      TALOS_DOMAIN: "${TALOS_DOMAIN:-localhost}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  talos-data:
+  caddy-data:
+  caddy-config:

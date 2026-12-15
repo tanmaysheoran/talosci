@@ -18,12 +18,13 @@ Turn `talos ui` from a four-view review page for one repo into the single interf
 
 | Topic | Decision |
 |---|---|
-| Shell | Our own React webapp. No VS Code fork, no Theia. |
+| Shell | GitHub-style React SPA (`react-router` 8, Data mode: `createBrowserRouter` on server, `createHashRouter` for static demo). Replaced the earlier `dockview` shell while reusing viewers and pages. |
 | VS Code | Possible later as an extension that reuses our viewers. Not in this plan. |
 | Replay | Playback of stored traces only. No re-simulation, no WASM. Two refs (base vs head) from the existing diff payload. |
 | Text editor | CodeMirror 6. |
-| Docking / tabs | A docking library (`dockview` is the candidate; confirm in M1). |
-| Accounts | Users, login, roles, per-user ATR accounting. |
+| Uploads & Models | Multipart file/folder/zip uploads (`POST /api/repos/{repo}/uploads`), STL normalization, and Model Analysis (`GET /api/repos/{repo}/models/analysis`) with legality margins and 3D overlay. |
+| Actions & CFD | Persistent per-repo run store (`.talos/workbench/runs.sqlite`), cancellation, batched live logs, and opt-in hardened Docker execution (`--allow-docker-workers`) for STL CFD and uploaded OpenFOAM case directories. |
+| Accounts | Users, login, roles, per-user ATR accounting; any signed-in user may create a project and becomes its admin. |
 | Sign-up | None. Admins create users. No invites, no open registration. |
 | Plugins | Extension points defined now; plugins compiled in. Runtime loading later, same contract. |
 | Local mode | Same app as the server, auth off, with a recent-projects list and open-by-path. |
@@ -234,11 +235,19 @@ Each one leaves `main` working, tests green and the static demo intact.
 - **CI**: `ci.yml` gains the web test step and a job that builds the container and runs the sync
   round trip.
 
-## 7. Out of scope
+## 7. Production Readiness Additions (P1–P5 Shipped)
+
+Building on M1–M7 above, the following production capabilities are now implemented:
+
+- **P1 OpenFOAM & 3D Fields:** MPI parallel `simpleFoam`, mesh presets (`coarse`/`medium`/`fine`), half-car symmetry, moving ground, rotating wheels, live residual & `Cl`/`Cd` convergence charts, and 3D `Cp`/`p`/`|U|`/`wss` + wake slice rendering.
+- **P2 Native STEP/IGES CAD:** Cached OpenCASCADE tessellation (`cascadio` + `trimesh`), assembly parts tree, quality switcher, binary STL export, and direct STEP CFD studies.
+- **P3 Team Collaboration:** Pull Requests, review approvals, 3D-pinned comments, auto-CI merge policies, inline CAD lock management, and Discord/Slack/HMAC webhooks.
+- **P4 Distributed Compute:** Pull-based remote compute workers (`talos worker start`) with warm CAS sync, lease expiry recovery, and a Slurm HPC (`sbatch`/`squeue`/`scancel`) executor.
+- **P5 Rules, Tracks, GC, SSO & Production Ops:** Custom `talos.yaml` `project.regulations` & keep-out zones, GPS/CSV/GPX track import & interactive Rust lap-sim preview, CAS garbage collection with open PR/run snapshot protection, Generic OIDC + GitHub OAuth2 SSO, rate limiting, security headers, and Caddy TLS Compose deployment (`docs/DEPLOYMENT.md`).
+
+## 8. Out of scope
 
 - VS Code extension, Theia, desktop packaging.
-- Sign-up, invites, SSO/OIDC, organisations or teams.
-- Re-simulation in the browser, replay of more than two refs.
 - Runtime-loaded third-party frontend plugins.
-- Postgres or any multi-node deployment.
-- Editing CAD or meshes.
+- Postgres or multi-node replicated control plane (single control plane + distributed `talos worker` pool is supported).
+- In-browser B-Rep CAD authoring/editing.

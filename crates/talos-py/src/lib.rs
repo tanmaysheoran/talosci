@@ -14,6 +14,7 @@ use talos_core::mesh::{
     inspect_layout, MeshCodecConfig,
 };
 use talos_core::objects::{ActorType, ArtifactKind, Derivation, GateSummary};
+use talos_core::repo::config::GlobalConfig;
 use talos_core::repo::{AddOptions, TalosRepo};
 use talos_lapsim::{
     builtin_track, builtin_track_names, simulate_lap, simulate_suite, AeroMap, Track, VehicleParams,
@@ -59,37 +60,50 @@ fn builtin_circuits() -> Vec<String> {
 }
 
 #[pyfunction]
-fn simulate_lap_json(circuit: &str, vehicle_json: &str, aero_map_json: &str) -> PyResult<String> {
-    let track = builtin_track(circuit).map_err(to_py_err)?;
-    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-    let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
-    serde_json::to_string(&res).map_err(to_py_err)
+fn simulate_lap_json(
+    py: Python<'_>,
+    circuit: &str,
+    vehicle_json: &str,
+    aero_map_json: &str,
+) -> PyResult<String> {
+    py.allow_threads(|| {
+        let track = builtin_track(circuit).map_err(to_py_err)?;
+        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+        let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
+        serde_json::to_string(&res).map_err(to_py_err)
+    })
 }
 
 #[pyfunction]
 fn simulate_suite_json(
+    py: Python<'_>,
     circuits: Vec<String>,
     vehicle_json: &str,
     aero_map_json: &str,
 ) -> PyResult<String> {
-    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-    let res = simulate_suite(&circuits, &vehicle, &aero).map_err(to_py_err)?;
-    serde_json::to_string(&res).map_err(to_py_err)
+    py.allow_threads(|| {
+        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+        let res = simulate_suite(&circuits, &vehicle, &aero).map_err(to_py_err)?;
+        serde_json::to_string(&res).map_err(to_py_err)
+    })
 }
 
 #[pyfunction]
 fn simulate_custom_track_json(
+    py: Python<'_>,
     track_json: &str,
     vehicle_json: &str,
     aero_map_json: &str,
 ) -> PyResult<String> {
-    let track = Track::from_json(track_json).map_err(to_py_err)?;
-    let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-    let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-    let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
-    serde_json::to_string(&res).map_err(to_py_err)
+    py.allow_threads(|| {
+        let track = Track::from_json(track_json).map_err(to_py_err)?;
+        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
+        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
+        let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
+        serde_json::to_string(&res).map_err(to_py_err)
+    })
 }
 
 #[pyfunction]
@@ -269,29 +283,68 @@ impl NativeRepo {
     }
 
     #[pyo3(signature = (paths, lazy=false, force_raw_cdc=false))]
-    fn add_json(&self, paths: Vec<String>, lazy: bool, force_raw_cdc: bool) -> PyResult<String> {
-        let opts = AddOptions {
-            lazy,
-            force_raw_cdc,
-            codec_override: None,
-        };
-        let rep = self.guard()?.add(&paths, &opts).map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+    fn add_json(
+        &self,
+        py: Python<'_>,
+        paths: Vec<String>,
+        lazy: bool,
+        force_raw_cdc: bool,
+    ) -> PyResult<String> {
+        py.allow_threads(|| {
+            let opts = AddOptions {
+                lazy,
+                force_raw_cdc,
+                codec_override: None,
+            };
+            let rep = self.guard()?.add(&paths, &opts).map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
-    fn ingest_file_json(&self, rel_path: &str) -> PyResult<String> {
-        let rep = self
-            .guard()?
-            .ingest_workspace_file(rel_path)
-            .map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+    fn ingest_file_json(&self, py: Python<'_>, rel_path: &str) -> PyResult<String> {
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .ingest_workspace_file(rel_path)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
-    fn materialize_artifact(&self, artifact_id: &str, rel_path: &str) -> PyResult<()> {
-        let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
-        self.guard()?
-            .materialize_artifact_to_path(&h, rel_path)
-            .map_err(to_py_err)
+    fn ingest_bytes_json(&self, py: Python<'_>, rel_path: &str, data: &[u8]) -> PyResult<String> {
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .ingest_bytes(rel_path, data)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
+    }
+
+    fn read_artifact<'py>(
+        &self,
+        py: Python<'py>,
+        artifact_id: &str,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = py.allow_threads(|| {
+            let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
+            self.guard()?.read_artifact_bytes(&h).map_err(to_py_err)
+        })?;
+        Ok(PyBytes::new(py, &bytes))
+    }
+
+    fn materialize_artifact(
+        &self,
+        py: Python<'_>,
+        artifact_id: &str,
+        rel_path: &str,
+    ) -> PyResult<()> {
+        py.allow_threads(|| {
+            let h = Hash::from_hex(artifact_id).map_err(to_py_err)?;
+            self.guard()?
+                .materialize_artifact_to_path(&h, rel_path)
+                .map_err(to_py_err)
+        })
     }
 
     fn get_artifact_json(&self, artifact_id: &str) -> PyResult<String> {
@@ -303,6 +356,7 @@ impl NativeRepo {
     #[pyo3(signature = (message, author=None, actor_type="human", derivations=vec![], gate_summary_json=None, tags=vec![]))]
     fn commit(
         &self,
+        py: Python<'_>,
         message: &str,
         author: Option<&str>,
         actor_type: &str,
@@ -310,25 +364,27 @@ impl NativeRepo {
         gate_summary_json: Option<&str>,
         tags: Vec<String>,
     ) -> PyResult<String> {
-        let at = match actor_type {
-            "ci" => ActorType::Ci,
-            "agent" => ActorType::Agent,
-            _ => ActorType::Human,
-        };
-        let deriv_hashes: Vec<Hash> = derivations
-            .iter()
-            .map(|h| Hash::from_hex(h))
-            .collect::<talos_core::Result<Vec<_>>>()
-            .map_err(to_py_err)?;
-        let gate_summary: Option<GateSummary> = match gate_summary_json {
-            Some(j) => Some(serde_json::from_str(j).map_err(to_py_err)?),
-            None => None,
-        };
-        let id = self
-            .guard()?
-            .commit(message, author, at, deriv_hashes, gate_summary, tags)
-            .map_err(to_py_err)?;
-        Ok(id.to_hex())
+        py.allow_threads(|| {
+            let at = match actor_type {
+                "ci" => ActorType::Ci,
+                "agent" => ActorType::Agent,
+                _ => ActorType::Human,
+            };
+            let deriv_hashes: Vec<Hash> = derivations
+                .iter()
+                .map(|h| Hash::from_hex(h))
+                .collect::<talos_core::Result<Vec<_>>>()
+                .map_err(to_py_err)?;
+            let gate_summary: Option<GateSummary> = match gate_summary_json {
+                Some(j) => Some(serde_json::from_str(j).map_err(to_py_err)?),
+                None => None,
+            };
+            let id = self
+                .guard()?
+                .commit(message, author, at, deriv_hashes, gate_summary, tags)
+                .map_err(to_py_err)?;
+            Ok(id.to_hex())
+        })
     }
 
     #[pyo3(signature = (rev=None, limit=20))]
@@ -370,21 +426,36 @@ impl NativeRepo {
     }
 
     #[pyo3(signature = (base_rev, head_rev, include_heatmap=false))]
-    fn diff_json(&self, base_rev: &str, head_rev: &str, include_heatmap: bool) -> PyResult<String> {
-        let rep = self
-            .guard()?
-            .diff(base_rev, head_rev, include_heatmap)
-            .map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+    fn diff_json(
+        &self,
+        py: Python<'_>,
+        base_rev: &str,
+        head_rev: &str,
+        include_heatmap: bool,
+    ) -> PyResult<String> {
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .diff(base_rev, head_rev, include_heatmap)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
     #[pyo3(signature = (branch_or_rev, author=None))]
-    fn merge_json(&self, branch_or_rev: &str, author: Option<&str>) -> PyResult<String> {
-        let rep = self
-            .guard()?
-            .merge(branch_or_rev, author)
-            .map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+    fn merge_json(
+        &self,
+        py: Python<'_>,
+        branch_or_rev: &str,
+        author: Option<&str>,
+    ) -> PyResult<String> {
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .merge(branch_or_rev, author)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
     fn resolve(&self, path: &str, side: &str) -> PyResult<()> {
@@ -448,25 +519,29 @@ impl NativeRepo {
         rev: &str,
         rel_path: &str,
     ) -> PyResult<Bound<'py, PyBytes>> {
-        let bytes = self
-            .guard()?
-            .read_snapshot_file(rev, rel_path)
-            .map_err(to_py_err)?;
+        let bytes = py.allow_threads(|| {
+            self.guard()?
+                .read_snapshot_file(rev, rel_path)
+                .map_err(to_py_err)
+        })?;
         Ok(PyBytes::new(py, &bytes))
     }
 
     #[pyo3(signature = (rev, rel_path, max_triangles=40000))]
     fn mesh_preview_at_rev_json(
         &self,
+        py: Python<'_>,
         rev: &str,
         rel_path: &str,
         max_triangles: u32,
     ) -> PyResult<String> {
-        let rep = self
-            .guard()?
-            .mesh_preview_at_rev(rev, rel_path, max_triangles)
-            .map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .mesh_preview_at_rev(rev, rel_path, max_triangles)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
     fn list_all_derivations_json(&self) -> PyResult<String> {
@@ -483,10 +558,25 @@ impl NativeRepo {
         serde_json::to_string(&rep).map_err(to_py_err)
     }
 
-    #[pyo3(signature = (dry_run=false))]
-    fn gc_json(&self, dry_run: bool) -> PyResult<String> {
-        let rep = self.guard()?.gc(dry_run).map_err(to_py_err)?;
-        serde_json::to_string(&rep).map_err(to_py_err)
+    #[pyo3(signature = (dry_run=false, extra_roots=None))]
+    fn gc_json(
+        &self,
+        py: Python<'_>,
+        dry_run: bool,
+        extra_roots: Option<Vec<String>>,
+    ) -> PyResult<String> {
+        let parsed_roots: Vec<Hash> = extra_roots
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|s| Hash::from_hex(&s).ok())
+            .collect();
+        py.allow_threads(|| {
+            let rep = self
+                .guard()?
+                .gc_with_roots(dry_run, &parsed_roots)
+                .map_err(to_py_err)?;
+            serde_json::to_string(&rep).map_err(to_py_err)
+        })
     }
 
     fn mesh_inspect_json(&self, path_or_hash: &str) -> PyResult<String> {
@@ -637,6 +727,73 @@ impl NativeRepo {
         self.guard()?.set_branch_ref(branch, &h).map_err(to_py_err)
     }
 
+    fn set_remote_ref(&self, remote: &str, branch: &str, snap_hex: &str) -> PyResult<()> {
+        let h = Hash::from_hex(snap_hex).map_err(to_py_err)?;
+        self.guard()?
+            .set_remote_ref(remote, branch, &h)
+            .map_err(to_py_err)
+    }
+
+    fn get_ref(&self, ref_name: &str) -> PyResult<Option<String>> {
+        Ok(self
+            .guard()?
+            .get_ref(ref_name)
+            .map_err(to_py_err)?
+            .map(|h| h.to_hex()))
+    }
+
+    fn is_ancestor(&self, ancestor_hex: &str, descendant_hex: &str) -> PyResult<bool> {
+        let a = Hash::from_hex(ancestor_hex).map_err(to_py_err)?;
+        let d = Hash::from_hex(descendant_hex).map_err(to_py_err)?;
+        self.guard()?.is_ancestor(&a, &d).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (actor_id, branch, old_tip, new_tip))]
+    fn record_push(
+        &self,
+        actor_id: &str,
+        branch: &str,
+        old_tip: Option<&str>,
+        new_tip: &str,
+    ) -> PyResult<()> {
+        self.guard()?
+            .record_push(actor_id, branch, old_tip, new_tip)
+            .map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (key, global_only=false))]
+    fn config_get(&self, key: &str, global_only: bool) -> PyResult<Option<String>> {
+        self.guard()?
+            .config_get(key, global_only)
+            .map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (key, value, global=false))]
+    fn config_set(&self, key: &str, value: &str, global: bool) -> PyResult<()> {
+        self.guard()?
+            .config_set(key, value, global)
+            .map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (key, global=false))]
+    fn config_unset(&self, key: &str, global: bool) -> PyResult<bool> {
+        self.guard()?.config_unset(key, global).map_err(to_py_err)
+    }
+
+    #[pyo3(signature = (global_only=false))]
+    fn config_list_json(&self, global_only: bool) -> PyResult<String> {
+        let map = self.guard()?.config_list(global_only).map_err(to_py_err)?;
+        serde_json::to_string(&map).map_err(to_py_err)
+    }
+
+    fn effective_author(&self) -> PyResult<String> {
+        Ok(self.guard()?.effective_author())
+    }
+
+    fn has_explicit_identity(&self) -> PyResult<bool> {
+        Ok(self.guard()?.has_explicit_identity())
+    }
+
     #[pyo3(signature = (branch, expected_old, new))]
     fn compare_and_swap_branch(
         &self,
@@ -683,6 +840,50 @@ impl NativeRepo {
     }
 }
 
+#[pyfunction]
+fn global_config_get(key: &str) -> PyResult<Option<String>> {
+    let g = GlobalConfig::load().map_err(to_py_err)?;
+    g.get_key(key).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn global_config_set(key: &str, value: &str) -> PyResult<()> {
+    let mut g = GlobalConfig::load().map_err(to_py_err)?;
+    g.set_key(key, value).map_err(to_py_err)?;
+    g.save().map_err(to_py_err)
+}
+
+#[pyfunction]
+fn global_config_unset(key: &str) -> PyResult<bool> {
+    let mut g = GlobalConfig::load().map_err(to_py_err)?;
+    let removed = g.unset_key(key).map_err(to_py_err)?;
+    g.save().map_err(to_py_err)?;
+    Ok(removed)
+}
+
+#[pyfunction]
+fn global_config_list_json() -> PyResult<String> {
+    let g = GlobalConfig::load().map_err(to_py_err)?;
+    let mut out = BTreeMap::new();
+    if let Some(u) = g.user.as_ref() {
+        if let Some(name) = u.name.as_ref() {
+            out.insert("user.name".to_string(), name.clone());
+        }
+        if let Some(email) = u.email.as_ref() {
+            out.insert("user.email".to_string(), email.clone());
+        }
+    }
+    serde_json::to_string(&out).map_err(to_py_err)
+}
+
+#[pyfunction]
+fn global_effective_author() -> PyResult<String> {
+    let g = GlobalConfig::load().map_err(to_py_err)?;
+    let env_author = std::env::var("TALOS_AUTHOR").ok();
+    let env_user = std::env::var("USER").ok();
+    Ok(g.effective_author(env_author.as_deref(), env_user.as_deref()))
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(core_version, m)?)?;
@@ -695,6 +896,11 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(generate_wing_stl, m)?)?;
     m.add_function(wrap_pyfunction!(canonicalize_stl_file, m)?)?;
     m.add_function(wrap_pyfunction!(mesh_bench_json, m)?)?;
+    m.add_function(wrap_pyfunction!(global_config_get, m)?)?;
+    m.add_function(wrap_pyfunction!(global_config_set, m)?)?;
+    m.add_function(wrap_pyfunction!(global_config_unset, m)?)?;
+    m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
+    m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;
     m.add_class::<NativeRepo>()?;
     Ok(())
 }

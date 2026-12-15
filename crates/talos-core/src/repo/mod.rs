@@ -37,7 +37,7 @@ use crate::remote::{
     is_network_url, pull_from_backend, push_to_backend, strip_file_url, LocalFsRemote,
     SyncInventory, SyncReport,
 };
-use crate::repo::config::{RemoteSpec, RepoConfig};
+use crate::repo::config::{GlobalConfig, RemoteSpec, RepoConfig};
 use crate::repo::ignore::{IgnoreMatcher, DEFAULT_TALOSIGNORE};
 
 pub const TALOS_DIR: &str = ".talos";
@@ -327,6 +327,10 @@ impl TalosRepo {
         if let Some(h) = self.index.get_ref(&format!("refs/tags/{rev}"))? {
             return Ok(h);
         }
+        // Remote-tracking ref (e.g. origin/main)
+        if let Some(h) = self.index.get_ref(&format!("refs/remotes/{rev}"))? {
+            return Ok(h);
+        }
         // Full ref name
         if let Some(h) = self.index.get_ref(rev)? {
             return Ok(h);
@@ -422,7 +426,6 @@ impl TalosRepo {
         let ignore = IgnoreMatcher::load(&self.root)?;
         let (branch_opt, _) = self.read_head()?;
         let cur_branch = branch_opt.unwrap_or_else(|| "detached".to_string());
-        let cur_owner = self.config.repo.default_author.clone();
 
         let head_tree_entries: BTreeMap<String, TreeEntry> = self
             .head_tree()?
@@ -476,7 +479,7 @@ impl TalosRepo {
             }
             // Enforce active CAD/binary lock ownership!
             if let Some(lock) = self.index.get_lock(&rel)? {
-                if lock.branch != cur_branch || lock.owner != cur_owner {
+                if lock.branch != cur_branch || !self.owns_lock(&lock.owner) {
                     return Err(TalosError::PathLocked {
                         path: rel,
                         owner: lock.owner,
@@ -613,6 +616,23 @@ impl TalosRepo {
             hydration,
             fallback_reason,
         }))
+    }
+
+    /// Ingest raw bytes directly into CAS + Artifact objects without writing to the workspace.
+    pub fn ingest_bytes(&self, rel_path: &str, bytes: &[u8]) -> Result<AddedFileReport> {
+        let codec_cfg = self.config.mesh_codec_config();
+        let (artifact_id, artifact, encoding, fallback_reason) =
+            self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?;
+        Ok(AddedFileReport {
+            path: rel_path.to_string(),
+            artifact_id,
+            content_hash: artifact.content_hash,
+            size_bytes: artifact.size_bytes,
+            kind: artifact.kind,
+            encoding,
+            hydration: Hydration::Eager,
+            fallback_reason,
+        })
     }
 
     /// Ingest raw bytes into CAS + Layout + Artifact objects (atomic crash-safe ordering!).
@@ -837,7 +857,7 @@ impl TalosRepo {
             gate_summary: gate_summary.unwrap_or_default(),
             author: author
                 .map(str::to_string)
-                .unwrap_or_else(|| self.config.repo.default_author.clone()),
+                .unwrap_or_else(|| self.effective_author()),
             actor_type,
             timestamp: Utc::now().to_rfc3339(),
             message: message.to_string(),
@@ -1549,12 +1569,17 @@ impl TalosRepo {
         let rel = self.normalize_rel_path(raw_path)?;
         let (branch_opt, _) = self.read_head()?;
         let branch = branch_opt.unwrap_or_else(|| "detached".to_string());
-        let owner = owner
-            .map(str::to_string)
-            .unwrap_or_else(|| self.config.repo.default_author.clone());
+        let explicit_owner = owner.map(str::to_string);
+        let owner = explicit_owner
+            .clone()
+            .unwrap_or_else(|| self.effective_lock_owner());
 
         if let Some(existing) = self.index.get_lock(&rel)? {
-            if existing.owner != owner || existing.branch != branch {
+            let owned = match explicit_owner.as_deref() {
+                Some(o) => existing.owner == o,
+                None => self.owns_lock(&existing.owner),
+            };
+            if !owned || existing.branch != branch {
                 return Err(TalosError::PathLocked {
                     path: rel,
                     owner: existing.owner,
@@ -1576,8 +1601,7 @@ impl TalosRepo {
     pub fn unlock(&self, raw_path: &str, force: bool) -> Result<()> {
         let rel = self.normalize_rel_path(raw_path)?;
         if let Some(existing) = self.index.get_lock(&rel)? {
-            let cur_owner = self.config.repo.default_author.as_str();
-            if !force && existing.owner != cur_owner {
+            if !force && !self.owns_lock(&existing.owner) {
                 return Err(TalosError::PathLocked {
                     path: rel,
                     owner: existing.owner,
@@ -1833,13 +1857,19 @@ impl TalosRepo {
     /// Immediate mark-and-sweep GC reclaiming every unreferenced chunk, object, layout,
     /// snapshot, and unreferenced derivation for maximum disk/memory efficiency.
     pub fn gc(&self, dry_run: bool) -> Result<GcReport> {
+        self.gc_with_roots(dry_run, &[])
+    }
+
+    /// Mark-and-sweep GC while preserving any additional caller-pinned snapshot roots
+    /// (e.g., snapshots referenced by open pull requests or active server runs).
+    pub fn gc_with_roots(&self, dry_run: bool, extra_roots: &[Hash]) -> Result<GcReport> {
         let mut live_snapshots: HashSet<Hash> = HashSet::new();
         let mut live_objects: HashSet<Hash> = HashSet::new();
         let mut live_content_hashes: HashSet<Hash> = HashSet::new();
         let mut live_derivations: HashSet<Hash> = HashSet::new();
         let mut live_chunks: HashSet<Hash> = HashSet::new();
 
-        // 1. Collect root snapshots from HEAD and all refs.
+        // 1. Collect root snapshots from HEAD, all refs, and caller-pinned extra roots.
         let mut snap_queue: VecDeque<Hash> = VecDeque::new();
         if let Some(h) = self.read_head()?.1 {
             if live_snapshots.insert(h) {
@@ -1849,6 +1879,11 @@ impl TalosRepo {
         for r in self.index.list_refs(None)? {
             if live_snapshots.insert(r.target_snapshot_id) {
                 snap_queue.push_back(r.target_snapshot_id);
+            }
+        }
+        for &h in extra_roots {
+            if live_snapshots.insert(h) {
+                snap_queue.push_back(h);
             }
         }
 
@@ -2245,6 +2280,157 @@ impl TalosRepo {
         self.index.set_ref(&format!("refs/heads/{clean}"), snap_id)
     }
 
+    pub fn set_remote_ref(&self, remote: &str, branch: &str, snap_id: &Hash) -> Result<()> {
+        let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        self.index
+            .set_ref(&format!("refs/remotes/{remote}/{clean}"), snap_id)
+    }
+
+    pub fn get_ref(&self, ref_name: &str) -> Result<Option<Hash>> {
+        self.index.get_ref(ref_name)
+    }
+
+    pub fn is_ancestor(&self, ancestor: &Hash, descendant: &Hash) -> Result<bool> {
+        if ancestor == descendant {
+            return Ok(true);
+        }
+        Ok(self.ancestor_distances(*descendant)?.contains_key(ancestor))
+    }
+
+    fn live_config(&self) -> RepoConfig {
+        RepoConfig::load(&self.talos_dir.join(CONFIG_FILE)).unwrap_or_else(|_| self.config.clone())
+    }
+
+    pub fn effective_author(&self) -> String {
+        let cfg = self.live_config();
+        let global = GlobalConfig::load().unwrap_or_default();
+        let env_author = std::env::var("TALOS_AUTHOR").ok();
+        let env_user = std::env::var("USER").ok();
+        cfg.resolve_author(&global, env_author.as_deref(), env_user.as_deref())
+    }
+
+    pub fn has_explicit_identity(&self) -> bool {
+        let cfg = self.live_config();
+        let global = GlobalConfig::load().unwrap_or_default();
+        let env_author = std::env::var("TALOS_AUTHOR").ok();
+        cfg.has_explicit_identity(&global, env_author.as_deref())
+    }
+
+    pub fn effective_lock_owner(&self) -> String {
+        let cfg = self.live_config();
+        let global = GlobalConfig::load().unwrap_or_default();
+        let env_author = std::env::var("TALOS_AUTHOR").ok();
+        let env_user = std::env::var("USER").ok();
+        cfg.resolve_lock_owner(&global, env_author.as_deref(), env_user.as_deref())
+    }
+
+    pub fn owns_lock(&self, lock_owner: &str) -> bool {
+        let cfg = self.live_config();
+        let global = GlobalConfig::load().unwrap_or_default();
+        let env_author = std::env::var("TALOS_AUTHOR").ok();
+        let env_user = std::env::var("USER").ok();
+        cfg.owns_lock(
+            &global,
+            env_author.as_deref(),
+            env_user.as_deref(),
+            lock_owner,
+        )
+    }
+
+    pub fn config_get(&self, key: &str, global_only: bool) -> Result<Option<String>> {
+        let global = GlobalConfig::load()?;
+        if global_only {
+            return global.get_key(key);
+        }
+        let cfg = self.live_config();
+        if let Some(val) = cfg.get_key(key)? {
+            return Ok(Some(val));
+        }
+        global.get_key(key)
+    }
+
+    pub fn config_set(&mut self, key: &str, value: &str, global: bool) -> Result<()> {
+        if global {
+            let mut g = GlobalConfig::load()?;
+            g.set_key(key, value)?;
+            g.save()
+        } else {
+            self.config = self.live_config();
+            self.config.set_key(key, value)?;
+            self.config.save(&self.talos_dir.join(CONFIG_FILE))
+        }
+    }
+
+    pub fn config_unset(&mut self, key: &str, global: bool) -> Result<bool> {
+        if global {
+            let mut g = GlobalConfig::load()?;
+            let removed = g.unset_key(key)?;
+            g.save()?;
+            Ok(removed)
+        } else {
+            self.config = self.live_config();
+            let removed = self.config.unset_key(key)?;
+            self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+            Ok(removed)
+        }
+    }
+
+    pub fn config_list(&self, global_only: bool) -> Result<BTreeMap<String, String>> {
+        let global = GlobalConfig::load()?;
+        let mut out = BTreeMap::new();
+        if let Some(u) = global.user.as_ref() {
+            if let Some(name) = u.name.as_ref() {
+                out.insert("user.name".into(), name.clone());
+            }
+            if let Some(email) = u.email.as_ref() {
+                out.insert("user.email".into(), email.clone());
+            }
+        }
+        if !global_only {
+            let cfg = self.live_config();
+            if let Some(u) = cfg.user.as_ref() {
+                if let Some(name) = u.name.as_ref() {
+                    out.insert("user.name".into(), name.clone());
+                }
+                if let Some(email) = u.email.as_ref() {
+                    out.insert("user.email".into(), email.clone());
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn record_push(
+        &self,
+        actor_id: &str,
+        branch: &str,
+        old_tip: Option<&str>,
+        new_tip: &str,
+    ) -> Result<()> {
+        self.audit.append(&NewAuditEvent {
+            event_kind: "remote_push".into(),
+            actor_type: "human".into(),
+            actor_id: actor_id.into(),
+            snapshot_id: new_tip.into(),
+            derivation_id: String::new(),
+            derivation_key: String::new(),
+            stage: "push".into(),
+            solver_digest: String::new(),
+            atr_units: 0.0,
+            cpu_core_hours: 0.0,
+            wall_seconds: 0.0,
+            mesh_cells: 0,
+            compute_json: serde_json::json!({
+                "branch": branch,
+                "old_tip": old_tip,
+                "new_tip": new_tip,
+            })
+            .to_string(),
+            gate_json: "{}".into(),
+        })?;
+        Ok(())
+    }
+
     pub fn compare_and_swap_branch(
         &self,
         branch: &str,
@@ -2352,7 +2538,7 @@ impl TalosRepo {
         self.objects.get(&row.layout_id)
     }
 
-    fn read_artifact_bytes(&self, artifact_id: &Hash) -> Result<Vec<u8>> {
+    pub fn read_artifact_bytes(&self, artifact_id: &Hash) -> Result<Vec<u8>> {
         let art: Artifact = self.objects.get(artifact_id)?;
         let layout = self.load_layout(&art.content_hash)?;
         decode_layout(&layout, &self.chunks)

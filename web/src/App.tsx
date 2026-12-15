@@ -1,34 +1,43 @@
-import React, { useEffect, useState } from "react";
-import { connectClient, HttpApiClient, HttpError, type ApiClient, type Session } from "./core/api";
+import React, { useState } from "react";
+import { RouterProvider, type DataRouter } from "react-router";
+import { SessionProvider } from "./app/SessionContext";
+import { ThemeProvider } from "./app/ThemeContext";
+import { ConfirmProvider } from "./components/Dialog";
+import { HttpApiClient, type ApiClient, type Session } from "./core/api";
 import { ApiContext } from "./core/ApiContext";
-import { Workbench } from "./shell/Workbench";
 import { Login } from "./shell/Login";
 
-export const App: React.FC = () => {
-  const [client, setClient] = useState<ApiClient | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    connectClient().then(async (value) => {
-      if (value instanceof HttpApiClient) {
-        try {
-          const session = await value.session();
-          if (active) setSession(session);
-        } catch (error) {
-          if (!(error instanceof HttpError && error.status === 401)) throw error;
-        }
-      }
-      if (active) setClient(value);
-    }).catch((error: unknown) => { if (active) setError(error instanceof Error ? error.message : String(error)); });
-    return () => { active = false; };
-  }, []);
-  if (!client) return <p className="page-container" role={error ? "alert" : "status"}>{error ?? "Connecting to TalosCI…"}</p>;
-  if (client instanceof HttpApiClient && !session) return <Login client={client} onLogin={setSession} />;
-  return <ApiContext.Provider value={client}>
-    <Workbench session={session ?? undefined} onLogout={client instanceof HttpApiClient && session?.mode === "server" ? async () => {
-      await client.logout();
-      setSession(null);
-    } : undefined} />
-  </ApiContext.Provider>;
+export const App: React.FC<{
+  client: ApiClient;
+  initialSession: Session | null;
+  router: DataRouter;
+}> = ({ client, initialSession, router }) => {
+  const [session, setSession] = useState<Session | null>(initialSession);
+
+  return (
+    <ThemeProvider>
+      <ConfirmProvider>
+        <ApiContext.Provider value={client}>
+          {client instanceof HttpApiClient && !session ? (
+            <Login client={client} onLogin={setSession} />
+          ) : (
+            <SessionProvider
+              client={client}
+              session={session ?? undefined}
+              onLogout={
+                client instanceof HttpApiClient && session?.mode === "server"
+                  ? async () => {
+                      await client.logout();
+                      setSession(null);
+                    }
+                  : undefined
+              }
+            >
+              <RouterProvider router={router} />
+            </SessionProvider>
+          )}
+        </ApiContext.Provider>
+      </ConfirmProvider>
+    </ThemeProvider>
+  );
 };

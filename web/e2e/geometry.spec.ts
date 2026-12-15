@@ -1,20 +1,22 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { StaticDemoBundle } from "../src/types";
-import { selectView } from "./workspace";
+import { selectCompareMode } from "./workspace";
 
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] }, reducedMotion: "reduce" });
 
 test("3D review controls remain clickable in a stacked inspector", async ({ page }) => {
   await page.setViewportSize({ width: 1050, height: 850 });
-  const bundle: StaticDemoBundle = JSON.parse(readFileSync(new URL("../public/demo-data.json", import.meta.url), "utf8"));
+  const bundle: StaticDemoBundle = JSON.parse(
+    readFileSync(new URL("../public/demo-data.json", import.meta.url), "utf8"),
+  );
   const original = bundle.diff.mesh_paths[0];
   const alternate = "build/second-wing.stl";
   bundle.meshes[alternate] = bundle.meshes[original];
   bundle.diff.mesh_paths.push(alternate);
   await page.route("**/demo-data.json", (route) => route.fulfill({ json: bundle }));
   await page.goto("/");
-  await selectView(page, "Diff & Review");
+  await selectCompareMode(page, "Review");
 
   const mesh = page.getByLabel("Mesh file");
   await expect(mesh).toHaveValue(original);

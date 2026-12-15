@@ -79,7 +79,7 @@ export interface MetricDelta {
 
 export interface ParamDiff {
   key_path: string;
-  status: string;
+  change: "added" | "removed" | "modified";
   old_value?: unknown;
   new_value?: unknown;
   numeric_delta?: number | null;
@@ -134,6 +134,12 @@ export interface GeometryCheckReport {
     y: [number, number];
     z: [number, number];
   };
+  keepout_boxes_mm?: Array<{
+    name: string;
+    x: [number, number];
+    y: [number, number];
+    z: [number, number];
+  }>;
   violations: string[];
   semantic_meta?: {
     bbox_min_mm: [number, number, number];
@@ -232,6 +238,54 @@ export interface PreviewMeshData {
   positions: number[];
   indices: number[];
   normals: number[];
+}
+
+export interface SurfaceFieldScalar {
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  values: number[];
+}
+
+export interface SurfaceFieldMesh {
+  name: string;
+  vertex_count: number;
+  triangle_count: number;
+  positions: number[];
+  indices: number[];
+  bbox_min: [number, number, number];
+  bbox_max: [number, number, number];
+  fields: Record<string, SurfaceFieldScalar>;
+}
+
+export interface SurfaceFieldBundle {
+  format: string;
+  units: string;
+  freestream_ms?: number;
+  air_density_kg_m3?: number;
+  surface: SurfaceFieldMesh | null;
+  slices: SurfaceFieldMesh[];
+  dry_run?: boolean;
+}
+
+export interface ResidualSample {
+  iteration: number;
+  p?: number;
+  Ux?: number;
+  Uy?: number;
+  Uz?: number;
+  k?: number;
+  omega?: number;
+  [key: string]: number | undefined;
+}
+
+export interface ForceSample {
+  iteration: number;
+  cl: number;
+  cd: number;
+  cm_pitch?: number;
+  l_over_d: number;
 }
 
 export interface DagNode {

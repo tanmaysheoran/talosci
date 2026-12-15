@@ -12,11 +12,20 @@ from talos_ci._native import (
     canonicalize_stl_file,
     compute_derivation_key,
     generate_wing_stl,
+    global_config_get,
+    global_config_list_json,
+    global_config_set,
+    global_config_unset,
+    global_effective_author,
     mesh_bench_json,
     simulate_custom_track_json,
     simulate_lap_json,
     simulate_suite_json,
 )
+
+
+def global_config_list() -> dict[str, str]:
+    return json.loads(global_config_list_json())
 
 
 def canonicalize_stl(in_path: str | Path, out_path: str | Path) -> dict[str, Any]:
@@ -106,6 +115,12 @@ class TalosRepository:
 
     def ingest_file(self, rel_path: str) -> dict[str, Any]:
         return json.loads(self._native.ingest_file_json(rel_path))
+
+    def ingest_bytes(self, rel_path: str, data: bytes) -> dict[str, Any]:
+        return json.loads(self._native.ingest_bytes_json(rel_path, data))
+
+    def read_artifact(self, artifact_id: str) -> bytes:
+        return bytes(self._native.read_artifact(artifact_id))
 
     def materialize_artifact(self, artifact_id: str, rel_path: str) -> None:
         self._native.materialize_artifact(artifact_id, rel_path)
@@ -214,8 +229,8 @@ class TalosRepository:
     def lineage(self, target: str) -> dict[str, Any]:
         return json.loads(self._native.lineage_json(target))
 
-    def gc(self, *, dry_run: bool = False) -> dict[str, Any]:
-        return json.loads(self._native.gc_json(dry_run))
+    def gc(self, *, dry_run: bool = False, extra_roots: list[str] | None = None) -> dict[str, Any]:
+        return json.loads(self._native.gc_json(dry_run, extra_roots))
 
     def mesh_inspect(self, path_or_hash: str) -> dict[str, Any]:
         return json.loads(self._native.mesh_inspect_json(path_or_hash))
@@ -304,6 +319,38 @@ class TalosRepository:
     def set_branch_ref(self, branch: str, snap_hex: str) -> None:
         self._native.set_branch_ref(branch, snap_hex)
 
+    def set_remote_ref(self, remote: str, branch: str, snap_hex: str) -> None:
+        self._native.set_remote_ref(remote, branch, snap_hex)
+
+    def get_ref(self, ref_name: str) -> str | None:
+        return self._native.get_ref(ref_name)
+
+    def is_ancestor(self, ancestor_hex: str, descendant_hex: str) -> bool:
+        return bool(self._native.is_ancestor(ancestor_hex, descendant_hex))
+
+    def record_push(
+        self, actor_id: str, branch: str, old_tip: str | None, new_tip: str
+    ) -> None:
+        self._native.record_push(actor_id, branch, old_tip, new_tip)
+
+    def config_get(self, key: str, *, global_only: bool = False) -> str | None:
+        return self._native.config_get(key, global_only)
+
+    def config_set(self, key: str, value: str, *, global_: bool = False) -> None:
+        self._native.config_set(key, value, global_)
+
+    def config_unset(self, key: str, *, global_: bool = False) -> bool:
+        return bool(self._native.config_unset(key, global_))
+
+    def config_list(self, *, global_only: bool = False) -> dict[str, str]:
+        return json.loads(self._native.config_list_json(global_only))
+
+    def effective_author(self) -> str:
+        return str(self._native.effective_author())
+
+    def has_explicit_identity(self) -> bool:
+        return bool(self._native.has_explicit_identity())
+
     def compare_and_swap_branch(self, branch: str, expected_old: str | None, new: str) -> bool:
         return self._native.compare_and_swap_branch(branch, expected_old, new)
 
@@ -326,6 +373,11 @@ __all__ = [
     "canonicalize_stl",
     "derivation_key",
     "generate_wing_stl",
+    "global_config_get",
+    "global_config_list",
+    "global_config_set",
+    "global_config_unset",
+    "global_effective_author",
     "run_mesh_bench",
     "simulate_custom_track",
     "simulate_lap",

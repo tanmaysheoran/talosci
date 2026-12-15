@@ -413,7 +413,37 @@ pub fn pull_from_backend(
         repo.index_imported_derivation(did)?;
     }
     let clean_branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
-    repo.set_branch_ref(clean_branch, &tip)?;
+    repo.set_remote_ref(remote_name, clean_branch, &tip)?;
+
+    let local_tip = repo.get_ref(&format!("refs/heads/{clean_branch}"))?;
+    match local_tip {
+        None => {
+            repo.set_branch_ref(clean_branch, &tip)?;
+        }
+        Some(local) if local == tip => {}
+        Some(local) if repo.is_ancestor(&local, &tip)? => {
+            let st = repo.status()?;
+            let on_branch = st.branch.as_deref() == Some(clean_branch);
+            let dirty = !st.staged.is_empty() || !st.modified.is_empty() || !st.deleted.is_empty();
+            if on_branch && dirty {
+                return Err(TalosError::InvalidOperation(
+                    "working tree has uncommitted changes; commit or clean before pulling".into(),
+                ));
+            }
+            repo.set_branch_ref(clean_branch, &tip)?;
+            if on_branch {
+                repo.checkout(clean_branch, lazy, true)?;
+            }
+        }
+        Some(local) if repo.is_ancestor(&tip, &local)? => {
+            // Local branch is already ahead of remote; keep local ref untouched.
+        }
+        Some(_) => {
+            return Err(TalosError::InvalidOperation(format!(
+                "local branch '{clean_branch}' and '{remote_name}/{clean_branch}' have diverged; run `talos merge {remote_name}/{clean_branch}`"
+            )));
+        }
+    }
 
     Ok(SyncReport {
         direction: "pull".into(),

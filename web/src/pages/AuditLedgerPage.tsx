@@ -1,62 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
-import type { ApiClient, RunEvent } from "../core/api";
+import React from "react";
+import { parseAuthor } from "../core/author";
 import type { AuditPayload } from "../types";
 
-interface AuditLedgerPageProps {
-  client: ApiClient;
-  repo: string;
-  rev?: string;
-  canRun: boolean;
-  canStart: boolean;
+export interface AuditLedgerPageProps {
   audit: AuditPayload | null;
   loading: boolean;
   actorFilter: string;
   onActorFilterChange: (actor: string) => void;
-  onRefresh: () => void;
 }
 
 export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
-  client,
-  repo,
-  rev,
-  canRun,
-  canStart,
   audit,
   loading,
   actorFilter,
   onActorFilterChange,
-  onRefresh,
 }) => {
-  const [logs, setLogs] = useState<RunEvent[]>([]);
-  const [running, setRunning] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-
-  const handleTriggerRun = async () => {
-    if (!canStart || running) return;
-    const run = new AbortController();
-    controller.current = run;
-    setLogs([]);
-    setRunning(true);
-    try {
-      await client.run(repo, "fast", (event) => {
-        setLogs((prev) => [...prev.slice(-149), event]);
-      }, run.signal, { rev });
-      if (!run.signal.aborted) onRefresh();
-    } catch (err) {
-      if (run.signal.aborted) return;
-      setLogs((prev) => [
-        ...prev,
-        {
-          timestamp: new Date().toISOString(),
-          level: "error",
-          message: err instanceof Error ? err.message : "Run failed",
-        },
-      ]);
-    } finally {
-      if (!run.signal.aborted) setRunning(false);
-    }
-  };
 
   if (!audit) {
     return (
@@ -137,49 +95,6 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
         </section>
       </div>
 
-      {canRun && (
-        <section className="section-panel">
-          <div className="section-panel-head">
-            <span className="section-panel-title">Live pipeline log stream</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={running || !canStart}
-              onClick={handleTriggerRun}
-            >
-              {running ? "Running pipeline…" : "Run fast pipeline"}
-            </button>
-          </div>
-          <div className="log-terminal">
-            {logs.length === 0 ? (
-              <div style={{ color: "var(--ink-muted)" }}>
-                {canStart ? "Start a pipeline run to see stage events, cache hits, and gate results here."
-                  : "A pipeline configuration and a runnable revision are required."}
-              </div>
-            ) : (
-              logs.map((l, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    color:
-                      l.level === "error"
-                        ? "#f87171"
-                        : l.level === "done"
-                          ? "#4ade80"
-                          : l.level === "stage"
-                            ? "#e4e4e7"
-                            : "#a1a1aa",
-                  }}
-                >
-                  <span style={{ color: "#52525b" }}>{l.timestamp.slice(11, 19)}</span> [{l.level}]{" "}
-                  {l.message}
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      )}
-
       <section className="section-panel">
         <div className="section-panel-head">
           <span className="section-panel-title">Derivation receipts ({audit.entries.length})</span>
@@ -231,10 +146,22 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
                       {e.solver} {e.solver_version}
                     </td>
                     <td>
-                      <span className={`pill ${e.actor_type === "agent" ? "pill-accent" : ""}`}>
-                        {e.actor_type}
-                      </span>{" "}
-                      <span style={{ color: "var(--ink-muted)", marginLeft: 4 }}>{e.actor_id}</span>
+                      {(() => {
+                        const actor = parseAuthor(e.actor_id);
+                        return (
+                          <>
+                            <span className={`pill ${e.actor_type === "agent" ? "pill-accent" : ""}`}>
+                              {e.actor_type}
+                            </span>{" "}
+                            <span
+                              title={actor.email ?? undefined}
+                              style={{ color: "var(--ink-muted)", marginLeft: 4 }}
+                            >
+                              {actor.name}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </td>
                     <td className="right col-fit">{(e.wall_seconds * 1000).toFixed(1)}</td>
                     <td className="right col-fit">{e.atr_units.toFixed(4)}</td>

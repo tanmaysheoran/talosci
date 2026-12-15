@@ -34,6 +34,25 @@ class RefUpdate(BaseModel):
     new: Hash
 
 
+@router.get("")
+def repo_metadata(repository: Repository) -> dict:
+    branches = repository.branches()
+    status = repository.status()
+    branch_names = [b["name"] for b in branches]
+    if "main" in branch_names:
+        default_branch = "main"
+    elif status.get("branch") and status["branch"] in branch_names:
+        default_branch = status["branch"]
+    elif branch_names:
+        default_branch = branch_names[0]
+    else:
+        default_branch = status.get("branch") or "main"
+    return {
+        "default_branch": default_branch,
+        "branches": [{"name": b["name"], "target": b["target"]} for b in branches],
+    }
+
+
 @router.post("/chunks/missing")
 def missing(body: Missing, repository: Repository) -> dict:
     return {"missing": [hash_id for hash_id in body.hashes if not repository.has_raw_blob("chunk", hash_id)]}
@@ -78,8 +97,19 @@ def update_ref(repo: str, body: RefUpdate, repository: Repository, request: Requ
                 repository.index_imported_snapshot(snapshot)
             if not repository.compare_and_swap_branch(branch, body.expected_old, body.new):
                 raise HTTPException(409, "Remote ref changed during push.")
+            repository.record_push(user.username, branch, body.expected_old, body.new)
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(422, str(exc)) from exc
+    from talos_ci.server.pulls import on_branch_updated
+
+    on_branch_updated(
+        request,
+        repo,
+        repository,
+        branch=branch,
+        snapshot_id=body.new,
+        actor=user.username,
+    )
     return {"target": body.new}
 
 

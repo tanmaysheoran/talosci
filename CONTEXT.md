@@ -79,13 +79,17 @@ Never secretly scrape or train on private user CAD/CFD files (that kills both to
 
 ---
 
-## 6. Workbench Launch Scope
+## 6. Workbench & Production Readiness Scope
 
 [`WORKBENCH_PLAN.md`](./WORKBENCH_PLAN.md) extends [`PLAN.md`](./PLAN.md). Local `talos ui`
-and `talos serve` share the React workbench, repository-scoped API, and viewer registry.
-Hosted projects live under the data directory and run from isolated workspaces. The hosted
-Workbench opens without login by default; `--accounts` enables access controls and HTTP sync.
-The exported static demo uses the same viewers and opens on two-ref lap replay.
-
-See the [Quick Start](./README.md#quick-start) for building the native extension and web UI,
-launching the server, and verifying the branch–edit–run–compare–merge flow.
+and `talos serve` share the GitHub-style React UI (`react-router` 8), repository-scoped API,
+file/folder/zip uploads, native STL & STEP/IGES 3D model analysis with custom regulation & keep-out
+overlays, Pull Requests with 3D-pinned comments / auto-CI / webhooks, persistent Actions with
+cancellation, live residual & force-coefficient convergence charts, 3D surface `Cp`/`p`/`|U|`/`wss`
+fields, interactive Rust lap-sim preview & GPS/CSV/GPX track import, CAS GC with open-PR root
+protection, OIDC & GitHub SSO, and viewer registry. Hosted projects live under the data directory
+and run from isolated workspaces; any signed-in user can create projects. Real OpenFOAM CFD (on any
+STL, STEP assembly, or uploaded OpenFOAM case directory) runs either locally behind
+`--allow-docker-workers` or distributed across lab workstations and university Slurm HPC clusters
+via `talos worker start`. See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and the
+[Quick Start](./README.md#quick-start) for building, hosting, and connecting compute workers.

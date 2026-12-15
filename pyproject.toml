@@ -18,11 +18,21 @@ dependencies = [
     "pyarrow>=18.0.0",
     "neuralfoil>=0.3.0",
     "fastapi>=0.115.0",
+    "python-multipart>=0.0.12",
     "uvicorn[standard]>=0.32.0",
     "mcp>=1.2.0",
     "argon2-cffi>=23.1",
     "httpx>=0.28",
     "websockets>=14",
+]
+
+[project.optional-dependencies]
+cad = [
+    "cascadio>=0.0.16",
+    "trimesh>=4.4.0",
+]
+sso = [
+    "PyJWT[crypto]>=2.9.0",
 ]
 
 [project.scripts]
@@ -43,6 +53,8 @@ neuralfoil_vlm = "talos_ci.workers:AERO_FAST"
 "talos.workers.aero_fast" = "talos_ci.workers:AERO_FAST"
 openfoam_simplefoam = "talos_ci.workers:AERO_OPENFOAM"
 "talos.workers.aero_openfoam" = "talos_ci.workers:AERO_OPENFOAM"
+openfoam_case = "talos_ci.workers:OPENFOAM_CASE"
+"talos.workers.openfoam_case" = "talos_ci.workers:OPENFOAM_CASE"
 "talos.workers.aero_map" = "talos_ci.workers:AERO_MAP"
 "talos.workers.lapsim_rust" = "talos_ci.workers:LAPSIM"
 "talos.workers.lapsim" = "talos_ci.workers:LAPSIM"

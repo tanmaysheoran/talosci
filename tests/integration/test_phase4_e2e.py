@@ -274,7 +274,7 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
     coeff_file.write_text("\n".join(lines) + "\n")
     fc = parse_force_coeffs(coeff_file)
     assert fc["forces_converged"] is True
-    assert abs(fc["cl"] - 1.845) < 1e-4
+    assert abs(fc["cl"] - (-1.845)) < 1e-4
     assert abs(fc["cd"] - 0.412) < 1e-4
     assert fc["l_over_d"] > 4.4
 

@@ -9,9 +9,25 @@ import yaml
 from pydantic import BaseModel, Field
 
 
+class KeepoutBoxConfig(BaseModel):
+    name: str = "keepout"
+    x: tuple[float, float]
+    y: tuple[float, float]
+    z: tuple[float, float]
+
+
+class RegulationRulesConfig(BaseModel):
+    extends: str | None = None
+    box_mm: dict[str, tuple[float, float]] | None = None
+    keepout_boxes_mm: list[KeepoutBoxConfig] = Field(default_factory=list)
+    max_frontal_area_m2: float | None = Field(default=None, gt=0)
+    min_ground_clearance_mm: float | None = None
+
+
 class ProjectConfig(BaseModel):
     name: str = "talos-project"
     regulation_profile: str = "fsae-2026"
+    regulations: RegulationRulesConfig | None = None
 
 
 class BudgetsConfig(BaseModel):

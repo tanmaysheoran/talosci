@@ -1,12 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
-import { canWrite, type TabProps } from "../../core/registry";
+import { useConfirm } from "../../components/Dialog";
+import type { ApiClient, Project, ProjectList, Session } from "../../core/api";
+import { canWrite, type Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import { registry } from "../../plugins";
+import type { ThemeSpec } from "../../themes";
+import type { RepoStatusPayload } from "../../types";
 import { CodeEditor } from "./Viewers";
 
-export function FileTab(props: TabProps & { rev: string; path: string; onDirty: (dirty: boolean) => void }) {
-  const { client, repo, theme, rev, path, comparison, status, refreshMetadata, openFile, onDirty } = props;
-  const load = useCallback(() => client.file(repo, rev, path), [client, repo, rev, path]);
+export interface FileTabProps {
+  client: ApiClient;
+  repo: string;
+  theme: ThemeSpec;
+  rev: string;
+  path: string;
+  comparison: Comparison;
+  status?: RepoStatusPayload;
+  version?: number;
+  session?: Session;
+  mode?: ProjectList["mode"];
+  role?: Project["role"];
+  refreshMetadata: () => void;
+  openFile?: (rev: string, path: string) => void;
+  onDirty: (dirty: boolean) => void;
+}
+
+export function FileTab(props: FileTabProps) {
+  const { client, repo, theme, rev, path, comparison, status, version, refreshMetadata, openFile, onDirty } = props;
+  const confirm = useConfirm();
+  const load = useCallback(() => client.file(repo, rev, path), [client, repo, rev, path, version]);
   const { data, error } = useResource(load);
   const [viewer, setViewer] = useState("");
   const [editing, setEditing] = useState(false);
@@ -108,8 +130,8 @@ export function FileTab(props: TabProps & { rev: string; path: string; onDirty: 
             </select></label>
             <label>Commit message <input value={message} onChange={(event) => setMessage(event.target.value)} required maxLength={4096} /></label>
             <button type="submit" className="btn btn-primary" disabled={busy || !dirty || !target || !message.trim()}>Commit</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => {
-              if (!dirty || window.confirm("Discard unsaved changes?")) reset();
+            <button type="button" className="btn" disabled={busy} onClick={async () => {
+              if (!dirty || await confirm({ title: "Discard changes?", message: "Discard unsaved edits to this file?", confirmLabel: "Discard", danger: true })) reset();
             }}>Cancel edit</button>
           </form>
           {status && !branches.length && <p className="file-content">Open the file from a current branch tip to commit changes.</p>}

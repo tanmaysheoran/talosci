@@ -1,12 +1,15 @@
 """Repo-scoped review, history, and analysis routes."""
 
+import shutil
+from pathlib import Path
 from typing import Any
 
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
+from talos_ci.cad_tools import ensure_step_cache, is_step_path, stl_file_to_preview_dict
 from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
 from talos_ci.report.analysis import (
     build_audit_summary,
@@ -15,7 +18,10 @@ from talos_ci.report.analysis import (
     explain_gate_failures,
 )
 from talos_ci.report.builder import generate_review_report
+from talos_ci.server.auth import CurrentUser, require_repo_role
+from talos_ci.server.collab_store import CollabStore
 from talos_ci.server.projects import Repository
+from talos_ci.server.workspaces import repo_lock
 from talos_ci.vcs import TalosRepository
 
 router = APIRouter(prefix="/api/repos/{repo}", tags=["repos"])
@@ -91,10 +97,24 @@ def api_mesh_preview(
     rev: str,
     path: str = "build/rear_wing.stl",
     max_triangles: int = Query(default=40_000, ge=100, le=200_000),
+    quality: str = "standard",
+    part: str | None = None,
 ) -> dict[str, Any]:
     try:
+        if is_step_path(path):
+            snapshot = repository.get_snapshot(rev)["id"]
+            cache_dir, manifest = ensure_step_cache(repository, snapshot, path, quality=quality)
+            target_stl = cache_dir / "combined.stl"
+            if part:
+                matched = next((p for p in manifest.get("parts", []) if p.get("id") == part or p.get("name") == part), None)
+                if matched is None:
+                    raise HTTPException(404, f"Assembly part not found: {part}")
+                target_stl = cache_dir / matched["stl_file"]
+            return stl_file_to_preview_dict(target_stl, max_triangles=max_triangles)
         return repository.mesh_preview_at_rev(rev, path, max_triangles=max_triangles)
-    except RuntimeError as exc:
+    except HTTPException:
+        raise
+    except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
         raise HTTPException(404, str(exc)) from exc
 
 
@@ -151,3 +171,95 @@ def api_report(
     except RuntimeError as exc:
         raise HTTPException(404, str(exc)) from exc
     return PlainTextResponse(report, media_type="text/markdown")
+
+
+def _dir_bytes(path: Path) -> int:
+    if not path.is_dir():
+        return 0
+    total = 0
+    for child in path.rglob("*"):
+        if child.is_file():
+            try:
+                total += child.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def _pinned_snapshots(request: Request, repository: TalosRepository) -> list[str]:
+    roots: set[str] = set()
+    try:
+        roots.update(CollabStore(repository.root).open_pr_snapshots())
+    except OSError:
+        pass
+    try:
+        roots.update(request.app.state.jobs.store(repository.root).active_run_snapshots())
+    except OSError:
+        pass
+    return sorted(roots)
+
+
+class GcRequest(BaseModel):
+    dry_run: bool = False
+    prune_runs: bool = False
+    keep_last_runs: int = Field(default=50, ge=0, le=500)
+    max_run_age_days: int = Field(default=30, ge=0, le=3650)
+    clear_cad_cache: bool = False
+
+
+@router.get("/storage")
+def api_storage(
+    repo: str,
+    repository: Repository,
+    request: Request,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    require_repo_role(request, user, repo, "admin")
+    talos_dir = repository.root / ".talos"
+    chunks_b = _dir_bytes(talos_dir / "store" / "chunks")
+    objects_b = _dir_bytes(talos_dir / "store" / "objects")
+    cad_b = _dir_bytes(talos_dir / "workbench" / "cad-cache")
+    logs_b = _dir_bytes(talos_dir / "workbench" / "runs")
+    extra_roots = _pinned_snapshots(request, repository)
+    with repo_lock(repository):
+        gc_preview = repository.gc(dry_run=True, extra_roots=extra_roots)
+    return {
+        "cas_chunks_bytes": chunks_b,
+        "cas_objects_bytes": objects_b,
+        "cad_cache_bytes": cad_b,
+        "run_logs_bytes": logs_b,
+        "total_bytes": chunks_b + objects_b + cad_b + logs_b,
+        "pinned_snapshot_count": len(extra_roots),
+        "gc_dry_run": gc_preview,
+    }
+
+
+@router.post("/gc")
+def api_gc(
+    repo: str,
+    body: GcRequest,
+    repository: Repository,
+    request: Request,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    require_repo_role(request, user, repo, "admin")
+    extra_roots = _pinned_snapshots(request, repository)
+    with repo_lock(repository):
+        gc_rep = repository.gc(dry_run=body.dry_run, extra_roots=extra_roots)
+    pruned = 0
+    if not body.dry_run and body.prune_runs:
+        pruned = request.app.state.jobs.store(repository.root).prune_runs(
+            keep_last=body.keep_last_runs,
+            max_age_days=body.max_run_age_days,
+        )
+    cad_cleared = 0
+    if not body.dry_run and body.clear_cad_cache:
+        cad_dir = repository.root / ".talos" / "workbench" / "cad-cache"
+        cad_cleared = _dir_bytes(cad_dir)
+        shutil.rmtree(cad_dir, ignore_errors=True)
+    return {
+        "dry_run": body.dry_run,
+        "gc": gc_rep,
+        "pruned_runs": pruned,
+        "cad_cache_bytes_cleared": cad_cleared,
+    }

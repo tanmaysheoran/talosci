@@ -106,3 +106,18 @@
   .cad-viewport .cad-hint { display: none; }
   .cad-viewport .cad-dock-divider { display: none; }
 }
+
+
+.cad-probe-field {
+  margin-left: 10px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.cad-legend-bar--diverging {
+  background: linear-gradient(90deg, #1c40c7 0%, #389eeb 25%, #f0f2f5 50%, #f58c3d 75%, #c7242e 100%);
+}
+
+.cad-legend-bar--viridis {
+  background: linear-gradient(90deg, #290d57 0%, #216b8f 33%, #47c270 66%, #fae626 100%);
+}

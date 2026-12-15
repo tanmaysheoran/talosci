@@ -45,14 +45,65 @@ def save_credential(url: str, token: str) -> None:
             temp.unlink(missing_ok=True)
 
 
-def response_ok(response: httpx.Response) -> httpx.Response:
+def remove_credential(url: str) -> bool:
+    origin = server_origin(url)
+    path = config_dir() / "credentials"
+    saved = credentials(path)
+    if origin not in saved:
+        return False
+    del saved[origin]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+            temp = Path(handle.name)
+            json.dump(saved, handle)
+        temp.replace(path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    return True
+
+
+class RemoteHttpError(RuntimeError):
+    def __init__(self, status_code: int, detail: str, *, origin: str = "") -> None:
+        self.status_code = status_code
+        self.detail = detail
+        self.origin = origin
+        super().__init__(f"Talos server returned {status_code}: {detail}")
+
+
+def response_ok(response: httpx.Response, *, origin: str = "") -> httpx.Response:
     if not response.is_success:
         try:
             detail = response.json().get("detail")
         except (ValueError, AttributeError):
             detail = None
-        raise RuntimeError(f"Talos server returned {response.status_code}: {detail or response.reason_phrase}")
+        raise RemoteHttpError(
+            response.status_code,
+            str(detail or response.reason_phrase),
+            origin=origin,
+        )
     return response
+
+
+def format_push_error(exc: RemoteHttpError, *, branch: str | None = None) -> str:
+    code = exc.status_code
+    detail = exc.detail
+    lower = detail.lower()
+    if code == 401:
+        origin_hint = f" {exc.origin}" if exc.origin else " <server-url>"
+        return f"Not logged in. Run `talos login{origin_hint}`."
+    if code == 423 or (code == 409 and "lock" in lower):
+        return detail
+    if code == 409 and ("history absent" in lower or "ref changed" in lower):
+        return "Remote has new commits. Run `talos pull`, then push again."
+    if code == 403 and "protected" in lower:
+        b = branch or "main"
+        return f"Branch `{b}` is protected. Push to another branch and merge in the web UI."
+    if code == 403 and "write" in lower:
+        return "You have read-only access to this project."
+    return str(exc)
 
 
 class HttpRemoteBackend:
@@ -63,6 +114,8 @@ class HttpRemoteBackend:
         repo = urlsplit(url).path.strip("/").removeprefix("v1/repos/")
         if not repo or "/" in repo:
             raise ValueError("Use a repo URL such as https://talos.example.com/project-name.")
+        self.origin = origin
+        self.repo = repo
         self.base = f"{origin}/v1/repos/{quote(repo, safe='')}"
         self.token = token or credentials().get(origin)
         if not self.token:
@@ -75,12 +128,19 @@ class HttpRemoteBackend:
             self.client.close()
 
     def request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        target = f"{self.base}/{path}" if path else self.base
         try:
-            return self.client.request(method, f"{self.base}/{path}", headers={
+            return self.client.request(method, target, headers={
                 "Authorization": f"Bearer {self.token}",
             }, **kwargs)
         except httpx.HTTPError as exc:
             raise RuntimeError(f"Could not reach Talos server: {exc}") from exc
+
+    def _ok(self, response: httpx.Response) -> httpx.Response:
+        return response_ok(response, origin=self.origin)
+
+    def repo_info(self) -> dict:
+        return self._ok(self.request("GET", "")).json()
 
     def blob_path(self, key: str) -> str:
         kind, _, hash_id = key.split("/")
@@ -88,32 +148,32 @@ class HttpRemoteBackend:
 
     def exists(self, key: str) -> bool:
         response = self.request("HEAD", self.blob_path(key))
-        return response.status_code != 404 and response_ok(response).is_success
+        return response.status_code != 404 and self._ok(response).is_success
 
     def get(self, key: str) -> bytes:
         response = self.request("GET", self.blob_path(key))
         if response.status_code == 404:
             raise FileNotFoundError(key)
-        return response_ok(response).content
+        return self._ok(response).content
 
     def put(self, key: str, data: bytes) -> None:
-        response_ok(self.request("PUT", self.blob_path(key), content=data))
+        self._ok(self.request("PUT", self.blob_path(key), content=data))
 
     def missing(self, keys: list[str]) -> set[str]:
         by_hash = {key.split("/")[-1]: key for key in keys}
         hashes = list(by_hash)
         result = set()
         for offset in range(0, len(hashes), 2048):
-            response = response_ok(self.request("POST", "chunks/missing", json={"hashes": hashes[offset:offset + 2048]}))
+            response = self._ok(self.request("POST", "chunks/missing", json={"hashes": hashes[offset:offset + 2048]}))
             result.update(by_hash[hash_id] for hash_id in response.json()["missing"])
         return result
 
     def get_ref(self, ref_name: str) -> str | None:
         response = self.request("GET", "refs", params={"branch": ref_name})
-        return None if response.status_code == 404 else response_ok(response).json()["target"]
+        return None if response.status_code == 404 else self._ok(response).json()["target"]
 
     def compare_and_swap_ref(self, ref_name: str, expected_old: str | None, target_hex: str) -> None:
-        response_ok(self.request("PUT", "refs", json={
+        self._ok(self.request("PUT", "refs", json={
             "branch": ref_name, "expected_old": expected_old, "new": target_hex,
         }))
 

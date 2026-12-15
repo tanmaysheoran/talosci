@@ -1,26 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { selectView, workspaceTabs } from "./workspace";
+import { selectCompareMode, selectRepoTab } from "./workspace";
 
-test("M1: the exported standalone bundle still opens the review tabs", async ({ page }) => {
+test("static demo redirects to replay, plays all circuits, and switches repo tabs", async ({ page }) => {
   await page.goto("/");
-  const nav = workspaceTabs(page);
-  await expect(page.getByLabel("Open view")).toHaveCount(0);
-  await expect(nav.getByRole("button", { name: "Close Branches" })).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/demo\/compare\/.+\?view=replay/);
 
-  await selectView(page, "Simulation DAG");
-  await expect(page.getByText("Simulation pipeline", { exact: true })).toBeVisible();
-  await selectView(page, "Branches");
-  await expect(page).toHaveURL(/active=branches/);
-  await expect(page.locator(".status-dot")).toHaveCount(0);
-});
-
-test("M2 and M7: the demo opens on replay and all exported circuits are playable", async ({ page }) => {
-  await page.goto("/");
   const replay = page.getByRole("region", { name: "Lap replay" });
   await expect(replay).toBeVisible();
   const circuit = replay.getByLabel("Replay circuit");
-  const options = await circuit.locator("option").evaluateAll((items) => items.map((item) => (item as HTMLOptionElement).value));
+  const options = await circuit
+    .locator("option")
+    .evaluateAll((items) => items.map((item) => (item as HTMLOptionElement).value));
   expect(options.length).toBeGreaterThanOrEqual(3);
+
   for (const option of options) {
     await circuit.selectOption(option);
     await expect(replay.locator('[data-car="base"]')).toBeVisible();
@@ -29,68 +21,82 @@ test("M2 and M7: the demo opens on replay and all exported circuits are playable
     await expect(replay.getByTestId("replay-clock")).not.toHaveText(/^0\.00 /);
     await replay.getByRole("button", { name: "Pause", exact: true }).click();
   }
+
+  await selectRepoTab(page, "Branches");
+  await expect(page).toHaveURL(/#\/demo\/branches/);
+  await expect(page.locator(".status-dot")).toHaveCount(0);
+
+  await selectRepoTab(page, "Audit");
+  await expect(page).toHaveURL(/#\/demo\/audit/);
+  await expect(page.getByText("ATR compute budget", { exact: true })).toBeVisible();
 });
 
-test("UI overhaul: dot-free gates, structured cd_grid diffs, GFM reports, and floating/docked tools", async ({ page }) => {
+test("old-style legacy hash link redirects cleanly in static demo", async ({ page }) => {
+  await page.goto("/#repo=demo&active=branches");
+  await expect(page).toHaveURL(/#\/demo\/branches/);
+  await expect(page.getByText(/Branches \(/)).toBeVisible();
+});
+
+test("review mode renders dot-free gates, structured diffs, GFM report, and fits narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await selectView(page, "Diff & Review");
+  await selectCompareMode(page, "Review");
 
-  // No decorative status dots anywhere; gate status reads clean lowercase pass/warn
   await expect(page.locator(".status-dot")).toHaveCount(0);
   await expect(page.locator(".gate-summary .gate-status-warn")).toHaveText("warn");
 
-  // Source parameters (params/wing.yaml) come before build/ outputs; cd_grid is collapsed as 3 x 2 grid
-  const firstGroupTitle = page.locator(".param-group-head span").first();
+  const paramsSection = page.locator(".params-section");
+  const firstGroupTitle = paramsSection.locator(".param-group-head .param-group-path").first();
   await expect(firstGroupTitle).toHaveText("params/wing.yaml");
 
-  const cdGridSummary = page.locator(".param-structured-summary", { hasText: "cd_grid" }).first();
-  await expect(cdGridSummary).toContainText("3 × 2 grid");
-  await cdGridSummary.click();
-  await expect(page.locator(".param-structured .value-grid").first()).toBeVisible();
+  // Expand build/aero_map.json and inspect cd_grid
+  await paramsSection.locator(".param-group-head", { hasText: "build/aero_map.json" }).click();
+  const cdGridRow = paramsSection.locator(".param-row", { hasText: "cd_grid" }).first();
+  await expect(cdGridRow).toContainText("3 × 2 grid");
+  await cdGridRow.click();
+  await expect(paramsSection.locator(".param-detail .value-grid").first()).toBeVisible();
 
-  const pointsSummary = page.locator(".param-structured-summary", { hasText: "points" }).first();
-  await expect(pointsSummary).toContainText("6 records");
-  await pointsSummary.click();
-  await expect(page.locator(".param-structured .value-records th", { hasText: "ride_height_mm" }).first()).toBeVisible();
-  await expect(page.locator(".inspector-rail")).not.toContainText("[object Object]");
+  // Expand build/aero_polar.json and inspect points record array
+  await paramsSection.locator(".param-group-head", { hasText: "build/aero_polar.json" }).click();
+  const pointsRow = paramsSection.locator(".param-row", { hasText: "points" }).first();
+  await expect(pointsRow).toContainText("6 records");
+  await pointsRow.click();
+  await expect(
+    paramsSection.locator(".param-detail .value-records th", { hasText: "ride_height_mm" }).first(),
+  ).toBeVisible();
+
+  // Close-value pair (surface_area_mm2) displays distinct Base and Head strings
+  await paramsSection.locator(".param-group-head", { hasText: "build/geometry_check.json" }).click();
+  const areaRow = paramsSection.locator(".param-row", { hasText: "surface_area_mm2" }).first();
+  const baseText = await areaRow.locator(".param-col-base").innerText();
+  const headText = await areaRow.locator(".param-col-head").innerText();
+  expect(baseText).not.toBe(headText);
+
+  await expect(paramsSection).not.toContainText("[object Object]");
+
+  // Filter keys by substring
+  const filterInput = paramsSection.getByLabel("Filter parameter keys");
+  await filterInput.fill("aoa");
+  await expect(paramsSection.locator(".param-row")).toHaveCount(1);
+  await filterInput.fill("");
 
   await page.getByRole("tab", { name: /Gates/ }).click();
   await expect(page.locator(".gate-row .gate-status-pass").first()).toHaveText("pass");
 
-  // Rendered PR Report + FSAE Brief use GFM tables, checkboxes, and structured ParameterValue for cd_grid & points
-  await page.getByRole("button", { name: "PR Report", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Review report" });
-  await expect(dialog.locator(".md-table").first()).toBeVisible();
-  await expect(dialog.locator(".md-table td .gate-status-pass").first()).toHaveText("pass");
-  await expect(dialog.locator(".md-table .parameter-value summary", { hasText: "3 × 2 grid" }).first()).toBeVisible();
-  await expect(dialog.locator(".md-table .parameter-value summary", { hasText: "6 records" }).first()).toBeVisible();
+  // Narrow viewport has zero horizontal overflow on Review
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
-  await dialog.getByRole("button", { name: "FSAE brief", exact: true }).click();
-  await expect(dialog.locator(".contains-task-list input[type='checkbox']")).toHaveCount(4);
+  // Report page section inside Compare (?view=report)
+  await selectCompareMode(page, "Report");
+  await expect(page).toHaveURL(/view=report/);
+  await expect(page.locator(".md-table").first()).toBeVisible();
+  await expect(page.locator(".md-table td .gate-status-pass").first()).toHaveText("pass");
+  await page.getByRole("button", { name: "FSAE brief", exact: true }).click();
+  await expect(page.locator(".contains-task-list input[type='checkbox']")).toHaveCount(4);
 
-  // Float the report window over Diff & Review, then dock it right via its header and close it
-  await dialog.getByRole("button", { name: "Float window", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  const floating = page.locator(".dv-groupview-floating");
-  await expect(floating).toBeVisible();
-  await expect(page.locator(".dv-render-overlay-float .report-panel .md-table").first()).toBeVisible();
-
-  await floating.getByRole("button", { name: "Dock right", exact: true }).click();
-  await expect(page.locator(".workbench-panel:visible")).toHaveCount(2);
-
-  const placement = page.getByRole("group", { name: "Panel placement" });
-  await placement.getByRole("button", { name: "Return to tabs", exact: true }).click();
-  await expect(page.locator(".dv-tabs-and-actions-container:visible")).toHaveCount(0);
-  await workspaceTabs(page).getByRole("button", { name: "Close Review report", exact: true }).click();
-  await expect(workspaceTabs(page).getByRole("button", { name: "Review report", exact: true })).toHaveCount(0);
-
-  // Float Replay over Diff & Review, dock right, and return to tabs
-  await selectView(page, "Replay");
-  await placement.getByRole("button", { name: "Float panel", exact: true }).click();
-  await expect(floating).toBeVisible();
-  await placement.getByRole("button", { name: "Dock right", exact: true }).click();
-  await expect(page.locator(".workbench-panel:visible")).toHaveCount(2);
-  await placement.getByRole("button", { name: "Return to tabs", exact: true }).click();
-  await expect(page.locator(".dv-tabs-and-actions-container:visible")).toHaveCount(0);
+  // Narrow viewport has zero horizontal overflow on Report
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

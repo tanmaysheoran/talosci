@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.13-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 COPY --from=wheel /wheels /wheels
-RUN uv pip install --system --no-cache /wheels/*.whl \
+RUN uv pip install --system --no-cache /wheels/*.whl "cascadio>=0.0.16" "trimesh>=4.4.0" "PyJWT[crypto]>=2.9.0" \
     && rm /wheels/*.whl \
     && useradd --system --create-home --uid 10001 talos \
     && install -d -o talos -g talos /data

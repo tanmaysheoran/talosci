@@ -1,16 +1,202 @@
-//! Repository configuration (`.talos/config.toml`) per PLAN.md §1.4 & MESH_CODEC_PLAN.md §10.2.
+//! Repository configuration (`.talos/config.toml`) and global user configuration
+//! (`~/.config/talos/config.toml`).
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::cas::atomic_write;
-use crate::error::Result;
+use crate::error::{Result, TalosError};
 use crate::mesh::{MeshCodecConfig, DEFAULT_MAX_MESH_BYTES};
 
 pub const DEFAULT_LAZY_THRESHOLD_BYTES: u64 = 50 * 1024 * 1024; // 50 MiB
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UserSection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+}
+
+impl UserSection {
+    pub fn is_empty(&self) -> bool {
+        self.name.as_deref().map(str::trim).unwrap_or("").is_empty()
+            && self
+                .email
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .is_empty()
+    }
+}
+
+pub fn validate_user_name(raw: &str) -> Result<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(TalosError::InvalidOperation(
+            "user.name cannot be empty".into(),
+        ));
+    }
+    if trimmed.contains(['<', '>', '\n', '\r']) {
+        return Err(TalosError::InvalidOperation(
+            "user.name cannot contain '<', '>', or newlines".into(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+pub fn validate_user_email(raw: &str) -> Result<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return Err(TalosError::InvalidOperation(
+            "user.email must be a valid email without spaces".into(),
+        ));
+    }
+    if trimmed.contains(['<', '>', '\n', '\r']) {
+        return Err(TalosError::InvalidOperation(
+            "user.email cannot contain '<', '>', or newlines".into(),
+        ));
+    }
+    let Some((local, domain)) = trimmed.split_once('@') else {
+        return Err(TalosError::InvalidOperation(
+            "user.email must contain '@'".into(),
+        ));
+    };
+    if local.is_empty() || domain.is_empty() || domain.contains('@') {
+        return Err(TalosError::InvalidOperation(
+            "user.email must be a valid email address".into(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+pub fn format_author(name: Option<&str>, email: Option<&str>) -> Option<String> {
+    let n = name.map(str::trim).filter(|s| !s.is_empty());
+    let e = email.map(str::trim).filter(|s| !s.is_empty());
+    match (n, e) {
+        (Some(n), Some(e)) => Some(format!("{n} <{e}>")),
+        (Some(n), None) => Some(n.to_string()),
+        (None, Some(e)) => Some(e.to_string()),
+        (None, None) => None,
+    }
+}
+
+pub fn global_config_dir() -> PathBuf {
+    if let Ok(override_dir) = std::env::var("TALOS_CONFIG_DIR") {
+        let trimmed = override_dir.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    home.join(".config").join("talos")
+}
+
+pub fn global_config_path() -> PathBuf {
+    global_config_dir().join("config.toml")
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct GlobalConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<UserSection>,
+}
+
+impl GlobalConfig {
+    pub fn load_from(path: &Path) -> Result<Self> {
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let text = fs::read_to_string(path)?;
+        Ok(toml::from_str(&text)?)
+    }
+
+    pub fn load() -> Result<Self> {
+        Self::load_from(&global_config_path())
+    }
+
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string_pretty(self)?;
+        atomic_write(path, text.as_bytes())
+    }
+
+    pub fn save(&self) -> Result<()> {
+        self.save_to(&global_config_path())
+    }
+
+    pub fn get_key(&self, key: &str) -> Result<Option<String>> {
+        match key {
+            "user.name" => Ok(self.user.as_ref().and_then(|u| u.name.clone())),
+            "user.email" => Ok(self.user.as_ref().and_then(|u| u.email.clone())),
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unsupported config key '{key}' (supported: user.name, user.email)"
+            ))),
+        }
+    }
+
+    pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
+        match key {
+            "user.name" => {
+                let valid = validate_user_name(value)?;
+                self.user.get_or_insert_with(UserSection::default).name = Some(valid);
+                Ok(())
+            }
+            "user.email" => {
+                let valid = validate_user_email(value)?;
+                self.user.get_or_insert_with(UserSection::default).email = Some(valid);
+                Ok(())
+            }
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unsupported config key '{key}' (supported: user.name, user.email)"
+            ))),
+        }
+    }
+
+    pub fn unset_key(&mut self, key: &str) -> Result<bool> {
+        let changed = match key {
+            "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
+            "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
+            _ => {
+                return Err(TalosError::InvalidOperation(format!(
+                    "unsupported config key '{key}' (supported: user.name, user.email)"
+                )))
+            }
+        };
+        if self
+            .user
+            .as_ref()
+            .map(UserSection::is_empty)
+            .unwrap_or(false)
+        {
+            self.user = None;
+        }
+        Ok(changed)
+    }
+
+    pub fn effective_author(&self, env_author: Option<&str>, env_user: Option<&str>) -> String {
+        if let Some(a) = env_author.map(str::trim).filter(|s| !s.is_empty()) {
+            return a.to_string();
+        }
+        if let Some(user) = self.user.as_ref() {
+            if let Some(formatted) = format_author(user.name.as_deref(), user.email.as_deref()) {
+                return formatted;
+            }
+        }
+        if let Some(u) = env_user.map(str::trim).filter(|s| !s.is_empty()) {
+            return u.to_string();
+        }
+        "engineer".to_string()
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RepoSection {
@@ -89,6 +275,8 @@ pub struct RemoteSpec {
 pub struct RepoConfig {
     #[serde(default)]
     pub repo: RepoSection,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<UserSection>,
     #[serde(default)]
     pub codec: CodecSection,
     #[serde(default)]
@@ -109,6 +297,163 @@ impl RepoConfig {
         atomic_write(path, text.as_bytes())
     }
 
+    pub fn get_key(&self, key: &str) -> Result<Option<String>> {
+        match key {
+            "user.name" => Ok(self.user.as_ref().and_then(|u| u.name.clone())),
+            "user.email" => Ok(self.user.as_ref().and_then(|u| u.email.clone())),
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unsupported config key '{key}' (supported: user.name, user.email)"
+            ))),
+        }
+    }
+
+    pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
+        match key {
+            "user.name" => {
+                let valid = validate_user_name(value)?;
+                self.user.get_or_insert_with(UserSection::default).name = Some(valid);
+                Ok(())
+            }
+            "user.email" => {
+                let valid = validate_user_email(value)?;
+                self.user.get_or_insert_with(UserSection::default).email = Some(valid);
+                Ok(())
+            }
+            _ => Err(TalosError::InvalidOperation(format!(
+                "unsupported config key '{key}' (supported: user.name, user.email)"
+            ))),
+        }
+    }
+
+    pub fn unset_key(&mut self, key: &str) -> Result<bool> {
+        let changed = match key {
+            "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
+            "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
+            _ => {
+                return Err(TalosError::InvalidOperation(format!(
+                    "unsupported config key '{key}' (supported: user.name, user.email)"
+                )))
+            }
+        };
+        if self
+            .user
+            .as_ref()
+            .map(UserSection::is_empty)
+            .unwrap_or(false)
+        {
+            self.user = None;
+        }
+        Ok(changed)
+    }
+
+    pub fn merged_user(&self, global: &GlobalConfig) -> UserSection {
+        UserSection {
+            name: self
+                .user
+                .as_ref()
+                .and_then(|u| u.name.clone())
+                .or_else(|| global.user.as_ref().and_then(|u| u.name.clone())),
+            email: self
+                .user
+                .as_ref()
+                .and_then(|u| u.email.clone())
+                .or_else(|| global.user.as_ref().and_then(|u| u.email.clone())),
+        }
+    }
+
+    pub fn has_explicit_identity(&self, global: &GlobalConfig, env_author: Option<&str>) -> bool {
+        if env_author
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_some()
+        {
+            return true;
+        }
+        !self.merged_user(global).is_empty()
+    }
+
+    /// Resolution order:
+    /// 1. `TALOS_AUTHOR` env var (CLI `--author` is handled by caller before this)
+    /// 2. repo `[user]` / global `[user]` (repo overrides global per field)
+    /// 3. legacy `repo.default_author`
+    /// 4. `$USER`, then `"engineer"`
+    pub fn resolve_author(
+        &self,
+        global: &GlobalConfig,
+        env_author: Option<&str>,
+        env_user: Option<&str>,
+    ) -> String {
+        if let Some(a) = env_author.map(str::trim).filter(|s| !s.is_empty()) {
+            return a.to_string();
+        }
+        let user = self.merged_user(global);
+        if let Some(formatted) = format_author(user.name.as_deref(), user.email.as_deref()) {
+            return formatted;
+        }
+        let legacy = self.repo.default_author.trim();
+        if !legacy.is_empty() {
+            return legacy.to_string();
+        }
+        if let Some(u) = env_user.map(str::trim).filter(|s| !s.is_empty()) {
+            return u.to_string();
+        }
+        "engineer".to_string()
+    }
+
+    /// Stable lock owner key: prefers email, else name, else `TALOS_AUTHOR`, else legacy `default_author`, else `$USER`/`engineer`.
+    pub fn resolve_lock_owner(
+        &self,
+        global: &GlobalConfig,
+        env_author: Option<&str>,
+        env_user: Option<&str>,
+    ) -> String {
+        let user = self.merged_user(global);
+        if let Some(e) = user
+            .email
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return e.to_string();
+        }
+        if let Some(n) = user
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return n.to_string();
+        }
+        if let Some(a) = env_author.map(str::trim).filter(|s| !s.is_empty()) {
+            return a.to_string();
+        }
+        let legacy = self.repo.default_author.trim();
+        if !legacy.is_empty() {
+            return legacy.to_string();
+        }
+        if let Some(u) = env_user.map(str::trim).filter(|s| !s.is_empty()) {
+            return u.to_string();
+        }
+        "engineer".to_string()
+    }
+
+    pub fn owns_lock(
+        &self,
+        global: &GlobalConfig,
+        env_author: Option<&str>,
+        env_user: Option<&str>,
+        lock_owner: &str,
+    ) -> bool {
+        let current = self.resolve_lock_owner(global, env_author, env_user);
+        if lock_owner == current {
+            return true;
+        }
+        // Treat legacy locks owned by the repo's default_author as the current user's own
+        // when the user has since configured `[user]` name/email.
+        let legacy = self.repo.default_author.trim();
+        !legacy.is_empty() && lock_owner == legacy
+    }
+
     pub fn mesh_codec_config(&self) -> MeshCodecConfig {
         MeshCodecConfig {
             enabled: self.codec.mesh.enabled,
@@ -117,5 +462,103 @@ impl RepoConfig {
             enforce_size_gate: true,
             force_roundtrip_mismatch: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn author_resolution_order() {
+        let mut repo = RepoConfig::default();
+        repo.repo.default_author = "legacy-dev".into();
+        let mut global = GlobalConfig::default();
+
+        // Legacy fallback when no [user] and no env
+        assert_eq!(
+            repo.resolve_author(&global, None, Some("osuser")),
+            "legacy-dev"
+        );
+
+        // Global [user] beats legacy default_author
+        global.set_key("user.name", "Ada Lovelace").unwrap();
+        assert_eq!(
+            repo.resolve_author(&global, None, Some("osuser")),
+            "Ada Lovelace"
+        );
+
+        global.set_key("user.email", "ada@example.com").unwrap();
+        assert_eq!(
+            repo.resolve_author(&global, None, Some("osuser")),
+            "Ada Lovelace <ada@example.com>"
+        );
+
+        // Repo [user] overrides global [user] per field
+        repo.set_key("user.email", "ada@motorsport.org").unwrap();
+        assert_eq!(
+            repo.resolve_author(&global, None, Some("osuser")),
+            "Ada Lovelace <ada@motorsport.org>"
+        );
+
+        repo.set_key("user.name", "A. Lovelace").unwrap();
+        assert_eq!(
+            repo.resolve_author(&global, None, Some("osuser")),
+            "A. Lovelace <ada@motorsport.org>"
+        );
+
+        // TALOS_AUTHOR overrides repo and global [user]
+        assert_eq!(
+            repo.resolve_author(&global, Some("CI Bot <ci@x.com>"), Some("osuser")),
+            "CI Bot <ci@x.com>"
+        );
+
+        // Empty legacy falls back to $USER then "engineer"
+        let mut bare = RepoConfig::default();
+        bare.repo.default_author = "".into();
+        let empty_global = GlobalConfig::default();
+        assert_eq!(
+            bare.resolve_author(&empty_global, None, Some("osuser")),
+            "osuser"
+        );
+        assert_eq!(bare.resolve_author(&empty_global, None, None), "engineer");
+    }
+
+    #[test]
+    fn validation_rejects_bad_name_and_email() {
+        assert!(validate_user_name("").is_err());
+        assert!(validate_user_name("   ").is_err());
+        assert!(validate_user_name("Ada <bad>").is_err());
+        assert!(validate_user_name("Ada\nLovelace").is_err());
+        assert_eq!(
+            validate_user_name("  Ada Lovelace  ").unwrap(),
+            "Ada Lovelace"
+        );
+
+        assert!(validate_user_email("not-an-email").is_err());
+        assert!(validate_user_email("ada @example.com").is_err());
+        assert!(validate_user_email("@example.com").is_err());
+        assert!(validate_user_email("ada@").is_err());
+        assert_eq!(
+            validate_user_email("ada@example.com").unwrap(),
+            "ada@example.com"
+        );
+    }
+
+    #[test]
+    fn lock_owner_prefers_email_and_recognizes_legacy_owner() {
+        let mut repo = RepoConfig::default();
+        repo.repo.default_author = "tanmay".into();
+        let mut global = GlobalConfig::default();
+        global.set_key("user.name", "Tanmay").unwrap();
+        global.set_key("user.email", "tanmay@example.com").unwrap();
+
+        assert_eq!(
+            repo.resolve_lock_owner(&global, None, Some("tanmay")),
+            "tanmay@example.com"
+        );
+        assert!(repo.owns_lock(&global, None, Some("tanmay"), "tanmay@example.com"));
+        assert!(repo.owns_lock(&global, None, Some("tanmay"), "tanmay"));
+        assert!(!repo.owns_lock(&global, None, Some("tanmay"), "other@example.com"));
     }
 }

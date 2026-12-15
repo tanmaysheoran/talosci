@@ -2,6 +2,8 @@
 
 import re
 import shutil
+import sqlite3
+from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -56,15 +58,30 @@ def workspace_pipeline_config(root: Path) -> PipelineConfig:
     config = load_pipeline_config(root / "talos.yaml")
     for stage in config.stages.values():
         for path in stage.inputs.values():
-            safe_path(root, path.split("#", 1)[0])
+            clean = path.split("#", 1)[0].rstrip("/")
+            if clean and clean != ".":
+                safe_path(root, clean)
         for path in stage.outputs.values():
             safe_path(root, path)
     return config
 
 
+def clear_scratch_locks(scratch: TalosRepository) -> None:
+    """Drop copied lock rows from a scratch workspace after locks were verified on the source repo."""
+    idx = scratch.root / ".talos" / "index.sqlite"
+    if not idx.is_file():
+        return
+    conn = sqlite3.connect(idx)
+    try:
+        with conn:
+            conn.execute("DELETE FROM locks")
+    finally:
+        conn.close()
+
+
 def initialize_workspace(
     source: TalosRepository, root: Path, parent: str | None, *, branch: str | None = None,
-    working: bool = False,
+    working: bool = False, materialize: Iterable[str] | None = None,
 ) -> TalosRepository:
     original = source.root / ".talos"
     metadata = root / ".talos"
@@ -78,7 +95,12 @@ def initialize_workspace(
     workspace = TalosRepository.open(root)
     if parent and branch:
         workspace.set_branch_ref(branch, parent)
-    paths = [entry["path"] for entry in source.snapshot_tree(parent)["entries"]] if parent else []
+    parent_paths = [entry["path"] for entry in source.snapshot_tree(parent)["entries"]] if parent else []
+    if materialize is not None:
+        wanted = set(materialize) | {".talosignore"}
+        paths = [p for p in parent_paths if p in wanted]
+    else:
+        paths = list(parent_paths)
     if working:
         status = source.status()
         paths.extend(status["untracked"])
@@ -98,8 +120,10 @@ def initialize_workspace(
 
 
 @contextmanager
-def workspace(source: TalosRepository, parent: str | None, **options):
-    with TemporaryDirectory(prefix="talos-workspace-") as path:
+def workspace(source: TalosRepository, parent: str | None, *, work_dir: Path | None = None, **options):
+    if work_dir is not None:
+        work_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="talos-workspace-", dir=work_dir) as path:
         yield initialize_workspace(source, Path(path), parent, **options)
 
 
@@ -125,11 +149,15 @@ def enforce_locks(source: TalosRepository, changes: set[str], actor: str) -> Non
 
 def publish_snapshot(
     source: TalosRepository, scratch: TalosRepository, branch: str,
-    parent: str | None, snapshot: str, actor: str,
+    parent: str | None, snapshot: str, actor: str, *, new_branch: bool = False,
 ) -> None:
     with repo_lock(source):
-        if branch_tip(source, branch) != parent:
-            raise HTTPException(409, "Branch moved since the selected snapshot.")
+        expected_tip = None if new_branch else parent
+        if branch_tip(source, branch) != expected_tip:
+            raise HTTPException(
+                409,
+                "Branch already exists." if new_branch else "Branch moved since the selected snapshot.",
+            )
         new = {entry["path"]: entry["artifact_id"] for entry in scratch.snapshot_tree(snapshot)["entries"]}
         old = {
             entry["path"]: entry["artifact_id"] for entry in source.snapshot_tree(parent)["entries"]
@@ -139,5 +167,8 @@ def publish_snapshot(
         for path in changes & new.keys():
             import_artifact_layout(source, scratch, new[path])
         source.index_imported_snapshot(snapshot)
-        if not source.compare_and_swap_branch(branch, parent, snapshot):
-            raise HTTPException(409, "Branch moved since the selected snapshot.")
+        if not source.compare_and_swap_branch(branch, expected_tip, snapshot):
+            raise HTTPException(
+                409,
+                "Branch already exists." if new_branch else "Branch moved since the selected snapshot.",
+            )

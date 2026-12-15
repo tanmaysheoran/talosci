@@ -50,8 +50,14 @@ app.add_typer(audit_app, name="audit")
 app.add_typer(remote_app, name="remote")
 server_app = typer.Typer(help="Manage a hosted Talos server.")
 server_users = typer.Typer(help="Manage server users on the host.")
+worker_app = typer.Typer(
+    name="worker",
+    help="Run a remote TalosCI compute worker daemon (Docker or Slurm HPC).",
+    no_args_is_help=True,
+)
 app.add_typer(server_app, name="server")
 server_app.add_typer(server_users, name="user")
+app.add_typer(worker_app, name="worker")
 
 
 def _open_repo(repo_path: Path | None = None) -> TalosRepository:
@@ -313,6 +319,12 @@ def commit(
 ) -> None:
     """Create an immutable Snapshot from staged changes."""
     repo = _open_repo()
+    if author is None and not repo.has_explicit_identity() and not as_json:
+        err_console.print(
+            f"[dim]hint:[/dim] committing as '{repo.effective_author()}'. "
+            "Configure your identity with `talos config --global user.name \"Your Name\"` "
+            "and `talos config --global user.email \"you@example.com\"`."
+        )
     try:
         snap_id = repo.commit(message, author=author, tags=tags)
     except RuntimeError as exc:
@@ -403,8 +415,21 @@ def checkout(
     try:
         snap = repo.checkout(target_ref, lazy=lazy, force=force)
     except RuntimeError as exc:
-        err_console.print(f"[red]error:[/red] {exc}")
-        raise typer.Exit(1) from exc
+        if (
+            repo.get_ref(f"refs/heads/{target_ref}") is None
+            and repo.get_ref(f"refs/remotes/origin/{target_ref}") is not None
+        ):
+            from talos_ci.remote import pull_remote
+
+            try:
+                pull_remote(repo, "origin", branch=target_ref, lazy=lazy)
+                snap = repo.checkout(target_ref, lazy=lazy, force=force)
+            except (RuntimeError, ValueError, OSError) as fetch_exc:
+                err_console.print(f"[red]error:[/red] {fetch_exc}")
+                raise typer.Exit(1) from fetch_exc
+        else:
+            err_console.print(f"[red]error:[/red] {exc}")
+            raise typer.Exit(1) from exc
     mode = " (lazy)" if lazy else ""
     console.print(f"Checked out [bold cyan]{target_ref}[/bold cyan] @ {snap[:12]}{mode}")
 
@@ -800,14 +825,97 @@ def serve(
     accounts: bool = typer.Option(
         False, "--accounts", envvar="TALOS_ACCOUNTS", help="Require accounts for a shared server.",
     ),
+    allow_docker_workers: bool = typer.Option(
+        False,
+        "--allow-docker-workers",
+        envvar="TALOS_ALLOW_DOCKER_WORKERS",
+        help="Opt-in: execute real OpenFOAM CFD containers on the server host Docker daemon (trusted team servers only).",
+    ),
+    docker_image: list[str] | None = typer.Option(
+        None,
+        "--docker-image",
+        help="Allowed Docker image(s) for CFD workers (defaults to opencfd/openfoam-default:2406).",
+    ),
+    work_dir: Path | None = typer.Option(
+        None,
+        "--work-dir",
+        envvar="TALOS_WORK_DIR",
+        help="Working directory for uploads, scratch workspaces, and CFD cases (defaults to DATA/work).",
+    ),
+    worker_mode: str = typer.Option(
+        "hybrid",
+        "--worker-mode",
+        envvar="TALOS_WORKER_MODE",
+        help="Execution mode for heavy runs: 'local', 'hybrid' (prefer local Docker, else remote workers), or 'remote'.",
+    ),
+    worker_secret: str | None = typer.Option(
+        None,
+        "--worker-secret",
+        envvar="TALOS_WORKER_SECRET",
+        help="Optional shared secret authenticating remote `talos worker` nodes.",
+    ),
 ) -> None:
     """Serve projects in the Workbench. Login is optional."""
     import uvicorn
 
     from talos_ci.server import ServerSettings, create_app
 
-    settings = ServerSettings(data_dir=data, accounts_enabled=accounts)
+    images = tuple(docker_image) if docker_image else ("opencfd/openfoam-default:2406",)
+    settings = ServerSettings(
+        data_dir=data,
+        accounts_enabled=accounts,
+        allow_docker_workers=allow_docker_workers,
+        docker_images=images,
+        work_dir=work_dir,
+        worker_execution_mode=worker_mode,
+        worker_secret=worker_secret,
+    )
     uvicorn.run(create_app(settings), host=host, port=port)
+
+
+@worker_app.command("start")
+def worker_start(
+    server: str = typer.Option(..., "--server", "-s", envvar="TALOS_SERVER_URL", help="TalosCI server base URL."),
+    name: str | None = typer.Option(None, "--name", help="Human-readable worker name."),
+    token: str | None = typer.Option(None, "--token", envvar="TALOS_TOKEN", help="Personal access token (defaults to saved `talos login` token)."),
+    worker_secret: str | None = typer.Option(None, "--worker-secret", envvar="TALOS_WORKER_SECRET", help="Shared worker registration secret."),
+    executor: str = typer.Option("docker", "--executor", help="Executor backend: 'docker', 'slurm', or 'local'."),
+    cpus: int = typer.Option(4, "--cpus", help="Maximum CPU cores advertised by this worker."),
+    memory_gb: int = typer.Option(8, "--memory-gb", help="Maximum RAM (GB) advertised by this worker."),
+    cache_dir: Path | None = typer.Option(None, "--cache-dir", help="Local persistent CAS cache directory."),
+    docker_image: list[str] | None = typer.Option(None, "--docker-image", help="Allowed OpenFOAM Docker image(s)."),
+    slurm_partition: str | None = typer.Option(None, "--slurm-partition", help="Slurm partition name (when --executor slurm)."),
+    slurm_account: str | None = typer.Option(None, "--slurm-account", help="Slurm billing account (when --executor slurm)."),
+    slurm_runtime: str = typer.Option("apptainer", "--slurm-runtime", help="Container runtime on Slurm nodes: apptainer, singularity, docker, or native."),
+    once: bool = typer.Option(False, "--once", help="Poll and execute at most one job, then exit."),
+) -> None:
+    """Start a remote compute worker that polls a TalosCI control plane and executes pipelines/CFD."""
+    from talos_ci.worker_agent import TalosWorkerAgent
+
+    agent = TalosWorkerAgent(
+        server_url=server,
+        name=name,
+        token=token,
+        worker_secret=worker_secret,
+        cache_dir=cache_dir,
+        executor=executor,
+        cpus=cpus,
+        memory_gb=memory_gb,
+        docker_images=list(docker_image) if docker_image else ["opencfd/openfoam-default:2406"],
+        slurm_config={
+            "partition": slurm_partition,
+            "account": slurm_account,
+            "container_runtime": slurm_runtime,
+        },
+    )
+    reg = agent.register()
+    console.print(
+        f"Registered remote worker [bold cyan]{reg['worker']['name']}[/bold cyan] "
+        f"({reg['worker']['id']}, executor={executor}) -> {agent.origin}"
+    )
+    count = agent.run_forever(once=once)
+    if once:
+        console.print(f"Worker completed {count} job(s) and exited (--once).")
 
 
 @server_users.command("add")
@@ -1044,12 +1152,128 @@ def remote_remove(
         raise typer.Exit(1)
 
 
+@app.command("config")
+def config_cmd(
+    key: str | None = typer.Argument(None, help="Config key (user.name or user.email)."),
+    value: str | None = typer.Argument(None, help="Value to set."),
+    global_scope: bool = typer.Option(False, "--global", "-g", help="Read/write global ~/.config/talos/config.toml."),
+    list_all: bool = typer.Option(False, "--list", "-l", help="List configured keys."),
+    unset: bool = typer.Option(False, "--unset", help="Remove the key from config."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Get, set, unset, or list Talos user identity configuration."""
+    from talos_ci.vcs import (
+        global_config_get,
+        global_config_list,
+        global_config_set,
+        global_config_unset,
+    )
+
+    def try_open_repo() -> TalosRepository | None:
+        if global_scope:
+            return None
+        try:
+            return _open_repo(repo_path)
+        except typer.Exit:
+            if repo_path is not None:
+                raise
+            return None
+
+    try:
+        if list_all:
+            repo = try_open_repo()
+            values = global_config_list() if (global_scope or repo is None) else repo.config_list()
+            if as_json:
+                _emit_json(values)
+                return
+            for k, v in values.items():
+                typer.echo(f"{k}={v}")
+            return
+
+        if not key:
+            err_console.print("[red]error:[/red] specify a config key or --list")
+            raise typer.Exit(1)
+
+        if unset:
+            if global_scope:
+                global_config_unset(key)
+            else:
+                _open_repo(repo_path).config_unset(key, global_=False)
+            return
+
+        if value is not None:
+            if global_scope:
+                global_config_set(key, value)
+            else:
+                _open_repo(repo_path).config_set(key, value, global_=False)
+            return
+
+        repo = try_open_repo()
+        found = global_config_get(key) if (global_scope or repo is None) else repo.config_get(key)
+        if found is None:
+            raise typer.Exit(1)
+        typer.echo(found)
+    except (RuntimeError, ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+
+@app.command()
+def whoami(
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Display effective commit identity and logged-in Talos servers."""
+    from talos_ci.remote.http import credentials
+    from talos_ci.vcs import global_effective_author
+
+    repo: TalosRepository | None = None
+    try:
+        repo = _open_repo(repo_path)
+    except typer.Exit:
+        if repo_path is not None:
+            raise
+    author = repo.effective_author() if repo is not None else global_effective_author()
+    servers = sorted(credentials().keys())
+    if as_json:
+        _emit_json({"author": author, "servers": servers})
+        return
+    typer.echo(f"Identity: {author}")
+    if servers:
+        typer.echo("Logged-in servers:")
+        for origin in servers:
+            typer.echo(f"  {origin}")
+    else:
+        typer.echo("Logged-in servers: (none)")
+
+
+@app.command()
+def logout(url: str = typer.Argument(..., help="Talos server URL to log out from.")) -> None:
+    """Remove saved personal access token for a Talos server."""
+    from talos_ci.remote.http import remove_credential, server_origin
+
+    try:
+        origin = server_origin(url)
+        removed = remove_credential(origin)
+    except (ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if removed:
+        typer.echo(f"Logged out from {origin}")
+    else:
+        typer.echo(f"No saved credentials for {origin}")
+
+
 @app.command()
 def login(url: str, username: str | None = typer.Option(None, "--username", "-u")) -> None:
     """Save a personal access token for a Talos server."""
+    import sys
+
     import httpx
 
     from talos_ci.remote.http import response_ok, save_credential, server_origin
+    from talos_ci.vcs import global_config_get, global_config_set
 
     try:
         origin = server_origin(url)
@@ -1059,11 +1283,34 @@ def login(url: str, username: str | None = typer.Option(None, "--username", "-u"
             f"{origin}/api/session", timeout=30, headers={"X-Talos-Request": "1"},
             json={"username": user, "password": password, "token_label": "Talos CLI"},
         )
-        save_credential(origin, response_ok(response).json()["token"])
+        token = response_ok(response, origin=origin).json()["token"]
+        save_credential(origin, token)
     except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
     typer.echo(f"Logged in as {user} to {origin}")
+
+    # If no global identity is configured, offer to copy server profile fields.
+    try:
+        if not global_config_get("user.name") and not global_config_get("user.email"):
+            sess = httpx.get(
+                f"{origin}/api/session",
+                timeout=10,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            if sess.is_success:
+                profile = sess.json().get("user") or {}
+                dname = (profile.get("display_name") or "").strip()
+                email = (profile.get("email") or "").strip()
+                if (dname or email) and sys.stdin.isatty():
+                    label = f"{dname} <{email}>" if dname and email else (dname or email)
+                    if typer.confirm(f"Copy server profile '{label}' to global Talos config?", default=True):
+                        if dname:
+                            global_config_set("user.name", dname)
+                        if email:
+                            global_config_set("user.email", email)
+    except (httpx.HTTPError, RuntimeError, ValueError, OSError):
+        pass
 
 
 @app.command()
@@ -1075,10 +1322,15 @@ def push(
 ) -> None:
     """Push deduplicated CAS chunks, layouts, objects, and branch ref to a remote."""
     from talos_ci.remote import push_remote
+    from talos_ci.remote.http import RemoteHttpError, format_push_error
 
     repo = _open_repo(repo_path)
+    target_branch = branch or repo.status().get("branch") or "main"
     try:
         rep = push_remote(repo, remote, branch=branch)
+    except RemoteHttpError as exc:
+        err_console.print(f"[red]error:[/red] {format_push_error(exc, branch=target_branch)}")
+        raise typer.Exit(1) from exc
     except (RuntimeError, ValueError, OSError) as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
@@ -1098,23 +1350,30 @@ def pull(
     remote: str = typer.Argument("origin", help="Configured remote name or a Talos HTTP repo URL."),
     branch: str | None = typer.Argument(None, help="Branch to pull (defaults to current branch)."),
     lazy: bool = typer.Option(False, "--lazy", help="Defer downloading lazy-flagged artifact chunks."),
+    merge: bool = typer.Option(False, "--merge", help="Automatically 3-way merge if histories have diverged."),
+    force: bool = typer.Option(False, "--force", help="Allow fast-forward checkout over uncommitted changes."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
     """Pull deduplicated CAS chunks, layouts, objects, and branch ref from a remote."""
     from talos_ci.remote import pull_remote
+    from talos_ci.remote.http import RemoteHttpError, format_push_error
 
     repo = _open_repo(repo_path)
     try:
-        rep = pull_remote(repo, remote, branch=branch, lazy=lazy)
+        rep = pull_remote(repo, remote, branch=branch, lazy=lazy, force=force, merge=merge)
+    except RemoteHttpError as exc:
+        err_console.print(f"[red]error:[/red] {format_push_error(exc, branch=branch)}")
+        raise typer.Exit(1) from exc
     except (RuntimeError, ValueError, OSError) as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
     if as_json:
         _emit_json(rep)
         return
+    status_tag = f" [{rep['status']}]" if rep.get("status") else ""
     console.print(
-        f"Pulled [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}) <- {rep['remote']} | "
+        f"Pulled [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}){status_tag} <- {rep['remote']} | "
         f"chunks: {rep['chunks_transferred']} fetched / {rep['chunks_skipped']} cached / "
         f"{rep['lazy_chunks_deferred']} lazy deferred"
     )
@@ -1123,20 +1382,24 @@ def pull(
 @app.command()
 def clone(
     source_url: str = typer.Argument(..., help="Remote URL (filesystem, S3, or Talos HTTP)."),
-    dest: Path = typer.Argument(..., help="Destination directory."),
-    branch: str = typer.Option("main", "--branch", "-b", help="Branch to check out."),
+    dest: Path | None = typer.Argument(None, help="Destination directory (defaults to repository name)."),
+    branch: str | None = typer.Option(None, "--branch", "-b", help="Branch to check out (defaults to server default branch or main)."),
     lazy: bool = typer.Option(False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."),
     endpoint: str | None = typer.Option(None, "--endpoint", help="Custom S3 endpoint URL."),
     region: str | None = typer.Option(None, "--region", help="S3 region."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Clone a Talos repository from a local/NFS or S3/R2/MinIO CAS remote."""
+    """Clone a Talos repository from a local/NFS, S3/R2/MinIO, or Talos HTTP remote."""
     from talos_ci.remote import clone_remote
+    from talos_ci.remote.http import RemoteHttpError, format_push_error
 
     try:
-        _repo, rep = clone_remote(
+        cloned_repo, rep = clone_remote(
             source_url, dest, branch=branch, lazy=lazy, endpoint=endpoint, region=region
         )
+    except RemoteHttpError as exc:
+        err_console.print(f"[red]error:[/red] {format_push_error(exc, branch=branch)}")
+        raise typer.Exit(1) from exc
     except (RuntimeError, ValueError, OSError) as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
@@ -1144,7 +1407,7 @@ def clone(
         _emit_json(rep)
         return
     console.print(
-        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{dest}[/bold]"
+        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{cloned_repo.root}[/bold]"
     )
 
 

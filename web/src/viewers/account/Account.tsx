@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from "react";
-import type { TabProps } from "../../core/registry";
+import type { ApiClient, Project, Session } from "../../core/api";
 import { useResource } from "../../core/useResource";
 
 interface Token { id: string; label: string; username: string }
@@ -7,10 +7,21 @@ interface Member { username: string; role: string }
 interface User { username: string; admin: boolean }
 interface Usage { users: Record<string, number>; repos: Record<string, number>; quotas: { scope: string; name: string; atr_units: number }[] }
 
-export function Account({ client, repo, session, role }: TabProps) {
+export interface AccountProps {
+  client: ApiClient;
+  repo?: string;
+  session?: Session;
+  role?: Project["role"];
+}
+
+export function Account({ client, repo = "", session, role }: AccountProps) {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [secret, setSecret] = useState("");
+  const [displayName, setDisplayName] = useState(session?.user.display_name ?? "");
+  const [email, setEmail] = useState(session?.user.email ?? "");
+  const [savingProfile, setSavingProfile] = useState(false);
   const api = client.account;
   const admin = session?.user.admin;
   const repoAdmin = repo && (admin || role === "admin");
@@ -26,8 +37,30 @@ export function Account({ client, repo, session, role }: TabProps) {
   }, [api, admin, repoAdmin, repo, version]);
   const result = useResource(load);
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client.updateProfile || savingProfile) return;
+    setError("");
+    setNotice("");
+    setSavingProfile(true);
+    try {
+      const updated = await client.updateProfile({
+        display_name: displayName.trim() || null,
+        email: email.trim() || null,
+      });
+      setDisplayName(updated.user.display_name ?? "");
+      setEmail(updated.user.email ?? "");
+      setNotice("Profile saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   async function change(path: string, method: string, body?: unknown) {
     setError("");
+    setNotice("");
     setSecret("");
     try {
       const response = await api!<{ token?: string }>(path, body, method);
@@ -47,7 +80,41 @@ export function Account({ client, repo, session, role }: TabProps) {
   return (
     <div className="page-container account-grid">
       {(error || result.error) && <p role="alert">{error || result.error}</p>}
+      {notice && <p className="form-notice" role="status">{notice}</p>}
       {secret && <p role="status">Copy this token now: <code>{secret}</code></p>}
+      {client.updateProfile && (
+        <section className="section-panel account-form">
+          <h2>Profile</h2>
+          <form className="account-form" onSubmit={(event) => void saveProfile(event)}>
+            <label>
+              Display name
+              <input
+                name="display_name"
+                value={displayName}
+                placeholder={session?.user.username ?? "Ada Lovelace"}
+                onChange={(event) => setDisplayName(event.target.value)}
+                disabled={savingProfile}
+                maxLength={128}
+              />
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                value={email}
+                placeholder="ada@example.com"
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={savingProfile}
+                maxLength={254}
+              />
+            </label>
+            <button className="btn" type="submit" disabled={savingProfile}>
+              {savingProfile ? "Saving…" : "Save profile"}
+            </button>
+          </form>
+        </section>
+      )}
       <section className="section-panel account-form">
         <h2>Personal access tokens</h2>
         {result.data?.tokens.map((token) => <div className="account-row" key={token.id}>
