@@ -237,12 +237,15 @@ a { color: inherit; text-decoration: none; }
    ========================================================================== */
 .hero {
   position: relative;
-  padding: calc(var(--nav-h) + 40px) 0 56px;
+  padding: calc(var(--nav-h) + 26px) 0 56px;
   overflow: hidden;
   background:
     radial-gradient(65% 42% at 50% 0%, rgba(140, 180, 255, 0.095) 0%, rgba(140, 180, 255, 0.025) 48%, transparent 78%),
     linear-gradient(180deg, #07080b 0%, #090b10 100%);
   border-bottom: 1px solid var(--line);
+}
+.hero__wrap {
+  width: min(1560px, calc(100vw - clamp(24px, 4vw, 56px)));
 }
 .hero__grid-bg {
   position: absolute;
@@ -258,38 +261,52 @@ a { color: inherit; text-decoration: none; }
 .hero__head {
   position: relative;
   z-index: 2;
-  max-width: 780px;
-  margin: 0 auto 30px;
-  text-align: center;
+  width: 100%;
+  margin: 0 0 28px;
+  text-align: left;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 14px;
+  gap: 24px;
 }
 
 .hero__title {
   margin: 0;
-  font-size: clamp(36px, 4.8vw, 62px);
+  width: 100%;
+  font-size: clamp(44px, 12.1vw, 194px);
   font-weight: 500;
-  line-height: 1.04;
-  letter-spacing: -0.036em;
+  line-height: 0.89;
+  letter-spacing: -0.05em;
   color: var(--ink);
 }
-.hero__title .dim { color: var(--ink-2); }
+.hero__line {
+  display: block;
+}
+.hero__title .dim {
+  color: var(--ink-2);
+}
+.hero__subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
 .hero__lead {
   margin: 0;
-  max-width: 58ch;
-  font-size: clamp(16px, 1.35vw, 18.5px);
-  line-height: 1.55;
+  max-width: 54ch;
+  font-size: clamp(15.5px, 1.2vw, 17.5px);
+  line-height: 1.5;
   color: var(--ink-2);
 }
 .hero__cta {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 0;
+  flex-shrink: 0;
 }
 
 /* Architectural hairline technical spec strip (replaces eyebrow pill) */
@@ -1613,8 +1630,14 @@ a { color: inherit; text-decoration: none; }
 
 @media (max-width: 639px) {
   :root { --wrap: calc(100vw - 32px); }
+  .hero__wrap { width: calc(100vw - 28px); }
+  .hero__title { font-size: clamp(38px, 11.6vw, 56px); line-height: 0.94; letter-spacing: -0.042em; }
+  .hero__head { gap: 18px; margin-bottom: 22px; }
+  .hero__subrow { padding-top: 16px; gap: 14px; }
+  .hero__cta { width: 100%; }
+  .hero__cta .btn { flex: 1 1 100%; }
   .sec { padding: 64px 0; }
-  .hero { padding: calc(var(--nav-h) + 28px) 0 44px; }
+  .hero { padding: calc(var(--nav-h) + 22px) 0 44px; }
   .hero-specs { gap: 16px 14px; }
   .hero-spec { padding-left: 12px; }
   .wb-navtabs { display: none; }

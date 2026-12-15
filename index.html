@@ -30,9 +30,11 @@
   <div class="wrap nav__bar">
     <a class="brand" href="#top">
       <span class="brand__mark" aria-hidden="true">
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-          <path d="M2.5 3.5h9M7 3.5v7.5" stroke="#f2f4f8" stroke-width="1.6" stroke-linecap="round"/>
-          <circle cx="11" cy="10.2" r="1.5" fill="#8cb4ff"/>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <circle cx="6.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+          <circle cx="17.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+          <circle cx="6.5" cy="17.5" r="4.5" fill="#8cb4ff"/>
+          <rect x="13" y="13" width="9" height="9" rx="1.5" fill="#f2f4f8"/>
         </svg>
       </span>
       TalosCI
@@ -71,22 +73,25 @@
        ====================================================================== -->
   <section class="hero" aria-labelledby="hero-h">
     <div class="hero__grid-bg" aria-hidden="true"></div>
-    <div class="wrap">
+    <div class="wrap hero__wrap">
       <div class="hero__head">
         <h1 class="hero__title" id="hero-h" data-hero-in>
-          Version control for <span class="dim">motorsport CAD</span>
+          <span class="hero__line">Version control for</span>
+          <span class="hero__line dim">motorsport CAD</span>
         </h1>
-        <p class="hero__lead" data-hero-in>
-          Track binary STL and STEP assemblies, run cached OpenFOAM CFD and Rust lap simulations, and gate every aero branch with 3D Hausdorff diffs before merge.
-        </p>
-        <div class="hero__cta" data-hero-in>
-          <a class="btn btn--primary" href="#install">
-            Start with TalosCI
-            <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </a>
-          <a class="btn btn--secondary" href="#workbench">Explore live workbench</a>
+        <div class="hero__subrow" data-hero-in>
+          <p class="hero__lead">
+            Track binary STL and STEP assemblies, run cached OpenFOAM CFD and Rust lap simulations, and gate every aero branch with 3D Hausdorff diffs before merge.
+          </p>
+          <div class="hero__cta">
+            <a class="btn btn--primary" href="#install">
+              Start with TalosCI
+              <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+            <a class="btn btn--secondary" href="#workbench">Explore live workbench</a>
+          </div>
         </div>
       </div>
 
@@ -926,9 +931,11 @@ talos serve --data ./talos-data --host 0.0.0.0 --port 8080 --allow-docker-worker
       <div>
         <a class="brand" href="#top">
           <span class="brand__mark" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M2.5 3.5h9M7 3.5v7.5" stroke="#f2f4f8" stroke-width="1.6" stroke-linecap="round"/>
-              <circle cx="11" cy="10.2" r="1.5" fill="#8cb4ff"/>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <circle cx="6.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+              <circle cx="17.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
+              <circle cx="6.5" cy="17.5" r="4.5" fill="#8cb4ff"/>
+              <rect x="13" y="13" width="9" height="9" rx="1.5" fill="#f2f4f8"/>
             </svg>
           </span>
           TalosCI
