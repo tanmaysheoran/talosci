@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080b">
   <title>Research: lossless mesh deltas · TalosCI</title>
   <meta name="description" content="How TalosCI stored the DrivAer mesh revision in 68.55% fewer new chunk bytes than FastCDC and restored all seven OpenFOAM files exactly.">
   <link rel="canonical" href="https://talosci.com/research/">
@@ -27,7 +28,8 @@
       <h1>What survives a mesh revision?</h1>
       <p>After adding front wheel deflectors to the DrivAer, only 4.42% of points matched the original coordinates exactly. Yet 97.85% of faces still matched. TalosCI uses those matches to store a smaller revision.</p>
       <figure>
-        <img src="drivaer.webp" width="2040" height="720" alt="Side view of DrivAer. Unpaired points cluster around the front wheel and underbody.">
+        <img src="drivaer.webp" srcset="drivaer-1020.webp 1020w, drivaer.webp 2040w" sizes="min(90vw, 1160px)"
+          width="2040" height="720" alt="Side view of DrivAer. Unpaired points cluster around the front wheel and underbody.">
         <figcaption>DrivAer 2b, side projection. <span>Blue</span> shows points with a reciprocal nearest neighbour in 2a. <em>Orange</em> marks unpaired points.</figcaption>
       </figure>
     </section>

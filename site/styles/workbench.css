@@ -82,9 +82,11 @@
 .pw-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
-  align-items: start;
 }
 .pw-left {
+  container: parameters / inline-size;
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--inv-line);
   min-width: 0;
 }
@@ -105,6 +107,7 @@
   border-bottom-color: var(--line);
 }
 .pw-file-head {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -117,6 +120,7 @@
   background: var(--inv-panel);
 }
 .pw-file-head--collapsed {
+  flex-grow: 1;
   background: transparent;
   color: var(--inv-ink-2);
 }
@@ -131,9 +135,12 @@
 
 .pw-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 12px;
 }
+.pw-table th:first-child { width: 34%; }
+.pw-table th:nth-child(4) { width: 18%; }
 .pw-table th {
   padding: 6px 12px;
   font-size: 11px;
@@ -146,7 +153,8 @@
 .pw-frame.is-dark .pw-table th { color: var(--ink-3); border-bottom-color: var(--line); }
 .pw-table th:first-child, .pw-table td:first-child { padding-left: 18px; }
 .pw-table th:last-child, .pw-table td:last-child { padding-right: 18px; }
-.pw-table .r { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-table .r { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.pw-table td.r:not([colspan]) { white-space: nowrap; }
 .pw-table td {
   padding: 7px 12px;
   border-bottom: 1px solid var(--inv-line);
@@ -188,6 +196,7 @@
 
 /* Right visual pane inside Parameter Workbench */
 .pw-right {
+  container: plots / inline-size;
   padding: 14px 16px;
   background: var(--inv-bg);
   display: flex;
@@ -260,7 +269,7 @@
   font-weight: 500;
   min-width: 0;
 }
-.imp-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-name span:last-child { text-wrap: pretty; }
 .imp-dot { width: 6px; height: 6px; border-radius: 99px; flex-shrink: 0; }
 .imp-dot--in { background: #2563eb; }
 .imp-dot--out { background: #d97706; }
@@ -302,7 +311,12 @@
   font-weight: 600;
 }
 .pw-frame.is-dark .mx-table th { background: #131720; color: var(--ink-3); }
-.mx-table td { cursor: pointer; transition: outline-color 100ms ease; }
+.mx-table td { padding: 0; transition: outline-color 100ms ease; }
+.mx-table button { width: 100%; padding: 5px 9px; text-align: right; background: none; border: 0; cursor: pointer; }
+.mx-table button:focus-visible { outline-offset: -3px; }
+#mx-svg [data-svg-cell] { cursor: pointer; }
+#mx-svg .is-hov { stroke: currentColor; stroke-width: 1.5px; fill-opacity: 1; }
+#mx-svg circle.is-hov { r: 4.5px; }
 .mx-table td.is-hov { outline: 1.5px solid var(--inv-accent); outline-offset: -1.5px; }
 .pw-frame.is-dark .mx-table td.is-hov { outline-color: var(--accent); }
 .mx-table td.tint-pos { background: rgba(37, 99, 235, 0.13); }
@@ -335,3 +349,65 @@
 .mx-series { display: inline-flex; gap: 8px; font-family: var(--font-mono); font-size: 10px; }
 .mx-series span { display: inline-flex; align-items: center; gap: 4px; }
 .mx-series i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+
+/* Each pane can be narrow on a phone or in a two-column desktop workbench. */
+@container parameters (max-width: 620px) {
+  .pw-file-head { gap: 4px 12px; padding-inline: 12px; }
+  .pw-file-head span { overflow-wrap: anywhere; }
+  .pw-file-head--collapsed { flex-direction: column; align-items: start; padding-block: 12px; }
+  .pw-block-lbl { padding-inline: 12px; }
+  .pw-table th, .pw-table td { padding-inline: 6px; }
+  .pw-table th:first-child, .pw-table td:first-child { padding-left: 12px; }
+  .pw-table th:last-child, .pw-table td:last-child { padding-right: 12px; }
+}
+
+@container parameters (max-width: 460px) {
+  .pw-table, .pw-table tbody { display: block; }
+  .pw-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .pw-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.15fr .9fr;
+    height: auto;
+    gap: 6px 2px;
+    padding: 12px;
+    border-bottom: 1px solid var(--inv-line);
+  }
+  .is-dark .pw-table tbody tr { border-color: var(--line); }
+  .pw-table tbody tr > :is(.pw-param-name, .r) { padding: 0; border: 0; height: auto; }
+  .pw-table td.r { font-size: clamp(11px, 3.5cqi, 13px); }
+  .pw-table tbody tr .pw-param-name { grid-column: 1 / -1; font-size: 14px; font-weight: 600; }
+  .pw-table tbody tr.is-hi td:first-child, .pw-frame.is-dark .pw-table tbody tr.is-hi td:first-child { box-shadow: none; }
+  .pw-table td:nth-child(2) { text-align: left; }
+  .pw-table td[colspan] { grid-column: span 2; align-self: end; }
+  .pw-table .pw-pill { display: block; width: fit-content; margin-bottom: 4px; }
+  .pw-table td:not([colspan])::before { display: block; font: 12px var(--font-sans); margin-bottom: 4px; color: var(--inv-ink-3); }
+  .is-dark .pw-table td:not([colspan])::before { color: var(--ink-3); }
+  .pw-table td:nth-child(2):not([colspan])::before { content: 'Base'; }
+  .pw-table td:nth-child(3):not([colspan])::before { content: 'Head'; }
+  .pw-table td:nth-child(4)::before { content: 'Δ'; }
+  .pw-table td:nth-child(5)::before { content: 'Δ%'; }
+}
+
+@container plots (max-width: 480px) {
+  .mx-split { grid-template-columns: minmax(0, 1fr); }
+  .mx-table { width: 100%; font-size: 13px; }
+  .mx-stats { justify-content: center; font-size: 11px; }
+  .mx-chart-top { flex-wrap: wrap; }
+  .pw-card__head { align-items: stretch; flex-direction: column; gap: 6px; }
+  .pw-card__title { font-size: 14px; }
+  .pw-card__readout { font-size: 12px; min-height: 1.55em; }
+  .pw-segbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pw-segbar[role=tablist] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .imp-axis, .imp-row { grid-template-columns: minmax(0, 1fr) 34% 54px; gap: 4px; padding-inline: 3px; }
+  .imp-axis__ticks { padding: 0; }
+  .imp-row svg { width: 100%; }
+  .imp-pair { display: none; }
+}
+
+@media (max-width: 639px) {
+  .pw-controls { display: none; }
+  .pw-header { padding: 14px 12px; }
+  .pw-title { font-size: 15px; }
+  .pw-right { padding: 0; gap: 0; }
+  .pw-card { border-radius: 0; border-width: 0 0 1px; padding: 18px 12px; }
+}

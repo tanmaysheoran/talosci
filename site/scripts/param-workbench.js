@@ -50,7 +50,7 @@
 
     var activeMatrix = "cd_map";
     var activeMode = "head";
-    var hoveredCell = null;
+    var selectedImpact = "46 numeric shifts";
     var activeRowId = "flap.aoa_deg";
 
     function fmt(v, digits) {
@@ -82,7 +82,15 @@
       });
       impList.querySelectorAll(".imp-row").forEach(function (b) {
         b.classList.toggle("is-hi", b.dataset.impId === id);
+        b.setAttribute("aria-pressed", String(b.dataset.impId === id));
       });
+      var impact = impacts.find(function (it) { return it.id === id; });
+      selectedImpact = impact ? impactText(impact) : "46 numeric shifts";
+      impReadout.textContent = selectedImpact;
+    }
+
+    function impactText(it) {
+      return it.base + " → " + it.head + " (" + it.delta + ")";
     }
 
     function renderImpacts() {
@@ -104,7 +112,7 @@
         var fill = pos ? posCol : negCol;
         var pctStr = (it.pct > 0 ? "+" : "") + it.pct.toFixed(1) + "%";
         return (
-          '<button type="button" role="listitem" class="imp-row' + (it.id === activeRowId ? " is-hi" : "") + '" data-imp-id="' + it.id + '">' +
+          '<button type="button" aria-pressed="' + (it.id === activeRowId) + '" class="imp-row' + (it.id === activeRowId ? " is-hi" : "") + '" data-imp-id="' + it.id + '">' +
           '<span class="imp-name"><span class="imp-dot imp-dot--' + it.kind + '"></span><span>' + it.label + "</span></span>" +
           '<svg viewBox="0 0 150 18" width="150" height="18" aria-hidden="true">' +
           '<line x1="6" y1="9" x2="144" y2="9" stroke="' + trackCol + '" stroke-width="1"/>' +
@@ -120,10 +128,10 @@
       impList.querySelectorAll(".imp-row").forEach(function (btn, idx) {
         var it = impacts[idx];
         btn.addEventListener("mouseenter", function () {
-          impReadout.textContent = it.base + " → " + it.head + " (" + it.delta + ")";
+          impReadout.textContent = impactText(it);
         });
         btn.addEventListener("mouseleave", function () {
-          impReadout.textContent = "46 numeric shifts";
+          impReadout.textContent = selectedImpact;
         });
         btn.addEventListener("click", function () {
           highlightTableRow(it.id);
@@ -135,7 +143,6 @@
     function selectMatrix(id) {
       if (!matrices[id]) return;
       activeMatrix = id;
-      hoveredCell = null;
       frame.querySelectorAll("[data-mx-id]").forEach(function (b) {
         var on = b.dataset.mxId === id;
         b.classList.toggle("is-active", on);
@@ -169,13 +176,21 @@
       }
       var mean = sum / (rows * cols);
 
-      if (hoveredCell) {
-        var hr = hoveredCell[0], hc = hoveredCell[1];
+      var rangeText = (activeMode === "delta" ? "Δ " : "") + fmt(minShow, 5) + " – " + fmt(maxShow, 5);
+      mxReadout.textContent = rangeText;
+      function inspectCell(key) {
+        mxTable.querySelectorAll("[data-cell]").forEach(function (cell) {
+          cell.classList.toggle("is-hov", cell.dataset.cell === key);
+        });
+        mxSvg.querySelectorAll("[data-svg-cell]").forEach(function (point) {
+          point.classList.toggle("is-hov", point.dataset.svgCell === key);
+        });
+        if (!key) { mxReadout.textContent = rangeText; return; }
+        var parts = key.split(",").map(Number);
+        var hr = parts[0], hc = parts[1];
         mxReadout.textContent =
           "R" + (hr + 1) + "·C" + (hc + 1) + ": " + fmt(m.base[hr][hc], 5) +
           " → " + fmt(m.head[hr][hc], 5) + " (" + fmtSigned(delta[hr][hc]) + ")";
-      } else {
-        mxReadout.textContent = (activeMode === "delta" ? "Δ " : "") + fmt(minShow, 5) + " – " + fmt(maxShow, 5);
       }
 
       var th = "<thead><tr><th></th><th>C1</th><th>C2</th></tr></thead><tbody>";
@@ -185,20 +200,13 @@
           var val = activeMode === "delta" ? fmtSigned(delta[r2][c2]) : fmt(activeMode === "head" ? m.head[r2][c2] : m.base[r2][c2], 5);
           var cls = [];
           if (activeMode === "delta") cls.push(delta[r2][c2] >= 0 ? "tint-pos" : "tint-neg");
-          if (hoveredCell && hoveredCell[0] === r2 && hoveredCell[1] === c2) cls.push("is-hov");
-          th += '<td data-cell="' + r2 + "," + c2 + '"' + (cls.length ? ' class="' + cls.join(" ") + '"' : "") + ">" + val + "</td>";
+          th += '<td data-cell="' + r2 + "," + c2 + '"' + (cls.length ? ' class="' + cls.join(" ") + '"' : "") + '><button type="button" aria-pressed="false">' + val + "</button></td>";
         }
         th += "</tr>";
       }
       th += "</tbody>";
       mxTable.innerHTML = th;
       mxStats.textContent = "Mean Δ " + fmtSigned(mean) + "   Peak |Δ| " + fmt(maxAbs, 5);
-
-      mxTable.querySelectorAll("td[data-cell]").forEach(function (td) {
-        var parts = td.dataset.cell.split(",").map(Number);
-        td.addEventListener("mouseenter", function () { hoveredCell = parts; renderMatrix(); });
-        td.addEventListener("mouseleave", function () { hoveredCell = null; renderMatrix(); });
-      });
 
       var w = 330, h = 144, padL = 56, padR = 14, padT = 14, padB = 22;
       var plotW = w - padL - padR, plotH = h - padT - padB;
@@ -227,8 +235,7 @@
             var ry = Math.min(zeroY, yv);
             var rh = Math.max(Math.abs(yv - zeroY), 2);
             var rx = cx - bw - 2 + c3 * (bw + 4);
-            var act = hoveredCell && hoveredCell[0] === r3 && hoveredCell[1] === c3;
-            svg += '<rect data-svg-cell="' + r3 + "," + c3 + '" x="' + rx.toFixed(1) + '" y="' + ry.toFixed(1) + '" width="' + bw + '" height="' + rh.toFixed(1) + '" rx="2" fill="' + seriesCol[c3] + '" fill-opacity="' + (act ? 1 : 0.82) + '"' + (act ? ' stroke="' + (isDark ? "#f2f4f8" : "#0b0e14") + '" stroke-width="1.5"' : "") + ' style="cursor:pointer"/>';
+            svg += '<rect data-svg-cell="' + r3 + "," + c3 + '" x="' + rx.toFixed(1) + '" y="' + ry.toFixed(1) + '" width="' + bw + '" height="' + rh.toFixed(1) + '" rx="2" fill="' + seriesCol[c3] + '" fill-opacity="0.82"/>';
           }
           svg += '<text x="' + cx.toFixed(1) + '" y="' + (h - 5) + '" text-anchor="middle" fill="' + txtCol + '" font-family="DM Mono,monospace" font-size="9.5">R' + (r3 + 1) + "</text>";
         }
@@ -258,8 +265,7 @@
           svg += '<polyline points="' + bPts.join(" ") + '" fill="none" stroke="' + seriesCol[c5] + '" stroke-width="' + (activeMode === "base" ? 2 : 1.35) + '" stroke-dasharray="4 3" opacity="' + (activeMode === "base" ? 0.95 : 0.6) + '"/>';
           svg += '<polyline points="' + hPts.join(" ") + '" fill="none" stroke="' + seriesCol[c5] + '" stroke-width="2" stroke-linejoin="round"/>';
           for (var r5 = 0; r5 < rows; r5++) {
-            var isH = hoveredCell && hoveredCell[0] === r5 && hoveredCell[1] === c5;
-            svg += '<circle data-svg-cell="' + r5 + "," + c5 + '" cx="' + xR(r5).toFixed(1) + '" cy="' + yV(m.head[r5][c5]).toFixed(1) + '" r="' + (isH ? 4.5 : 3.1) + '" fill="' + seriesCol[c5] + '" stroke="' + (isH ? (isDark ? "#f2f4f8" : "#0b0e14") : (isDark ? "#0a0c10" : "#ffffff")) + '" stroke-width="1.4" style="cursor:pointer"/>';
+            svg += '<circle data-svg-cell="' + r5 + "," + c5 + '" cx="' + xR(r5).toFixed(1) + '" cy="' + yV(m.head[r5][c5]).toFixed(1) + '" r="3.1" fill="' + seriesCol[c5] + '" stroke="' + (isDark ? "#0a0c10" : "#ffffff") + '" stroke-width="1.4"/>';
           }
         }
         for (var r6 = 0; r6 < rows; r6++) {
@@ -268,10 +274,21 @@
       }
 
       mxSvg.innerHTML = svg;
-      mxSvg.querySelectorAll("[data-svg-cell]").forEach(function (el) {
-        var parts = el.dataset.svgCell.split(",").map(Number);
-        el.addEventListener("mouseenter", function () { hoveredCell = parts; renderMatrix(); });
-        el.addEventListener("mouseleave", function () { hoveredCell = null; renderMatrix(); });
+      // Keep the target in the DOM throughout a tap or keyboard interaction.
+      var selectedCell = null;
+      frame.querySelectorAll("[data-cell], [data-svg-cell]").forEach(function (el) {
+        var key = el.dataset.cell || el.dataset.svgCell;
+        el.addEventListener("pointerenter", function (event) {
+          if (event.pointerType === "mouse") inspectCell(key);
+        });
+        el.addEventListener("pointerleave", function () { inspectCell(selectedCell); });
+        el.addEventListener("click", function () {
+          selectedCell = selectedCell === key ? null : key;
+          mxTable.querySelectorAll("[data-cell]").forEach(function (cell) {
+            cell.querySelector("button").setAttribute("aria-pressed", String(cell.dataset.cell === selectedCell));
+          });
+          inspectCell(selectedCell);
+        });
       });
     }
 

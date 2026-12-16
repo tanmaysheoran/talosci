@@ -285,6 +285,8 @@
     canvas.addEventListener("pointerdown", function (e) {
       if (state.dragging) return;
       state.dragging = true;
+      state.startYaw = state.targetYaw;
+      state.startPitch = state.targetPitch;
       state.lastX = e.clientX;
       state.lastY = e.clientY;
       canvas.setPointerCapture(e.pointerId);
@@ -302,7 +304,13 @@
     });
     function endDrag() { state.dragging = false; }
     canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("pointercancel", function () {
+      if (!state.dragging) return;
+      state.targetYaw = state.startYaw;
+      state.targetPitch = state.startPitch;
+      endDrag();
+      schedule();
+    });
 
     var wb = document.getElementById("hero-wb");
     wb.querySelectorAll("[data-cam]").forEach(function (btn) {
@@ -365,16 +373,14 @@
     var onVis = function () { if (!document.hidden && state.visible) schedule(); };
     var onResize = function () { resize(); render(); };
     document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("resize", onResize);
-
-    resize();
-    render();
+    var observer = new ResizeObserver(onResize);
+    observer.observe(canvas);
 
     window.TalosSite.onCleanup(function () {
       cancelAnimationFrame(rafId);
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("resize", onResize);
+      observer.disconnect();
     });
   }
 

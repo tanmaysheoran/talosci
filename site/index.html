@@ -60,7 +60,8 @@
       <a class="btn btn--primary btn--sm" href="#install">Install TalosCI</a>
       <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-sheet" aria-label="Open menu">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2 5h12M2 11h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path class="open-icon" d="M2 5h12M2 11h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
       </button>
     </div>
@@ -99,8 +100,14 @@
         </div>
         <div class="model" role="group" aria-label="Compressor rotor viewing modes">
           <div class="model__canvas">
-            <img class="model__solid" src="models/rotor-solid.webp" width="1472" height="1114" fetchpriority="high" alt="Machined compressor rotor with five rows of curved blades">
-            <img class="model__mesh" src="models/rotor-mesh.webp" width="1472" height="1114" fetchpriority="high" alt="">
+            <img class="model__solid" src="models/rotor-solid.webp"
+              srcset="models/rotor-solid-720.webp 720w, models/rotor-solid.webp 1472w"
+              sizes="(max-width: 639px) min(85vw, clamp(260px, 38svh, 410px)), (max-width: 960px) clamp(320px, 44svh, 520px), min(50vw, 70svh, 748px)"
+              width="1472" height="1114" fetchpriority="high" alt="Machined compressor rotor with five rows of curved blades">
+            <img class="model__mesh" src="models/rotor-mesh.webp"
+              srcset="models/rotor-mesh-720.webp 720w, models/rotor-mesh.webp 1472w"
+              sizes="(max-width: 639px) min(85vw, clamp(260px, 38svh, 410px)), (max-width: 960px) clamp(320px, 44svh, 520px), min(50vw, 70svh, 748px)"
+              width="1472" height="1114" fetchpriority="high" alt="">
             <div class="model__cursor" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></div>
             <input id="model-split" type="range" min="0" max="100" value="47" aria-labelledby="model-modes" aria-valuetext="47% mesh, 53% solid">
           </div>
@@ -207,7 +214,7 @@
             <canvas class="wb-canvas" id="wing-canvas" role="img" aria-label="Interactive 3D FSAE dual-element rear wing showing 15.10 mm Hausdorff surface deviation heatmap inside the FSAE 2026 legality envelope. Drag to orbit or select camera presets."></canvas>
             <div class="wb-hud-tl">
               <strong>build/rear_wing.stl</strong>
-              <span>7,864 tris · main &rarr; feat/high-df · drag to orbit</span>
+              <span>7,864 tris · <span class="wb-branches">main &rarr; feat/high-df · </span>drag to orbit</span>
             </div>
             <div class="wb-hud-tr" role="group" aria-label="3D camera presets">
               <button class="wb-seg is-active" type="button" data-cam="iso" aria-pressed="true">Iso</button>
@@ -309,7 +316,7 @@
             <span class="pw-count">51</span>
           </div>
           <div class="pw-controls">
-            <span class="pw-range">Click any impact bar or hover matrix cells to inspect exact shifts</span>
+            <span class="pw-range">Select an impact bar or matrix cell to see the exact change</span>
           </div>
         </div>
 
@@ -421,7 +428,7 @@
                 <span class="imp-axis__ticks"><span>&minus;33%</span><span>0%</span><span>+33%</span></span>
                 <span></span>
               </div>
-              <div class="imp-list" id="imp-list" role="list" aria-label="Parameter delta chart"></div>
+              <div class="imp-list" id="imp-list" role="group" aria-label="Parameter delta chart"></div>
             </div>
 
             <div class="pw-card">
@@ -440,7 +447,7 @@
                   <button class="pw-seg is-active" type="button" data-mx-mode="head" aria-pressed="true">Head</button>
                   <button class="pw-seg" type="button" data-mx-mode="base" aria-pressed="false">Base</button>
                 </div>
-                <span class="pw-card__readout mono" id="mx-readout">0.6624 – 0.66283</span>
+                <span class="pw-card__readout mono" id="mx-readout" aria-live="polite">0.6624 – 0.66283</span>
               </div>
               <div class="mx-split">
                 <div>
@@ -618,9 +625,9 @@
                   <div class="pr-check-row"><span>Watertight geometry &amp; legality envelope</span><span class="badge-pass">Passed</span></div>
                   <div class="pr-check-row"><span>OpenFOAM 2406 residual convergence (&lt; 1e-4)</span><span class="badge-pass">Passed</span></div>
                   <div class="pr-check-row"><span>Weighted lap delta (&minus;0.003 s across 4 FSAE events)</span><span class="badge-pass">Passed</span></div>
-                  <div style="display:flex;gap:8px;margin-top:4px">
+                  <div class="pr-merge">
                     <button class="btn btn--primary btn--sm" type="button" id="pr-merge-btn">Merge into main</button>
-                    <span class="mono" style="align-self:center;font-size:11.5px;color:var(--ink-3)" id="pr-merge-note">Fast-forward ready · webhook → Discord #aero</span>
+                    <span class="mono" id="pr-merge-note">Fast-forward ready · webhook → Discord #aero</span>
                   </div>
                 </div>
 
@@ -672,12 +679,12 @@
 
             <div class="audit-top">
               <div class="audit-card">
-                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <div class="audit-card__head">
                   <strong style="font-size:13px">ATR compute budget</strong>
                   <span class="mono" style="font-size:12px;color:var(--ink-2)">12.0420 / 50.0 AU</span>
                 </div>
                 <div class="budget-bar"><div class="budget-bar__fill"></div></div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:6px">
+                <div class="audit-budget">
                   <div><div style="font-size:11px;color:var(--ink-3)">Human</div><div class="mono" style="font-size:14px;font-weight:600">5.12 AU</div></div>
                   <div><div style="font-size:11px;color:var(--ink-3)">CI runner</div><div class="mono" style="font-size:14px;font-weight:600">6.88 AU</div></div>
                   <div><div style="font-size:11px;color:var(--ink-3)">AI agent (MCP)</div><div class="mono" style="font-size:14px;font-weight:600;color:var(--accent)">0.04 AU</div></div>
@@ -685,7 +692,7 @@
               </div>
 
               <div class="audit-card">
-                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <div class="audit-card__head">
                   <strong style="font-size:13px">mesh-cells-v1 spatial deduplication</strong>
                   <span class="mono" style="font-size:12px;color:var(--ok)">17 / 18 cells reused (94.4%)</span>
                 </div>
@@ -697,7 +704,6 @@
               </div>
             </div>
 
-            <div style="overflow-x:auto">
               <table class="audit-table mono">
                 <thead>
                   <tr>
@@ -716,7 +722,6 @@
                   <tr><td>9e569f8af658</td><td>Lap simulation</td><td>talos-lapsim-rust 0.1.0</td><td><span class="badge-info">agent</span> mcp-sweep</td><td class="r">10.6 ms</td><td class="r">0.0050</td></tr>
                 </tbody>
               </table>
-            </div>
           </div>
         </div>
       </div>

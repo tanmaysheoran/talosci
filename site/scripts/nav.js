@@ -9,19 +9,22 @@
     var sheet = document.getElementById("nav-sheet");
     if (!toggle || !sheet) return;
 
-    function close() {
-      sheet.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-      toggle.setAttribute("aria-label", "Open menu");
-    }
-
-    toggle.addEventListener("click", function () {
-      var open = sheet.classList.toggle("is-open");
+    function setOpen(open) {
+      sheet.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      document.querySelectorAll("main, footer").forEach(function (el) { el.inert = open; });
+    }
+
+    function close() { setOpen(false); }
+    toggle.addEventListener("click", function () {
+      setOpen(!sheet.classList.contains("is-open"));
     });
-    sheet.querySelectorAll("a").forEach(function (a) {
+    document.querySelectorAll(".nav a, .nav__sheet a").forEach(function (a) {
       a.addEventListener("click", close);
+    });
+    window.addEventListener("resize", function () {
+      if (sheet.classList.contains("is-open") && !toggle.offsetWidth) close();
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && sheet.classList.contains("is-open")) {

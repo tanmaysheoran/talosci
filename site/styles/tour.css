@@ -58,6 +58,10 @@
 }
 .replay-scrubber input[type="range"] {
   flex: 1;
+  min-width: 0;
+  margin: 0;
+  height: 44px;
+  touch-action: pan-y;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -120,7 +124,8 @@
   border-color: var(--accent-border);
   background: rgba(140, 180, 255, 0.07);
 }
-.dag-node__top { display: flex; justify-content: space-between; align-items: center; }
+.dag-node__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+.dag-node__ms { white-space: nowrap; }
 .dag-node__name { font-size: 13px; font-weight: 600; color: var(--ink); }
 .dag-node__ms { font-size: 11px; color: var(--ok); }
 .dag-node__sub { font-size: 11px; color: var(--ink-2); }
@@ -175,8 +180,11 @@
 }
 .pr-handle { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--ink); }
 .pr-body { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.pr-merge { display: flex; gap: 12px; margin-top: 4px; align-items: center; }
+#pr-merge-note { font-size: 11.5px; color: var(--ink-3); }
 .pr-check-row {
   display: flex;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
   padding: 8px 0;
@@ -193,6 +201,8 @@
   border-bottom: 1px solid var(--line);
 }
 .audit-card { background: #0a0c10; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.audit-card__head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.audit-budget { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 6px; align-items: end; }
 .budget-bar {
   height: 7px;
   border-radius: 99px;
@@ -239,3 +249,26 @@
 }
 .audit-table th { font-size: 11px; color: var(--ink-3); font-weight: 600; background: #0d1016; }
 .audit-table .r { text-align: right; }
+
+/* The six-column ledger becomes one labeled record per pipeline stage. */
+@media (max-width: 850px) {
+  .audit-table, .audit-table tbody { display: block; }
+  .audit-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .audit-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: baseline;
+    gap: 8px;
+    padding: 16px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .audit-table td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .audit-table td:first-child { text-align: right; color: var(--ink-3); }
+  .audit-table td:nth-child(2) { order: -1; font: 600 14px var(--font-sans); }
+  .audit-table td:nth-child(n+3) { grid-column: 1 / -1; text-align: right; }
+  .audit-table td::before { float: left; color: var(--ink-2); font-family: var(--font-sans); }
+  .audit-table td:nth-child(3)::before { content: 'Solver'; }
+  .audit-table td:nth-child(4)::before { content: 'Actor'; }
+  .audit-table td:nth-child(5)::before { content: 'Wall'; }
+  .audit-table td:nth-child(6)::before { content: 'ATR (AU)'; }
+}

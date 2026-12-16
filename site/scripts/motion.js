@@ -1,5 +1,18 @@
 /* Both views use the same camera and geometry. The native range supports keyboard and touch. */
 window.TalosSite.onReady(function () {
+  // Native range controls can seek on touch-down before a vertical scroll takes over.
+  document.querySelectorAll('input[type="range"]').forEach(input => {
+    let startValue;
+    input.addEventListener('pointerdown', event => {
+      if (event.isPrimary) startValue = input.value;
+    });
+    input.addEventListener('pointercancel', event => {
+      if (!event.isPrimary || startValue === undefined || input.value === startValue) return;
+      input.value = startValue;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
   const slider = document.getElementById('model-split');
   const viewer = slider.closest('.model');
   const buttons = viewer.querySelectorAll('[data-split]');
