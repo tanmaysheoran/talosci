@@ -8,9 +8,9 @@ from statistics import median
 
 ROOT = Path(__file__).resolve().parent
 METHODS = {
-    "polymesh_points": "Spatial delta",
+    "polymesh_points": "Geometry-aware delta",
     "fastcdc+zstd3": "FastCDC",
-    "byte-shuffle+zstd3": "Shuffle + Zstd",
+    "byte-shuffle+zstd3": "Shuffle + Zstd-3",
     "same-index-xor-shuffle+zstd3": "Index XOR",
     "gzip-6": "Gzip-6",
     "zstd-3": "Zstd-3",
@@ -32,7 +32,9 @@ CASES = {
     "permuted": "100% reordered",
     "unrelated": "Unrelated points",
 }
-COMMON = ["Zstd-3", "FastCDC", "Spatial delta"]
+DELTA = METHODS["polymesh_points"]
+CDC = METHODS["fastcdc+zstd3"]
+ZSTD = METHODS["zstd-3"]
 
 
 def read(name):
@@ -73,9 +75,9 @@ def overview(windsor, size):
         "Coarse · 7 files",
         sum(v["size"] for v in target),
         {
-            "Zstd-3": sum(v["zstd3"] for v in target),
-            "FastCDC": repo["fastcdc"]["target_frames"],
-            "Spatial delta": repo["vcs"]["target_frames"],
+            ZSTD: sum(v["zstd3"] for v in target),
+            CDC: repo["fastcdc"]["target_frames"],
+            DELTA: repo["vcs"]["target_frames"],
         },
     )
     mesh = read("results/scale")["results"]
@@ -88,15 +90,15 @@ def overview(windsor, size):
         expected = trial["inputs"]["target"]
         zstd, cdc = trial["zstd3"]["target"], trial["fastcdc"]["target"]
         assert zstd["restored"] == cdc["restored"] == expected
-        methods = {"Zstd-3": zstd["frame"]["bytes"], "FastCDC": cdc["new_framed_bytes"]}
+        methods = {ZSTD: zstd["frame"]["bytes"], CDC: cdc["new_framed_bytes"]}
         if "native_points" in trial:
             native = trial["native_points"]
             shuffle = trial["standalone_byte_shuffle_zstd3"]["target"]
             xor = trial["same_label_xor_byte_shuffle_zstd3"]
             assert native["restored"] == shuffle["restored"] == xor["restored"] == expected
-            methods["Spatial delta"] = native["patch"]["bytes"]
-            methods["Shuffle + Zstd"] = shuffle["frame"]["bytes"]
-            methods["Index XOR"] = xor["patch"]["bytes"]
+            methods[DELTA] = native["patch"]["bytes"]
+            methods[METHODS["byte-shuffle+zstd3"]] = shuffle["frame"]["bytes"]
+            methods[METHODS["same-index-xor-shuffle+zstd3"]] = xor["patch"]["bytes"]
         add(image, name, scope, expected["bytes"], methods)
     add(
         "windsor",
@@ -114,11 +116,11 @@ def overview(windsor, size):
     for item in read("results/vehicles")["results"]:
         assert item["fresh_target_and_zstd_verified"]
         fresh = item["fresh_target"]["framed_chunk_bytes"]
-        methods = {"Zstd-3": item["zstd3_independent_file_bytes"], "FastCDC": fresh}
+        methods = {ZSTD: item["zstd3_independent_file_bytes"], CDC: fresh}
         if "base" in item:
             assert item["base_and_paired_target_verified"]
-            methods["FastCDC"] = item["target_added_to_base"]["framed_chunk_bytes"]
-            methods["Fresh FastCDC"] = fresh
+            methods[CDC] = item["target_added_to_base"]["framed_chunk_bytes"]
+            methods[f"{CDC} (fresh)"] = fresh
         add(*labels[item["id"]], item["target_raw_bytes"], methods)
     return rows
 
@@ -135,26 +137,30 @@ def workflow_rates(models):
         "medium": ("drivaer_medium_prefix", "DrivAer prefix"),
         "nasa-points": ("tmr_bump_points", "NASA coordinates"),
         "nasa-grid": ("tmr_bump_ugrid_raw", "NASA UGRID"),
-        "formula-sw": ("formula-solidworks", "Formula 1000 · CAD"),
+        "formula-sw": ("formula-solidworks", "Formula 1000 · SolidWorks"),
         "formula-step": ("formula-step-release", "Formula 1000 · STEP"),
         "perrinn-fbx": ("perrinn-unity-v2", "PERRINN · Unity"),
         "perrinn-stl": ("perrinn-airshaper-2023", "PERRINN · STL"),
     }
-    paths = {"points": "Point patch", "repository": "VCS · raw chunks", "chunks": "Chunk store"}
+    paths = {
+        "points": f"{DELTA} · points",
+        "repository": f"{CDC} · VCS",
+        "chunks": f"{CDC} · chunk store",
+    }
     rates = []
     for model in models:
         image = model["image"]
         if image == "drivaer":
-            name, route = "DrivAer coarse", "VCS · mesh delta¹"
+            name, route = "DrivAer coarse", f"{DELTA} · VCS¹"
             write, restore = coarse["add_s"], coarse["checkout_s"]
         elif image == "windsor":
-            name, route = "Windsor reordered", "Point patch²"
+            name, route = "Windsor reordered", f"{paths['points']}²"
             write, restore = windsor["encode_s"], windsor["decode_s"]
         else:
             key, name = targets[image]
             record = observations[key]
             route = paths[record["path"]]
-            method = "Spatial delta" if record["path"] == "points" else "FastCDC"
+            method = DELTA if record["path"] == "points" else CDC
             assert record["stored_bytes"] == model["methods"][method]
             assert record["input_bytes"] == model["raw"]
             runs = record["trials"]
@@ -192,14 +198,13 @@ def chart(path, title, headings, rows, scales, formats, colors):
             text(20, y + 50, scope, 'font-size="18" fill="#515865"')
         for j, value in enumerate(data):
             x = 290 + j * width
-            text(x, y + 29, formats[j].format(value) if value is not None else "—")
-            if value is not None:
-                stop = width - 26
-                for ratio, color in [(1, "#e5e7ec"), (value / scales[j], colors[j])]:
-                    svg.append(
-                        f'<rect x="{x}" y="{y + 42}" width="{stop * ratio:.3f}" '
-                        f'height="9" fill="{color}"/>'
-                    )
+            text(x, y + 29, formats[j].format(value))
+            stop = width - 26
+            for ratio, color in [(1, "#e5e7ec"), (value / scales[j], colors[j])]:
+                svg.append(
+                    f'<rect x="{x}" y="{y + 42}" width="{stop * ratio:.3f}" '
+                    f'height="9" fill="{color}"/>'
+                )
     path.write_text("\n".join([*svg, "</svg>\n"]))
 
 
@@ -211,18 +216,33 @@ def main():
     timings, size = controls()
     reordered = timings[CASES["permuted"]]
     models = overview(reordered, size)
-    rates = workflow_rates(models)
-    bundle = {"models": models, "windsor": timings}
+    colors = ["#535e71", "#0a786b", "#5544bb", "#a4412a"]
+    groups = []
+    for filename, title, columns in [
+        ("comparison.svg", "Mesh and point comparisons", [ZSTD, CDC, DELTA]),
+        ("file-storage.svg", "File storage comparisons", [ZSTD, CDC]),
+    ]:
+        members = [m for m in models if (DELTA in m["methods"]) == (DELTA in columns)]
+        groups.append({"title": title, "columns": columns, "models": members})
+        shares = [
+            (m["name"], m["scope"], [100 * m["methods"][key] / m["raw"] for key in columns])
+            for m in members
+        ]
+        chart(
+            out / filename,
+            f"{title} · % of input",
+            columns,
+            shares,
+            [100] * len(columns),
+            ["{:.2f}%"] * len(columns),
+            colors,
+        )
+    rates = workflow_rates([m for group in groups for m in group["models"]])
+    bundle = {"groups": groups, "windsor": timings}
     (out / "measurements.js").write_text(
         "// Generated by research/comparisons.py from the verified trials.\n"
         "const studyResults = " + json.dumps(bundle, ensure_ascii=False, indent=2) + ";\n"
     )
-    shares = []
-    for row in models:
-        sizes = row["methods"]
-        values = [100 * sizes[key] / row["raw"] if key in sizes else None for key in COMMON]
-        shares.append((row["name"], row["scope"], values))
-    colors = ["#535e71", "#0a786b", "#5544bb", "#a4412a"]
     chart(
         out / "workflows.svg",
         "One measured workflow per target · higher is faster",
@@ -231,15 +251,6 @@ def main():
         [max(max(r[2]) for r in rates)] * 2,
         ["{:.2f}"] * 2,
         colors[1:3],
-    )
-    chart(
-        out / "comparison.svg",
-        "Target bytes as a share of the original · lower is better",
-        COMMON,
-        shares,
-        [100] * 3,
-        ["{:.2f}%"] * 3,
-        colors,
     )
     rows = [
         (key, "", [d["bytes"] / 1000, d["encode"], d["decode"], d["memory"]])

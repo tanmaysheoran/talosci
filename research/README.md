@@ -2,7 +2,7 @@
 
 Tanmay Sheoran · 16 December 2026 · [Technical paper](https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/)
 
-This v3 companion includes the original Windsor and coarse DrivAer experiments, the v2 mesh and vehicle extensions, and new write and restore trials. It contains reproducibility code and measured data; source models are fetched separately.
+This v4 companion groups the verified storage results by the methods each experiment measured. It preserves the original observations, including the v2 mesh and vehicle extensions and v3 write and restore trials. Source models are fetched separately.
 
 ## Reading the data
 
@@ -10,7 +10,7 @@ This v3 companion includes the original Windsor and coarse DrivAer experiments, 
 | --- | --- |
 | [Windsor inputs](datasets/inputs.json) | Source hash, seed and generated file identities |
 | [Baseline results](results/baselines.json) | Six independent codecs/settings and two binary delta tools on four targets, plus compressed bases |
-| [Geometry results](results/geometry.json) | Native points codec, FastCDC, shuffle and same-index XOR on nine targets |
+| [Point results](results/geometry.json) | Geometry-aware delta, FastCDC, Shuffle + Zstd-3 and Index XOR on nine Windsor targets |
 | [Series results](results/series.json) | Eight reordered point targets with a growing fraction of perturbed coordinates |
 | [Coarse DrivAer results](results/drivaer.json) | Historical native repository, connectivity and standalone prototype measurements from the original logs and [corpus notes](../corpus/README.md) |
 | [Coarse full-file results](results/full.json) | Per-file Zstd-3 lengths and SHA-256 checks of both meshes, the retained prototype patch and the restored directory |
@@ -20,15 +20,23 @@ This v3 companion includes the original Windsor and coarse DrivAer experiments, 
 
 ## Storage figures and limits
 
+**Geometry-aware delta** is the name for prediction from a base mesh with exact corrections. The full OpenFOAM comparison includes coordinates and connectivity; the other three comparisons cover coordinates only. The implementation identifiers remain `polymesh-delta-v1` for the repository layout and `polymesh_points` for the point benchmark. The separate STL codec `mesh-cells-v1` deduplicates spatial cells.
+
+**FastCDC** refers to TalosCI’s `raw-cdc` storage path, which reuses chunks and applies Zstd-3 when worthwhile. **Zstd-3** alone denotes an independent snapshot per file. The five file storage comparisons measure these two paths. The two charts and the web interface use the same groups and method names from [`comparisons.py`](comparisons.py).
+
 - **Fresh** means the target alone in an empty store; **marginal** means newly written bytes with the base already available. Report complete patch or independent frame lengths separately from Talos framed chunks and layout JSON. Repository databases, other metadata and filesystem allocation are outside these comparisons. Add the independently compressed base only when computing a two-version total.
-- The complete coarse DrivAer mesh (73,330,446 target points) remains the largest full-mesh codec round trip: all seven files and 7,598,894,369 bytes matched. Figure 1 compares **new framed chunks only**: 1,344,648,290 with the repository mesh codec vs. 4,275,757,831 with FastCDC when the base is present. The standalone prototype uses an earlier format; its size breakdown is a separate measurement. The Windsor FastCDC control includes the target layout. There was no full-size `bsdiff` or `xdelta3` comparison.
-- The medium DrivAer target declares **136,129,167** points, 1.86× the coarse target. The tested first 4,194,304 rows cover **3.08%** of the target. Each input uses 94 MiB of a public S3 archive, with pinned range and coordinate hashes. The 56.81 MB native points patch used 22.98% fewer bytes than standalone byte-shuffle + Zstd-3. The bounded transfer probe did not retrieve full medium members. No full-medium size or savings were inferred.
-- The [NASA TMR 3D Bump-in-channel grids](https://tmbwg.github.io/turbmodels/bump3d_grids.html) test all **243,729** target coordinates across two published refinement levels. The native points patch was 481,656 bytes, 3.15% smaller than standalone shuffling. Coordinates were repacked losslessly from UGRID; the complete original UGRID files were tested separately with raw codecs. Refinement is a change in resolution of one geometry.
+- The complete coarse DrivAer mesh (73,330,446 target points) remains the largest full-mesh codec round trip: all seven files and 7,598,894,369 bytes matched. Figure 1 compares **new framed chunks only**: 1,344,648,290 with Geometry-aware delta vs. 4,275,757,831 with FastCDC when the base is present. The standalone prototype uses an earlier format; its size breakdown is a separate measurement. The Windsor FastCDC control includes the target layout.
+- The medium DrivAer target declares **136,129,167** points, 1.86× the coarse target. The tested first 4,194,304 rows cover **3.08%** of the target. Each input uses 94 MiB of a public S3 archive, with pinned range and coordinate hashes. Geometry-aware delta used 56.81 MB, 22.98% fewer bytes than Shuffle + Zstd-3. No full-medium size or savings were inferred.
+- The [NASA TMR 3D Bump-in-channel grids](https://tmbwg.github.io/turbmodels/bump3d_grids.html) test all **243,729** target coordinates across two published refinement levels. Geometry-aware delta used 481,656 bytes, 3.15% less than Shuffle + Zstd-3. Coordinates were repacked losslessly from UGRID; the complete original UGRID files were tested separately with FastCDC and Zstd-3. Refinement is a change in resolution of one geometry.
 - On [Ludemann Engineering’s Formula 1000](https://github.com/LudemannEngineering/Formula-1000-Race-Car), Talos raw-cdc added **329.09 MB** of frames for the SolidWorks target with its base present, versus **556.23 MB** for the same target in a fresh store. The STEP publication expands an existing export set; it is measured separately. The [PERRINN 424](https://discover.perrinn.com/424/424-design) Unity pair has four model files per revision. Its separate **860.25 MB** AirShaper STL is one snapshot: fresh FastCDC frames used **387.23 MB** versus **383.21 MB** for independent Zstd-3. These are raw storage comparisons; the native OpenFOAM codec was used only for mesh points and topology experiments.
+
+## Future work
+
+Test Geometry-aware delta on full medium DrivAer meshes, including full-scale bsdiff and xdelta3 controls. Extend the comparison to native UGRID, VTK and Fluent connectivity, paired SolidWorks and STEP saves, and object-level changes in Blender and FBX. For PERRINN, obtain native CAD exports and a second STL revision and repeat under a bounded VCS memory budget. See the [experiment plan](https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/#future-work).
 
 ## Setup
 
-The download is an overlay, not a standalone copy of TalosCI. Unpack the v3 `experiments.zip` at the root of a **fresh** [TalosCI `a494cc9`](https://github.com/tanmaysheoran/talosci/tree/a494cc94f2053bb89190b0e0bff29477f6b39b68bb5a8a18d8cd7a7894f9f1d6) checkout, allowing it to replace the companion files in that clean tree. Use the files directly if they are already present in your checkout. The original companion used [`e933584`](https://github.com/tanmaysheoran/talosci/tree/e933584) as its engine overlay base; the v2 and v3 measurements use `a494cc9` with the extension scripts. Keep old and new timing observations separate. Commands run from the repository root on Linux.
+The download is an overlay, not a standalone copy of TalosCI. Unpack the v4 `experiments.zip` at the root of a **fresh** [TalosCI `a494cc9`](https://github.com/tanmaysheoran/talosci/tree/a494cc94f2053bb89190b0e0bff29477f6b39b68bb5a8a18d8cd7a7894f9f1d6) checkout, allowing it to replace the companion files in that clean tree. Use the files directly if they are already present in your checkout. The original companion used [`e933584`](https://github.com/tanmaysheoran/talosci/tree/e933584) as its engine overlay base; the v2 and v3 measurements use `a494cc9` with the extension scripts. Keep old and new timing observations separate. Commands run from the repository root on Linux.
 
 ```bash
 uv venv --python 3.13
@@ -100,6 +108,6 @@ MPLBACKEND=Agg .venv/bin/python research/figures.py research/figures
 python3 research/comparisons.py research/figures
 ```
 
-The first command rebuilds the original six quantitative SVGs. The second checks input identities and verified measurements, then writes `comparison.svg`, `workflows.svg`, `throughput.svg` and `measurements.js` for the two static research pages. Figure 2 is the mesh projection above. Figure 3 is a schematic. The paper uses decimal GB/MB/kB for storage and binary GiB/MiB for memory.
+The first command rebuilds the original six quantitative SVGs. The second checks input identities and verified measurements, then writes `comparison.svg`, `file-storage.svg`, `workflows.svg`, `throughput.svg` and `measurements.js` for the two static research pages. Figure 2 is the mesh projection above. Figure 3 is a schematic. The paper uses decimal GB/MB/kB for storage and binary GiB/MiB for memory.
 
 The new illustrations are projections of the medium target prefix and reordered Windsor sample, sections through NASA’s finer grid, a cropped embedded `FrameSuspensionRear2.SLDASM` preview, a render of `ChassisTop.STEP`, and shaded views of the target PERRINN Car V2 body FBX and AirShaper STL. Images are for orientation; all storage and verification results use the files defined in the recipes. Ludemann Engineering’s [original design license](https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt) applies to the Formula 1000 views. The archive contains no model binaries.

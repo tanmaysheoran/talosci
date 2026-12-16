@@ -297,14 +297,14 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos worker start --server URL [--executor docker\|slurm]` | Connect a lab workstation or university Slurm cluster to the worker pool |
 | `talos mcp serve [--transport stdio\|http]` | Run the guarded MCP server for AI engineering agents |
 
-To opt in to experimental lossless OpenFOAM `polyMesh` deltas, add
+To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
 mesh files together with `talos add <case>/constant/polyMesh`. A compatible
 raw-cdc version at the same paths in `HEAD` is required. Talos uses a delta
 only when it verifies byte-for-byte and saves storage; otherwise it uses
 raw-cdc. `talos add --encoding raw-cdc` bypasses delta encoding. Raw bases are
 embedded as chunk references, so restoring a delta never follows a delta chain.
-Clients need polyMesh delta support to restore or sync these layouts.
+Clients need `polymesh-delta-v1` support to restore or sync these layouts.
 
 ---
 

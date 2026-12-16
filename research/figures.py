@@ -7,6 +7,7 @@ from pathlib import Path
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+from comparisons import CDC, DELTA, METHODS, ZSTD
 
 ROOT = Path(__file__).resolve().parent
 PURPLE, GREEN, RED, INK = "#5742be", "#087667", "#a4412a", "#282636"
@@ -38,6 +39,8 @@ def results(name):
 def save(path):
     plt.savefig(path, bbox_inches="tight", pad_inches=0.2, metadata={"Date": None})
     plt.close()
+    # Matplotlib adds a space before each newline in SVG path data.
+    path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines()) + "\n")
 
 
 def bars(path, data, unit, digits):
@@ -65,7 +68,7 @@ def lines(path, xs, datasets, xlabel, ylabel, ticks):
     ax.legend(
         loc="lower center",
         bbox_to_anchor=(0.5, 1),
-        ncol=len(datasets),
+        ncol=2,
         frameon=False,
         fontsize=11,
         columnspacing=1.2,
@@ -87,9 +90,9 @@ def main():
         out / "storage.svg",
         [
             ("Raw target", sum(f["size"] for f in full["target"].values()) / 1e9),
-            ("Zstd-3 snapshot", sum(f["zstd3"] for f in full["target"].values()) / 1e9),
-            ("FastCDC + Zstd", prior["fastcdc"]["target_frames"] / 1e9),
-            ("Geometry delta", prior["vcs"]["target_frames"] / 1e9),
+            (ZSTD, sum(f["zstd3"] for f in full["target"].values()) / 1e9),
+            (CDC, prior["fastcdc"]["target_frames"] / 1e9),
+            (DELTA, prior["vcs"]["target_frames"] / 1e9),
         ],
         "GB",
         3,
@@ -119,35 +122,36 @@ def main():
     assert len(rows) == 68
     cases = ["local", "perm1", "perm5", "permuted10", "perm25", "perm50", "perm75", "permuted"]
     methods = [
-        ("Geometry", "polymesh_points"),
-        ("FastCDC", "fastcdc+zstd3"),
-        ("Shuffle", "byte-shuffle+zstd3"),
-        ("Index XOR", "same-index-xor-shuffle+zstd3"),
+        "polymesh_points",
+        "fastcdc+zstd3",
+        "byte-shuffle+zstd3",
+        "same-index-xor-shuffle+zstd3",
     ]
     lines(
         out / "permutation.svg",
         [rows["polymesh_points", c]["permuted_percent"] or 0 for c in cases],
-        [(label, [rows[m, c]["bytes"] for c in cases]) for label, m in methods],
+        [(METHODS[m], [rows[m, c]["bytes"] for c in cases]) for m in methods],
         "Rows reordered (%)",
         "Stored MB",
         [0, 10, 25, 50, 75, 100],
     )
     _, ax = plt.subplots(figsize=(8.3, 3.1))
-    for label, method, dx, dy in [
-        ("Geometry", "polymesh_points", 7, 2),
-        ("bsdiff", "bsdiff", 7, 8),
-        ("xdelta3", "xdelta3", 7, 1),
-        ("Zstd-3", "zstd-3", 7, 5),
-        ("XZ-6", "xz-6", 7, 1),
-        ("FastCDC", "fastcdc+zstd3", -9, 3),
-        ("LZ4", "lz4", -9, -8),
+    for method, dx, dy in [
+        ("polymesh_points", 7, 2),
+        ("bsdiff", 7, 8),
+        ("xdelta3", 7, 1),
+        ("zstd-3", 7, 5),
+        ("xz-6", 7, 1),
+        ("fastcdc+zstd3", -9, 3),
+        ("lz4", -9, -8),
     ]:
+        label = METHODS[method]
         row = rows[method, "permuted"]
         point = (
             inputs["permuted"]["bytes"] / 1e6 / row["encode_s"],
             inputs["permuted"]["bytes"] / row["bytes"],
         )
-        color = PURPLE if label == "Geometry" else INK
+        color = PURPLE if label == DELTA else INK
         ax.scatter(*point, s=60, color=color)
         ax.annotate(
             label,
@@ -172,8 +176,7 @@ def main():
     series = results("series")
     assert all(r["verified"] for r in series["rows"])
     by_method = [
-        (name, [r[k] for r in series["rows"]])
-        for name, k in [("Geometry", "geometry"), ("Zstd-3", "zstd3")]
+        (name, [r[k] for r in series["rows"]]) for name, k in [(DELTA, "geometry"), (ZSTD, "zstd3")]
     ]
     lines(
         out / "movement.svg",

@@ -278,7 +278,7 @@ inventory of the original 2b archive.
 
 ## Native VCS benchmark
 
-The [opt-in Rust VCS codec](../README.md#cli-reference) stores `points` as one
+The [Geometry-aware delta codec](../README.md#cli-reference) stores `points` as one
 delta and shares a topology patch across `faces`, `owner` and `neighbour`.
 Each references raw parent chunks directly. Other files use ordinary chunks.
 
@@ -295,7 +295,7 @@ RAYON_NUM_THREADS=8 cargo run --release -j 1 -p talos-core \
 | DrivAer revision | New framed chunk bytes | New layout JSON bytes | Add | Commit |
 | --- | ---: | ---: | ---: | ---: |
 | 2a raw base | 4,221,001,108 | 647,898 | 144.00 s | 0.074 s |
-| 2b with mesh deltas | 1,344,648,290 | 2,285,564 | 980.77 s | 0.010 s |
+| 2b with Geometry-aware delta | 1,344,648,290 | 2,285,564 | 980.77 s | 0.010 s |
 
 With 2a present, 2b required **68.55% fewer new framed chunk bytes** than
 FastCDC (4,275,757,831 bytes), excluding layouts and other metadata. Add

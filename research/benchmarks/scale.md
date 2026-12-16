@@ -81,11 +81,11 @@ Each method actually writes and decodes its representation; the runner
 compares restored length and independent SHA-256 with the input. All methods
 in a result row use identical byte targets.
 
-- **Native points:** `polymesh_points encode BASE TARGET PATCH PAIRING SCRATCH`
+- **Geometry-aware delta (points only):** `polymesh_points encode BASE TARGET PATCH PAIRING SCRATCH`
   and `polymesh_points decode BASE PATCH OUTPUT`. Count the complete
   `TLSPNT01` file. The intermediate reciprocal map is not a decoder input.
   A series with a Zstd-compressed base costs that base frame plus the patch.
-- **Talos raw FastCDC + Zstd:** `study_cdc cdc-encode INPUT STORE`, base first,
+- **FastCDC:** `study_cdc cdc-encode INPUT STORE`, base first,
   then target in the same store; `study_cdc cdc-decode STORE LAYOUT OUTPUT`.
   Count unique stored `.chk` frame lengths and the canonical `.json`
   layout separately. Target standalone frame bytes include any reused
@@ -93,15 +93,15 @@ in a result row use identical byte targets.
   base. A two-version series costs base plus marginal frames and both
   layouts for these inputs. The reported bytes exclude other repository
   metadata and filesystem allocation.
-- **Standalone Zstd-3:** `zstd -q -T1 -3 INPUT -o FRAME` and
+- **Zstd-3:** `zstd -q -T1 -3 INPUT -o FRAME` and
   `zstd -qd FRAME -o OUTPUT`, with independent frames for base and target.
   Target marginal bytes equal the complete standalone target frame.
-- **Standalone shuffled Zstd-3 (points only):** `study_cdc shuffle-encode
+- **Shuffle + Zstd-3 (points only):** `study_cdc shuffle-encode
   INPUT FRAME` and `study_cdc shuffle-decode FRAME OUTPUT`. Each file
   independently reorders the 24 coordinate byte lanes within each block
   before compression; no previous coordinates are used. Count each
   complete `TLSBSH01` frame.
-- **Same-label XOR + shuffled Zstd-3 (points only):** `study_cdc xor-encode
+- **Index XOR (points only):** `study_cdc xor-encode
   BASE TARGET PATCH` and `study_cdc xor-decode BASE PATCH OUTPUT`. XOR each
   target coordinate word with the base word at the same point label and
   axis. Beyond the base count, XOR with zero (preserve the target words);

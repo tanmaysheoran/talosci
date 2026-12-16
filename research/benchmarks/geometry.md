@@ -31,16 +31,16 @@ invocations.
 All trials compare the complete decoded and original files byte for byte
 and record their SHA-256.
 
-- **`polymesh_points`:** Counts the complete native patch. Encode time includes
+- **Geometry-aware delta** (`polymesh_points`): Counts the complete native patch. Encode time includes
   the native reciprocal pairing computation; that temporary map is not charged
   to stored bytes.
-- **`fastcdc+zstd3`:** Seeds a fresh Talos chunk and object store with the base
+- **FastCDC** (`fastcdc+zstd3`): Seeds a fresh Talos chunk and object store with the base
   outside each timed trial. The delta size is the combined on-disk length of
   newly created chunk frames and the canonical target layout JSON. Decode uses
   the layout and the union of the base and new chunks.
-- **Shuffle controls:** Compress the payload in 24 byte lanes (one per byte
-  position of each coordinate tuple) at zstd level 3. The same-index
-  control XORs against the corresponding base bytes before shuffling. Both
+- **Shuffle + Zstd-3** and **Index XOR** compress the payload in 24 byte lanes (one per byte
+  position of each coordinate tuple) at Zstd level 3. Index XOR
+  first XORs against the corresponding base bytes before shuffling. Both
   include the format header, frame lengths, raw OpenFOAM prefix and trailer,
   and the checksum footer.
 

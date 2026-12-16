@@ -6,7 +6,7 @@
 <text x="640.0" y="78" fill="#5544bb" font-weight="bold">Read (MB/s)</text>
 <text x="815.0" y="78" fill="#a4412a" font-weight="bold">Peak (MiB)</text>
 <path d="M20 96h960" stroke="#d9dbe0"/>
-<text x="20" y="136" font-weight="bold">Spatial delta</text>
+<text x="20" y="136" font-weight="bold">Geometry-aware delta</text>
 <text x="290.0" y="125" >348.61</text>
 <rect x="290.0" y="138" width="149.000" height="9" fill="#e5e7ec"/>
 <rect x="290.0" y="138" width="19.230" height="9" fill="#535e71"/>
@@ -146,7 +146,7 @@
 <rect x="815.0" y="741" width="149.000" height="9" fill="#e5e7ec"/>
 <rect x="815.0" y="741" width="18.198" height="9" fill="#a4412a"/>
 <path d="M20 766h960" stroke="#d9dbe0"/>
-<text x="20" y="806" font-weight="bold">Shuffle + Zstd</text>
+<text x="20" y="806" font-weight="bold">Shuffle + Zstd-3</text>
 <text x="290.0" y="795" >2,403.05</text>
 <rect x="290.0" y="808" width="149.000" height="9" fill="#e5e7ec"/>
 <rect x="290.0" y="808" width="132.557" height="9" fill="#535e71"/>

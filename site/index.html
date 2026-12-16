@@ -737,7 +737,7 @@
         <div>
           <h2 class="sec-h2" id="engines-h">What a mesh revision costs</h2>
           <p class="sec-p">Adding front wheel deflectors to the DrivAer model changed coordinates across the mesh. Only 4.42% of the new points matched the original coordinates exactly.</p>
-          <p class="sec-p">TalosCI used nearby points and shared faces to predict the new mesh. It stored the exact differences, down to the last bit.</p>
+          <p class="sec-p">TalosCI’s Geometry-aware delta used nearby points and shared faces to predict the new mesh. It stored the exact differences, down to the last bit.</p>
           <div class="paper-links">
             <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper <span aria-hidden="true">↗</span></a>
             <a class="text-link" href="research/">Explore the research</a>
@@ -746,9 +746,9 @@
         <div class="bench-chart" aria-label="DrivAer storage comparison">
           <div class="bench-head mono"><span>DrivAer · 2a → 2b</span><button type="button" id="exact-bytes" aria-pressed="false">Exact bytes</button></div>
           <div class="measure"><div>Original revision files <span data-bytes="7598894369">7.599 GB</span></div><div class="bar" style="--size:100%"></div></div>
-          <div class="measure"><div>New chunks with FastCDC <span data-bytes="4275757831">4.276 GB</span></div><div class="bar" style="--size:56.27%"></div></div>
-          <div class="measure"><div>New chunks with mesh deltas <span data-bytes="1344648290">1.345 GB</span></div><div class="bar" style="--size:17.70%"></div></div>
-          <div class="bench-result">The new revision used <strong>68.55% fewer bytes</strong> in the chunk store with the baseline available. Both measurements exclude metadata.</div>
+          <div class="measure"><div>FastCDC <span data-bytes="4275757831">4.276 GB</span></div><div class="bar" style="--size:56.27%"></div></div>
+          <div class="measure"><div>Geometry-aware delta <span data-bytes="1344648290">1.345 GB</span></div><div class="bar" style="--size:17.70%"></div></div>
+          <div class="bench-result">With the baseline available, Geometry-aware delta used <strong>68.55% fewer new chunk bytes</strong> than FastCDC. Both measurements exclude metadata.</div>
         </div>
       </div>
       <div id="manifesto" class="restore">
@@ -824,7 +824,7 @@
           <p>No. Mesh matching helps compress a revision. Checkout restores the original bytes, including the low bits of every coordinate, and verifies the file hash.</p>
         </div>
         <div class="faq-item">
-          <h3>How do I enable OpenFOAM mesh deltas?</h3>
+          <h3>How do I enable Geometry-aware delta for OpenFOAM?</h3>
           <p>Set <code>polymesh_delta = true</code> under <code>[codec]</code> in <code>.talos/config.toml</code> and stage the complete <code>polyMesh</code> folder. This opt-in codec uses a compatible raw parent. Unsupported revisions use standard chunk storage.</p>
         </div>
         <div class="faq-item">
