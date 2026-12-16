@@ -129,3 +129,66 @@ Focus distances are to the nearest STL vertex. Local spacing is the distance
 from the chosen reference vertex to its closest noncoincident neighbor. It is a
 proxy for mesh resolution, not cell size or point correspondence. All sampled
 vertices had valid spacing; the statistics include exact zero distances.
+
+## Connectivity under reciprocal vertex pairing
+
+Run from the repo root with the relative point-file paths `$base` and `$target`
+and the corpus path `$root` defined above. Allow about **11 GiB** of additional
+extracted data and **at least 10 GiB** of transient partition space. Set
+`TMPDIR` to a disk-backed directory, such as the corpus directory below.
+
+```bash
+tar -xzf "$root/Case_2a_DrivAer_Notchback_baseline_COARSE_OF.tar.gz" \
+  -C "$root/extracted/2a" --skip-old-files --no-recursion --anchored --occurrence=1 \
+  './Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/'{boundary,faces,owner,neighbour}
+tar -xzf "$root/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz" \
+  -C "$root/extracted/2b" --skip-old-files --no-recursion --anchored --occurrence=1 \
+  './Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/'{boundary,faces,owner,neighbour}
+
+# Choose a new filename; the generator refuses to overwrite an existing map.
+map="$root/drivaer-2b-to-2a-mutual.u32"
+.venv/bin/python scripts/pair-polymesh-points.py "$base" "$target" "$map" --workers 8
+printf '%s  %s\n' \
+  'b47c912586bb0accce21e01e82a87f5a4d765a2adeaa36eadd9a8d7bfb049ed8' "$map" |
+  sha256sum -c -
+
+TMPDIR="$(realpath "$root")" cargo run --offline -j 1 --release -p talos-core \
+  --example polymesh_connectivity -- "${base%/points}" "${target%/points}" "$map"
+```
+
+The reciprocal-nearest target-to-base map uses no distance cutoff. It took
+**227.95 s** to generate and contains 293,321,784 bytes. The connectivity run
+with the separation counts took **327.71 s** in the program. A retained face
+has a unique matching polygon cycle after vertex remapping, allowing rotation
+and reversal. A retained cell has a unique baseline cell with exactly the same
+mapped incident faces.
+
+| Entity | Paired or retained | 2b total | Share of 2b total |
+| --- | ---: | ---: | ---: |
+| Vertices | 72,016,983 | 73,330,446 | 98.21% |
+| Faces | 203,487,274 | 207,956,264 | 97.85% |
+| Internal faces | 197,283,660 | 201,681,917 | 97.82% |
+| Boundary faces | 6,203,614 | 6,274,347 | 98.87% |
+| New deflector faces | 134 | 35,698 | 0.38% |
+| Cells | 65,803,883 | 67,320,827 | 97.75% |
+
+Of the target faces, 4,354,304 lacked a vertex pair and 114,686 had all
+vertices paired but no matching cycle. Of the 6,203,614 retained target
+boundary faces, 6,203,072 kept the patch name, 384 mapped to another patch,
+and 158 mapped to baseline internal faces. The 134 polygon matches on the
+new `Body_wheel_deflector` patch do not establish a previous deflector patch;
+2a has no patch by that name.
+
+The counts below are cumulative. Each retained face or cell is classified by
+its largest Euclidean separation across all paired vertices. The zero column
+means numeric coordinate equality, not bit-exact equality. The thresholds
+are applied after matching and do not change the unrestricted matches.
+
+| Entity | 0 m | ≤ 1e-6 m | ≤ 1e-5 m | ≤ 1e-4 m | ≤ 1e-3 m | Unrestricted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paired vertices | 3,242,443 | 38,946,464 | 67,951,297 | 71,434,621 | 71,965,537 | 72,016,983 |
+| Retained faces | 8,497,382 | 105,344,050 | 190,136,544 | 201,876,799 | 203,400,737 | 203,487,274 |
+| Retained internal faces | 8,464,921 | 102,728,404 | 184,408,389 | 195,712,706 | 197,198,811 | 197,283,660 |
+| Retained boundary faces | 32,461 | 2,615,646 | 5,728,155 | 6,164,093 | 6,201,926 | 6,203,614 |
+| Retained new deflector faces | 0 | 0 | 0 | 0 | 51 | 134 |
+| Retained cells | 2,727,035 | 33,268,671 | 61,032,371 | 65,218,233 | 65,773,349 | 65,803,883 |
