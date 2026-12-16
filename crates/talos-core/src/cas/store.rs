@@ -55,6 +55,11 @@ pub trait ChunkSource: Send + Sync {
     fn get(&self, hash: &Hash) -> Result<Vec<u8>>;
     fn exists(&self, hash: &Hash) -> bool;
 
+    /// Directory for disk-backed scratch files used by file-oriented codecs.
+    fn scratch_directory(&self) -> Option<&Path> {
+        None
+    }
+
     /// Read and concatenate a list of `ChunkRef`s into one contiguous buffer.
     fn get_stream(&self, chunks: &[ChunkRef]) -> Result<Vec<u8>> {
         let total: usize = chunks.iter().map(|c| c.size as usize).sum();
@@ -230,7 +235,7 @@ impl FsChunkStore {
 }
 
 /// Encode raw bytes into our self-describing framed chunk payload.
-fn encode_chunk_frame(raw: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn encode_chunk_frame(raw: &[u8]) -> Result<Vec<u8>> {
     if raw.len() >= MIN_COMPRESS_LEN {
         if let Ok(compressed) = zstd::bulk::compress(raw, ZSTD_LEVEL) {
             // Only keep Zstd output if it saves at least 5% (automatically skips pre-compressed/random data).
@@ -329,6 +334,15 @@ impl ChunkSource for FsChunkStore {
 
     fn exists(&self, hash: &Hash) -> bool {
         self.chunk_path(hash).exists()
+    }
+
+    fn scratch_directory(&self) -> Option<&Path> {
+        Some(
+            self.root
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or(&self.root),
+        )
     }
 }
 

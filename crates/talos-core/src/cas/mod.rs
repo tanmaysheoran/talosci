@@ -2,6 +2,7 @@ pub mod chunker;
 pub mod hash;
 pub mod layout;
 pub mod objects;
+pub(crate) mod polymesh_delta;
 pub mod store;
 
 pub use chunker::{
@@ -10,7 +11,8 @@ pub use chunker::{
 pub use hash::Hash;
 pub use layout::{
     canon_f32, AuxStreamLayout, CellLayoutEntry, HeadRef, Layout, LayoutBody, NormalMeta,
-    OrdStreamLayout, ENCODING_MESH_CELLS_V1, ENCODING_RAW_CDC,
+    OrdStreamLayout, PolyMeshRole, PolyMeshStream, ENCODING_MESH_CELLS_V1,
+    ENCODING_POLYMESH_DELTA_V1, ENCODING_RAW_CDC,
 };
 pub use objects::{serialize_canonical, FsObjectStore};
 pub use store::{

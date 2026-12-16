@@ -86,6 +86,9 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
                 source,
             )
         }
+        LayoutBody::PolyMeshDeltaV1 { .. } => Err(TalosError::MeshCodec(
+            "preview is unavailable for OpenFOAM polyMesh layouts".into(),
+        )),
         LayoutBody::RawCdc { chunks } => {
             let raw = source.get_stream(chunks)?;
             let stl = parse_binary_stl(&raw)?;

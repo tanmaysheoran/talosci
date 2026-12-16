@@ -2,7 +2,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use super::container::{Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
+use super::container::{Identity, Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
 use super::foam::{bad, word_at, Mesh, Result, NONE};
 
 pub struct Predictors<'a> {
@@ -124,37 +124,85 @@ pub fn encode(
 
 type Output = BufWriter<File>;
 
-fn put_word(out: &mut Output, value: u32) -> Result<()> {
-    out.write_all(&value.to_le_bytes())
+fn put_words(out: &mut impl Write, words: &[u32]) -> Result<()> {
+    #[cfg(target_endian = "little")]
+    {
+        // A u32 has no padding and byte alignment is weaker than word alignment. Borrow
+        // the block as bytes for this write only; no word is modified or kept by the writer.
+        let bytes = unsafe {
+            std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), std::mem::size_of_val(words))
+        };
+        out.write_all(bytes)
+    }
+    #[cfg(target_endian = "big")]
+    {
+        for word in words {
+            out.write_all(&word.to_le_bytes())?;
+        }
+        Ok(())
+    }
+}
+
+struct HashedFile {
+    file: File,
+    hash: blake3::Hasher,
+    written: u64,
+}
+
+impl HashedFile {
+    fn new(file: File) -> Self {
+        Self {
+            file,
+            hash: blake3::Hasher::new(),
+            written: 0,
+        }
+    }
+
+    fn identity(&self) -> Identity {
+        Identity::measured(self.written, self.hash.finalize())
+    }
+}
+
+impl Write for HashedFile {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let count = self.file.write(bytes)?;
+        self.hash.update(&bytes[..count]);
+        self.written += count as u64;
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
 }
 
 struct OutputFiles {
     offsets: Output,
     labels: Output,
-    owner: Output,
-    neighbour: Output,
+    owner: BufWriter<HashedFile>,
+    neighbour: BufWriter<HashedFile>,
 }
 
 impl OutputFiles {
     fn create(dir: &Path, layout: &Layout, framing: &[&[u8]; 7]) -> Result<Self> {
-        let create = |name| -> Result<Output> {
-            let file = OpenOptions::new()
+        let create = |name| -> Result<File> {
+            OpenOptions::new()
                 .write(true)
                 .create_new(true)
-                .open(dir.join(name))?;
-            Ok(BufWriter::with_capacity(1 << 20, file))
+                .open(dir.join(name))
         };
-        let mut offsets = create("faces")?;
+        let mut offsets = BufWriter::with_capacity(1 << 20, create("faces")?);
         let mut labels = OpenOptions::new().write(true).open(dir.join("faces"))?;
         // The two independently opened handles have their own seek positions. Write offsets and
         // polygon labels in one pass, without retaining either list or using a second large file.
         let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
         labels.seek(SeekFrom::Start(label_start as u64))?;
         offsets.write_all(framing[0])?;
-        put_word(&mut offsets, 0)?;
-        let mut owner = create("owner")?;
+        offsets.write_all(&0_u32.to_le_bytes())?;
+        let mut owner = BufWriter::with_capacity(1 << 20, HashedFile::new(create("owner")?));
         owner.write_all(framing[3])?;
-        let mut neighbour = create("neighbour")?;
+        let mut neighbour =
+            BufWriter::with_capacity(1 << 20, HashedFile::new(create("neighbour")?));
         neighbour.write_all(framing[5])?;
         Ok(Self {
             offsets,
@@ -164,7 +212,7 @@ impl OutputFiles {
         })
     }
 
-    fn finish(mut self, layout: &Layout, framing: &[&[u8]; 7]) -> Result<()> {
+    fn finish(mut self, layout: &Layout, framing: &[&[u8]; 7]) -> Result<[Identity; 2]> {
         self.offsets.write_all(framing[1])?;
         self.labels.write_all(framing[2])?;
         self.owner.write_all(framing[4])?;
@@ -177,19 +225,18 @@ impl OutputFiles {
             remaining -= size;
         }
         self.neighbour.write_all(framing[6])?;
-        for file in [
-            &mut self.offsets,
-            &mut self.labels,
-            &mut self.owner,
-            &mut self.neighbour,
-        ] {
-            file.flush()?;
-        }
-        Ok(())
+        self.offsets.flush()?;
+        self.labels.flush()?;
+        self.owner.flush()?;
+        self.neighbour.flush()?;
+        Ok([
+            self.owner.get_ref().identity(),
+            self.neighbour.get_ref().identity(),
+        ])
     }
 }
 
-fn replay_face(out: &mut Output, base: &[u8], code: u32, vertex_inverse: &[u32]) -> Result<()> {
+fn replay_face(out: &mut Vec<u32>, base: &[u8], code: u32, vertex_inverse: &[u32]) -> Result<()> {
     let arity = base.len() / 4;
     let start = (code >> 1) as usize;
     if start >= arity {
@@ -206,7 +253,8 @@ fn replay_face(out: &mut Output, base: &[u8], code: u32, vertex_inverse: &[u32])
                 "topology patch matched face uses an unmapped baseline vertex",
             ));
         }
-        put_word(out, target)
+        out.push(target);
+        Ok(())
     };
     if code & 1 != 0 {
         emit(&after[..4])?;
@@ -231,12 +279,14 @@ pub fn decode(
     vertex_inverse: &[u32],
     framing: &[&[u8]; 7],
     dir: &Path,
-) -> Result<()> {
+) -> Result<[Identity; 2]> {
     let mut out = OutputFiles::create(dir, layout, framing)?;
     let mut codes = Vec::with_capacity(FACE_BLOCK);
     let mut literals = Vec::new();
     let mut owner = Vec::with_capacity(FACE_BLOCK);
     let mut neighbour = Vec::with_capacity(FACE_BLOCK);
+    let mut offsets = Vec::with_capacity(FACE_BLOCK);
+    let mut labels = Vec::new();
     let mut label_count = 0;
     let mut face = 0;
     while face < layout.faces {
@@ -248,6 +298,8 @@ pub fn decode(
         literals.clear();
         owner.clear();
         neighbour.clear();
+        offsets.clear();
+        labels.clear();
         unpack.words(input, &mut codes, count, false)?;
         let mut literal_count = 0;
         for (&code, &old_face) in codes.iter().zip(&predict.face_map[face..face + count]) {
@@ -280,24 +332,24 @@ pub fn decode(
                 return Err(bad("topology polygon labels exceed their declared bound"));
             }
             if let Some(polygon) = base_polygon {
-                replay_face(&mut out.labels, polygon, code, vertex_inverse)?;
+                replay_face(&mut labels, polygon, code, vertex_inverse)?;
             } else {
                 let end = literal_start + arity;
                 for &vertex in &literals[literal_start..end] {
                     if vertex as usize >= layout.points {
                         return Err(bad("topology literal vertex label out of range"));
                     }
-                    put_word(&mut out.labels, vertex)?;
+                    labels.push(vertex);
                 }
                 literal_start = end;
             }
-            put_word(&mut out.offsets, label_count as u32)?;
+            offsets.push(label_count as u32);
             let predicted = predict.incidence(face, previous[0], previous[1]);
             let actual_owner = owner[i].wrapping_add(predicted[0]);
             if actual_owner as usize >= layout.cells {
                 return Err(bad("decoded owner label out of range"));
             }
-            put_word(&mut out.owner, actual_owner)?;
+            owner[i] = actual_owner;
             previous[0] = actual_owner;
             if i < internal_count {
                 let actual_neighbour = neighbour[i].wrapping_add(predicted[1]);
@@ -306,11 +358,15 @@ pub fn decode(
                         "decoded internal neighbour label out of range or equals owner",
                     ));
                 }
-                put_word(&mut out.neighbour, actual_neighbour)?;
+                neighbour[i] = actual_neighbour;
                 previous[1] = actual_neighbour;
             }
             face += 1;
         }
+        put_words(&mut out.offsets, &offsets)?;
+        put_words(&mut out.labels, &labels)?;
+        put_words(&mut out.owner, &owner)?;
+        put_words(&mut out.neighbour, &neighbour)?;
     }
     if label_count != layout.labels {
         return Err(bad(

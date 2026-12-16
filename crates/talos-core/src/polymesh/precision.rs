@@ -6,18 +6,18 @@ const LIMITS: [f64; 5] = [0.0, 1e-6, 1e-5, 1e-4, 1e-3];
 pub const UNPAIRED: u8 = u8::MAX;
 pub type Histogram = [usize; LIMITS.len() + 1];
 
-pub fn report(label: &str, histogram: &Histogram) {
+pub fn summary(label: &str, histogram: &Histogram) -> String {
     let mut cumulative = [0; LIMITS.len() + 1];
     let mut total = 0;
     for (count, slot) in histogram.iter().zip(&mut cumulative) {
         total += count;
         *slot = total;
     }
-    println!(
+    format!(
         "vertex_separation_subsets_{label}: max_le_0={} max_le_1e-6={} max_le_1e-5={} \
          max_le_1e-4={} max_le_1e-3={} unrestricted={}",
         cumulative[0], cumulative[1], cumulative[2], cumulative[3], cumulative[4], cumulative[5]
-    );
+    )
 }
 
 fn point(data: &[u8], label: usize) -> [f64; 3] {
@@ -41,7 +41,11 @@ fn separation_class(base: [f64; 3], target: [f64; 3]) -> Option<u8> {
     Some(1 + LIMITS[1..].partition_point(|&limit| limit < distance) as u8)
 }
 
-pub fn point_classes(base: &Path, target: &Path, vertex_map: &[u8]) -> Result<Vec<u8>> {
+pub fn point_classes(
+    base: &Path,
+    target: &Path,
+    vertex_map: &[u8],
+) -> Result<(Vec<u8>, Histogram)> {
     let base = base.join("points");
     let target = target.join("points");
     let base_mmap = mmap(&base)?;
@@ -65,8 +69,7 @@ pub fn point_classes(base: &Path, target: &Path, vertex_map: &[u8]) -> Result<Ve
         classes.push(class);
         histogram[class as usize] += 1;
     }
-    report("paired_points", &histogram);
-    Ok(classes)
+    Ok((classes, histogram))
 }
 
 #[cfg(test)]

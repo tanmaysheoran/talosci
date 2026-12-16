@@ -7,6 +7,10 @@ use super::foam::{bad, word_at, Mesh, Result, NONE};
 use super::precision::{self, Histogram, UNPAIRED};
 
 const BUCKETS: usize = 128;
+// A 20-byte triangle is the smallest record. One 24-byte index record per triangle
+// means two buckets within this raw-byte budget need at most about 352 MiB together.
+const PARALLEL_BUCKET_BYTES: u64 = 160 << 20;
+const MIN_PARALLEL_BUCKET_BYTES: u64 = 8 << 20;
 const TARGET_FLAG: u32 = 2;
 const REVERSE_FLAG: u32 = 1;
 const DEFLECTOR: &str = "Body_wheel_deflector";
@@ -36,14 +40,14 @@ impl Counts {
         }
     }
 
-    fn report(&self, label: &str, with_precision: bool) {
-        println!(
+    fn report(&self, label: &str, with_precision: bool, report: &dyn Fn(&str)) {
+        report(&format!(
             "{label}: total={} eligible={} missing_vertex={} eligible_no_match={} eligible_ambiguous={} retained={} forward={} reversed={} same_face_label={}",
             self.total, self.eligible, self.missing_vertex, self.no_match, self.ambiguous,
             self.retained, self.forward, self.reversed, self.same_index
-        );
+        ));
         if with_precision {
-            precision::report(label, &self.separation);
+            report(&precision::summary(label, &self.separation));
         }
     }
 }
@@ -77,24 +81,24 @@ impl Stats {
         }
     }
 
-    fn report(&self, with_precision: bool) {
-        self.overall.report("target_faces", with_precision);
+    fn report(&self, with_precision: bool, report: &dyn Fn(&str)) {
+        self.overall.report("target_faces", with_precision, report);
         self.internal
-            .report("target_internal_faces", with_precision);
+            .report("target_internal_faces", with_precision, report);
         self.boundary
-            .report("target_boundary_faces", with_precision);
+            .report("target_boundary_faces", with_precision, report);
         self.deflector
-            .report("target_deflector_faces", with_precision);
-        println!(
+            .report("target_deflector_faces", with_precision, report);
+        report(&format!(
             "duplicate_canonical_cycles: base_keys={} base_faces={} eligible_target_keys={} eligible_target_faces={}",
             self.base_duplicate_keys, self.base_duplicate_faces, self.target_duplicate_keys,
             self.target_duplicate_faces
-        );
-        println!(
+        ));
+        report(&format!(
             "retained_patch_classification: same_patch={} different_patch={} target_internal_to_base_boundary={} target_boundary_to_base_internal={}",
             self.boundary_same_patch, self.boundary_different_patch,
             self.target_internal_to_boundary, self.target_boundary_to_internal
-        );
+        ));
     }
 }
 
@@ -192,7 +196,7 @@ fn partition(
     mesh: &Mesh,
     mut target: Option<TargetPartition<'_>>,
     writers: &mut [BufWriter<File>],
-    stats: &mut Stats,
+    mut stats: Option<&mut Stats>,
 ) -> Result<()> {
     let mut ring = Vec::new();
     let mut scratch = Vec::new();
@@ -206,11 +210,13 @@ fn partition(
             if let Some(classes) = &mut target.face_classes {
                 classes[face] = class.unwrap_or(UNPAIRED);
             }
-            stats.counts(mesh, face, |counts| {
-                counts.total += 1;
-                counts.eligible += usize::from(class.is_some());
-                counts.missing_vertex += usize::from(class.is_none());
-            });
+            if let Some(stats) = stats.as_deref_mut() {
+                stats.counts(mesh, face, |counts| {
+                    counts.total += 1;
+                    counts.eligible += usize::from(class.is_some());
+                    counts.missing_vertex += usize::from(class.is_none());
+                });
+            }
         }
         if class.is_none() {
             continue;
@@ -255,7 +261,7 @@ impl Record {
 }
 
 fn sorted_records(bytes: &[u8]) -> Result<Vec<Record>> {
-    let mut records = Vec::with_capacity(bytes.len() / 24);
+    let mut records = Vec::with_capacity(bytes.len() / 20);
     let mut pos = 0;
     while pos < bytes.len() {
         if bytes.len() - pos < 8 {
@@ -283,14 +289,14 @@ fn sorted_records(bytes: &[u8]) -> Result<Vec<Record>> {
 }
 
 fn match_bucket(
-    bytes: &[u8],
+    (bytes, records): (Vec<u8>, Vec<Record>),
     base: &Mesh,
     target: &Mesh,
     map: &mut [u32],
     face_classes: &[u8],
-    stats: &mut Stats,
-) -> Result<()> {
-    let records = sorted_records(bytes)?;
+    mut stats: Option<&mut Stats>,
+) {
+    let bytes = bytes.as_slice();
     for group in records.chunk_by(|a, b| a.hash == b.hash && a.cycle(bytes) == b.cycle(bytes)) {
         let mut base_record = None;
         let mut target_record = None;
@@ -305,13 +311,15 @@ fn match_bucket(
                 target_record = Some(record);
             }
         }
-        if n_base > 1 {
-            stats.base_duplicate_keys += 1;
-            stats.base_duplicate_faces += n_base;
-        }
-        if n_target > 1 {
-            stats.target_duplicate_keys += 1;
-            stats.target_duplicate_faces += n_target;
+        if let Some(stats) = stats.as_deref_mut() {
+            if n_base > 1 {
+                stats.base_duplicate_keys += 1;
+                stats.base_duplicate_faces += n_base;
+            }
+            if n_target > 1 {
+                stats.target_duplicate_keys += 1;
+                stats.target_duplicate_faces += n_target;
+            }
         }
         if n_base == 1 && n_target == 1 {
             let base_record = base_record.unwrap();
@@ -321,17 +329,19 @@ fn match_bucket(
             let reversed =
                 (base_record.metadata(bytes) ^ target_record.metadata(bytes)) & REVERSE_FLAG != 0;
             map[new] = old as u32;
-            stats.counts(target, new, |counts| {
-                counts.matched(reversed, new == old, face_classes.get(new).copied());
-            });
-            match (base.patch(old), target.patch(new)) {
-                (Some(a), Some(b)) if a == b => stats.boundary_same_patch += 1,
-                (Some(_), Some(_)) => stats.boundary_different_patch += 1,
-                (Some(_), None) => stats.target_internal_to_boundary += 1,
-                (None, Some(_)) => stats.target_boundary_to_internal += 1,
-                (None, None) => {}
+            if let Some(stats) = stats.as_deref_mut() {
+                stats.counts(target, new, |counts| {
+                    counts.matched(reversed, new == old, face_classes.get(new).copied());
+                });
+                match (base.patch(old), target.patch(new)) {
+                    (Some(a), Some(b)) if a == b => stats.boundary_same_patch += 1,
+                    (Some(_), Some(_)) => stats.boundary_different_patch += 1,
+                    (Some(_), None) => stats.target_internal_to_boundary += 1,
+                    (None, Some(_)) => stats.target_boundary_to_internal += 1,
+                    (None, None) => {}
+                }
             }
-        } else if n_target > 0 {
+        } else if let Some(stats) = stats.as_deref_mut() {
             for record in group
                 .iter()
                 .filter(|r| r.metadata(bytes) & TARGET_FLAG != 0)
@@ -343,28 +353,40 @@ fn match_bucket(
             }
         }
     }
-    Ok(())
 }
 
-#[allow(dead_code)] // Used by the connectivity example.
+fn prepare_bucket(path: &Path) -> Result<(Vec<u8>, Vec<Record>)> {
+    let bytes = fs::read(path)?;
+    let records = sorted_records(&bytes)?;
+    Ok((bytes, records))
+}
+
 pub fn match_faces(
     base: &Mesh,
     target: &Mesh,
     vertex_map: &[u8],
     vertex_classes: Vec<u8>,
     tmp: &Path,
+    report: &dyn Fn(&str),
 ) -> Result<(Vec<u32>, Vec<u8>)> {
-    match_impl(base, target, vertex_map, Some(vertex_classes), tmp)
+    match_impl(
+        base,
+        target,
+        vertex_map,
+        Some(vertex_classes),
+        tmp,
+        Some(report),
+    )
 }
 
-#[allow(dead_code)] // Used by the delta example.
-pub fn match_face_ids(
+pub(super) fn match_face_ids(
     base: &Mesh,
     target: &Mesh,
     vertex_map: &[u8],
     tmp: &Path,
+    report: Option<&dyn Fn(&str)>,
 ) -> Result<Vec<u32>> {
-    Ok(match_impl(base, target, vertex_map, None, tmp)?.0)
+    Ok(match_impl(base, target, vertex_map, None, tmp, report)?.0)
 }
 
 fn match_impl(
@@ -373,6 +395,7 @@ fn match_impl(
     vertex_map: &[u8],
     vertex_classes: Option<Vec<u8>>,
     tmp: &Path,
+    report: Option<&dyn Fn(&str)>,
 ) -> Result<(Vec<u32>, Vec<u8>)> {
     let scratch = tempfile::Builder::new()
         .prefix("polymesh-connectivity-")
@@ -384,11 +407,14 @@ fn match_impl(
         .iter()
         .map(|path| File::create(path).map(|file| BufWriter::with_capacity(256 * 1024, file)))
         .collect::<Result<Vec<_>>>()?;
-    let mut stats = Stats::default();
+    let mut stats = report.map(|_| Stats::default());
     let start = Instant::now();
-    partition(base, None, &mut writers, &mut stats)
-        .map_err(|error| bad(format!("base: {error}")))?;
-    eprintln!("base face partition: {:.2}s", start.elapsed().as_secs_f64());
+    partition(base, None, &mut writers, None).map_err(|error| bad(format!("base: {error}")))?;
+    progress!(
+        report,
+        "base face partition: {:.2}s",
+        start.elapsed().as_secs_f64()
+    );
     let start = Instant::now();
     let with_precision = vertex_classes.is_some();
     let mut face_classes = if with_precision {
@@ -401,34 +427,59 @@ fn match_impl(
         vertex_classes: vertex_classes.as_deref(),
         face_classes: with_precision.then_some(face_classes.as_mut_slice()),
     };
-    partition(target, Some(partition_input), &mut writers, &mut stats)
+    partition(target, Some(partition_input), &mut writers, stats.as_mut())
         .map_err(|error| bad(format!("target: {error}")))?;
     drop(vertex_classes);
     for writer in &mut writers {
         writer.flush()?;
     }
     drop(writers);
-    eprintln!(
+    progress!(
+        report,
         "target face partition: {:.2}s",
         start.elapsed().as_secs_f64()
     );
 
     let start = Instant::now();
     let mut face_map = vec![NONE; target.faces.len()];
-    for path in paths {
-        let bytes = fs::read(&path)?;
-        match_bucket(
-            &bytes,
-            base,
-            target,
-            &mut face_map,
-            &face_classes,
-            &mut stats,
-        )?;
-        fs::remove_file(&path)?;
+    for pair in paths.chunks(2) {
+        let mut apply = |path: &Path, prepared| -> Result<()> {
+            match_bucket(
+                prepared,
+                base,
+                target,
+                &mut face_map,
+                &face_classes,
+                stats.as_mut(),
+            );
+            fs::remove_file(path)
+        };
+        if let [first, second] = pair {
+            let raw_bytes = fs::metadata(first)?
+                .len()
+                .saturating_add(fs::metadata(second)?.len());
+            if (MIN_PARALLEL_BUCKET_BYTES..=PARALLEL_BUCKET_BYTES).contains(&raw_bytes) {
+                // Sorting and parsing are independent; publication to the injective face map
+                // stays sequential. An oversized/skewed bucket is never processed concurrently.
+                let (first_data, second_data) =
+                    rayon::join(|| prepare_bucket(first), || prepare_bucket(second));
+                apply(first, first_data?)?;
+                apply(second, second_data?)?;
+                continue;
+            }
+        }
+        for path in pair {
+            apply(path, prepare_bucket(path)?)?;
+        }
     }
-    stats.report(with_precision);
-    eprintln!("face matching: {:.2}s", start.elapsed().as_secs_f64());
+    if let Some((report, stats)) = report.zip(stats) {
+        stats.report(with_precision, report);
+    }
+    progress!(
+        report,
+        "face matching: {:.2}s",
+        start.elapsed().as_secs_f64()
+    );
     scratch.close()?;
     Ok((face_map, face_classes))
 }

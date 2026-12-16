@@ -16,9 +16,6 @@ use talos_core::mesh::{
 use talos_core::objects::{ActorType, ArtifactKind, Derivation, GateSummary};
 use talos_core::repo::config::GlobalConfig;
 use talos_core::repo::{AddOptions, TalosRepo};
-use talos_lapsim::{
-    builtin_track, builtin_track_names, simulate_lap, simulate_suite, AeroMap, Track, VehicleParams,
-};
 
 fn to_py_err(e: impl std::fmt::Display) -> PyErr {
     PyRuntimeError::new_err(e.to_string())
@@ -49,61 +46,6 @@ fn compute_derivation_key(
     }
     let params: serde_json::Value = serde_json::from_str(params_json).map_err(to_py_err)?;
     Ok(Derivation::compute_key(stage, &inputs, &params, solver_digest).to_hex())
-}
-
-#[pyfunction]
-fn builtin_circuits() -> Vec<String> {
-    builtin_track_names()
-        .iter()
-        .map(|s| (*s).to_string())
-        .collect()
-}
-
-#[pyfunction]
-fn simulate_lap_json(
-    py: Python<'_>,
-    circuit: &str,
-    vehicle_json: &str,
-    aero_map_json: &str,
-) -> PyResult<String> {
-    py.allow_threads(|| {
-        let track = builtin_track(circuit).map_err(to_py_err)?;
-        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-        let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
-        serde_json::to_string(&res).map_err(to_py_err)
-    })
-}
-
-#[pyfunction]
-fn simulate_suite_json(
-    py: Python<'_>,
-    circuits: Vec<String>,
-    vehicle_json: &str,
-    aero_map_json: &str,
-) -> PyResult<String> {
-    py.allow_threads(|| {
-        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-        let res = simulate_suite(&circuits, &vehicle, &aero).map_err(to_py_err)?;
-        serde_json::to_string(&res).map_err(to_py_err)
-    })
-}
-
-#[pyfunction]
-fn simulate_custom_track_json(
-    py: Python<'_>,
-    track_json: &str,
-    vehicle_json: &str,
-    aero_map_json: &str,
-) -> PyResult<String> {
-    py.allow_threads(|| {
-        let track = Track::from_json(track_json).map_err(to_py_err)?;
-        let vehicle: VehicleParams = serde_json::from_str(vehicle_json).map_err(to_py_err)?;
-        let aero: AeroMap = serde_json::from_str(aero_map_json).map_err(to_py_err)?;
-        let res = simulate_lap(&track, &vehicle, &aero).map_err(to_py_err)?;
-        serde_json::to_string(&res).map_err(to_py_err)
-    })
 }
 
 #[pyfunction]
@@ -889,10 +831,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(core_version, m)?)?;
     m.add_function(wrap_pyfunction!(blake3_hex, m)?)?;
     m.add_function(wrap_pyfunction!(compute_derivation_key, m)?)?;
-    m.add_function(wrap_pyfunction!(builtin_circuits, m)?)?;
-    m.add_function(wrap_pyfunction!(simulate_lap_json, m)?)?;
-    m.add_function(wrap_pyfunction!(simulate_suite_json, m)?)?;
-    m.add_function(wrap_pyfunction!(simulate_custom_track_json, m)?)?;
     m.add_function(wrap_pyfunction!(generate_wing_stl, m)?)?;
     m.add_function(wrap_pyfunction!(canonicalize_stl_file, m)?)?;
     m.add_function(wrap_pyfunction!(mesh_bench_json, m)?)?;

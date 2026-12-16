@@ -10,13 +10,13 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from talos_ci._optional import MissingExtraError, require_extra
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.commits import CommitPlan, commit_changes
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import branch_name, protect_branch
 from talos_ci.track_tools import load_track_spec
 from talos_ci.vcs import builtin_circuits, simulate_custom_track, simulate_suite
-from talos_ci.workers.lapsim import vehicle_yaml_to_lapsim_params
 
 router = APIRouter(prefix="/api/repos/{repo}", tags=["lapsim"])
 
@@ -48,6 +48,13 @@ class TrackImportRequest(BaseModel):
     target_path: str | None = None
 
 
+def _require_lapsim() -> None:
+    try:
+        require_extra("lapsim")
+    except MissingExtraError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 def _load_latest_aero_map(repository, rev: str) -> dict[str, Any]:
     for candidate in ("build/aero_map.json", "results/aero_map.json"):
         try:
@@ -66,6 +73,9 @@ def preview_lapsim(
     body: LapSimPreviewRequest,
     repository: Repository,
 ) -> dict[str, Any]:
+    _require_lapsim()
+    from talos_ci.workers.lapsim import vehicle_yaml_to_lapsim_params
+
     try:
         if body.vehicle_yaml is not None:
             veh_cfg = yaml.safe_load(body.vehicle_yaml) or {}
@@ -130,6 +140,9 @@ def import_track(
     request: Request,
     user: CurrentUser,
 ) -> dict[str, Any]:
+    _require_lapsim()
+    from talos_ci.workers.lapsim import vehicle_yaml_to_lapsim_params
+
     try:
         spec = load_track_spec(
             body.content.encode("utf-8"),

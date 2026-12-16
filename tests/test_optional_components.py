@@ -1,0 +1,135 @@
+"""Exercise optional feature boundaries without creating or changing an environment."""
+
+import os
+import subprocess
+import sys
+
+import pytest
+from talos_ci import _optional
+from talos_ci.cli.main import app
+from typer.testing import CliRunner
+
+
+def test_base_cli_and_local_sync_with_optional_modules_blocked(tmp_path):
+    script = """
+import os
+import sys
+from pathlib import Path
+
+optional = (
+    "yaml", "numpy", "pyarrow", "scipy", "neuralfoil", "talos_lapsim",
+    "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh",
+)
+sys.modules.update(dict.fromkeys(optional))
+
+from typer.testing import CliRunner
+import talos_ci
+from talos_ci.cli.main import app
+from talos_ci.remote.http import HttpRemoteBackend
+
+runner = CliRunner()
+
+def run(*args):
+    result = runner.invoke(app, list(args))
+    assert result.exit_code == 0, (args, result.output, result.exception)
+
+run("--help")
+run("init", "repo")
+os.chdir("repo")
+Path("mesh-notes.txt").write_text("v1")
+run("add", "mesh-notes.txt")
+run("commit", "-m", "initial")
+run("diff", "HEAD", "HEAD", "--json")
+run("checkout", "main")
+run("remote", "add", "origin", Path("../remote").resolve().as_uri())
+run("push", "origin", "--json")
+assert "talos_ci.pipeline" not in sys.modules
+assert "talos_ci.server.app" not in sys.modules
+assert "run_pipeline" in dir(talos_ci)
+try:
+    talos_ci.run_pipeline
+except talos_ci._optional.MissingExtraError as exc:
+    assert "talosci[ci]" in str(exc)
+else:
+    raise AssertionError("the base install should report missing pipeline dependencies")
+"""
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", script],
+        cwd=tmp_path,
+        env={**os.environ, "TALOS_CONFIG_DIR": str(tmp_path / "config")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.fixture
+def block_modules(monkeypatch):
+    find_spec = _optional.find_spec
+
+    def block(*modules):
+        monkeypatch.setattr(
+            _optional, "find_spec", lambda name: None if name in modules else find_spec(name)
+        )
+
+    return block
+
+
+@pytest.mark.parametrize(
+    ("args", "module", "extra"),
+    [
+        (["run"], "yaml", "ci"),
+        (["report", "a", "b"], "pyarrow", "ci"),
+        (["worker", "start", "--server", "http://localhost"], "pydantic", "ci"),
+        (["ui", "--no-open"], "fastapi", "server"),
+        (["serve", "--data", "unused"], "uvicorn", "server"),
+        (["mcp", "serve"], "mcp", "mcp"),
+        (["circuits"], "talos_lapsim", "lapsim"),
+    ],
+)
+def test_cli_names_the_required_extra(args, module, extra, block_modules):
+    block_modules(module)
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 1
+    assert f"talosci[{extra}]" in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
+def test_worker_specs_can_be_discovered_without_optional_engines(block_modules):
+    from talos_ci.workers import AERO_FAST, GEOMETRY, LAPSIM, get_worker_spec
+
+    block_modules("neuralfoil", "talos_lapsim")
+    assert get_worker_spec("talos.workers.lapsim") == LAPSIM
+    assert AERO_FAST.digest
+    assert LAPSIM.digest
+    assert callable(GEOMETRY.load())
+    with pytest.raises(_optional.MissingExtraError, match=r"talosci\[aero\]"):
+        AERO_FAST.load()
+    with pytest.raises(_optional.MissingExtraError, match=r"talosci\[lapsim\]"):
+        LAPSIM.load()
+
+    from talos_ci.worker_agent import TalosWorkerAgent
+
+    assert TalosWorkerAgent
+
+
+def test_hosted_lapsim_endpoints_report_plugin_unavailable(block_modules):
+    from fastapi import HTTPException
+    from talos_ci.server.lapsim_api import (
+        LapSimPreviewRequest,
+        TrackImportRequest,
+        import_track,
+        preview_lapsim,
+    )
+
+    block_modules("talos_lapsim")
+    with pytest.raises(HTTPException) as preview:
+        preview_lapsim("repo", LapSimPreviewRequest(), None)
+    with pytest.raises(HTTPException) as track:
+        import_track(
+            "repo", TrackImportRequest(filename="track.csv", content="x,y"), None, None, None
+        )
+    for error in (preview, track):
+        assert error.value.status_code == 503
+        assert "talosci[lapsim]" in error.value.detail

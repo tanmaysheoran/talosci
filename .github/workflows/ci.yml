@@ -28,9 +28,9 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         if: matrix.os == 'ubuntu-latest'
-        run: cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude talos-py --exclude talos-lapsim-py --all-targets -- -D warnings
       - name: Run Rust workspace tests (including cross-platform mesh golden vectors)
-        run: cargo test --workspace --exclude talos-py
+        run: cargo test --workspace --exclude talos-py --exclude talos-lapsim-py
 
   python:
     name: Python + PyO3
@@ -40,14 +40,33 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v10.4.2
-      - name: Sync dependencies
-        run: uv sync --dev --all-extras --no-install-project --locked
-      - name: Build PyO3 extension
-        run: uv run --no-sync maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
+      - name: Verify bare VCS install
+        run: |
+          uv sync --locked --no-dev --python 3.13
+          .venv/bin/python - <<'PY'
+          import importlib.util
+          import talos_ci
+
+          assert talos_ci.TalosRepository
+          for module in ("talos_lapsim", "neuralfoil", "numpy", "pyarrow", "fastapi"):
+              assert importlib.util.find_spec(module) is None, module
+          PY
+          .venv/bin/talos init "$RUNNER_TEMP/bare-vcs" --offline
+          (cd "$RUNNER_TEMP/bare-vcs" && "$GITHUB_WORKSPACE/.venv/bin/talos" status)
+      - name: Sync full extras and dev tools
+        run: uv sync --locked --extra all --python 3.13
       - name: Lint Python
-        run: uv run --no-sync ruff check python tests
+        run: uv run --no-sync ruff check python tests crates/talos-lapsim-py/python crates/talos-lapsim-py/tests
       - name: Run Python tests & physics benchmarks
         run: uv run --no-sync pytest -v
+      - name: Verify standalone lap simulator without VCS
+        run: |
+          standalone="$RUNNER_TEMP/talos-lapsim-only"
+          uv venv --python .venv/bin/python "$standalone"
+          uv pip install --python "$standalone/bin/python" --no-deps ./crates/talos-lapsim-py
+          "$standalone/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("talos_ci") is None'
+          "$standalone/bin/talos-lapsim" --help
+          "$standalone/bin/python" -m unittest discover -s crates/talos-lapsim-py/tests
 
   web:
     name: Web UI
@@ -115,7 +134,7 @@ jobs:
           curl --fail --retry 10 --retry-all-errors "$TALOS_E2E_URL/api/health"
       - name: Sync a demo repo via CLI
         run: |
-          uv sync --locked
+          uv sync --locked --no-dev --extra all --python 3.13
           uv run --no-sync python tests/workbench_smoke.py
       - name: Verify hosted workflow in Chromium
         working-directory: web

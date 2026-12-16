@@ -5,23 +5,23 @@ from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from talos_ci import (
     TalosRepository,
-    builtin_circuits,
     canonicalize_stl,
     core_version,
     run_mesh_bench,
-    run_pipeline,
 )
+from talos_ci._optional import MissingExtraError, require_extra
 
 console = Console()
 err_console = Console(stderr=True)
 
 app = typer.Typer(
     name="talos",
-    help="TalosCI — Engineering Version Control System & Simulation CI/CD Platform.",
+    help="TalosCI — Version control for engineering models.",
     no_args_is_help=True,
 )
 mesh_app = typer.Typer(
@@ -70,6 +70,14 @@ def _open_repo(repo_path: Path | None = None) -> TalosRepository:
 
 def _emit_json(data: object) -> None:
     typer.echo(json.dumps(data, indent=2))
+
+
+def _require_cli_extra(extra: str) -> None:
+    try:
+        require_extra(extra)
+    except MissingExtraError as exc:
+        err_console.print(f"[red]error:[/red] {escape(str(exc))}")
+        raise typer.Exit(1) from exc
 
 
 @app.callback()
@@ -128,7 +136,10 @@ def run(
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Execute the declarative simulation DAG in talos.yaml with Derivation memoization & gates."""
+    """Run the simulation pipeline in talos.yaml (requires the ci extra)."""
+    _require_cli_extra("ci")
+    from talos_ci.pipeline import run_pipeline
+
     repo = _open_repo()
     try:
         report = run_pipeline(
@@ -139,7 +150,7 @@ def run(
             max_atr_units=max_atr,
         )
     except (RuntimeError, ValueError, FileNotFoundError) as exc:
-        err_console.print(f"[red]error:[/red] {exc}")
+        err_console.print(f"[red]error:[/red] {escape(str(exc))}")
         raise typer.Exit(1) from exc
 
     if as_json:
@@ -225,7 +236,10 @@ def run(
 
 @app.command()
 def circuits() -> None:
-    """List built-in F1 and FSAE circuits embedded in talos-lapsim."""
+    """List built-in F1 and FSAE circuits (requires the lapsim extra)."""
+    _require_cli_extra("lapsim")
+    from talos_ci import builtin_circuits
+
     for name in builtin_circuits():
         console.print(f"  {name}")
 
@@ -676,6 +690,10 @@ def mesh_inspect(
         )
         if rep["bytes_per_triangle"] is not None:
             console.print(f"Uncomp B/tri: {rep['bytes_per_triangle']:.2f}")
+    elif rep["encoding"] == "polymesh-delta-v1":
+        console.print(
+            f"Patch stream: {rep['total_codec_bytes']} B before CAS framing (base excluded)"
+        )
 
 
 @mesh_app.command("canonicalize")
@@ -791,9 +809,10 @@ def ui(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
 ) -> None:
-    """Launch the local FastAPI + React/Three.js Engineering Diff & Review UI."""
+    """Launch the local engineering Workbench (requires the server extra)."""
     import webbrowser
 
+    _require_cli_extra("server")
     import uvicorn
 
     from talos_ci.server import ServerSettings, create_app
@@ -855,7 +874,8 @@ def serve(
         help="Optional shared secret authenticating remote `talos worker` nodes.",
     ),
 ) -> None:
-    """Serve projects in the Workbench. Login is optional."""
+    """Serve Workbench projects, with optional login (requires the server extra)."""
+    _require_cli_extra("server")
     import uvicorn
 
     from talos_ci.server import ServerSettings, create_app
@@ -889,7 +909,8 @@ def worker_start(
     slurm_runtime: str = typer.Option("apptainer", "--slurm-runtime", help="Container runtime on Slurm nodes: apptainer, singularity, docker, or native."),
     once: bool = typer.Option(False, "--once", help="Poll and execute at most one job, then exit."),
 ) -> None:
-    """Start a remote compute worker that polls a TalosCI control plane and executes pipelines/CFD."""
+    """Run a remote pipeline and CFD worker (requires the ci extra)."""
+    _require_cli_extra("ci")
     from talos_ci.worker_agent import TalosWorkerAgent
 
     agent = TalosWorkerAgent(
@@ -924,7 +945,8 @@ def server_user_add(
     data: Path = typer.Option(..., "--data", envvar="TALOS_DATA_DIR"),
     admin: bool = typer.Option(False, "--admin"),
 ) -> None:
-    """Create a user without enabling public signup."""
+    """Create a user without enabling public signup (requires the server extra)."""
+    _require_cli_extra("server")
     from talos_ci.server.accounts import Accounts
 
     password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
@@ -952,7 +974,8 @@ def export_demo(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
 ) -> None:
-    """Export a self-contained static demo bundle (with interactive 3D meshes) for read-only hosting."""
+    """Export a static Workbench demo bundle (requires the server extra)."""
+    _require_cli_extra("server")
     from talos_ci.server import export_static_demo_json
 
     repo = _open_repo(repo_path)
@@ -998,7 +1021,8 @@ def report(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
 ) -> None:
-    """Generate a provenance-backed Markdown or printable HTML/PDF engineering report."""
+    """Generate an engineering report in Markdown or HTML (requires the ci extra)."""
+    _require_cli_extra("ci")
     from talos_ci.report import generate_fsae_design_html, generate_review_report
 
     eff_fmt = "fsae_design" if fsae_design else fmt
@@ -1427,7 +1451,8 @@ def mcp_serve(
     server_repo: str | None = typer.Option(None, "--server-repo", help="Authenticated Talos project URL."),
     server_ref: str = typer.Option("HEAD", "--server-ref", help="Revision for hosted pipeline runs."),
 ) -> None:
-    """Start the TalosCI Model Context Protocol (MCP) server."""
+    """Start the Model Context Protocol server (requires the mcp extra)."""
+    _require_cli_extra("mcp")
     from talos_ci.mcp_server import create_mcp_server
 
     if server_repo and (repo_path is not None or transport != "stdio"):

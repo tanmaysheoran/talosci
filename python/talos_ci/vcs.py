@@ -1,14 +1,15 @@
-"""Ergonomic Python wrapper over the Rust `talos_ci._native` VCS & LapSim engines."""
+"""Python bindings for the Talos VCS, with optional lap simulation wrappers."""
 
 from __future__ import annotations
 
 import json
+from importlib import import_module
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from talos_ci._native import (
     NativeRepo,
-    builtin_circuits,
     canonicalize_stl_file,
     compute_derivation_key,
     generate_wing_stl,
@@ -18,9 +19,6 @@ from talos_ci._native import (
     global_config_unset,
     global_effective_author,
     mesh_bench_json,
-    simulate_custom_track_json,
-    simulate_lap_json,
-    simulate_suite_json,
 )
 
 
@@ -51,14 +49,28 @@ def derivation_key(
     )
 
 
+def _lapsim() -> ModuleType:
+    try:
+        return import_module("talos_lapsim")
+    except ModuleNotFoundError as exc:
+        if exc.name != "talos_lapsim":
+            raise
+        raise RuntimeError(
+            "Lap simulation requires talosci-lapsim. Install `talosci[lapsim]` "
+            "or run `uv sync --extra lapsim`."
+        ) from exc
+
+
+def builtin_circuits() -> list[str]:
+    return _lapsim().builtin_circuits()
+
+
 def simulate_lap(
     circuit: str,
     vehicle: dict[str, Any],
     aero_map: dict[str, Any],
 ) -> dict[str, Any]:
-    return json.loads(
-        simulate_lap_json(circuit, json.dumps(vehicle), json.dumps(aero_map))
-    )
+    return _lapsim().simulate_lap(circuit, vehicle, aero_map)
 
 
 def simulate_suite(
@@ -66,9 +78,7 @@ def simulate_suite(
     vehicle: dict[str, Any],
     aero_map: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    return json.loads(
-        simulate_suite_json(circuits, json.dumps(vehicle), json.dumps(aero_map))
-    )
+    return _lapsim().simulate_suite(circuits, vehicle, aero_map)
 
 
 def simulate_custom_track(
@@ -76,11 +86,7 @@ def simulate_custom_track(
     vehicle: dict[str, Any],
     aero_map: dict[str, Any],
 ) -> dict[str, Any]:
-    return json.loads(
-        simulate_custom_track_json(
-            json.dumps(track_spec), json.dumps(vehicle), json.dumps(aero_map)
-        )
-    )
+    return _lapsim().simulate_custom_track(track_spec, vehicle, aero_map)
 
 
 class TalosRepository:

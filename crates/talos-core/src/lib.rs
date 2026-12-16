@@ -12,6 +12,7 @@ pub mod geom;
 pub mod index;
 pub mod mesh;
 pub mod objects;
+pub mod polymesh;
 pub mod remote;
 pub mod repo;
 

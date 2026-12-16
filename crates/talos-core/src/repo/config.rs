@@ -260,6 +260,8 @@ impl Default for MeshCodecSection {
 pub struct CodecSection {
     #[serde(default)]
     pub mesh: MeshCodecSection,
+    #[serde(default)]
+    pub polymesh_delta: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -468,6 +470,13 @@ impl RepoConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn polymesh_delta_defaults_off_in_older_repos() {
+        let config: RepoConfig = toml::from_str("[codec.mesh]\nenabled = false").unwrap();
+        assert!(!config.codec.polymesh_delta);
+        assert!(!config.codec.mesh.enabled);
+    }
 
     #[test]
     fn author_resolution_order() {

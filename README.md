@@ -1,14 +1,14 @@
 <div align="center">
   <img src="site/favicon.svg" alt="TalosCI" width="56" height="56" />
   <h1>TalosCI</h1>
-  <p><strong>Open-source Engineering Version Control System &amp; Simulation CI/CD Platform for Motorsport</strong></p>
+  <p><strong>Version control for engineering models</strong></p>
   <p>
-    Track binary STL &amp; STEP assemblies · Run cached OpenFOAM CFD &amp; 2.7 ms Rust lap simulations · Gate every branch with 3D Hausdorff diffs &amp; FIA ATR compute ledgers
+    Track CAD, meshes, and engineering inputs · Compare revisions · Restore committed files byte for byte
   </p>
   <p>
     <a href="https://github.com/tanmaysheoran/talosci/actions/workflows/ci.yml"><img src="https://github.com/tanmaysheoran/talosci/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-0f1f10?labelColor=162a17&color=2e6b34" alt="Apache 2.0 License" /></a>
-    <img src="https://img.shields.io/badge/core-Rust%20%2B%20Python%203.13%20%2B%20React-162a17" alt="Rust + Python + React" />
+    <img src="https://img.shields.io/badge/core-Rust%20%2B%20Python-162a17" alt="Rust + Python" />
     <img src="https://img.shields.io/badge/CFD-OpenFOAM%202406%20%2B%20Slurm-162a17" alt="OpenFOAM 2406 + Slurm" />
   </p>
   <p>
@@ -28,7 +28,12 @@
   <img src="docs/media/shot-compare.jpg" alt="TalosCI Branch Comparison showing lap delta, aero CL/CD metrics, 3D Hausdorff surface heatmap, and passing regression gates" width="100%" />
 </p>
 
-> **Git tracks lines of text.** TalosCI tracks 3D CAD meshes, multi-fidelity aerodynamics, vehicle setups, and lap times in one hash-verified graph — built from scratch in Rust + Python + Three.js for Formula Student / FSAE teams, university aero labs, GT3/WEC groups, and motorsport engineers.
+TalosCI is a standalone Rust VCS for engineering files, with deduplicated
+storage, geometry-aware diffs, and exact restoration of committed file
+contents. Install it on its own or add simulation pipelines and the team
+Workbench. Motorsport is one example: a Formula Student team can version a
+rear wing, compare aero results, and see the effect on lap time. LapSim can
+also be installed and run on its own.
 
 ---
 
@@ -87,7 +92,7 @@ Explore the showcase website in [`site/index.html`](./site/index.html) (hosted a
 ```mermaid
 flowchart LR
     A["CAD (STL / STEP) + YAML + Tracks"] --> B["Talos VCS (Rust)<br/>FastCDC · mesh-cells-v1 · BLAKE3<br/>SQLite WAL · Locks · CAS GC"]
-    B --> C["Simulation DAG (talos.yaml)<br/>#section Cache Keys · Gates"]
+    B --> C["Optional simulation DAG (talos.yaml)<br/>#section Cache Keys · Gates"]
     C --> D1["Geometry<br/>Parametric Wing &amp; Keepouts"]
     C --> D2["Aero Solvers<br/>NeuralFoil · OpenFOAM 2406 MPI<br/>Docker / Slurm Workers"]
     C --> D3["Rust Lap-Sim<br/>2.7 ms/lap · F1/FSAE &amp; GPX/CSV"]
@@ -111,56 +116,127 @@ flowchart LR
 
 ## Quick Start
 
-### 1. Build from Source (Rust + Python 3.13 + Web)
+### 1. Install the VCS and make a commit
+
+From the repository root, with stable Rust and Cargo, [uv](https://docs.astral.sh/uv/),
+and Python 3.11 or later (the checkout defaults to 3.13):
 
 ```bash
-# Install Python dependencies
-uv sync --dev --no-install-project --python 3.13
-
-# Build the Rust/PyO3 native extension (talos-core + talos-lapsim)
-uv run --python 3.13 maturin develop --release --uv --manifest-path crates/talos-py/Cargo.toml
-
-# Build the React + TypeScript + Three.js workbench
-npm --prefix web install && npm --prefix web run build
+uv sync --locked --no-dev
+talos="$PWD/.venv/bin/talos"
+"$talos" init ./my-model
+(
+  cd my-model
+  printf 'length_mm: 100\n' > dimensions.yaml
+  "$talos" add dimensions.yaml
+  "$talos" commit -m "Record model dimensions"
+  "$talos" checkout main
+)
 ```
 
-> Optional extras: install `uv pip install -e ".[cad,sso]"` (or `cascadio trimesh PyJWT[crypto]`) for native STEP/IGES tessellation and OIDC/GitHub SSO.
+This installs the VCS, CLI, and remote sync without a browser UI or simulation
+solver. From the source checkout, `uv run --no-sync talos` also runs the
+installed CLI without changing the selected extras.
 
-### 2. Run a Full FSAE or F1 Wing Workflow in 10 Seconds
+### 2. Choose optional components
+
+Every extra includes the base VCS. Pass `--extra` once for each component you
+want, or select `all`. Include any extras you want to keep each time you sync.
+
+| Extra | Includes | Adds |
+| --- | --- | --- |
+| `ci` | VCS | Pipelines, geometry and OpenFOAM workers, reports |
+| `aero` | `ci` | NeuralFoil fast aero worker |
+| `lapsim` | `ci` | LapSim plugin and lap worker |
+| `motorsport` | `aero`, `lapsim` | Full fast rear-wing workflow |
+| `server` | `ci` | Local or hosted Workbench and API, without LapSim or NeuralFoil |
+| `mcp` | `ci` | MCP tools for engineering agents |
+| `cad` | VCS | STEP/IGES tessellation |
+| `sso` | `server` | OIDC token verification for single sign-on |
+| `all` | `motorsport`, `server`, `sso`, `cad`, `mcp` | All optional components |
 
 ```bash
-# Seed a starter repo ('fsae-rear-wing' or 'f1-rear-wing')
-talos init ./my-wing --example fsae-rear-wing
-cd my-wing
-
-# Execute the 4-stage DAG (geometry -> aero -> aero_map -> lap_sim) and commit baseline
-talos run --profile fast --commit "baseline: rear wing"
-
-# Branch, adjust flap AoA in params/wing.yaml, re-run & compare against main
-talos branch feat/high-df && talos checkout feat/high-df
-talos run --profile fast --commit "feat: high-downforce flap"
-
-# Semantic YAML % diff + Rust 3D STL Hausdorff surface deviation
-talos diff main feat/high-df --heatmap
-
-# Verify tamper-evident FIA ATR audit chain & export judge-ready FSAE Design Pack
-talos audit verify
-talos report main feat/high-df --fsae-design --html --out fsae-design-pack.html
-
-# Launch the local browser workbench
-talos ui --open
+uv sync --locked --no-dev --extra server --extra cad
 ```
 
-### 3. Self-Host the Team Workbench (with Real Docker OpenFOAM)
+Or install every component:
 
 ```bash
-docker pull opencfd/openfoam-default:2406
-talos serve --data ./talos-data --host 0.0.0.0 --port 8080 --allow-docker-workers
+uv sync --locked --no-dev --extra all
+```
+
+These commands build from this checkout. If selected, uv resolves
+`talosci-lapsim` from `crates/talos-lapsim-py` via the local source in
+`pyproject.toml`.
+
+### 3. Run the Formula Student rear-wing example
+
+```bash
+uv sync --locked --no-dev --extra motorsport
+talos="$PWD/.venv/bin/talos"
+"$talos" init ./my-wing --example fsae-rear-wing
+(
+  cd my-wing
+  # Geometry → aero → aero map → lap simulation
+  "$talos" run --profile fast --commit "Baseline rear wing"
+  "$talos" branch feat/high-df
+  "$talos" checkout feat/high-df
+)
+```
+
+Edit the flap angle in `my-wing/params/wing.yaml`, then rerun and compare:
+
+```bash
+(
+  cd my-wing
+  "$talos" run --profile fast --commit "High-downforce flap"
+  "$talos" diff main feat/high-df --heatmap
+  "$talos" audit verify
+  "$talos" report main feat/high-df --fsae-design --html --out fsae-design-pack.html
+)
+```
+
+Use `--example f1-rear-wing` for the F1 starter. The `fast` profile does not
+need OpenFOAM. CFD requires OpenFOAM separately, for example through the
+OpenFOAM 2406 Docker image or an OpenFOAM installation on a Slurm worker.
+
+### 4. Launch the Workbench without LapSim
+
+Install the `server` extra. To serve the browser UI from this checkout,
+build the React frontend with Node.js and npm first:
+
+```bash
+uv sync --locked --no-dev --extra server
+npm --prefix web ci
+npm --prefix web run build
+uv run --no-sync talos ui --open
+```
+
+To host projects with the same extra:
+
+```bash
+uv run --no-sync talos serve --data ./talos-data --host 127.0.0.1 --port 8080
 ```
 
 For multi-user accounts, OIDC/GitHub SSO, and automatic HTTPS with Caddy, see [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml).
 
 > **Security note:** `--allow-docker-workers` (or `deploy/compose.docker-workers.yaml`) grants Docker container execution on the host — use only on trusted team servers or offload CFD to isolated remote workers below.
+
+### 5. Install LapSim on its own
+
+From the repo root, with Rust and Cargo available, install only the local
+LapSim package into a separate environment:
+
+```bash
+mkdir -p "$HOME/.venvs"
+lap_env="$HOME/.venvs/talos-lapsim"
+uv venv --python 3.13 "$lap_env"
+uv pip install --python "$lap_env/bin/python" ./crates/talos-lapsim-py
+"$lap_env/bin/talos-lapsim" circuits
+```
+
+No Talos VCS install is needed. See the [LapSim README](./crates/talos-lapsim-py/README.md)
+for simulation inputs and the Python API.
 
 ---
 
@@ -221,6 +297,15 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos worker start --server URL [--executor docker\|slurm]` | Connect a lab workstation or university Slurm cluster to the worker pool |
 | `talos mcp serve [--transport stdio\|http]` | Run the guarded MCP server for AI engineering agents |
 
+To opt in to experimental lossless OpenFOAM `polyMesh` deltas, add
+`polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
+mesh files together with `talos add <case>/constant/polyMesh`. A compatible
+raw-cdc version at the same paths in `HEAD` is required. Talos uses a delta
+only when it verifies byte-for-byte and saves storage; otherwise it uses
+raw-cdc. `talos add --encoding raw-cdc` bypasses delta encoding. Raw bases are
+embedded as chunk references, so restoring a delta never follows a delta chain.
+Clients need polyMesh delta support to restore or sync these layouts.
+
 ---
 
 ## Documentation, Specs &amp; License
@@ -228,7 +313,8 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 - **Project Showcase Website:** [`site/`](./site/index.html)
 - **Production Deployment, SSO &amp; Backups:** [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml) · [`scripts/backup-talos.sh`](./scripts/backup-talos.sh)
 - **Validation Benchmarks &amp; Case Study:** [`docs/validation-case-study.md`](./docs/validation-case-study.md)
+- **Measured OpenFOAM Corpus Results:** [`corpus/README.md`](./corpus/README.md)
 - **Spatial Mesh Codec Specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)
 - **Architecture Plans &amp; Plugin Example:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
-- **Track Attributions (MIT):** [`assets/tracks/ATTRIBUTION.md`](./assets/tracks/ATTRIBUTION.md)
+- **Track Attributions (MIT):** [`crates/talos-lapsim/tracks/ATTRIBUTION.md`](./crates/talos-lapsim/tracks/ATTRIBUTION.md)
 - **License:** [Apache License 2.0](./LICENSE)

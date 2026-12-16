@@ -4,6 +4,7 @@
 
 pub mod config;
 pub mod ignore;
+mod polymesh_delta;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
@@ -15,7 +16,10 @@ use memmap2::Mmap;
 use serde::{Deserialize, Serialize};
 
 use crate::audit::{AuditLedger, AuditSummaryReport, AuditVerifyReport, NewAuditEvent};
-use crate::cas::{atomic_write, ChunkSource, FsChunkStore, FsObjectStore, Hash, Layout};
+use crate::cas::polymesh_delta::PolyMeshDecoder;
+use crate::cas::{
+    atomic_write, ChunkSource, FsChunkStore, FsObjectStore, Hash, Layout, LayoutBody,
+};
 use crate::diff::{
     diff_structured_values, merge_structured_3way, parse_structured_bytes,
     serialize_structured_for_path, ParamDiffEntry, StructuredMergeOutcome,
@@ -26,16 +30,16 @@ use crate::index::{SqliteIndex, StagingRow, WorkingStatRow};
 use crate::mesh::meta::MeshSemanticMeta;
 use crate::mesh::preview::{decode_preview, PreviewMesh};
 use crate::mesh::{
-    decode_layout, decode_layout_to_file, encode_file, inspect_layout, MeshCodecConfig,
-    MeshInspectReport,
+    decode_layout, decode_layout_to_file, decode_layout_to_file_with_cache, encode_file,
+    inspect_layout, MeshCodecConfig, MeshInspectReport,
 };
 use crate::objects::{
     ActorType, Artifact, ArtifactKind, ConflictRecord, Derivation, GateSummary, Hydration,
     LockRecord, Snapshot, Tree, TreeEntry,
 };
 use crate::remote::{
-    is_network_url, pull_from_backend, push_to_backend, strip_file_url, LocalFsRemote,
-    SyncInventory, SyncReport,
+    chunk_key, is_network_url, pull_from_backend, push_to_backend, strip_file_url, LocalFsRemote,
+    RemoteBackend, SyncInventory, SyncReport,
 };
 use crate::repo::config::{GlobalConfig, RemoteSpec, RepoConfig};
 use crate::repo::ignore::{IgnoreMatcher, DEFAULT_TALOSIGNORE};
@@ -421,7 +425,7 @@ impl TalosRepo {
 
     // ---- Ingest & Staging (`talos add`) ----
 
-    /// Chunk, classify, optionally `mesh-cells-v1` encode, store, and stage paths.
+    /// Chunk, classify, optionally encode meshes, store, and stage paths.
     pub fn add(&self, raw_paths: &[String], opts: &AddOptions) -> Result<Vec<AddedFileReport>> {
         let ignore = IgnoreMatcher::load(&self.root)?;
         let (branch_opt, _) = self.read_head()?;
@@ -472,6 +476,8 @@ impl TalosRepo {
             }
         }
 
+        let mut mesh_layouts =
+            self.prepare_polymesh_layouts(&targets, &ignore, &head_tree_entries, &cur_branch, opts);
         let mut reports = Vec::new();
         for rel in targets {
             if ignore.is_ignored(&rel) {
@@ -508,7 +514,10 @@ impl TalosRepo {
                 }
             }
 
-            if let Some(rep) = self.ingest_and_stage_file(&rel, &abs, &head_tree_entries, opts)? {
+            let layout = mesh_layouts.remove(&rel);
+            if let Some(rep) =
+                self.ingest_and_stage_file(&rel, &abs, &head_tree_entries, opts, layout)?
+            {
                 reports.push(rep);
             }
         }
@@ -522,6 +531,7 @@ impl TalosRepo {
         abs_path: &Path,
         head_entries: &BTreeMap<String, TreeEntry>,
         opts: &AddOptions,
+        prepared_layout: Option<Layout>,
     ) -> Result<Option<AddedFileReport>> {
         let meta = fs::metadata(abs_path)?;
         let size_bytes = meta.len();
@@ -537,7 +547,7 @@ impl TalosRepo {
         };
 
         // Fast-path: if unchanged on disk (matching working_stat + HEAD) and no re-encoding override, skip!
-        if !opts.force_raw_cdc && opts.codec_override.is_none() {
+        if !opts.force_raw_cdc && opts.codec_override.is_none() && prepared_layout.is_none() {
             if let (Some(he), Some(ws)) = (existing_head, self.index.get_working_stat(rel_path)?) {
                 if ws.hydrated
                     && ws.mtime_ns == mtime_ns
@@ -573,8 +583,20 @@ impl TalosRepo {
             codec_cfg.enabled = false;
         }
 
-        let (artifact_id, artifact, encoding, fallback_reason) =
-            self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?;
+        let (artifact_id, artifact, encoding, fallback_reason) = match prepared_layout {
+            Some(layout)
+                if layout.size_bytes == bytes.len() as u64
+                    && layout.content_hash == Hash::of_bytes(bytes) =>
+            {
+                self.store_ingested_layout(
+                    ArtifactKind::classify(rel_path, bytes),
+                    layout,
+                    None,
+                    None,
+                )?
+            }
+            _ => self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?,
+        };
 
         self.index.upsert_working_stat(&WorkingStatRow {
             path: rel_path.to_string(),
@@ -644,31 +666,37 @@ impl TalosRepo {
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
         let kind = ArtifactKind::classify(rel_path, bytes);
         let outcome = encode_file(rel_path, kind, bytes, codec_cfg, &self.chunks)?;
+        let fallback = outcome
+            .fallback_reason
+            .map(|reason| reason.as_str().to_string());
+        self.store_ingested_layout(kind, outcome.layout, outcome.semantic_meta, fallback)
+    }
 
+    fn store_ingested_layout(
+        &self,
+        kind: ArtifactKind,
+        layout: Layout,
+        semantic_meta: Option<MeshSemanticMeta>,
+        fallback_reason: Option<String>,
+    ) -> Result<(Hash, Artifact, String, Option<String>)> {
         // Write Layout object first, then record layouts SQLite row LAST (crash-safe §9.1 step 13).
-        let layout_id = self.objects.put(&outcome.layout)?;
-        let encoding = outcome.layout.encoding_name().to_string();
-        let fallback_str = outcome.fallback_reason.map(|r| r.as_str().to_string());
+        let layout_id = self.objects.put(&layout)?;
+        let encoding = layout.encoding_name().to_string();
         self.index.upsert_layout(
-            &outcome.layout.content_hash,
+            &layout.content_hash,
             &encoding,
             &layout_id,
-            fallback_str.as_deref(),
+            fallback_reason.as_deref(),
         )?;
-
-        let semantic_meta = match outcome.semantic_meta {
-            Some(m) => Some(serde_json::to_value(m)?),
-            None => None,
-        };
 
         let artifact = Artifact::new(
             kind,
-            bytes.len() as u64,
-            outcome.layout.content_hash,
-            semantic_meta,
+            layout.size_bytes,
+            layout.content_hash,
+            semantic_meta.map(serde_json::to_value).transpose()?,
         );
         let artifact_id = self.objects.put(&artifact)?;
-        Ok((artifact_id, artifact, encoding, fallback_str))
+        Ok((artifact_id, artifact, encoding, fallback_reason))
     }
 
     // ---- Status (Fast mtime/size path!) ----
@@ -1048,6 +1076,7 @@ impl TalosRepo {
         self.index.clear_conflicts()?;
 
         // Materialize entries (skipping lazy files if `lazy == true`)
+        let mut polymesh = PolyMeshDecoder::default();
         for entry in &target_tree.entries {
             let art: Artifact = self.objects.get(&entry.artifact_id)?;
             let abs = self.abs_path(&entry.path);
@@ -1079,7 +1108,7 @@ impl TalosRepo {
 
             if !already_matches {
                 let layout = self.load_layout(&art.content_hash)?;
-                decode_layout_to_file(&layout, &self.chunks, &abs)?;
+                decode_layout_to_file_with_cache(&layout, &self.chunks, &abs, &mut polymesh)?;
             }
 
             let meta = fs::metadata(&abs)?;
@@ -1130,6 +1159,14 @@ impl TalosRepo {
         };
 
         let mut hydrated = Vec::new();
+        let mut polymesh = PolyMeshDecoder::default();
+        let local_remotes: Vec<_> = self
+            .live_config()
+            .remotes
+            .values()
+            .filter(|spec| !is_network_url(&spec.url))
+            .map(|spec| LocalFsRemote::open(strip_file_url(&spec.url)))
+            .collect();
         for rel in target_paths {
             let entry = entry_map.get(rel.as_str()).ok_or_else(|| {
                 TalosError::InvalidOperation(format!("path '{rel}' is not tracked in HEAD"))
@@ -1137,7 +1174,20 @@ impl TalosRepo {
             let art: Artifact = self.objects.get(&entry.artifact_id)?;
             let layout = self.load_layout(&art.content_hash)?;
             let abs = self.abs_path(&rel);
-            decode_layout_to_file(&layout, &self.chunks, &abs)?;
+            // A local lazy pull can defer both raw base and patch chunks.
+            for hash in layout.referenced_chunks() {
+                if self.chunks.exists(&hash) {
+                    continue;
+                }
+                let key = chunk_key(&hash);
+                for remote in &local_remotes {
+                    if remote.exists(&key)? {
+                        self.chunks.put_framed_verified(&hash, &remote.get(&key)?)?;
+                        break;
+                    }
+                }
+            }
+            decode_layout_to_file_with_cache(&layout, &self.chunks, &abs, &mut polymesh)?;
 
             let meta = fs::metadata(&abs)?;
             self.index.upsert_working_stat(&WorkingStatRow {
@@ -1938,10 +1988,10 @@ impl TalosRepo {
                 live_content_hashes.insert(art.content_hash);
                 if let Some(lrow) = self.index.get_layout(&art.content_hash)? {
                     live_objects.insert(lrow.layout_id);
-                    if let Ok(layout) = self.objects.get::<Layout>(&lrow.layout_id) {
-                        for ch in layout.referenced_chunks() {
-                            live_chunks.insert(ch);
-                        }
+                    let layout: Layout = self.objects.get(&lrow.layout_id)?;
+                    layout.validate_polymesh_delta()?;
+                    for ch in layout.referenced_chunks() {
+                        live_chunks.insert(ch);
                     }
                 }
             }
@@ -2028,20 +2078,23 @@ impl TalosRepo {
             .index
             .get_layout(&ch)?
             .ok_or_else(|| TalosError::LayoutNotFound(ch.to_hex()))?;
-        let layout: Layout = self.objects.get(&row.layout_id)?;
+        let layout = self.load_layout(&ch)?;
         Ok(inspect_layout(&layout, row.fallback_reason))
     }
 
     pub fn mesh_verify(&self, path_or_hash: &str) -> Result<VerifyReport> {
         let ch = self.resolve_content_hash(path_or_hash)?;
         let layout = self.load_layout(&ch)?;
-        let decoded = decode_layout(&layout, &self.chunks)?;
-        let ok = Hash::of_bytes(&decoded) == ch && decoded.len() as u64 == layout.size_bytes;
+        if matches!(layout.body, LayoutBody::PolyMeshDeltaV1 { .. }) {
+            PolyMeshDecoder::default().verify(&layout, &self.chunks)?;
+        } else {
+            decode_layout(&layout, &self.chunks)?;
+        }
         Ok(VerifyReport {
             content_hash: ch,
             encoding: layout.encoding_name().to_string(),
             size_bytes: layout.size_bytes,
-            ok,
+            ok: true,
         })
     }
 
@@ -2144,13 +2197,12 @@ impl TalosRepo {
                 objects_set.insert(entry.artifact_id);
                 let art: Artifact = self.objects.get(&entry.artifact_id)?;
                 layouts_set.insert(art.content_hash);
-                if let Ok(layout) = self.load_layout(&art.content_hash) {
-                    for ch in layout.referenced_chunks() {
-                        if entry.hydration == Hydration::Lazy {
-                            lazy_chunks.insert(ch);
-                        } else {
-                            eager_chunks.insert(ch);
-                        }
+                let layout = self.load_layout(&art.content_hash)?;
+                for ch in layout.referenced_chunks() {
+                    if entry.hydration == Hydration::Lazy {
+                        lazy_chunks.insert(ch);
+                    } else {
+                        eager_chunks.insert(ch);
                     }
                 }
             }
@@ -2162,11 +2214,8 @@ impl TalosRepo {
                         objects_set.insert(*aid);
                         if let Ok(art) = self.objects.get::<Artifact>(aid) {
                             layouts_set.insert(art.content_hash);
-                            if let Ok(layout) = self.load_layout(&art.content_hash) {
-                                for ch in layout.referenced_chunks() {
-                                    eager_chunks.insert(ch);
-                                }
-                            }
+                            let layout = self.load_layout(&art.content_hash)?;
+                            eager_chunks.extend(layout.referenced_chunks());
                         }
                     }
                 }
@@ -2250,6 +2299,7 @@ impl TalosRepo {
                         actual: layout.content_hash.to_hex(),
                     });
                 }
+                layout.validate_polymesh_delta()?;
                 let layout_id = self.objects.put(&layout)?;
                 self.index.upsert_layout(
                     &layout.content_hash,
@@ -2535,7 +2585,15 @@ impl TalosRepo {
             .index
             .get_layout(content_hash)?
             .ok_or_else(|| TalosError::LayoutNotFound(content_hash.to_hex()))?;
-        self.objects.get(&row.layout_id)
+        let layout: Layout = self.objects.get(&row.layout_id)?;
+        if layout.content_hash != *content_hash {
+            return Err(TalosError::ContentHashMismatch {
+                expected: content_hash.to_hex(),
+                actual: layout.content_hash.to_hex(),
+            });
+        }
+        layout.validate_polymesh_delta()?;
+        Ok(layout)
     }
 
     pub fn read_artifact_bytes(&self, artifact_id: &Hash) -> Result<Vec<u8>> {

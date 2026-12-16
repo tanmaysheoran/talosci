@@ -414,7 +414,8 @@ def pull_remote(
                     layout_lazy[str(art["content_hash"])] = False
 
         seen_chunks: set[str] = set()
-        for content_hash, defer in layout_lazy.items():
+        # Eager layouts take precedence when layouts share base or patch chunks.
+        for content_hash, defer in sorted(layout_lazy.items(), key=lambda item: item[1]):
             if repo.has_raw_blob("layout", content_hash):
                 raw_layout = repo.export_raw_blob("layout", content_hash)
                 layouts_skip += 1

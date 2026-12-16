@@ -5,35 +5,56 @@ build-backend = "maturin"
 [project]
 name = "talosci"
 version = "0.1.0"
-description = "Open-source Engineering Version Control System and Simulation CI/CD Platform for Motorsport"
+description = "Version control for engineering models"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
     "typer>=0.12.0",
     "rich>=13.7.0",
+    "httpx>=0.28",
+]
+
+[project.optional-dependencies]
+ci = [
     "pyyaml>=6.0.2",
     "pydantic>=2.8.0",
     "numpy>=2.0.0",
     "pyarrow>=18.0.0",
+]
+aero = [
+    "talosci[ci]",
     "neuralfoil>=0.3.0",
+]
+lapsim = [
+    "talosci[ci]",
+    "talosci-lapsim==0.1.0",
+]
+motorsport = ["talosci[aero,lapsim]"]
+server = [
+    "talosci[ci]",
     "fastapi>=0.115.0",
     "python-multipart>=0.0.12",
     "uvicorn[standard]>=0.32.0",
-    "mcp>=1.2.0",
     "argon2-cffi>=23.1",
-    "httpx>=0.28",
     "websockets>=14",
 ]
-
-[project.optional-dependencies]
+mcp = [
+    "talosci[ci]",
+    "fastapi>=0.115.0",
+    "mcp>=2.0",
+    "websockets>=14",
+]
 cad = [
     "cascadio>=0.0.16",
+    "numpy>=2.0.0",
     "trimesh>=4.4.0",
 ]
 sso = [
+    "talosci[server]",
     "PyJWT[crypto]>=2.9.0",
 ]
+all = ["talosci[cad,mcp,motorsport,sso]"]
 
 [project.scripts]
 talos = "talos_ci.cli.main:app"
@@ -64,7 +85,11 @@ dev = [
     "maturin>=1.7,<2.0",
     "pytest>=8.3.0",
     "ruff>=0.7.0",
+    "scipy>=1.11",
 ]
+
+[tool.uv.sources]
+talosci-lapsim = { path = "crates/talos-lapsim-py" }
 
 [tool.maturin]
 manifest-path = "crates/talos-py/Cargo.toml"

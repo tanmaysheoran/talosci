@@ -1,0 +1,384 @@
+//! Versioned, lossless binary OpenFOAM point deltas and reciprocal vertex pairing.
+//!
+//! Inputs must remain unchanged while mapped. The patch stores a predictor label
+//! and lossless residual per target point; the topology pairing is a separate
+//! output and is never needed for decode.
+
+mod block;
+mod search;
+
+use super::foam::{mmap, points_payload};
+use memmap2::MmapMut;
+use rayon::prelude::*;
+use search::{squared, Points, Tree, NONE, WIDTH};
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::path::{Path, PathBuf};
+use tempfile::NamedTempFile;
+
+// Version 1: base size/hash, target size/hash, point count and prefix size;
+// raw prefix, framed coordinate blocks, raw suffix, BLAKE3 of all preceding bytes.
+const MAGIC: &[u8; 8] = b"TLSPNT01";
+const BLOCK: usize = 262_144;
+const BUFFER: usize = 1 << 20;
+
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message)
+}
+
+fn output_path(path: &Path) -> io::Result<PathBuf> {
+    match path.symlink_metadata() {
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "output exists",
+            ))
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err),
+    }
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or_else(|| invalid("output has no filename"))?;
+    Ok(parent.canonicalize()?.join(name))
+}
+
+fn open_payload<'a>(map: &'a [u8], path: &Path) -> io::Result<Points<'a>> {
+    let payload = points_payload(map, path)?;
+    if payload.len() % WIDTH != 0 || payload.len() / WIDTH > NONE as usize {
+        return Err(invalid("unsupported points payload dimensions"));
+    }
+    Ok(Points(payload))
+}
+
+fn map_points(path: &Path) -> io::Result<memmap2::Mmap> {
+    if !path.metadata()?.is_file() {
+        return Err(invalid("points input is not a regular file"));
+    }
+    mmap(path)
+}
+
+fn batch_blocks() -> usize {
+    rayon::current_num_threads().clamp(1, 8)
+}
+
+struct HashIo<T> {
+    inner: T,
+    hash: blake3::Hasher,
+}
+
+impl<T> HashIo<T> {
+    fn new(inner: T) -> Self {
+        Self {
+            inner,
+            hash: blake3::Hasher::new(),
+        }
+    }
+}
+
+impl<T: Read> Read for HashIo<T> {
+    fn read(&mut self, data: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(data)?;
+        self.hash.update(&data[..n]);
+        Ok(n)
+    }
+}
+
+impl<T: Write> Write for HashIo<T> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(data)?;
+        self.hash.update(&data[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+fn read<const N: usize>(source: &mut impl Read) -> io::Result<[u8; N]> {
+    let mut data = [0u8; N];
+    source.read_exact(&mut data)?;
+    Ok(data)
+}
+
+fn put_frame(output: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
+    output.write_all(&(bytes.len() as u32).to_le_bytes())?;
+    output.write_all(bytes)
+}
+
+fn frame(patch: &mut impl Read, expected: usize) -> io::Result<Vec<u8>> {
+    let length = u32::from_le_bytes(read(patch)?) as usize;
+    if length == 0 || length > zstd::zstd_safe::compress_bound(expected) {
+        return Err(invalid("invalid points frame length"));
+    }
+    let mut compressed = vec![0u8; length];
+    patch.read_exact(&mut compressed)?;
+    Ok(compressed)
+}
+
+fn decompress(
+    decompressor: &mut zstd::bulk::Decompressor<'_>,
+    compressed: &[u8],
+    expected: usize,
+) -> io::Result<Vec<u8>> {
+    let data = decompressor.decompress(compressed, expected)?;
+    if data.len() != expected {
+        return Err(invalid("invalid decompressed points frame length"));
+    }
+    Ok(data)
+}
+
+fn copy_exact(from: &mut impl Read, to: &mut impl Write, size: u64) -> io::Result<()> {
+    if io::copy(&mut from.take(size), to)? != size {
+        return Err(invalid("truncated points metadata"));
+    }
+    Ok(())
+}
+
+fn map_get(data: &[u8], label: usize) -> u32 {
+    u32::from_le_bytes(data[label * 4..][..4].try_into().unwrap())
+}
+
+fn map_set(data: &mut [u8], label: usize, value: u32) {
+    data[label * 4..][..4].copy_from_slice(&value.to_le_bytes());
+}
+
+fn empty_label_map(file: &mut File, count: usize) -> io::Result<Option<MmapMut>> {
+    if count == 0 {
+        return Ok(None);
+    }
+    // Write sentinels before mapping, so a full scratch filesystem yields an I/O
+    // error rather than a signal from storing into an unallocated mapping.
+    let unpaired = [0xff; 64 * 1024];
+    let mut remaining = count
+        .checked_mul(4)
+        .ok_or_else(|| invalid("label map too large"))?;
+    while remaining != 0 {
+        let n = remaining.min(unpaired.len());
+        file.write_all(&unpaired[..n])?;
+        remaining -= n;
+    }
+    // SAFETY: The caller exclusively owns this new temporary file and never truncates it.
+    Ok(Some(unsafe { MmapMut::map_mut(&*file)? }))
+}
+
+/// Encode a lossless points patch and a raw LE u32 target-to-base reciprocal map.
+/// Existing outputs are never overwritten. The scratch directory must exist and
+/// have space for one temporary base-label array.
+pub fn encode(
+    base: &Path,
+    target: &Path,
+    patch: &Path,
+    pairing: &Path,
+    scratch: &Path,
+) -> io::Result<()> {
+    let patch = output_path(patch)?;
+    let pairing = output_path(pairing)?;
+    if patch == pairing {
+        return Err(invalid("patch and pairing paths must differ"));
+    }
+    let mut patch_file = NamedTempFile::new_in(patch.parent().unwrap())?;
+    let mut pairing_file = NamedTempFile::new_in(pairing.parent().unwrap())?;
+    let mut candidate_file = tempfile::tempfile_in(scratch)?;
+    let base_map = map_points(base)?;
+    let target_map = map_points(target)?;
+    let base_points = open_payload(&base_map, base)?;
+    let target_points = open_payload(&target_map, target)?;
+    let base_bounds = base_points.bounds()?;
+    let target_bounds = target_points.bounds()?;
+    let prefix = target_points.0.as_ptr() as usize - target_map.as_ptr() as usize;
+    let suffix = prefix + target_points.0.len();
+    let mut candidates = empty_label_map(&mut candidate_file, base_points.len())?;
+    let batch = BLOCK * batch_blocks();
+
+    let mut out = HashIo::new(BufWriter::with_capacity(BUFFER, patch_file.as_file_mut()));
+    out.write_all(MAGIC)?;
+    out.write_all(&(base_map.len() as u64).to_le_bytes())?;
+    out.write_all(blake3::hash(&base_map).as_bytes())?;
+    out.write_all(&(target_map.len() as u64).to_le_bytes())?;
+    out.write_all(blake3::hash(&target_map).as_bytes())?;
+    out.write_all(&(target_points.len() as u64).to_le_bytes())?;
+    out.write_all(&(prefix as u64).to_le_bytes())?;
+    out.write_all(&target_map[..prefix])?;
+    {
+        let start = std::time::Instant::now();
+        let tree = Tree::new(base_points, base_bounds);
+        tracing::debug!(seconds = start.elapsed().as_secs_f64(), "points base index");
+        let start = std::time::Instant::now();
+        let candidates = candidates.as_deref_mut().unwrap_or_default();
+        let mut target_label = 0u32;
+        for group in target_points.0.chunks(batch * WIDTH) {
+            let encoded: Vec<_> = group
+                .par_chunks(BLOCK * WIDTH)
+                .map(|points| block::encode(base_points, Points(points), &tree))
+                .collect::<io::Result<_>>()?;
+            for block in encoded {
+                for base_label in block.candidates {
+                    if base_label != NONE {
+                        let i = base_label as usize;
+                        let previous = map_get(candidates, i);
+                        // Only the closest provisional target per base can be reciprocal.
+                        // The reverse tree still checks all other targets within this radius.
+                        if previous == NONE || {
+                            let p = base_points.at(base_label);
+                            squared(p, target_points.at(target_label))
+                                < squared(p, target_points.at(previous))
+                        } {
+                            map_set(candidates, i, target_label);
+                        }
+                    }
+                    target_label += 1;
+                }
+                out.write_all(&[block.mode])?;
+                put_frame(&mut out, &block.labels)?;
+                put_frame(&mut out, &block.residual)?;
+            }
+        }
+        tracing::debug!(
+            seconds = start.elapsed().as_secs_f64(),
+            "points query and residual encoding"
+        );
+    }
+    out.write_all(&target_map[suffix..])?;
+    let digest = out.hash.finalize();
+    out.inner.write_all(digest.as_bytes())?;
+    out.flush()?;
+    drop(out);
+
+    let mut labels = empty_label_map(pairing_file.as_file_mut(), target_points.len())?;
+    if !base_points.0.is_empty() && !target_points.0.is_empty() {
+        let start = std::time::Instant::now();
+        let tree = Tree::new(target_points, target_bounds);
+        tracing::debug!(
+            seconds = start.elapsed().as_secs_f64(),
+            "points target index"
+        );
+        let start = std::time::Instant::now();
+        let candidates = candidates.as_deref().unwrap_or_default();
+        let paired = labels.as_deref_mut().unwrap_or_default();
+        for (group_index, group) in candidates.chunks(batch * 4).enumerate() {
+            let start_label = group_index * batch;
+            let pairs: Vec<Vec<_>> = group
+                .par_chunks(BLOCK * 4)
+                .enumerate()
+                .map(|(block, labels)| {
+                    labels
+                        .chunks_exact(4)
+                        .enumerate()
+                        .filter_map(|(i, raw)| {
+                            let target = u32::from_le_bytes(raw.try_into().unwrap());
+                            if target == NONE {
+                                return None;
+                            }
+                            let base = (start_label + block * BLOCK + i) as u32;
+                            let query = base_points.at(base);
+                            let distance = squared(query, target_points.at(target));
+                            tree.is_unique(query, target, distance)
+                                .then_some((target, base))
+                        })
+                        .collect()
+                })
+                .collect();
+            for (target, base) in pairs.into_iter().flatten() {
+                map_set(paired, target as usize, base);
+            }
+        }
+        tracing::debug!(
+            seconds = start.elapsed().as_secs_f64(),
+            "points reciprocal verification"
+        );
+    }
+    if let Some(labels) = labels {
+        labels.flush()?;
+    }
+    patch_file.as_file().sync_all()?;
+    pairing_file.as_file().sync_all()?;
+    pairing_file
+        .persist_noclobber(&pairing)
+        .map_err(|err| err.error)?;
+    if let Err(err) = patch_file.persist_noclobber(&patch) {
+        // The patch is published last. Roll back only the pairing created above.
+        fs::remove_file(&pairing)?;
+        return Err(err.error);
+    }
+    Ok(())
+}
+
+/// Decode and verify a points file using only its exact base and the patch.
+/// A failed verification leaves the destination absent.
+pub fn decode(base: &Path, patch: &Path, output: &Path) -> io::Result<()> {
+    let output = output_path(output)?;
+    if !patch.metadata()?.is_file() {
+        return Err(invalid("points patch is not a regular file"));
+    }
+    let mut patch = HashIo::new(BufReader::with_capacity(BUFFER, File::open(patch)?));
+    if &read::<8>(&mut patch)? != MAGIC {
+        return Err(invalid("unsupported points patch version"));
+    }
+    let base_size = u64::from_le_bytes(read(&mut patch)?);
+    let base_hash = read::<32>(&mut patch)?;
+    let base_map = map_points(base)?;
+    if base_size != base_map.len() as u64 || base_hash != *blake3::hash(&base_map).as_bytes() {
+        return Err(invalid("points base identity mismatch"));
+    }
+    let base_points = open_payload(&base_map, base)?;
+    let target_size = u64::from_le_bytes(read(&mut patch)?);
+    let target_hash = read::<32>(&mut patch)?;
+    let count = u64::from_le_bytes(read(&mut patch)?);
+    let prefix = u64::from_le_bytes(read(&mut patch)?);
+    let suffix = count
+        .checked_mul(WIDTH as u64)
+        .and_then(|bytes| prefix.checked_add(bytes))
+        .and_then(|end| target_size.checked_sub(end))
+        .filter(|_| count <= u64::from(NONE))
+        .ok_or_else(|| invalid("invalid points target dimensions"))?;
+    let mut file = NamedTempFile::new_in(output.parent().unwrap())?;
+    let mut out = HashIo::new(BufWriter::with_capacity(BUFFER, file.as_file_mut()));
+    copy_exact(&mut patch, &mut out, prefix)?;
+    let group_len = batch_blocks() * BLOCK;
+    for start in (0..count).step_by(group_len) {
+        let end = count.min(start + group_len as u64);
+        let mut blocks = Vec::new();
+        for start in (start..end).step_by(BLOCK) {
+            let len = (end - start).min(BLOCK as u64) as usize;
+            let [mode] = read(&mut patch)?;
+            let labels = frame(&mut patch, len * 4)?;
+            let residual = frame(&mut patch, len * WIDTH)?;
+            blocks.push((len, mode, labels, residual));
+        }
+        let decoded: Vec<_> = blocks
+            .into_par_iter()
+            .map(|(len, mode, labels, residual)| {
+                let mut decompressor = zstd::bulk::Decompressor::new()?;
+                let labels = decompress(&mut decompressor, &labels, len * 4)?;
+                let residual = decompress(&mut decompressor, &residual, len * WIDTH)?;
+                block::decode(base_points, &labels, mode, &residual)
+            })
+            .collect::<io::Result<_>>()?;
+        for block in decoded {
+            out.write_all(&block)?;
+        }
+    }
+    copy_exact(&mut patch, &mut out, suffix)?;
+    if read::<32>(&mut patch.inner)? != *patch.hash.finalize().as_bytes()
+        || patch.inner.read(&mut [0u8])? != 0
+    {
+        return Err(invalid("points patch checksum mismatch or trailing bytes"));
+    }
+    if target_hash != *out.hash.finalize().as_bytes() {
+        return Err(invalid("decoded points target identity mismatch"));
+    }
+    out.flush()?;
+    drop(out);
+    file.as_file().sync_all()?;
+    file.persist_noclobber(output).map_err(|err| err.error)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

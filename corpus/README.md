@@ -275,3 +275,154 @@ control for this mesh pair.
 The restored directory passed the inventory check and `cmp` on all seven
 files. Its lengths and SHA-256 hashes also matched an independent streaming
 inventory of the original 2b archive.
+
+## Native VCS benchmark
+
+The [opt-in Rust VCS codec](../README.md#cli-reference) stores `points` as one
+delta and shares a topology patch across `faces`, `owner` and `neighbour`.
+Each references raw parent chunks directly. Other files use ordinary chunks.
+
+Use `$base_mesh`, `$target_mesh` and `$root` from the full-directory recipe.
+Allow 25 GiB free after extraction on the same filesystem. The example uses
+read-only hardlinks for ingest, unlinks them before checkout and cleans up
+its scratch repository.
+
+```bash
+RAYON_NUM_THREADS=8 cargo run --release -j 1 -p talos-core \
+  --example polymesh_vcs_bench -- "$base_mesh" "$target_mesh" "$root"
+```
+
+| DrivAer revision | New framed chunk bytes | New layout JSON bytes | Add | Commit |
+| --- | ---: | ---: | ---: | ---: |
+| 2a raw base | 4,221,001,108 | 647,898 | 144.00 s | 0.074 s |
+| 2b with mesh deltas | 1,344,648,290 | 2,285,564 | 980.77 s | 0.010 s |
+
+With 2a present, 2b required **68.55% fewer new framed chunk bytes** than
+FastCDC (4,275,757,831 bytes), excluding layouts and other metadata. Add
+includes trial decoding, verification and the size comparison. After GC,
+clean checkout took 401.99 s and independent streaming comparison took
+28.16 s. All seven names and 7,598,894,369 bytes matched. Peak RSS was
+6.58 GiB and sampled peak additional disk use was 21.18 GiB. These figures
+apply to this mesh pair and host.
+
+## Native Rust `points` delta
+
+The preceding full-directory section records the original standalone prototype.
+The Rust VCS has a separate opt-in integration; see the [main README](../README.md#cli-reference).
+This benchmark measures only the native `points` codec and reciprocal pairing.
+Its patch format is distinct from the Python points patch.
+
+For each block the encoder byte-shuffles the residuals, compresses both
+bitwise XOR and zigzag-encoded differences of sign-ordered float bit patterns
+with Zstd level 3, and stores the smaller result. Both transforms are exactly
+reversible, including signed zeros; all 280 blocks chose the sign-ordered
+mode in this run. The reciprocal map is an extra encoder output and is not
+needed to decode the points patch.
+
+| 2a → 2b `points` only | Patch bytes | Encode + pairing | Decode to file |
+| --- | ---: | ---: | ---: |
+| Original Python control | 949,907,088 | 286.54 s | 42.98 s |
+| Native Rust | **896,982,270** | **75.47 s** | **35.63 s** |
+
+The native patch was **5.57% smaller** than the Python patch. The points-only
+incremental FastCDC control cost 1,555,935,484 framed bytes. The native map
+matched the Python map's SHA-256 and all **72,016,983** reciprocal pairs.
+These are separate runs on the same mesh pair, with no controlled cache state.
+Times exclude building the example and the independent `cmp`; the decode
+comparison uses the earlier file-writing decode, rather than the hash-sink timing.
+
+From the repo root, with `$base_mesh`, `$target_mesh`, and the disk-backed `$root`
+defined above:
+
+```bash
+cargo build --offline --release -j 1 -p talos-core --example polymesh_points
+(
+  set -e
+  export RAYON_NUM_THREADS=8
+  work="$(mktemp -d "$root/drivaer-native-points.XXXXXX")"
+  trap 'rm -f -- "$work/points.delta" "$work/pairing.u32" "$work/decoded.points"; rmdir -- "$work"' EXIT
+  target/release/examples/polymesh_points encode "$base_mesh/points" "$target_mesh/points" \
+    "$work/points.delta" "$work/pairing.u32" "$work"
+  printf '%s  %s\n' \
+    'b47c912586bb0accce21e01e82a87f5a4d765a2adeaa36eadd9a8d7bfb049ed8' \
+    "$work/pairing.u32" | sha256sum -c -
+  rm -- "$work/pairing.u32"
+  target/release/examples/polymesh_points decode "$base_mesh/points" \
+    "$work/points.delta" "$work/decoded.points"
+  cmp -- "$target_mesh/points" "$work/decoded.points"
+)
+```
+
+## Windsor controlled round trip
+
+The public Windsor case `autocfd2-windsor/wW1A_WMRANS.OpenFOAM.tar.gz` has
+**4,054,459 points, 11,806,186 faces, and 3,870,061 cells**. On a temporary
+copy, the test advanced vertex 0's x coordinate by one ULP toward `+∞`,
+reversed face 0 around its first vertex (`[1, 3, 2, 0]` → `[1, 0, 2, 3]`),
+and swapped its owner and neighbour (`0, 16` → `16, 0`). All 4,054,459
+vertices paired under the same labels. Both native codecs reproduced the
+four encoded files byte for byte; `boundary` was unchanged and supplied to
+the encoder. This is a controlled edit of one public mesh, not a pair of
+independently generated revisions.
+
+| Component | Patch bytes | Encode | Decode |
+| --- | ---: | ---: | ---: |
+| Native points | 5,672 | 5.82 s (including pairing) | 0.52 s |
+| Native topology | 25,776 | 6.96 s | 1.45 s |
+
+The 16,217,836-byte raw pairing file is an intermediate, not an extra
+decoder input or part of those patch sizes.
+
+From the repo root on Linux, using a disk-backed corpus directory:
+
+```bash
+cargo build --offline --release -j 1 -p talos-core \
+  --example polymesh_points --example polymesh_delta
+(
+  set -euo pipefail
+  export RAYON_NUM_THREADS=2
+  corpus="$(realpath ../talosci-corpus)"
+  work="$(mktemp -d "$corpus/windsor-validation.XXXXXX")"
+  trap 'rm -rf -- "$work"' EXIT
+  member=wW1A_WMRANS/constant/polyMesh
+  tar -xzf "$corpus/autocfd2-windsor/wW1A_WMRANS.OpenFOAM.tar.gz" \
+    -C "$work" --no-recursion --anchored --occurrence=1 \
+    "$member/"{points,faces,owner,neighbour,boundary}
+  base="$work/$member"
+  target="$work/altered"
+  mkdir "$target"
+  cp -- "$base"/{points,faces,owner,neighbour,boundary} "$target/"
+  .venv/bin/python - "$target" <<'PY'
+from pathlib import Path
+from struct import pack
+import sys
+
+target = Path(sys.argv[1])
+edits = [
+    ("points", 1184, bytes.fromhex("e3154988a25cd03f"), bytes.fromhex("e4154988a25cd03f")),
+    ("faces", 47225945, pack("<4I", 1, 3, 2, 0), pack("<4I", 1, 0, 2, 3)),
+    ("owner", 1250, pack("<I", 0), pack("<I", 16)),
+    ("neighbour", 1254, pack("<I", 16), pack("<I", 0)),
+]
+for name, offset, old, new in edits:
+    with (target / name).open("r+b") as file:
+        file.seek(offset)
+        if file.read(len(old)) != old:
+            raise SystemExit(f"{name}: unexpected original bytes at offset {offset}")
+        file.seek(offset)
+        file.write(new)
+PY
+  target/release/examples/polymesh_points encode "$base/points" "$target/points" \
+    "$work/points.delta" "$work/pairing.u32" "$work"
+  TMPDIR="$work" target/release/examples/polymesh_delta encode "$base" "$target" \
+    "$work/pairing.u32" "$work/topology.delta"
+  target/release/examples/polymesh_points decode "$base/points" \
+    "$work/points.delta" "$work/decoded.points"
+  target/release/examples/polymesh_delta decode "$base" \
+    "$work/topology.delta" "$work/decoded-topology"
+  cmp -- "$target/points" "$work/decoded.points"
+  for name in faces owner neighbour; do
+    cmp -- "$target/$name" "$work/decoded-topology/$name"
+  done
+)
+```

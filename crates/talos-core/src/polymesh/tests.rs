@@ -1,6 +1,8 @@
 use std::fs;
+use std::path::PathBuf;
 
-use super::*;
+use super::{decode_topology as decode, encode_topology as encode, *};
+use crate::polymesh::container;
 
 const BASE: &[&[u32]] = &[&[0, 1, 2, 3], &[1, 2, 4], &[0, 1, 6], &[0, 2, 5]];
 const TARGET: &[&[u32]] = &[&[0, 2, 4, 5], &[0, 1, 4], &[3, 2, 0], &[2, 6, 4]];
@@ -198,19 +200,22 @@ fn wrong_base_and_bad_patches_do_not_publish_or_leave_staging() {
     assert!(fixture.decode().unwrap_err().to_string().contains("BLAKE3"));
     fixture.assert_not_published();
 
-    // A well-framed patch with a forged target digest must fail after staging, before publish.
-    let mut wrong_digest = good_patch;
-    wrong_digest[MAGIC.len() + BASE_FILES.len() * 40 + 8] ^= 1;
-    let end = wrong_digest.len() - 32;
-    let hash = blake3::hash(&wrong_digest[..end]);
-    wrong_digest[end..].copy_from_slice(hash.as_bytes());
-    fs::write(&fixture.patch, wrong_digest).unwrap();
-    assert!(fixture
-        .decode()
-        .unwrap_err()
-        .to_string()
-        .contains("identity"));
-    fixture.assert_not_published();
+    // Forging any output identity must fail before publication, including the two
+    // identities checked from hashes calculated during buffered writes.
+    for (index, file) in OUTPUT_FILES.iter().enumerate() {
+        let mut wrong_digest = good_patch.clone();
+        wrong_digest[MAGIC.len() + (BASE_FILES.len() + index) * 40 + 8] ^= 1;
+        let end = wrong_digest.len() - 32;
+        let hash = blake3::hash(&wrong_digest[..end]);
+        wrong_digest[end..].copy_from_slice(hash.as_bytes());
+        fs::write(&fixture.patch, wrong_digest).unwrap();
+        let error = fixture.decode().unwrap_err().to_string();
+        assert!(
+            error.contains(file) && error.contains("identity"),
+            "{error}"
+        );
+        fixture.assert_not_published();
+    }
 }
 
 #[test]
@@ -229,12 +234,63 @@ fn never_overwrites_existing_patch_or_output_directory() {
     );
     let stage = fixture.temp.path().join("staging");
     fs::create_dir(&stage).unwrap();
+    fs::write(stage.join("faces"), b"verified staging contents").unwrap();
+    let error = publish_dir(&stage, &fixture.output).unwrap_err();
+    if cfg!(unix) {
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+    }
     assert_eq!(
-        publish_dir(&stage, &fixture.output).unwrap_err().kind(),
+        fs::read(stage.join("faces")).unwrap(),
+        b"verified staging contents"
+    );
+    assert!(fixture.output.is_dir());
+    assert_eq!(fs::read_dir(&fixture.output).unwrap().count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn atomic_publication_does_not_replace_a_dangling_symlink() {
+    let tmp = tempfile::tempdir().unwrap();
+    let stage = tmp.path().join("staging");
+    let output = tmp.path().join("output");
+    let missing = tmp.path().join("missing");
+    fs::create_dir(&stage).unwrap();
+    std::os::unix::fs::symlink(&missing, &output).unwrap();
+
+    assert_eq!(
+        publish_dir(&stage, &output).unwrap_err().kind(),
         io::ErrorKind::AlreadyExists
     );
     assert!(stage.is_dir());
-    assert!(fixture.output.is_dir());
+    assert_eq!(fs::read_link(&output).unwrap(), missing);
+}
+
+#[test]
+fn declared_cell_counts_are_checked_with_and_without_degree_storage() {
+    let fixture = Fixture::new(TARGET, &[1, 0, 1, 1], &[0], 1);
+    let file = fixture.base.join("owner");
+    let original = fs::read(&file).unwrap();
+    let marker = b"object owner;";
+    let start = original
+        .windows(marker.len())
+        .position(|part| part == marker)
+        .unwrap();
+    for count in [2, 3] {
+        let note = format!("note \"nCells:{count}\"; ");
+        let mut result = original[..start].to_vec();
+        result.extend_from_slice(note.as_bytes());
+        result.extend_from_slice(&original[start..]);
+        fs::write(&file, result).unwrap();
+        if count == 2 {
+            assert_eq!(Mesh::open(&fixture.base).unwrap().incidence.degree, [3, 2]);
+            let decoded = Mesh::open_for_decode(&fixture.base).unwrap();
+            assert_eq!(decoded.incidence.cell_count(), 2);
+            assert!(decoded.incidence.degree.is_empty());
+        } else {
+            assert!(Mesh::open(&fixture.base).is_err());
+            assert!(Mesh::open_for_decode(&fixture.base).is_err());
+        }
+    }
 }
 
 #[test]

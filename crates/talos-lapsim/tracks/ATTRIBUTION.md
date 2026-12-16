@@ -1,6 +1,6 @@
 # Built-In Circuit Dataset Attribution
 
-All built-in track definitions in `assets/tracks/` are sourced from permissively licensed open-source datasets or official motorsport regulation geometry:
+All built-in track definitions in this directory are sourced from permissively licensed open-source datasets or official motorsport regulation geometry:
 
 1. **F1 Circuits (`monza.json`, `spa.json`, `monaco.json`)**
    - **Source:** [`bacinger/f1-circuits`](https://github.com/bacinger/f1-circuits) (`it-1922.geojson`, `be-1925.geojson`, `mc-1929.geojson`)

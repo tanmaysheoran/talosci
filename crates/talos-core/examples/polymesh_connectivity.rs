@@ -1,13 +1,6 @@
 //! Compare OpenFOAM face cycles and cell incidence under a supplied injective vertex map.
 
-#[path = "polymesh_connectivity/cell_match.rs"]
-mod cell_match;
-#[path = "polymesh_connectivity/face_match.rs"]
-mod face_match;
-#[path = "polymesh_connectivity/foam.rs"]
-mod foam;
-#[path = "polymesh_connectivity/precision.rs"]
-mod precision;
+use talos_core::polymesh::{cell_match, face_match, foam, precision};
 
 use std::env;
 use std::path::PathBuf;
@@ -67,13 +60,16 @@ fn run() -> Result<()> {
     );
 
     let stage = Instant::now();
-    let point_classes = precision::point_classes(&base_dir, &target_dir, &vertices)?;
+    let (point_classes, histogram) = precision::point_classes(&base_dir, &target_dir, &vertices)?;
+    println!("{}", precision::summary("paired_points", &histogram));
     eprintln!(
         "paired vertex separations: {:.2}s",
         stage.elapsed().as_secs_f64()
     );
     let (face_map, face_classes) =
-        face_match::match_faces(&base, &target, &vertices, point_classes, &tmp)?;
+        face_match::match_faces(&base, &target, &vertices, point_classes, &tmp, &|message| {
+            println!("{message}")
+        })?;
     drop(vertices);
     let stage = Instant::now();
     let (cell_map, stats) =
@@ -85,7 +81,7 @@ fn run() -> Result<()> {
         cell_map.len(), stats.eligible, cell_map.len() - stats.eligible, stats.no_match,
         stats.ambiguous, stats.reused_candidates, stats.matched, stats.same_index
     );
-    precision::report("target_cells", &stats.separation);
+    println!("{}", precision::summary("target_cells", &stats.separation));
     eprintln!("cell matching: {:.2}s", stage.elapsed().as_secs_f64());
 
     let stage = Instant::now();
@@ -193,8 +189,15 @@ mod tests {
 
         // One high-separation vertex on each of two faces determines the two cell maxima.
         let vertex_classes = vec![0, 2, 0, 0, 0, 5, precision::UNPAIRED, precision::UNPAIRED];
-        let (face_map, face_classes) =
-            face_match::match_faces(&base, &target, &vertices, vertex_classes, tmp.path()).unwrap();
+        let (face_map, face_classes) = face_match::match_faces(
+            &base,
+            &target,
+            &vertices,
+            vertex_classes,
+            tmp.path(),
+            &|_| {},
+        )
+        .unwrap();
         assert_eq!(face_map, [0, 3, 1, 2]);
         assert_eq!(face_classes, [0, 2, 5, 0]);
         let (cell_map, stats) =
@@ -250,9 +253,15 @@ mod tests {
         let base = Mesh::open(&base).unwrap();
         let target = Mesh::open(&target).unwrap();
         let classes = vec![0, 0, 0, 0, 0, 0, precision::UNPAIRED, precision::UNPAIRED];
-        let (map, _) =
-            face_match::match_faces(&base, &target, &raw_words(VERTICES), classes, tmp.path())
-                .unwrap();
+        let (map, _) = face_match::match_faces(
+            &base,
+            &target,
+            &raw_words(VERTICES),
+            classes,
+            tmp.path(),
+            &|_| {},
+        )
+        .unwrap();
         assert_eq!(map, [NONE, NONE, NONE, 2]);
     }
 

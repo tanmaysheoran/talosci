@@ -35,8 +35,7 @@ pub fn match_cells(
     match_impl(base, target, face_map, Some(face_classes))
 }
 
-#[allow(dead_code)] // Used by the delta example.
-pub fn match_cell_ids(
+pub(super) fn match_cell_ids(
     base: &Incidence,
     target: &Incidence,
     face_map: &[u32],

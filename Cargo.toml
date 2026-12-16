@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/talos-core",
     "crates/talos-lapsim",
+    "crates/talos-lapsim-py",
     "crates/talos-py",
 ]
 

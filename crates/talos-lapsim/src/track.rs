@@ -494,15 +494,15 @@ fn discretize_segments(
 pub fn builtin_track(name: &str) -> Result<Track> {
     let key = name.trim().to_ascii_lowercase();
     let json = match key.as_str() {
-        "fsae_skidpad" => include_str!("../../../assets/tracks/fsae_skidpad.json"),
+        "fsae_skidpad" => include_str!("../tracks/fsae_skidpad.json"),
         "fsae_accel" | "fsae_accel_75m" => {
-            include_str!("../../../assets/tracks/fsae_accel_75m.json")
+            include_str!("../tracks/fsae_accel_75m.json")
         }
-        "fsae_autocross" => include_str!("../../../assets/tracks/fsae_autocross.json"),
-        "fsae_endurance" => include_str!("../../../assets/tracks/fsae_endurance.json"),
-        "monza" => include_str!("../../../assets/tracks/monza.json"),
-        "spa" => include_str!("../../../assets/tracks/spa.json"),
-        "monaco" => include_str!("../../../assets/tracks/monaco.json"),
+        "fsae_autocross" => include_str!("../tracks/fsae_autocross.json"),
+        "fsae_endurance" => include_str!("../tracks/fsae_endurance.json"),
+        "monza" => include_str!("../tracks/monza.json"),
+        "spa" => include_str!("../tracks/spa.json"),
+        "monaco" => include_str!("../tracks/monaco.json"),
         _ => return Err(LapSimError::UnknownCircuit(name.to_string())),
     };
     Track::from_json(json)

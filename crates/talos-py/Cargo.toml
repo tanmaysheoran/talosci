@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "PyO3 native Python bindings for talos-core and talos-lapsim"
+description = "PyO3 native Python bindings for talos-core"
 
 [lib]
 name = "_native"
@@ -15,5 +15,4 @@ crate-type = ["cdylib"]
 pyo3.workspace = true
 serde_json.workspace = true
 talos-core = { path = "../talos-core" }
-talos-lapsim = { path = "../talos-lapsim" }
 tempfile.workspace = true

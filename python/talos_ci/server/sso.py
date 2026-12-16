@@ -15,6 +15,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from talos_ci._optional import MissingExtraError, require_extra
 from talos_ci.server.accounts import SESSION_SECONDS
 from talos_ci.server.auth import COOKIE
 from talos_ci.server.settings import ServerSettings
@@ -106,13 +107,13 @@ async def _verify_id_token(
     client: httpx.AsyncClient,
 ) -> dict[str, Any]:
     try:
-        import jwt
-        from jwt import PyJWK
-    except ImportError as exc:
-        raise HTTPException(
-            501,
-            "OIDC verification requires PyJWT[crypto] (install with `pip install 'talosci[sso]'`).",
-        ) from exc
+        require_extra("sso")
+    except MissingExtraError as exc:
+        raise HTTPException(501, str(exc)) from exc
+
+    import jwt
+    from jwt import PyJWK
+
     header = jwt.get_unverified_header(id_token)
     kid = header.get("kid")
     alg = header.get("alg") or "RS256"

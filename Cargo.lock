@@ -1165,13 +1165,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "talos-lapsim-py"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "serde_json",
+ "talos-lapsim",
+]
+
+[[package]]
 name = "talos-py"
 version = "0.1.0"
 dependencies = [
  "pyo3",
  "serde_json",
  "talos-core",
- "talos-lapsim",
  "tempfile",
 ]
 

@@ -29,7 +29,7 @@ Component aerodynamic worker verified against NASA NACA 4-digit reference data (
 
 ## 3. F1 Rear-Wing Case Study: Monza vs. Spa vs. Monaco
 
-Measured directly via `talos run --profile fast` on the real MIT-licensed GPS F1 circuits (`assets/tracks/{monza,spa,monaco}.json`, sourced from `bacinger/f1-circuits`) comparing a low-drag baseline (`flap.aoa_deg = 10°`, `slot_gap_mm = 15 mm`) against a high-downforce upgrade (`flap.aoa_deg = 26°`, `slot_gap_mm = 11.5 mm`):
+Measured directly via `talos run --profile fast` on the real MIT-licensed GPS F1 circuits (`crates/talos-lapsim/tracks/{monza,spa,monaco}.json`, sourced from `bacinger/f1-circuits`) comparing a low-drag baseline (`flap.aoa_deg = 10°`, `slot_gap_mm = 15 mm`) against a high-downforce upgrade (`flap.aoa_deg = 26°`, `slot_gap_mm = 11.5 mm`):
 
 | Circuit | Track Character | Base (s) | Head (s) | Δ Lap (s) | Δ Top Speed | Engineering Diagnosis |
 | --- | --- | ---: | ---: | ---: | ---: | --- |

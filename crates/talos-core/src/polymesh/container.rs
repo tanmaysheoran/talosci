@@ -110,6 +110,13 @@ pub struct Identity {
 }
 
 impl Identity {
+    pub(super) fn measured(len: u64, hash: blake3::Hash) -> Self {
+        Self {
+            len,
+            hash: *hash.as_bytes(),
+        }
+    }
+
     pub fn of(path: &Path) -> Result<Self> {
         let bytes = mmap(path).map_err(|error| {
             io::Error::new(error.kind(), format!("{}: {error}", path.display()))
@@ -134,6 +141,10 @@ impl Identity {
 
     pub fn verify(&self, path: &Path) -> Result<()> {
         let actual = Self::of(path)?;
+        self.verify_measured(actual, path)
+    }
+
+    pub(super) fn verify_measured(&self, actual: Self, path: &Path) -> Result<()> {
         if actual.len != self.len || actual.hash != self.hash {
             return Err(bad(format!(
                 "{}: topology identity (length/BLAKE3) mismatch",

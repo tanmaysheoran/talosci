@@ -21,6 +21,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
+use crate::cas::polymesh_delta::PolyMeshDecoder;
 use crate::cas::{
     atomic_write, AuxStreamLayout, CellLayoutEntry, ChunkSink, ChunkSource, Hash, HeadRef, Layout,
     LayoutBody, NormalMeta, OrdStreamLayout, SINGLE_CHUNK_THRESHOLD,
@@ -132,27 +133,34 @@ pub struct MeshInspectReport {
 
 /// Inspect a `Layout` and optional fallback reason into a structured report.
 pub fn inspect_layout(layout: &Layout, fallback_reason: Option<String>) -> MeshInspectReport {
+    let stream_report = |cell_count, total, fallback_reason| MeshInspectReport {
+        content_hash: layout.content_hash,
+        encoding: layout.encoding_name().to_string(),
+        size_bytes: layout.size_bytes,
+        fallback_reason,
+        geom_hash: None,
+        triangle_count: None,
+        cell_count,
+        normal_predictor: None,
+        head_bytes: None,
+        geom_bytes: None,
+        aux_mode: None,
+        aux_bytes: None,
+        ord_mode: None,
+        ord_bytes: None,
+        total_codec_bytes: Some(total),
+        bytes_per_triangle: None,
+    };
     match &layout.body {
         LayoutBody::RawCdc { chunks } => {
-            let total: u64 = chunks.iter().map(|c| c.size).sum();
-            MeshInspectReport {
-                content_hash: layout.content_hash,
-                encoding: layout.encoding_name().to_string(),
-                size_bytes: layout.size_bytes,
-                fallback_reason,
-                geom_hash: None,
-                triangle_count: None,
-                cell_count: Some(chunks.len()),
-                normal_predictor: None,
-                head_bytes: None,
-                geom_bytes: None,
-                aux_mode: None,
-                aux_bytes: None,
-                ord_mode: None,
-                ord_bytes: None,
-                total_codec_bytes: Some(total),
-                bytes_per_triangle: None,
-            }
+            let total = chunks
+                .iter()
+                .fold(0u64, |total, c| total.saturating_add(c.size));
+            stream_report(Some(chunks.len()), total, fallback_reason)
+        }
+        // Report the patch stream before CAS framing, without the borrowed raw base.
+        LayoutBody::PolyMeshDeltaV1 { patch, .. } => {
+            stream_report(None, patch.size, fallback_reason)
         }
         LayoutBody::MeshCellsV1 {
             geom_hash,
@@ -531,10 +539,13 @@ fn encode_binary_stl_inner<S: ChunkSink + ?Sized>(
     })
 }
 
-/// Byte-exact decoder for any `Layout` (`raw-cdc` or `mesh-cells-v1`), verifying `content_hash`.
+/// Byte-exact decoder for any `Layout`, verifying `content_hash`.
 pub fn decode_layout<S: ChunkSource + ?Sized>(layout: &Layout, source: &S) -> Result<Vec<u8>> {
     let bytes = match &layout.body {
         LayoutBody::RawCdc { chunks } => source.get_stream(chunks)?,
+        LayoutBody::PolyMeshDeltaV1 { .. } => {
+            return PolyMeshDecoder::default().decode_bytes(layout, source);
+        }
         LayoutBody::MeshCellsV1 {
             triangle_count,
             head,
@@ -617,6 +628,18 @@ pub fn decode_layout_to_file<S: ChunkSource + ?Sized>(
     source: &S,
     dest_path: &Path,
 ) -> Result<()> {
+    decode_layout_to_file_with_cache(layout, source, dest_path, &mut PolyMeshDecoder::default())
+}
+
+pub(crate) fn decode_layout_to_file_with_cache<S: ChunkSource + ?Sized>(
+    layout: &Layout,
+    source: &S,
+    dest_path: &Path,
+    polymesh: &mut PolyMeshDecoder,
+) -> Result<()> {
+    if matches!(layout.body, LayoutBody::PolyMeshDeltaV1 { .. }) {
+        return polymesh.decode_file(layout, source, dest_path);
+    }
     let bytes = decode_layout(layout, source)?;
     atomic_write(dest_path, &bytes)
 }

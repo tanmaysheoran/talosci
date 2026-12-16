@@ -1,4 +1,4 @@
-//! Storage `Layout` objects (`raw-cdc` and `mesh-cells-v1`) per MESH_CODEC_PLAN.md §3.
+//! Storage `Layout` objects, independent of artifact identity.
 //!
 //! Splitting `Layout` out of `Artifact` keeps `artifact_id` and `derivation_key`
 //! completely independent of how raw bytes are stored or re-encoded.
@@ -7,9 +7,53 @@ use serde::{Deserialize, Serialize};
 
 use crate::cas::hash::Hash;
 use crate::cas::store::ChunkRef;
+use crate::error::{Result, TalosError};
 
 pub const ENCODING_RAW_CDC: &str = "raw-cdc";
 pub const ENCODING_MESH_CELLS_V1: &str = "mesh-cells-v1";
+pub const ENCODING_POLYMESH_DELTA_V1: &str = "polymesh-delta-v1";
+
+/// Fixed roles; serialized metadata never supplies filesystem paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolyMeshRole {
+    Points,
+    Faces,
+    Owner,
+    Neighbour,
+}
+
+impl PolyMeshRole {
+    pub(crate) const OUTPUTS: [Self; 4] = [Self::Points, Self::Faces, Self::Owner, Self::Neighbour];
+    pub(crate) const BASE_NAMES: [&'static str; 5] =
+        ["points", "faces", "owner", "neighbour", "boundary"];
+
+    pub(crate) fn file_name(self) -> &'static str {
+        match self {
+            Self::Points => "points",
+            Self::Faces => "faces",
+            Self::Owner => "owner",
+            Self::Neighbour => "neighbour",
+        }
+    }
+
+    fn base_count(self) -> usize {
+        if self == Self::Points {
+            1
+        } else {
+            Self::BASE_NAMES.len()
+        }
+    }
+}
+
+/// Streams partition the flat chunk list sequentially; each stream starts at offset zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolyMeshStream {
+    pub chunk_count: u32,
+    pub size: u64,
+    pub hash: Hash,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadRef {
@@ -64,6 +108,15 @@ pub enum LayoutBody {
         cells: Vec<CellLayoutEntry>,
         aux: AuxStreamLayout,
         ord: OrdStreamLayout,
+    },
+
+    #[serde(rename = "polymesh-delta-v1")]
+    PolyMeshDeltaV1 {
+        role: PolyMeshRole,
+        /// Raw streams in fixed role order: only points, or all five base files.
+        base: Vec<PolyMeshStream>,
+        patch: PolyMeshStream,
+        chunks: Vec<ChunkRef>,
     },
 }
 
@@ -125,14 +178,76 @@ impl Layout {
         match &self.body {
             LayoutBody::RawCdc { .. } => ENCODING_RAW_CDC,
             LayoutBody::MeshCellsV1 { .. } => ENCODING_MESH_CELLS_V1,
+            LayoutBody::PolyMeshDeltaV1 { .. } => ENCODING_POLYMESH_DELTA_V1,
         }
+    }
+
+    pub(crate) fn polymesh_delta_v1(
+        content_hash: Hash,
+        size_bytes: u64,
+        role: PolyMeshRole,
+        base: Vec<PolyMeshStream>,
+        patch: PolyMeshStream,
+        chunks: Vec<ChunkRef>,
+    ) -> Self {
+        Self {
+            obj_type: "layout".into(),
+            schema_version: 1,
+            content_hash,
+            size_bytes,
+            body: LayoutBody::PolyMeshDeltaV1 {
+                role,
+                base,
+                patch,
+                chunks,
+            },
+        }
+    }
+
+    pub(crate) fn validate_polymesh_delta(&self) -> Result<()> {
+        let LayoutBody::PolyMeshDeltaV1 {
+            role,
+            base,
+            patch,
+            chunks,
+        } = &self.body
+        else {
+            return Ok(());
+        };
+        if self.obj_type != "layout"
+            || self.schema_version != 1
+            || self.size_bytes == 0
+            || base.len() != role.base_count()
+        {
+            return Err(TalosError::MeshCodec(
+                "invalid polyMesh delta layout header".into(),
+            ));
+        }
+        let mut remaining = chunks.as_slice();
+        for stream in base.iter().chain(std::iter::once(patch)) {
+            let count = stream.chunk_count as usize;
+            if count == 0 || count > remaining.len() {
+                return Err(TalosError::MeshCodec(
+                    "invalid polyMesh delta chunk count".into(),
+                ));
+            }
+            let (refs, tail) = remaining.split_at(count);
+            validate_polymesh_chunks(stream.size, refs)?;
+            remaining = tail;
+        }
+        if !remaining.is_empty() {
+            return Err(TalosError::MeshCodec(
+                "unassigned polyMesh delta chunks".into(),
+            ));
+        }
+        Ok(())
     }
 
     /// Return every chunk hash referenced by this layout (used by `talos gc` and remote sync).
     pub fn referenced_chunks(&self) -> Vec<Hash> {
         let mut hashes = Vec::new();
         match &self.body {
-            LayoutBody::RawCdc { chunks } => {
+            LayoutBody::RawCdc { chunks } | LayoutBody::PolyMeshDeltaV1 { chunks, .. } => {
                 hashes.extend(chunks.iter().map(|c| c.hash));
             }
             LayoutBody::MeshCellsV1 {
@@ -154,6 +269,27 @@ impl Layout {
         }
         hashes
     }
+}
+
+pub(crate) fn validate_polymesh_chunks(size: u64, chunks: &[ChunkRef]) -> Result<()> {
+    let mut offset = 0u64;
+    for chunk in chunks {
+        if chunk.offset != offset || chunk.size == 0 || chunk.size > u64::from(super::CDC_MAX_SIZE)
+        {
+            return Err(TalosError::MeshCodec(
+                "invalid polyMesh delta chunk range".into(),
+            ));
+        }
+        offset = offset
+            .checked_add(chunk.size)
+            .ok_or_else(|| TalosError::MeshCodec("polyMesh delta chunk range overflow".into()))?;
+    }
+    if offset != size || size == 0 {
+        return Err(TalosError::MeshCodec(
+            "invalid polyMesh delta stream size".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Normalize `-0.0` to `+0.0` for deterministic JSON float formatting.

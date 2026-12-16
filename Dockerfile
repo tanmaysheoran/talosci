@@ -11,18 +11,22 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock pyproject.toml uv.lock README.md LICENSE ./
 COPY crates/ crates/
 COPY python/ python/
-COPY assets/tracks/ assets/tracks/
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/cargo-target \
     uv python install 3.13 \
-    && CARGO_TARGET_DIR=/cargo-target uv build --python 3.13 --wheel --out-dir /wheels
+    && CARGO_TARGET_DIR=/cargo-target \
+       uv build --python 3.13 --wheel --no-sources --out-dir /wheels crates/talos-lapsim-py \
+    && CARGO_TARGET_DIR=/cargo-target \
+       uv build --python 3.13 --wheel --no-sources --out-dir /wheels .
 
 FROM python:3.13-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-COPY --from=wheel /wheels /wheels
-RUN uv pip install --system --no-cache /wheels/*.whl "cascadio>=0.0.16" "trimesh>=4.4.0" "PyJWT[crypto]>=2.9.0" \
-    && rm /wheels/*.whl \
+RUN --mount=type=bind,from=wheel,source=/wheels,target=/wheels \
+    set -- /wheels/talosci-*.whl /wheels/talosci_lapsim-*.whl \
+    && test "$#" -eq 2 && test -f "$1" && test -f "$2" \
+    && uv pip install --system --no-cache --find-links /wheels \
+       "talosci[all] @ file://$1" "talosci-lapsim @ file://$2" \
     && useradd --system --create-home --uid 10001 talos \
     && install -d -o talos -g talos /data
 COPY --from=web /src/web/dist /opt/talos/web

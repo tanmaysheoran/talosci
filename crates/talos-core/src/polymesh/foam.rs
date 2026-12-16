@@ -318,7 +318,6 @@ pub struct Faces {
 }
 
 impl Faces {
-    #[allow(dead_code)] // Used by the delta example.
     pub fn framing(&self) -> [&[u8]; 3] {
         let bytes = &self.labels.map;
         [
@@ -328,7 +327,6 @@ impl Faces {
         ]
     }
 
-    #[allow(dead_code)] // Used by the delta example.
     pub fn label_count(&self) -> usize {
         self.labels.len()
     }
@@ -363,6 +361,10 @@ impl Faces {
 
     pub fn len(&self) -> usize {
         self.offsets.len() / 4 - 1
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 
     pub fn at(&self, face: usize) -> Result<&[u8]> {
@@ -418,10 +420,10 @@ pub struct Incidence {
     neighbour: Words,
     pub internal: usize,
     pub degree: Vec<u32>,
+    cell_count: usize,
 }
 
 impl Incidence {
-    #[allow(dead_code)] // Used by the delta example.
     pub fn label_framing(&self) -> [[&[u8]; 2]; 2] {
         [&self.owner, &self.neighbour].map(|words| {
             [
@@ -431,32 +433,36 @@ impl Incidence {
         })
     }
 
-    #[allow(dead_code)] // Used by the delta example.
     pub fn neighbour_count(&self) -> usize {
         self.neighbour.len()
     }
 
-    fn open(dir: &Path, n_faces: usize, internal: usize) -> Result<Self> {
+    fn open(dir: &Path, n_faces: usize, internal: usize, need_degrees: bool) -> Result<Self> {
         let (owner, owner_cells) = labels(&dir.join("owner"), "owner")?;
         let (neighbour, neighbour_cells) = labels(&dir.join("neighbour"), "neighbour")?;
-        let (degree, padding) = validate_incidence(&owner, &neighbour, n_faces, internal)?;
-        for declared in [owner_cells, neighbour_cells].into_iter().flatten() {
-            if declared != degree.len() {
-                return Err(bad(format!(
-                    "declared cell count {declared} differs from observed {}",
-                    degree.len()
-                )));
+        if let (Some(owner_cells), Some(neighbour_cells)) = (owner_cells, neighbour_cells) {
+            if owner_cells != neighbour_cells {
+                return Err(bad("owner and neighbour declare different cell counts"));
             }
         }
-        eprintln!(
+        let (degree, cell_count) = validate_incidence(
+            &owner,
+            &neighbour,
+            n_faces,
+            internal,
+            owner_cells.or(neighbour_cells),
+            need_degrees,
+        )?;
+        tracing::debug!(
             "{}: owner={} neighbour={} internal={} boundary neighbour padding={} cells={} owner_note={owner_cells:?} neighbour_note={neighbour_cells:?}",
-            dir.display(), owner.len(), neighbour.len(), internal, padding, degree.len()
+            dir.display(), owner.len(), neighbour.len(), internal, neighbour.len() - internal, cell_count
         );
         Ok(Self {
             owner,
             neighbour,
             internal,
             degree,
+            cell_count,
         })
     }
 
@@ -470,6 +476,10 @@ impl Incidence {
             },
         ]
     }
+
+    pub(super) fn cell_count(&self) -> usize {
+        self.cell_count
+    }
 }
 
 fn validate_incidence(
@@ -477,6 +487,8 @@ fn validate_incidence(
     neighbour: &Words,
     n_faces: usize,
     internal: usize,
+    declared: Option<usize>,
+    need_degrees: bool,
 ) -> Result<(Vec<u32>, usize)> {
     if owner.len() != n_faces
         || internal > n_faces
@@ -484,41 +496,60 @@ fn validate_incidence(
     {
         return Err(bad(format!("list counts disagree with mesh: faces={n_faces}, internal={internal}, owner={}, neighbour={}", owner.len(), neighbour.len())));
     }
-    let max_cell = n_faces + internal;
-    let mut largest = None::<usize>;
+    let cell_count = declared.unwrap_or_else(|| {
+        (0..n_faces)
+            .map(|face| owner.at(face))
+            .chain((0..internal).map(|face| neighbour.at(face)))
+            .max()
+            .map_or(0, |max| max as usize + 1)
+    });
+    if cell_count > n_faces + internal {
+        return Err(bad("cell count exceeds the number of face endpoints"));
+    }
+    let mut degree = if need_degrees {
+        vec![0_u32; cell_count]
+    } else {
+        Vec::new()
+    };
+    let mut seen = (!need_degrees).then(|| Bits::new(cell_count));
+    let mut observed = 0;
+    let mut register = |cell| {
+        if let Some(seen) = &mut seen {
+            observed += usize::from(!seen.insert(cell));
+        } else {
+            degree[cell] += 1;
+        }
+    };
     for face in 0..n_faces {
         let own = owner.at(face) as usize;
-        if own >= max_cell {
+        if own >= cell_count {
             return Err(bad(format!("face {face}: invalid owner {own}")));
         }
-        largest = Some(largest.map_or(own, |largest| largest.max(own)));
+        register(own);
         if face < internal {
             let nei = neighbour.at(face) as usize;
-            if nei >= max_cell || own == nei {
+            if nei >= cell_count || own == nei {
                 return Err(bad(format!(
                     "face {face}: invalid neighbour {nei} for owner {own}"
                 )));
             }
-            largest = Some(largest.unwrap().max(nei));
+            register(nei);
         } else if neighbour.len() == n_faces && neighbour.at(face) != NONE {
             return Err(bad(format!(
                 "face {face}: padded boundary neighbour must be -1"
             )));
         }
     }
-    let mut degree = vec![0_u32; largest.map_or(0, |largest| largest + 1)];
-    for face in 0..n_faces {
-        degree[owner.at(face) as usize] += 1;
-        if face < internal {
-            degree[neighbour.at(face) as usize] += 1;
-        }
+    if if need_degrees {
+        degree.contains(&0)
+    } else {
+        observed != cell_count
+    } {
+        return Err(bad(
+            "cell labels are not dense or disagree with the declared cell count",
+        ));
     }
-    if let Some(missing) = degree.iter().position(|&degree| degree == 0) {
-        return Err(bad(format!(
-            "cell labels are not dense: cell {missing} is absent"
-        )));
-    }
-    Ok((degree, neighbour.len() - internal))
+    Ok((degree, cell_count))
 }
 
 pub struct Mesh {
@@ -530,6 +561,14 @@ pub struct Mesh {
 
 impl Mesh {
     pub fn open(dir: &Path) -> Result<Self> {
+        Self::open_with_degrees(dir, true)
+    }
+
+    pub(super) fn open_for_decode(dir: &Path) -> Result<Self> {
+        Self::open_with_degrees(dir, false)
+    }
+
+    fn open_with_degrees(dir: &Path, need_degrees: bool) -> Result<Self> {
         let n_points = points_count(&dir.join("points"))?;
         let faces = Faces::open(&dir.join("faces"))?;
         let patches = boundary(&dir.join("boundary"))?;
@@ -544,8 +583,8 @@ impl Mesh {
                 faces.len()
             )));
         }
-        let incidence =
-            Incidence::open(dir, faces.len(), internal).map_err(|error| path_error(dir, error))?;
+        let incidence = Incidence::open(dir, faces.len(), internal, need_degrees)
+            .map_err(|error| path_error(dir, error))?;
         Ok(Self {
             faces,
             patches,

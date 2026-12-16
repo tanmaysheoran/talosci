@@ -92,6 +92,10 @@ pub struct LocalFsRemote {
 }
 
 impl LocalFsRemote {
+    pub(crate) fn open(path: PathBuf) -> Self {
+        Self { root: path }
+    }
+
     pub fn open_or_create(path: impl AsRef<Path>) -> Result<Self> {
         let root = path.as_ref().to_path_buf();
         fs::create_dir_all(root.join("chunks"))?;
@@ -367,8 +371,12 @@ pub fn pull_from_backend(
             .or_insert(defer);
     }
 
+    // Different layouts (including a delta and its historical base) can share
+    // chunks. An eager reference wins before any lazy-only chunks are counted.
+    let mut layouts: Vec<_> = layout_lazy_map.into_iter().collect();
+    layouts.sort_by_key(|&(_, defer)| defer);
     let mut seen_chunks: BTreeSet<Hash> = BTreeSet::new();
-    for (content_hash, defer_chunks) in layout_lazy_map {
+    for (content_hash, defer_chunks) in layouts {
         let raw_layout = if repo.has_raw_blob("layout", &content_hash)? {
             layouts_skipped += 1;
             let raw = repo.export_raw_blob("layout", &content_hash)?;
@@ -383,6 +391,7 @@ pub fn pull_from_backend(
         };
 
         let layout: crate::cas::Layout = serde_json::from_slice(&raw_layout)?;
+        layout.validate_polymesh_delta()?;
         for ch in layout.referenced_chunks() {
             if !seen_chunks.insert(ch) {
                 continue;
