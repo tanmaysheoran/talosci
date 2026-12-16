@@ -31,6 +31,8 @@ def check_site_assets() -> None:
             continue
         clean = ref.split("#", 1)[0].split("?", 1)[0]
         target = (SITE / clean).resolve()
+        if target.is_dir():
+            target = target / "index.html"
         if not target.is_file():
             fail(f"Broken local reference in site/index.html: {ref}")
         referenced.add(target)
