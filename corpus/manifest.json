@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "description": "Public mesh samples for reader, diff and codec work. Files are not stored in this repository; scripts/fetch-corpus.py downloads them and records size and SHA-256 here on first fetch.",
+  "sets": {
+    "fluent-small": "Small Fluent meshes and cases in legacy and HDF5 encodings.",
+    "ansys-static-mixer": "One Fluent case in legacy text, legacy binary and HDF5 encodings, going by the upstream file names. Not yet verified to hold the same mesh.",
+    "vtk-small": "Small VTK files covering legacy ASCII, legacy binary and XML.",
+    "autocfd2-windsor-wmrans": "One Windsor-with-wheels grid from the 2nd Automotive CFD Prediction Workshop in STAR-CCM+ .ccm, CGNS, Fluent .msh and OpenFOAM formats.",
+    "ahmedml-variants": "Surface output for two geometric variants of the Ahmed body from AhmedML (meshed with snappyHexMesh), with the parameter file for each.",
+    "starccm-grid-levels": "One STAR-CCM+ model saved at coarse, medium and fine grid levels. The .sim format is closed, so these are opaque files.",
+    "starccm-water-depths": "One STAR-CCM+ hull model saved at four water depths. Opaque files.",
+    "autocfd5-drivaer-coarse": "DrivAer notchback at coarse resolution from the 5th Automotive CFD Prediction Workshop: baseline (case 2a) and front-wheel-deflector variant (case 2b) in OpenFOAM format, plus the deflector surface that distinguishes them. Meshed with ANSA."
+  },
+  "entries": [
+    {
+      "path": "fluent/legacy/elbow.msh",
+      "url": "https://raw.githubusercontent.com/OpenFOAM/OpenFOAM-10/master/tutorials/incompressible/icoFoam/elbow/elbow.msh",
+      "format": "fluent-msh",
+      "set": "fluent-small",
+      "license": "GPL-3.0-or-later",
+      "source": "https://github.com/OpenFOAM/OpenFOAM-10",
+      "bytes": 32114,
+      "sha256": "a7a3c88110d19f5534b5a225eb99102f1416d5113331c61ee47de1a416c299e3"
+    },
+    {
+      "path": "fluent/legacy/room.cas",
+      "url": "https://www.vtk.org/files/ExternalData/SHA512/8a45b058da3bb8da635bba8a501a5a3f6759a119165bb548ab4cda25a12962829bd632c75ca82e171139e4e08d9d14a18abab0974107460779c0e36438050475",
+      "upstream": "sha512:8a45b058da3bb8da635bba8a501a5a3f6759a119165bb548ab4cda25a12962829bd632c75ca82e171139e4e08d9d14a18abab0974107460779c0e36438050475",
+      "format": "fluent-cas",
+      "set": "fluent-small",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/Kitware/VTK/tree/master/Testing/Data",
+      "bytes": 245270,
+      "sha256": "a705c249f7e86158ece8f321a42baffa28b6df200a14b77223f72fb89f0b7dca"
+    },
+    {
+      "path": "fluent/h5/room.cas.h5",
+      "url": "https://www.vtk.org/files/ExternalData/SHA512/7c9aef889aba4ee871db6575c27a3f988727f145184264207f512e19e59f01b738cb2ef2ac9e48a3ba01f986efc6f45704a8927de066e3389ed160ce46d00fce",
+      "upstream": "sha512:7c9aef889aba4ee871db6575c27a3f988727f145184264207f512e19e59f01b738cb2ef2ac9e48a3ba01f986efc6f45704a8927de066e3389ed160ce46d00fce",
+      "format": "fluent-cas-h5",
+      "set": "fluent-small",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/Kitware/VTK/tree/master/Testing/Data",
+      "bytes": 489614,
+      "sha256": "cbfbb263036462392a5d53c2d8466d65596595513417a664962d482fb9b8bc83"
+    },
+    {
+      "path": "fluent/h5/mesh_3ddp.cas.h5",
+      "url": "https://www.vtk.org/files/ExternalData/SHA512/7ec5c72924ef59b7265b080b5183332da20bd2cedd1d9e9edc428a794260b760896a044b92774a1115dfcafad38c22a7e731b773442753fc1f9a6da3ea658ee0",
+      "upstream": "sha512:7ec5c72924ef59b7265b080b5183332da20bd2cedd1d9e9edc428a794260b760896a044b92774a1115dfcafad38c22a7e731b773442753fc1f9a6da3ea658ee0",
+      "format": "fluent-cas-h5",
+      "set": "fluent-small",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/Kitware/VTK/tree/master/Testing/Data",
+      "bytes": 5429150,
+      "sha256": "6715cf3487b2b3ad837c7d5892c0f3b840c8204eee9136b8a4ffbb2315a9c5ee"
+    },
+    {
+      "path": "fluent/h5/mixing_elbow.msh.h5",
+      "url": "https://raw.githubusercontent.com/ansys/example-data/main/pyfluent/mixing_elbow/mixing_elbow.msh.h5",
+      "format": "fluent-msh-h5",
+      "set": "fluent-small",
+      "license": "MIT",
+      "source": "https://github.com/ansys/example-data/tree/main/pyfluent/mixing_elbow",
+      "bytes": 2806981,
+      "sha256": "0e449d741dd7cdc48aa3f75e19f1f99281972b9f8d4637da2d1a6be25f9e2cb0"
+    },
+    {
+      "path": "fluent/h5/mixing_elbow.cas.h5",
+      "url": "https://raw.githubusercontent.com/ansys/example-data/main/pyfluent/mixing_elbow/mixing_elbow.cas.h5",
+      "format": "fluent-cas-h5",
+      "set": "fluent-small",
+      "license": "MIT",
+      "source": "https://github.com/ansys/example-data/tree/main/pyfluent/mixing_elbow",
+      "bytes": 3062081,
+      "sha256": "8145813f50f989a521ed8d1b02c891c7ca22ccc5fafa35a4eeba011949f19cbc"
+    },
+    {
+      "path": "fluent/static-mixer/Static_Mixer_Parameters_legacy_text.cas",
+      "url": "https://raw.githubusercontent.com/ansys/example-data/main/pyfluent/static_mixer/Static_Mixer_Parameters_legacy_text.cas",
+      "format": "fluent-cas",
+      "set": "ansys-static-mixer",
+      "license": "MIT",
+      "source": "https://github.com/ansys/example-data/tree/main/pyfluent/static_mixer",
+      "bytes": 11215089,
+      "sha256": "ef75e61850ff7133f68200c2c3a7c84c41edb86cfbb937d5d17f84efd14f7d27"
+    },
+    {
+      "path": "fluent/static-mixer/Static_Mixer_Parameters_legacy_binary.cas",
+      "url": "https://raw.githubusercontent.com/ansys/example-data/main/pyfluent/static_mixer/Static_Mixer_Parameters_legacy_binary.cas",
+      "format": "fluent-cas",
+      "set": "ansys-static-mixer",
+      "license": "MIT",
+      "source": "https://github.com/ansys/example-data/tree/main/pyfluent/static_mixer",
+      "bytes": 6504224,
+      "sha256": "a420f1c9234ca89d572a96f915adedfdf92609c73190cec00dfea998fc3dc8b0"
+    },
+    {
+      "path": "fluent/static-mixer/Static_Mixer_Parameters.cas.h5",
+      "url": "https://raw.githubusercontent.com/ansys/example-data/main/pyfluent/static_mixer/Static_Mixer_Parameters.cas.h5",
+      "format": "fluent-cas-h5",
+      "set": "ansys-static-mixer",
+      "license": "MIT",
+      "source": "https://github.com/ansys/example-data/tree/main/pyfluent/static_mixer",
+      "bytes": 3646168,
+      "sha256": "190ddd71f96f69c699f96d8d760291b81adb7237a7ab8dc68d0cd76f950f86d9"
+    },
+    {
+      "path": "vtk/can.vtu",
+      "url": "https://raw.githubusercontent.com/pyvista/vtk-data/master/Data/can.vtu",
+      "format": "vtk-xml",
+      "set": "vtk-small",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pyvista/vtk-data",
+      "bytes": 1072878,
+      "sha256": "14fc2b44ea5d35f505a96306ff470b0b699e795a13cf841a21c38cb0e2eba78d"
+    },
+    {
+      "path": "vtk/notch_disp.vtu",
+      "url": "https://raw.githubusercontent.com/pyvista/vtk-data/master/Data/notch_disp.vtu",
+      "format": "vtk-xml",
+      "set": "vtk-small",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pyvista/vtk-data",
+      "bytes": 697400,
+      "sha256": "bd8ff6e0aa691c2503ac7ad994496849b2696d3d459fb5ad52ec6d092ba307c2"
+    },
+    {
+      "path": "vtk/cow.vtp",
+      "url": "https://raw.githubusercontent.com/pyvista/vtk-data/master/Data/cow.vtp",
+      "format": "vtk-xml",
+      "set": "vtk-small",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pyvista/vtk-data",
+      "bytes": 60449,
+      "sha256": "d5aa4901d186902f90e17bf3b5917541cb6cb8cf223bfeea736631df4c047652"
+    },
+    {
+      "path": "vtk/blow.vtk",
+      "url": "https://raw.githubusercontent.com/pyvista/vtk-data/master/Data/blow.vtk",
+      "format": "vtk-legacy",
+      "set": "vtk-small",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pyvista/vtk-data",
+      "bytes": 307171,
+      "sha256": "a9a661052e214153c69c5a2aba62ac7900d625da46476488adcacc461e2174d5"
+    },
+    {
+      "path": "vtk/office.binary.vtk",
+      "url": "https://raw.githubusercontent.com/pyvista/vtk-data/master/Data/office.binary.vtk",
+      "format": "vtk-legacy",
+      "set": "vtk-small",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pyvista/vtk-data",
+      "bytes": 235391,
+      "sha256": "b71ac0334e92829a431fe7aaff54cec1add42f4d50e42a56fa4917560c9c8de5"
+    },
+    {
+      "path": "autocfd2-windsor/wW1A_WMRANS.OpenFOAM.tar.gz",
+      "url": "https://autocfd2.s3-eu-west-1.amazonaws.com/test-cases/case1/grids/wW1A_WMRANS.OpenFOAM.tar.gz",
+      "format": "openfoam-polymesh",
+      "set": "autocfd2-windsor-wmrans",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/autocfd2",
+      "bytes": 148601234,
+      "sha256": "5a2319e397fa5cbc3c5f01c068b9e95903442a2e817cd4d3ebacfb2475a9de97"
+    },
+    {
+      "path": "autocfd2-windsor/wW1A_WMRANS.msh.tgz",
+      "url": "https://autocfd2.s3-eu-west-1.amazonaws.com/test-cases/case1/grids/wW1A_WMRANS.msh.tgz",
+      "format": "fluent-msh",
+      "set": "autocfd2-windsor-wmrans",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/autocfd2",
+      "bytes": 157295490,
+      "sha256": "f3bcd9ef61d40a31c3b4a00cf3f2162bee486f010b84b467f03658339c529f11"
+    },
+    {
+      "path": "autocfd2-windsor/wW1A_WMRANS.cgns.tgz",
+      "url": "https://autocfd2.s3-eu-west-1.amazonaws.com/test-cases/case1/grids/wW1A_WMRANS.cgns.tgz",
+      "format": "cgns",
+      "set": "autocfd2-windsor-wmrans",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/autocfd2",
+      "bytes": 164385310,
+      "sha256": "acc8d1d4f8884d4a597ebaefb1764c764013a0e8cf66182aae122133fcbadaee"
+    },
+    {
+      "path": "autocfd2-windsor/wW1A_WMRANS.ccm.tgz",
+      "url": "https://autocfd2.s3-eu-west-1.amazonaws.com/test-cases/case1/grids/wW1A_WMRANS.ccm.tgz",
+      "format": "starccm-ccm",
+      "set": "autocfd2-windsor-wmrans",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/autocfd2",
+      "bytes": 173882528,
+      "sha256": "c9f18f8424d015caeb99a023a3035561e82f15f89de2a25f319e926e1e60f86b"
+    },
+    {
+      "path": "ahmedml/run_1/boundary_1.vtp",
+      "url": "https://huggingface.co/datasets/neashton/ahmedml/resolve/main/run_1/boundary_1.vtp",
+      "format": "vtk-xml",
+      "set": "ahmedml-variants",
+      "license": "CC-BY-SA-4.0",
+      "source": "https://huggingface.co/datasets/neashton/ahmedml",
+      "bytes": 82725933,
+      "sha256": "776faca99bab750f34d3658a75126fbc5f2fdc4e358d1d949425d674fe90ca86"
+    },
+    {
+      "path": "ahmedml/run_1/geo_parameters_1.csv",
+      "url": "https://huggingface.co/datasets/neashton/ahmedml/resolve/main/run_1/geo_parameters_1.csv",
+      "format": "csv",
+      "set": "ahmedml-variants",
+      "license": "CC-BY-SA-4.0",
+      "source": "https://huggingface.co/datasets/neashton/ahmedml",
+      "bytes": 283,
+      "sha256": "4c1fcd18d4c3135348b803209a78f891227b30da18925e9bd5f8c067ba96960a"
+    },
+    {
+      "path": "ahmedml/run_2/boundary_2.vtp",
+      "url": "https://huggingface.co/datasets/neashton/ahmedml/resolve/main/run_2/boundary_2.vtp",
+      "format": "vtk-xml",
+      "set": "ahmedml-variants",
+      "license": "CC-BY-SA-4.0",
+      "source": "https://huggingface.co/datasets/neashton/ahmedml",
+      "bytes": 94599041,
+      "sha256": "5558fda9475c1101da11aff51429d38d400ba06a128cecbe9f8b7bb2c5516309"
+    },
+    {
+      "path": "ahmedml/run_2/geo_parameters_2.csv",
+      "url": "https://huggingface.co/datasets/neashton/ahmedml/resolve/main/run_2/geo_parameters_2.csv",
+      "format": "csv",
+      "set": "ahmedml-variants",
+      "license": "CC-BY-SA-4.0",
+      "source": "https://huggingface.co/datasets/neashton/ahmedml",
+      "bytes": 280,
+      "sha256": "4681168af1cf5f265252b75bf1c5c277d36bf68189d20e5ca9b06f513d861c41"
+    },
+    {
+      "path": "starccm/grid-levels/COARSE SP.sim",
+      "url": "https://zenodo.org/api/records/23754110/files/COARSE%20SP.sim/content",
+      "upstream": "md5:53e8444b319b04a33ac001c4a817c233",
+      "format": "starccm-sim",
+      "set": "starccm-grid-levels",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/23754110",
+      "bytes": 32259252,
+      "sha256": "a5b396b333e8150d5cd38f1c51438a2c2d5d70d87b3f19be24162c66178bf7c2"
+    },
+    {
+      "path": "starccm/grid-levels/MEDIUM SP.sim",
+      "url": "https://zenodo.org/api/records/23754110/files/MEDIUM%20SP.sim/content",
+      "upstream": "md5:ccd70bd2ef51de761268970d37305d97",
+      "format": "starccm-sim",
+      "set": "starccm-grid-levels",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/23754110",
+      "bytes": 32259768,
+      "sha256": "7498e7f0f19bd24919b3d30c74566877ec964b562cfa5b9d620a725dbf52426f"
+    },
+    {
+      "path": "starccm/grid-levels/FINE SP.sim",
+      "url": "https://zenodo.org/api/records/23754110/files/FINE%20SP.sim/content",
+      "upstream": "md5:33bd1aa66f22a6ed0bc0fcf2fcf52350",
+      "format": "starccm-sim",
+      "set": "starccm-grid-levels",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/23754110",
+      "bytes": 32260228,
+      "sha256": "b1eb1b93f399307ef0523c2d2a87d7029633eaaeec688dbf3249c4f9d1c19b46"
+    },
+    {
+      "path": "starccm/water-depths/SP_DEEP WATER.sim",
+      "url": "https://zenodo.org/api/records/19790509/files/SP_DEEP%20WATER.sim/content",
+      "upstream": "md5:6ef992c5c912e8c492de297f70a0f807",
+      "format": "starccm-sim",
+      "set": "starccm-water-depths",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/19790509",
+      "bytes": 21170271,
+      "sha256": "262923b74a967b06b4a099391fe9d77b6a79a0238264d5621deaf751b74f56a7"
+    },
+    {
+      "path": "starccm/water-depths/H=4T-SP.sim",
+      "url": "https://zenodo.org/api/records/19790509/files/H=4T-SP.sim/content",
+      "upstream": "md5:2f3ab7269adee82c3a41eb8c931472dd",
+      "format": "starccm-sim",
+      "set": "starccm-water-depths",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/19790509",
+      "bytes": 22251754,
+      "sha256": "1e449a42dfd720a346d1690ac512f3d29e967246c9b8f9f90fc21532379e3db5"
+    },
+    {
+      "path": "starccm/water-depths/SP-H=3T.sim",
+      "url": "https://zenodo.org/api/records/19790509/files/SP-H=3T.sim/content",
+      "upstream": "md5:5c645dfea8f4ea4f147cd0893a848aca",
+      "format": "starccm-sim",
+      "set": "starccm-water-depths",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/19790509",
+      "bytes": 22349160,
+      "sha256": "903a979273a0bc9b1530802a6772a7d1f21062d4ff698c10edcb669b315c0b86"
+    },
+    {
+      "path": "starccm/water-depths/SP_ H=2T.sim",
+      "url": "https://zenodo.org/api/records/19790509/files/SP_%20H=2T.sim/content",
+      "upstream": "md5:65a3bf885a8997fb61944e4893bcf3ad",
+      "format": "starccm-sim",
+      "set": "starccm-water-depths",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/19790509",
+      "bytes": 24822433,
+      "sha256": "879453e6c38deb5f93cc6f7678b333092b148f746e2014931ce588229e0ec26b"
+    },
+    {
+      "path": "autocfd5-drivaer/DrivAer_front_wheel_deflectors_geometry.stl.gz",
+      "url": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/DrivAer_front_wheel_deflectors_geometry.stl.gz",
+      "format": "stl",
+      "set": "autocfd5-drivaer-coarse",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/case2",
+      "bytes": 491206,
+      "sha256": "d862394683d3c9da6bf9dd594ba434f46dc7d0a0dc824d0b85e789ce014be1dd"
+    },
+    {
+      "path": "autocfd5-drivaer/Case_2a_DrivAer_Notchback_baseline_COARSE_OF.tar.gz",
+      "url": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/Case_2a_DrivAer_Notchback_baseline_COARSE_OF.tar.gz",
+      "format": "openfoam-polymesh",
+      "set": "autocfd5-drivaer-coarse",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/case2",
+      "bytes": 3527930257,
+      "sha256": "04f851fbec79eb7d15e90348971e22ef66e23653ac101a9831cef340950f1dee"
+    },
+    {
+      "path": "autocfd5-drivaer/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz",
+      "url": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz",
+      "format": "openfoam-polymesh",
+      "set": "autocfd5-drivaer-coarse",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source": "https://autocfd.org/case2",
+      "bytes": 3564916967,
+      "sha256": "f32584752df480b1e33b683452d529890a043b1c3ca3e32ab041deb08de7b6b5"
+    }
+  ]
+}

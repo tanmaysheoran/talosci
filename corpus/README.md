@@ -1,0 +1,131 @@
+# DrivAer coarse `points` delta benchmark
+
+This is a reproducibility note for an experimental codec outside TalosCI production.
+Use Bash, GNU tar, `cmp`, and a `.venv/bin/python` with NumPy, SciPy, and
+PyArrow with Zstd support. The measured run used Python 3.13.5, NumPy 2.5.5,
+SciPy 1.18.1, PyArrow 26.0.1, and an 8-thread Linux host with 7.7 GiB RAM.
+Allow about 13 GiB for the external corpus and optional file round trip, and
+about 1 GiB of free space in the benchmark scratch directory.
+
+## Fetch and extract
+
+Run from the repo root and keep the shell variables for the commands below.
+The fetch uses the default external directory, `../talosci-corpus`. Extract
+only the two `constant/polyMesh/points` members. The **2b archive's internal
+directory starts with `Case_2a`**, so keep each archive in its own extraction
+directory and check the exact paths.
+
+```bash
+set -e
+env -u TALOS_CORPUS_DIR .venv/bin/python scripts/fetch-corpus.py --set autocfd5-drivaer-coarse
+
+root=../talosci-corpus/autocfd5-drivaer
+mkdir -p "$root/extracted/2a" "$root/extracted/2b"
+tar -xzf "$root/Case_2a_DrivAer_Notchback_baseline_COARSE_OF.tar.gz" \
+  -C "$root/extracted/2a" --no-recursion --anchored --wildcards --no-wildcards-match-slash \
+  './Case_*_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/points'
+tar -xzf "$root/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz" \
+  -C "$root/extracted/2b" --no-recursion --anchored --wildcards --no-wildcards-match-slash \
+  './Case_*_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/points'
+
+base="$root/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/points"
+target="$root/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/points"
+test -f "$base"
+test -f "$target"
+```
+
+## Benchmark and verify
+
+```bash
+mkdir -p /tmp/opencode
+.venv/bin/python -u scripts/benchmark_polymesh_delta.py benchmark \
+  "$base" "$target" --block-points 262144 --workers 8 --temp-dir /tmp/opencode
+```
+
+To verify against a reconstructed file rather than a hash sink:
+
+```bash
+(
+  work=$(mktemp -d "$root/points-roundtrip.XXXXXX")
+  trap 'rm -f -- "$work/points.patch" "$work/reconstructed.points"; rmdir -- "$work"' EXIT
+  .venv/bin/python scripts/benchmark_polymesh_delta.py encode \
+    "$base" "$target" "$work/points.patch" --block-points 262144 --workers 8
+  .venv/bin/python scripts/benchmark_polymesh_delta.py decode \
+    "$base" "$work/points.patch" "$work/reconstructed.points"
+  cmp "$target" "$work/reconstructed.points"
+)
+```
+
+## Measured result
+
+The current Talos raw-file storage control is reproducible with
+`TMPDIR=/tmp/opencode cargo run --offline --release -p talos-core --example raw_cdc_delta -- "$base" "$target"`.
+FastCDC and `FsChunkStore` measured **1,523,022,072 bytes** for 2a standalone and
+**1,556,024,036 bytes** for 2b standalone. Given 2a, the incremental cost of
+2b was **1,555,935,484 bytes**, reusing **1** of 2b's **1,376** unique chunks.
+The prototype patch saves **606,028,396 bytes (38.95%)** versus that
+incremental cost. These are stored frame lengths for unique chunks in the
+two raw `points` files, including chunk framing but excluding manifests,
+repository metadata, and filesystem allocation overhead.
+
+| Input | Points | File bytes | SHA-256 |
+| --- | ---: | ---: | --- |
+| 2a base | 72,097,379 | 1,730,338,592 | `a499cc4f70d79795684a888671551772d93b1507a1c0b80468fcbf606169f05b` |
+| 2b target | 73,330,446 | 1,759,932,218 | `5bd355989f7675b4b24a974ba7ce19663b74fa81da52de9e847130d76fd0b919` |
+
+| Encoding | Total bytes | Encode time | Nearest-patch savings |
+| --- | ---: | ---: | ---: |
+| Raw target | 1,759,932,218 | — | 810,025,130 (46.03%) |
+| Plain Zstd | 1,553,653,212 | 11.68 s | 603,746,124 (38.86%) |
+| Byte-shuffled Zstd | 1,172,824,923 | 11.24 s | 222,917,835 (19.01%) |
+| Same-index XOR, shuffle, Zstd | 1,326,265,498 | 10.95 s | 376,358,410 (28.38%) |
+| Nearest-point patch | **949,907,088** | **102.15 s** | — |
+
+The patch contains 17,039,837 bytes of compressed labels, 932,864,523 of
+compressed XOR residuals, 340 of compressed header/trailer, and 2,388 of
+framing and digests. Input identity scanning took **8.65 s**, reported
+separately. Encoding includes the **48.62 s** tree build. Decode took
+**17.72 s**, including base verification, and matched the target length and
+SHA-256 above by streaming to a hash sink with no output-file write.
+The controls measure the full serialization without retaining it. Total wall
+time was **162.87 s**; peak process RSS was **4,574.1 MiB**.
+
+The encoder queries a single mmap-backed `cKDTree` for the nearest base point
+to each finite target point, allowing several targets to use the same base
+label. It keeps target order and stores explicit little-endian `uint32`
+labels as block-local modular differences. It XORs raw float64 coordinate
+bits with the selected base's bits and shuffles labels by byte lane and
+residuals by axis and byte lane. All controls and the patch use Zstd level 3
+and blocks of 262,144 target points with length-prefixed frames. The patch
+preserves signed zeros, duplicates, and every header/trailer byte. Base and
+target size/SHA-256 and the patch checksum are included in the size. Decoding
+needs the exact parent file and patch, with no spatial search. Savings exclude
+the parent transfer and apply to this ordered pair of `points` files only,
+not mesh connectivity or the complete OpenFOAM cases.
+
+## Point differences by distance to the deflectors
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -u scripts/compare-polymesh-points.py "$base" "$target" \
+  --geometry --full-tree --sample 200000 --seed 0 \
+  --focus "$root/DrivAer_front_wheel_deflectors_geometry.stl.gz"
+```
+
+Each direction samples 200,000 vertices uniformly without replacement and
+searches every vertex of the opposite mesh. `--full-tree` uses more memory to
+reuse one whole reference tree per direction; omit it for blockwise indexing.
+
+| Direction | Distance to focus | Queries | p90 nearest distance (m) | Within 10% of local spacing |
+| --- | --- | ---: | ---: | ---: |
+| 2a → 2b | Overall | 200,000 | 5.92 × 10⁻⁶ | 98.97% |
+| 2b → 2a | Overall | 200,000 | 7.00 × 10⁻⁶ | 97.31% |
+| 2a → 2b | 0–5 cm | 651 | 0.01845 | 35.33% |
+| 2b → 2a | 0–5 cm | 2,502 | 0.00558 | 9.07% |
+| 2a → 2b | 2–5 m | 98,716 | 6.07 × 10⁻⁶ | 99.23% |
+| 2b → 2a | 2–5 m | 97,259 | 6.09 × 10⁻⁶ | 99.28% |
+
+Focus distances are to the nearest STL vertex. Local spacing is the distance
+from the chosen reference vertex to its closest noncoincident neighbor. It is a
+proxy for mesh resolution, not cell size or point correspondence. All sampled
+vertices had valid spacing; the statistics include exact zero distances.
