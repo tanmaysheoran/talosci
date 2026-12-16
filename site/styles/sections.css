@@ -1,6 +1,8 @@
 .icon-inv { filter: invert(1) brightness(1.05); opacity: 0.9; }
 .text-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--accent); margin-top: 16px; }
 .text-link:hover { text-decoration: underline; text-underline-offset: 5px; }
+.paper-links { display: flex; align-items: center; gap: 10px 24px; flex-wrap: wrap; margin-top: 26px; }
+.paper-links .text-link { margin-top: 0; }
 .bench-grid, .restore { display: grid; grid-template-columns: 5fr 6fr; gap: 8%; align-items: center; }
 .bench-grid .sec-p, .qs-grid .sec-p { margin-top: 20px; max-width: 46ch; font-size: 18px; }
 .bench-chart { border-block: 1px solid var(--line-strong); padding-block: 20px; }

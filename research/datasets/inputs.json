@@ -1,0 +1,49 @@
+{
+  "seed": 20261216,
+  "numpy": "2.5.5",
+  "source_points": 4054459,
+  "source_sha256": "85b9968aaaea3aa648555159ab82c1b11198522223173a3588670045efbc1985",
+  "count": 131072,
+  "files": {
+    "base": {
+      "bytes": 3145850,
+      "sha256": "b3ed4b0911e9d2d36383c6073eec9ae875d280ce7085d2ad238e37321be48ba9"
+    },
+    "local": {
+      "bytes": 3145850,
+      "sha256": "8936dbcd17963a351c9bf57beb1755e28e502daf1fe6fdf5dd9ca527b6087115"
+    },
+    "perm1": {
+      "bytes": 3145850,
+      "sha256": "16c1b7d774db5ac2872f42f2d3a4febf835f9e333e94a740b18f2f094aaf2de8"
+    },
+    "perm5": {
+      "bytes": 3145850,
+      "sha256": "7da9f99a8b6eb7653144d1bad918a5d76233970573613f4033f6269a35d6c7b1"
+    },
+    "permuted10": {
+      "bytes": 3145850,
+      "sha256": "3a332da89cf2cd1b30d3106279d65a1a1ec9fbeec1bc14a78f991c1f9b293121"
+    },
+    "perm25": {
+      "bytes": 3145850,
+      "sha256": "051873fba77726e41ace478405bea7d5ea690b21cd157c1a8a8bdf84bf3c9d11"
+    },
+    "perm50": {
+      "bytes": 3145850,
+      "sha256": "b66f2126af998aa18e474642d3a6246ae79c618d82bc38447d7d1129a4b40092"
+    },
+    "perm75": {
+      "bytes": 3145850,
+      "sha256": "2f4af3da76e307056adc503910cc1e61b291d29b9b9e31683bc4b6205a2169c1"
+    },
+    "permuted": {
+      "bytes": 3145850,
+      "sha256": "9489d3b2729292998aa8503a1122445fa9c86c178e08d1a63c71163efa72508e"
+    },
+    "unrelated": {
+      "bytes": 3145850,
+      "sha256": "ba61676cfd07b1cb776e31b81c75895f7785f6438cfbffb43dbc0d8c7b2e2499"
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "zstd": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+  "target": {
+    "boundary": {
+      "size": 6299,
+      "sha256": "ece011654bd8c2f0cd7f2d39373863260f32757452ecbbfb2cc7bd3421e048fb",
+      "zstd3": 1463
+    },
+    "cellZones": {
+      "size": 1508,
+      "sha256": "8cb5ba11198bb11ea1f068ab91deebb465f9f20e6eba0aab0e0cedd77aabf52b",
+      "zstd3": 328
+    },
+    "faceZones": {
+      "size": 1506,
+      "sha256": "7c17b17b758ed4cf857d14e6716798813d4a206eebf21cabfde5ecebb3832c75",
+      "zstd3": 327
+    },
+    "faces": {
+      "size": 4175299564,
+      "sha256": "484ceefc2327fd7dd3df98022b1cba89bc2603f5ce02b2b304dd05d578bbf4ed",
+      "zstd3": 2148936901
+    },
+    "neighbour": {
+      "size": 831826639,
+      "sha256": "5c4da114a9b6886b2eee3ddc77ce25ae1d381f3cbed635b7caf343c56be10e0e",
+      "zstd3": 466006174
+    },
+    "owner": {
+      "size": 831826635,
+      "sha256": "a527ab652c18824da75cfce1e795820ca9e8f1ab85e63c3d9fa7cc6bff4d3d92",
+      "zstd3": 113363903
+    },
+    "points": {
+      "size": 1759932218,
+      "sha256": "5bd355989f7675b4b24a974ba7ce19663b74fa81da52de9e847130d76fd0b919",
+      "zstd3": 1561365526
+    }
+  },
+  "base": {
+    "boundary": {
+      "size": 6200,
+      "sha256": "fb8af8d56ff9f30bde3d03695892df101e45a5b32ae650ce23741bdf186c5d9f",
+      "zstd3": 1455
+    },
+    "cellZones": {
+      "size": 1490,
+      "sha256": "8b51172d9a2a3ed07605ffeaa2377246c1b7c391e6c1d4df8cbae2dad598ba91",
+      "zstd3": 324
+    },
+    "faceZones": {
+      "size": 1488,
+      "sha256": "cf04b8db0ca27b8e25c1ce2d963339cbb2350ee5a80c4c65a2637d91b5930390",
+      "zstd3": 324
+    },
+    "faces": {
+      "size": 4103660466,
+      "sha256": "3b7c70a0170c627252e7609706b9f9bef11b94253ebfe6b43d9e063ded91d2ca",
+      "zstd3": 2127502933
+    },
+    "neighbour": {
+      "size": 817542453,
+      "sha256": "d0ccac584b0752abe04026db3e74ded669c355dc2b2875aaae9a8c6bff797bc3",
+      "zstd3": 465277066
+    },
+    "owner": {
+      "size": 817542449,
+      "sha256": "6735577486784d75b2ab36d1fd7e9b7a56063e13f8cbba9a769ed4e9281791d8",
+      "zstd3": 111296161
+    },
+    "points": {
+      "size": 1730338592,
+      "sha256": "a499cc4f70d79795684a888671551772d93b1507a1c0b80468fcbf606169f05b",
+      "zstd3": 1528061902
+    }
+  },
+  "components": {
+    "points.delta": {
+      "size": 949907088,
+      "sha256": "12935552e8b77d8acccdfd15efd9d017dabac1ca446daac4eb9fd94e779486af"
+    },
+    "raw-00000000.bin": {
+      "size": 6299,
+      "sha256": "ece011654bd8c2f0cd7f2d39373863260f32757452ecbbfb2cc7bd3421e048fb"
+    },
+    "raw-00000001.bin": {
+      "size": 1508,
+      "sha256": "8cb5ba11198bb11ea1f068ab91deebb465f9f20e6eba0aab0e0cedd77aabf52b"
+    },
+    "raw-00000002.bin": {
+      "size": 1506,
+      "sha256": "7c17b17b758ed4cf857d14e6716798813d4a206eebf21cabfde5ecebb3832c75"
+    },
+    "topology.delta": {
+      "size": 447662861,
+      "sha256": "0366268b6f031fc4d520f595f36799549e0ff67a17c5fd1d904d3bb0c34e1a55"
+    }
+  },
+  "verified": true,
+  "manifest_bytes": 2169
+}

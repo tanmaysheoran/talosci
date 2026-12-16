@@ -51,6 +51,7 @@
       <a class="nav__link" href="#compare">Model diff</a>
       <a class="nav__link" href="#tour">Workbench</a>
       <a class="nav__link" href="#engines">Storage</a>
+      <a class="nav__link" href="research/">Research</a>
       <a class="nav__link" href="https://github.com/tanmaysheoran/talosci#quick-start">Docs</a>
       <a class="nav__link" href="#questions">FAQ</a>
     </nav>
@@ -70,6 +71,7 @@
   <a href="#compare">Model diff</a>
   <a href="#workbench">Parameter changes</a>
   <a href="#engines">Storage benchmark</a>
+  <a href="research/">Research</a>
   <a href="#tour">Workbench</a>
   <a href="#install">Installation</a>
   <a href="https://github.com/tanmaysheoran/talosci#quick-start">Docs</a>
@@ -731,7 +733,10 @@
           <h2 class="sec-h2" id="engines-h">What a mesh revision costs</h2>
           <p class="sec-p">Adding front wheel deflectors to the DrivAer model changed coordinates across the mesh. Only 4.42% of the new points matched the original coordinates exactly.</p>
           <p class="sec-p">TalosCI used nearby points and shared faces to predict the new mesh. It stored the exact differences, down to the last bit.</p>
-          <a class="text-link" href="https://github.com/tanmaysheoran/talosci/tree/main/corpus#native-vcs-benchmark">Read the benchmark <span aria-hidden="true">↗</span></a>
+          <div class="paper-links">
+            <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="research/">Explore the research</a>
+          </div>
         </div>
         <div class="bench-chart" aria-label="DrivAer storage comparison">
           <div class="bench-head mono"><span>DrivAer · 2a → 2b</span><button type="button" id="exact-bytes" aria-pressed="false">Exact bytes</button></div>
@@ -873,6 +878,7 @@
         <h3>Architecture</h3>
         <ul>
           <li><a href="#engines">Storage benchmark</a></li>
+          <li><a href="research/">Research</a></li>
           <li><a href="https://github.com/tanmaysheoran/talosci#cli-reference">CLI reference</a></li>
           <li><a href="#questions">FAQ</a></li>
         </ul>

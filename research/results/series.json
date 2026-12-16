@@ -1,0 +1,70 @@
+{
+  "seed": 244,
+  "base_zstd3": 1320247,
+  "rows": [
+    {
+      "percent": 0,
+      "moved": 0,
+      "sha256": "7ded879df9695748a0bfa4127991de675eb8e10d991b98774b927da76193feb7",
+      "geometry": 321453,
+      "zstd3": 1458424,
+      "verified": true
+    },
+    {
+      "percent": 1,
+      "moved": 1310,
+      "sha256": "540e1cb1349516331eabcaabf308f6a943ab18d25f64e7838195acbcb136325b",
+      "geometry": 389449,
+      "zstd3": 1475225,
+      "verified": true
+    },
+    {
+      "percent": 5,
+      "moved": 6553,
+      "sha256": "d467861ada826c08975ab600ba5003a4942d5559d4303bd19c54ec3cd2d4df37",
+      "geometry": 610315,
+      "zstd3": 1544060,
+      "verified": true
+    },
+    {
+      "percent": 10,
+      "moved": 13107,
+      "sha256": "9ed3862f21861aeaf4debe3607e2bae68d3dc040bc9fb3d1bfd1862b969ba026",
+      "geometry": 826207,
+      "zstd3": 1629335,
+      "verified": true
+    },
+    {
+      "percent": 25,
+      "moved": 32768,
+      "sha256": "d15e28cb25226cc162b18cd9c971afa203deca367f175b3d15d13b5c6317d573",
+      "geometry": 1299604,
+      "zstd3": 1881925,
+      "verified": true
+    },
+    {
+      "percent": 50,
+      "moved": 65536,
+      "sha256": "276a84cc8ea4d001c3a0cdc9b9387c49cc736a84c20573a0502148524d062d20",
+      "geometry": 1834313,
+      "zstd3": 2294158,
+      "verified": true
+    },
+    {
+      "percent": 75,
+      "moved": 98304,
+      "sha256": "277cca3e5dad109d30eaf4473e8d664891a96db0a888cb11098095bdbbedfe1c",
+      "geometry": 2218930,
+      "zstd3": 2688596,
+      "verified": true
+    },
+    {
+      "percent": 100,
+      "moved": 131072,
+      "sha256": "3085fb51f16ea5f092d746ad3a8c6d109939c89134ba8c10abe598f08ea59d33",
+      "geometry": 2518799,
+      "zstd3": 3007675,
+      "verified": true
+    }
+  ]
+}

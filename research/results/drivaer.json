@@ -1,0 +1,39 @@
+{
+  "source": "Prior DrivAer benchmarks documented in corpus/README.md, supplemented by the original run logs. No timing repetitions.",
+  "fastcdc": {
+    "base_frames": 4221001108,
+    "target_frames": 4275757831,
+    "target_unique_chunks": 5922,
+    "reused": 2
+  },
+  "vcs": {
+    "base_frames": 4221001108,
+    "base_layout": 647898,
+    "target_frames": 1344648290,
+    "target_layout": 2285564,
+    "add_s": 980.774,
+    "checkout_s": 401.991,
+    "verify_s": 28.163,
+    "peak_kib": 6904032,
+    "peak_additional_disk_bytes_sampled": 22741151744,
+    "verified_files": 7
+  },
+  "matches": {
+    "points": [72016983, 73330446],
+    "faces": [203487274, 207956264],
+    "cells": [65803883, 67320827],
+    "deflector_faces": [134, 35698],
+    "same_label_faces": 412063,
+    "reversed_faces": 45855776,
+    "equal_coordinates": 3242443
+  },
+  "prototype_topology_bytes": {
+    "vertex_map": 16888256,
+    "face_map": 277370296,
+    "cell_map": 88098838,
+    "faces": 50473034,
+    "owner": 2565414,
+    "neighbour": 12261925,
+    "overhead": 5098
+  }
+}

@@ -1,0 +1,24 @@
+.wrap { max-width: 1160px; }
+.nav__link { margin-left: auto; }
+.intro { padding: calc(var(--nav-h) + 7vh) 0 54px; }
+h1 { font-size: clamp(42px, 6vw, 84px); line-height: 1.04; letter-spacing: -.04em; font-weight: 500; margin: 0; text-wrap: balance; }
+.intro p, .apply p { max-width: 65ch; color: var(--ink-2); font-size: clamp(18px, 1.5vw, 21px); margin: 24px 0; }
+figure { margin: 36px 0 0; }
+figure img { width: 100%; height: auto; }
+figcaption, small { display: block; margin-top: 14px; color: var(--ink-2); font-size: 14px; }
+figcaption span { color: var(--accent); }
+figcaption em { color: #ffab62; font-style: normal; }
+.sec { min-height: 0; }
+.bench-head label { cursor: pointer; padding-block: 10px; }
+input { accent-color: var(--accent); vertical-align: middle; }
+.measure + .measure .bar::before { background: var(--accent); }
+.apply { padding-bottom: 96px; max-width: 760px; }
+.apply h2 { margin-top: 72px; }
+code { color: var(--ink); font: .86em var(--font-mono); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .nav__link { display: none; }
+  .nav__bar { gap: 10px; }
+  .brand { font-size: 18px; gap: 6px; }
+  .nav .btn { padding-inline: 12px; font-size: 13px; }
+  .bench-grid { grid-template-columns: minmax(0,1fr); gap: 32px; }
+}
