@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="../styles/sections.css">
   <link rel="stylesheet" href="../styles/responsive.css">
   <link rel="stylesheet" href="research.css">
+  <link rel="stylesheet" href="compare.css">
+  <script defer src="measurements.js"></script>
+  <script defer src="compare.js"></script>
 </head>
 <body>
   <header class="nav">
@@ -51,15 +54,42 @@
         </div>
       </div>
     </section>
+    <section class="wrap compare-study" id="comparison">
+      <h2 class="sec-h2">Compare storage across nine targets</h2>
+      <p class="sec-p">Each bar shows stored bytes as a share of that row’s original input. Shorter is better. Zstd-3 stores a snapshot. FastCDC and the spatial delta use an existing base where available. Only the coarse DrivAer delta includes connectivity.</p>
+      <div class="study-plot dark-plot" data-comparison>
+        <img src="comparison.svg" width="1000" height="707" alt="Nine cases comparing independent Zstd, chunk storage and spatial patches. The complete DrivAer mesh needed 17.70% of its original bytes as new geometry-aware frames.">
+      </div>
+      <small>A dash means untested. FastCDC excludes layout metadata except for Windsor. Medium DrivAer covers just the first 3.08% of points. The PERRINN STL was tested as a single snapshot through the raw chunk store.</small>
+      <div class="model-credit"><a href="https://www.ludemannengineering.com/"><img src="ludemann.webp" width="570" height="96" alt="Ludemann Engineering" loading="lazy"></a>
+        <small>Formula 1000 by <a href="https://www.ludemannengineering.com/">LudemannEngineering.com</a>. Cropped assembly preview and STEP render under the <a href="https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt">original design license</a>.</small></div>
+    </section>
     <section class="wrap apply">
+      <h2 class="sec-h2">Write and restore speeds</h2>
+      <p>Compare the two operations in each row. VCS timings cover adding and checking out files. Standalone timings cover just the point patch or raw chunk store, including command startup.</p>
+      <div class="study-plot dark-plot" data-workflows>
+        <img src="workflows.svg" width="1000" height="707" alt="Write and restore speeds for all nine targets. Coarse DrivAer checkout took 401.99 seconds after a 980.77 second add.">
+      </div>
+      <p>On Formula 1000, adding the 441 SolidWorks files took a median 8.18 seconds. A clean checkout took 11.14 seconds. Even when the store can reuse chunks, checkout still has to write every file.</p>
+      <small>¹ Coarse DrivAer: a single eight-thread run. ² Windsor: three one-worker trials on memory-backed storage. The other seven targets used three two-thread trials on disk. Rates use original MB and median seconds for repeated trials.</small>
+      <h2 class="sec-h2">Windsor speed and memory</h2>
+      <p>The same 131,072 points can produce very different results depending on their order. Compare all 68 measured combinations below. Speed uses the median of three trials. Peak memory covers both encoding and decoding.</p>
+      <div class="study-plot dark-plot" data-windsor>
+        <img src="throughput.svg" width="1000" height="908" alt="LZ4 encoded the reordered Windsor file fastest at 204.30 MB/s. The spatial patch was smallest at 348,608 bytes.">
+      </div>
       <h2 class="sec-h2">When to use a mesh delta</h2>
       <p>Use it for closely related binary OpenFOAM meshes when storage matters more than ingest time. Adding this revision took 981 seconds, including a trial decode. A clean checkout took 402 seconds. Those times describe one machine and one mesh pair.</p>
       <p>Set <code>polymesh_delta = true</code> under <code>[codec]</code> in <code>.talos/config.toml</code> and stage the complete <code>polyMesh</code> directory. TalosCI needs a compatible raw parent and falls back to ordinary chunk storage if the delta fails verification or costs more.</p>
+      <section aria-labelledby="more-models">
+        <h2 id="more-models" class="sec-h2">What changed on other models?</h2>
+        <p>On medium DrivAer, the native points patch used 23% fewer bytes than standalone byte-shuffle + Zstd. The test covered 4.19 million rows, just 3.08% of the 136.13 million-point target. On NASA’s 3D Bump-in-channel refinement pair, the same comparison saved 3.15% across all 243,729 target coordinates, repacked from UGRID.</p>
+        <p>Raw chunk storage added 329.09 MB of frames for Ludemann Engineering’s Formula 1000 SolidWorks revision, versus 556.23 MB for the same target alone. The PERRINN 424 tests covered a Unity model pair and a separate 860.25 MB STL snapshot. For that STL, standalone Zstd-3 used fewer bytes than FastCDC.</p>
+      </section>
       <h2 class="sec-h2">The paper</h2>
       <p>Tanmay Sheoran, <cite>Lossless Geometry-Aware Delta Compression for Version Control of Computational Meshes</cite>. The experiments compare binary patches, general compressors and geometry prediction, including cases where a simpler method wins.</p>
       <div class="paper-links">
         <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper <span aria-hidden="true">↗</span></a>
-        <a class="text-link" href="https://github.com/tanmaysheoran/talosci/tree/main/corpus#native-vcs-benchmark">Reproduce the benchmark</a>
+        <a class="text-link" href="https://github.com/tanmaysheoran/talosci/tree/main/research">Reproduce the benchmarks</a>
       </div>
     </section>
   </main>

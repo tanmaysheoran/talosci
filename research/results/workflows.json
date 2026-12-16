@@ -1,0 +1,177 @@
+{
+  "revision": "a494cc94f2053bb89190b0e0bff29477f6b39b68bb5a8a18d8cd7a7894f9f1d6",
+  "python": "3.13.5",
+  "rayon_threads": 2,
+  "clock": "perf_counter_ns, wall time, process startup included for points and chunks",
+  "verification": "All restored lengths and SHA-256 hashes, paths for repositories, stored lengths vs study",
+  "tools": {
+    "polymesh_points": {
+      "bytes": 2227008,
+      "sha256": "4acc3f154a5fb07ea875c1e4759764480afac24763f8a6a00ec8c255fd8efb87"
+    },
+    "study_cdc": {
+      "bytes": 2312376,
+      "sha256": "c13e3b6717b72d1b18cfac6e726e1a8700dd588f19a75cc6300f6dc2923c623c"
+    },
+    "_native.cpython-313-x86_64-linux-gnu.so": {
+      "bytes": 9607992,
+      "sha256": "0f4440316f06039ad3bf4a595d99693f56274324f4ed19bf2fc028fe9e5480c2"
+    }
+  },
+  "results": {
+    "drivaer_medium_prefix": {
+      "path": "points",
+      "input_bytes": 100663433,
+      "stored_bytes": 56806135,
+      "trials": [
+        {
+          "write_s": 3.434984186,
+          "restore_s": 0.584689065,
+          "verified": true
+        },
+        {
+          "write_s": 3.435741098,
+          "restore_s": 0.79716248,
+          "verified": true
+        },
+        {
+          "write_s": 3.529132135,
+          "restore_s": 0.822042495,
+          "verified": true
+        }
+      ]
+    },
+    "tmr_bump_ugrid_raw": {
+      "path": "chunks",
+      "input_bytes": 13785524,
+      "stored_bytes": 3701590,
+      "trials": [
+        {
+          "write_s": 0.131062943,
+          "restore_s": 0.077539842,
+          "verified": true
+        },
+        {
+          "write_s": 0.133974454,
+          "restore_s": 0.076015435,
+          "verified": true
+        },
+        {
+          "write_s": 0.131073187,
+          "restore_s": 0.099996667,
+          "verified": true
+        }
+      ]
+    },
+    "tmr_bump_points": {
+      "path": "points",
+      "input_bytes": 5849632,
+      "stored_bytes": 481656,
+      "trials": [
+        {
+          "write_s": 0.316394977,
+          "restore_s": 0.032600589,
+          "verified": true
+        },
+        {
+          "write_s": 0.312561191,
+          "restore_s": 0.033262354,
+          "verified": true
+        },
+        {
+          "write_s": 0.310815634,
+          "restore_s": 0.036151908,
+          "verified": true
+        }
+      ]
+    },
+    "formula-solidworks": {
+      "path": "repository",
+      "input_bytes": 663408808,
+      "stored_bytes": 329085492,
+      "trials": [
+        {
+          "write_s": 9.035237135,
+          "restore_s": 11.516267558,
+          "verified": true
+        },
+        {
+          "write_s": 7.867746017,
+          "restore_s": 11.137251683,
+          "verified": true
+        },
+        {
+          "write_s": 8.184923937,
+          "restore_s": 9.957425591,
+          "verified": true
+        }
+      ]
+    },
+    "formula-step-release": {
+      "path": "repository",
+      "input_bytes": 203665518,
+      "stored_bytes": 51574648,
+      "trials": [
+        {
+          "write_s": 3.182758014,
+          "restore_s": 2.539074193,
+          "verified": true
+        },
+        {
+          "write_s": 2.782006302,
+          "restore_s": 2.630031132,
+          "verified": true
+        },
+        {
+          "write_s": 2.158082347,
+          "restore_s": 1.291644676,
+          "verified": true
+        }
+      ]
+    },
+    "perrinn-unity-v2": {
+      "path": "repository",
+      "input_bytes": 40717916,
+      "stored_bytes": 17807155,
+      "trials": [
+        {
+          "write_s": 0.548069982,
+          "restore_s": 0.458206086,
+          "verified": true
+        },
+        {
+          "write_s": 0.479966728,
+          "restore_s": 0.369858195,
+          "verified": true
+        },
+        {
+          "write_s": 0.560516603,
+          "restore_s": 0.337410998,
+          "verified": true
+        }
+      ]
+    },
+    "perrinn-airshaper-2023": {
+      "path": "chunks",
+      "input_bytes": 860251484,
+      "stored_bytes": 387231739,
+      "trials": [
+        {
+          "write_s": 11.285770848,
+          "restore_s": 7.269842019,
+          "verified": true
+        },
+        {
+          "write_s": 13.886971489,
+          "restore_s": 6.499052752,
+          "verified": true
+        },
+        {
+          "write_s": 12.417716047,
+          "restore_s": 4.056085046,
+          "verified": true
+        }
+      ]
+    }
+  }
+}

@@ -2,31 +2,69 @@
 
 Tanmay Sheoran · 16 December 2026 · [Technical paper](https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/)
 
+This v3 companion includes the original Windsor and coarse DrivAer experiments, the v2 mesh and vehicle extensions, and new write and restore trials. It contains reproducibility code and measured data; source models are fetched separately.
+
 ## Reading the data
 
 | Path | Scope |
 | --- | --- |
-| `datasets/inputs.json` | Windsor source hash, random seed and exact generated file identities |
-| `results/baselines.json` | Six independent codecs/settings and two binary delta tools on four targets, plus compressed bases |
-| `results/geometry.json` | Native points codec, FastCDC, shuffle and same-index XOR on nine targets |
-| `results/series.json` | Eight reordered point targets with a growing fraction of perturbed coordinates |
-| `results/drivaer.json` | Prior single-run native repository, connectivity and prototype measurements, transcribed from the original logs and [corpus notes](../corpus/README.md) |
-| `results/full.json` | New per-file Zstd-3 snapshot lengths, SHA-256 checks of both meshes and retained prototype patch, and independent verification of the existing decoded directory |
+| [Windsor inputs](datasets/inputs.json) | Source hash, seed and generated file identities |
+| [Baseline results](results/baselines.json) | Six independent codecs/settings and two binary delta tools on four targets, plus compressed bases |
+| [Geometry results](results/geometry.json) | Native points codec, FastCDC, shuffle and same-index XOR on nine targets |
+| [Series results](results/series.json) | Eight reordered point targets with a growing fraction of perturbed coordinates |
+| [Coarse DrivAer results](results/drivaer.json) | Historical native repository, connectivity and standalone prototype measurements from the original logs and [corpus notes](../corpus/README.md) |
+| [Coarse full-file results](results/full.json) | Per-file Zstd-3 lengths and SHA-256 checks of both meshes, the retained prototype patch and the restored directory |
+| [Scale inputs](datasets/scale.json) · [results](results/scale.json) · [recipe](benchmarks/scale.md) | Medium DrivAer prefixes and all coordinates from two NASA TMR grids, plus complete UGRID raw controls |
+| [Vehicle inputs](datasets/vehicles.json) · [results](results/vehicles.json) · [recipe](benchmarks/vehicles.md) | Formula 1000 SolidWorks and STEP, PERRINN 424 Unity model files, and a separate PERRINN STL |
+| [Workflow trials](results/workflows.json) · [runner](benchmarks/workflows.py) | Three timings per extension target, with independent verification and a check against the recorded storage cost |
 
-Values in `bytes` are complete file or patch lengths. The small FastCDC test includes the canonical target layout. Figure 1 instead compares **framed chunks only** for the two native repository paths. Never add the standalone topology/points breakdown to the repository result. The standalone prototype uses an earlier points format. A full-size `bsdiff` or `xdelta3` comparison was not performed. The native timings are prior measurements, not repetitions of the new small-file trials.
+## Storage figures and limits
+
+- **Fresh** means the target alone in an empty store; **marginal** means newly written bytes with the base already available. Report complete patch or independent frame lengths separately from Talos framed chunks and layout JSON. Repository databases, other metadata and filesystem allocation are outside these comparisons. Add the independently compressed base only when computing a two-version total.
+- The complete coarse DrivAer mesh (73,330,446 target points) remains the largest full-mesh codec round trip: all seven files and 7,598,894,369 bytes matched. Figure 1 compares **new framed chunks only**: 1,344,648,290 with the repository mesh codec vs. 4,275,757,831 with FastCDC when the base is present. The standalone prototype uses an earlier format; its size breakdown is a separate measurement. The Windsor FastCDC control includes the target layout. There was no full-size `bsdiff` or `xdelta3` comparison.
+- The medium DrivAer target declares **136,129,167** points, 1.86× the coarse target. The tested first 4,194,304 rows cover **3.08%** of the target. Each input uses 94 MiB of a public S3 archive, with pinned range and coordinate hashes. The 56.81 MB native points patch used 22.98% fewer bytes than standalone byte-shuffle + Zstd-3. The bounded transfer probe did not retrieve full medium members. No full-medium size or savings were inferred.
+- The [NASA TMR 3D Bump-in-channel grids](https://tmbwg.github.io/turbmodels/bump3d_grids.html) test all **243,729** target coordinates across two published refinement levels. The native points patch was 481,656 bytes, 3.15% smaller than standalone shuffling. Coordinates were repacked losslessly from UGRID; the complete original UGRID files were tested separately with raw codecs. Refinement is a change in resolution of one geometry.
+- On [Ludemann Engineering’s Formula 1000](https://github.com/LudemannEngineering/Formula-1000-Race-Car), Talos raw-cdc added **329.09 MB** of frames for the SolidWorks target with its base present, versus **556.23 MB** for the same target in a fresh store. The STEP publication expands an existing export set; it is measured separately. The [PERRINN 424](https://discover.perrinn.com/424/424-design) Unity pair has four model files per revision. Its separate **860.25 MB** AirShaper STL is one snapshot: fresh FastCDC frames used **387.23 MB** versus **383.21 MB** for independent Zstd-3. These are raw storage comparisons; the native OpenFOAM codec was used only for mesh points and topology experiments.
 
 ## Setup
 
-The download is an overlay, not a standalone copy of TalosCI. Unpack `experiments.zip` at the root of a fresh checkout of [TalosCI e933584](https://github.com/tanmaysheoran/talosci/tree/e933584) to add `research/` and `crates/talos-core/examples/study_cdc.rs`. If those files are already present, use them directly. Commands below run from the TalosCI root on Linux. The measured system used an Intel Core i5-8250U, 7.7 GiB RAM, Python 3.13.5, Rust release binaries, Zstd CLI 1.5.7 and GNU time. The JSON reports include compiler dependency versions or CLI paths, configurations and hashes.
+The download is an overlay, not a standalone copy of TalosCI. Unpack the v3 `experiments.zip` at the root of a **fresh** [TalosCI `a494cc9`](https://github.com/tanmaysheoran/talosci/tree/a494cc94f2053bb89190b0e0bff29477f6b39b68bb5a8a18d8cd7a7894f9f1d6) checkout, allowing it to replace the companion files in that clean tree. Use the files directly if they are already present in your checkout. The original companion used [`e933584`](https://github.com/tanmaysheoran/talosci/tree/e933584) as its engine overlay base; the v2 and v3 measurements use `a494cc9` with the extension scripts. Keep old and new timing observations separate. Commands run from the repository root on Linux.
 
 ```bash
 uv venv --python 3.13
-uv pip install numpy==2.5.5 matplotlib==3.11.2 pillow==12.2.0 scipy==1.18.1 pyarrow==26.0.1
+uv pip install --python .venv/bin/python \
+  numpy==2.5.5 matplotlib==3.11.2 pillow==12.2.0 scipy==1.18.1 pyarrow==26.0.1
 mkdir -p /tmp/opencode
 cargo build --locked --release -p talos-core --example polymesh_points --example study_cdc
 ```
 
-The measured controls use tmpfs. Install the [baseline commands](benchmarks/baselines.md) before running. The general and [geometry](benchmarks/geometry.md) runners acquire the same exclusive lock; do not wrap them in another lock. Scratch data and original meshes are not part of this archive. Running the commands again writes a new set of results; keep the original archive for comparison.
+The recorded Linux host had an Intel Core i5-8250U and 7.7 GiB RAM; runs used Python 3.13.5, release Rust binaries and Zstd CLI 1.5.7. The result files record the applicable versions and configurations. Use separate result paths for reruns. Different host metadata, RSS and timings are expected; compare input identities and measurement records. Different compiler or codec versions can also change compressed bytes.
+
+### Run the v2 extensions
+
+- [Mesh scale recipe](benchmarks/scale.md): run the Python runner on `../talosci-corpus/scale`. Allow about **1 GiB** for the archived ranges, NASA ZIPs and scratch, excluding the Rust build. The runner checks the pinned S3 ETags and SHA-256 of the compressed prefixes, and verifies the NASA ZIPs, member identities and repacked coordinates. The optional concurrent download probe is separate from the codec cases.
+- [Vehicle recipe](benchmarks/vehicles.md): allow about **5 GiB** for the Git history, model data and scratch plus the build, and **2 GiB** of process memory. Use the pinned Git commits and per-member SHA-256s rather than whole GitHub-generated archives. The [corpus manifest](../corpus/manifest.json) covers the complete Formula STEP ZIP, Unity files, AirShaper STL and NASA ZIPs; the benchmark recipes verify the exact files used.
+
+### Repeat the v3 workflow timings
+
+First prepare both extension datasets and build the release Python binding and examples using the recipes above. Keep the inputs and scratch on the same filesystem. No additional models are needed. The time trials use the existing verified inputs, a new temporary store or patch per trial, and a clean restore location.
+
+```bash
+RAYON_NUM_THREADS=2 flock /tmp/opencode/talos-large-study.lock \
+  .venv/bin/python research/benchmarks/workflows.py ../talosci-corpus /tmp/opencode/workflows.json
+```
+
+The runner times three writes and three restores per target using the monotonic wall clock. The plotted rates divide the uncompressed target MB by each phase’s median seconds. Source preparation, independent SHA-256 and file-set verification, storage inventory and base ingest are outside those intervals. Filesystem caches are uncontrolled. These are workflow observations, not a head-to-head codec speed test:
+
+- `repository`: time target `add` (excluding commit) and forced checkout after unlinking inputs. These are ordinary FastCDC revisions for SolidWorks, STEP and Unity.
+- `points`: time native patch encoding including reciprocal pairing, and standalone decoding for the medium DrivAer prefix and NASA coordinates. The command timings include startup and I/O.
+- `chunks`: time raw `study_cdc` encode and decode commands including startup and I/O. UGRID has a base; the STL is a single independent snapshot. These bypass VCS metadata generation.
+
+Two rows in the chart come from earlier measurements: the coarse DrivAer VCS run (one observation, eight Rayon workers) and the fully reordered Windsor points trial (median of three, one worker, tmpfs). They were not rerun for v3. No solver fields are used. The data graphics use study results rather than visual estimates from the illustrations.
+
+### Run the original controls
+
+The measured Windsor controls use tmpfs. Install the [baseline commands](benchmarks/baselines.md) before running. The general and [geometry](benchmarks/geometry.md) runners acquire the same exclusive lock; do not wrap them in another lock.
 
 ## Windsor point controls
 
@@ -36,9 +74,9 @@ Download the [AutoCFD2 Case 1a high-Re OpenFOAM archive](https://autocfd2.s3-eu-
 study=/tmp/opencode/mesh-study
 .venv/bin/python research/benchmarks/inputs.py "$WINDSOR" "$study"
 cmp research/datasets/inputs.json "$study/inputs.json"
-.venv/bin/python research/benchmarks/baselines.py "$study"
-.venv/bin/python research/benchmarks/geometry.py "$study"
-.venv/bin/python research/benchmarks/series.py "$study/base/points" research/results/series.json
+.venv/bin/python research/benchmarks/baselines.py "$study" --output "$study/baselines.json"
+.venv/bin/python research/benchmarks/geometry.py "$study" --output "$study/geometry.json"
+.venv/bin/python research/benchmarks/series.py "$study/base/points" "$study/series.json"
 ```
 
 Use `--time-bin /tmp/opencode/mesh-study-tools/usr/bin/time` with `geometry.py` if using the local Debian packages instead of system GNU time. All three timed trials per target must decode to the exact original bytes. The series uses a different fixed permutation and nested noise sets. It counts one base plus each complete anchored stream without repository deduplication. There are no timing claims for the series.
@@ -48,7 +86,7 @@ Use `--time-bin /tmp/opencode/mesh-study-tools/usr/bin/time` with `geometry.py` 
 Download [AutoCFD5 Case 2](https://autocfd.org/case2/) coarse OpenFOAM meshes 2a and 2b. Follow [the full directory recipe](../corpus/README.md#full-polymesh-directory-delta) for extraction and standalone encoding/decoding, including disk requirements. Use its `base_mesh`, `target_mesh` and `work` variables:
 
 ```bash
-.venv/bin/python research/benchmarks/full.py "$base_mesh" "$target_mesh" "$work/patch" "$work/restored" research/results/full.json
+.venv/bin/python research/benchmarks/full.py "$base_mesh" "$target_mesh" "$work/patch" "$work/restored" "$work/full.json"
 .venv/bin/python scripts/pair-polymesh-points.py "$base_mesh/points" "$target_mesh/points" "$work/map.u32" --workers 8
 .venv/bin/python research/benchmarks/project.py "$target_mesh/points" "$work/map.u32" research/figures/drivaer.webp
 ```
@@ -59,6 +97,9 @@ For the native frame counts and clean checkout repeat [the VCS benchmark](../cor
 
 ```bash
 MPLBACKEND=Agg .venv/bin/python research/figures.py research/figures
+python3 research/comparisons.py research/figures
 ```
 
-This checks shared input identities and completed runs, then generates the six quantitative SVGs from the supplied JSON. Figure 2 is the mesh projection above. Figure 3 is a schematic. The paper uses decimal GB/MB/kB for storage and binary GiB/MiB for memory. Source meshes remain available from the workshops under their respective terms.
+The first command rebuilds the original six quantitative SVGs. The second checks input identities and verified measurements, then writes `comparison.svg`, `workflows.svg`, `throughput.svg` and `measurements.js` for the two static research pages. Figure 2 is the mesh projection above. Figure 3 is a schematic. The paper uses decimal GB/MB/kB for storage and binary GiB/MiB for memory.
+
+The new illustrations are projections of the medium target prefix and reordered Windsor sample, sections through NASA’s finer grid, a cropped embedded `FrameSuspensionRear2.SLDASM` preview, a render of `ChassisTop.STEP`, and shaded views of the target PERRINN Car V2 body FBX and AirShaper STL. Images are for orientation; all storage and verification results use the files defined in the recipes. Ludemann Engineering’s [original design license](https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt) applies to the Formula 1000 views. The archive contains no model binaries.

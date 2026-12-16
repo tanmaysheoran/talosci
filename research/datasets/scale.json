@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "datasets": {
+    "drivaer_medium_prefix": {
+      "base": {
+        "name": "AutoCFD5 Case 2a, baseline, ANSA 25.20.000 medium",
+        "source": "https://autocfd.org/case2/",
+        "license": "unspecified (public workshop download)",
+        "url": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/Case_2a_DrivAer_Notchback_baseline.tar.gz",
+        "filename": "Case_2a_DrivAer_Notchback_baseline.tar.gz.prefix",
+        "etag": "\"1bc71a7366dd14b99195297a0377a897-375\"",
+        "last_modified": "Wed, 18 Feb 2026 17:52:20 GMT",
+        "archive_bytes": 6426542622,
+        "member": "./Cass2a_DrivAer_Notchback_baseline/constant/polyMesh/points",
+        "member_bytes": 3200799546,
+        "original_points": 133366588,
+        "identity": {
+          "bytes": 98566144,
+          "sha256": "2b0aca2a7a14d88d1196be1ddc476c884534b3cdea76484e5f4767f2e248c206"
+        },
+        "observed": {
+          "original_payload_offset": 1429,
+          "coordinate_bytes": 100663296,
+          "original_coordinate_prefix_sha256": "a842bc0394eafb9cfacc7165d3d12c21a4d3caa98357e46a4708392c2bd6bf1d",
+          "benchmarked_points": 4194304,
+          "points_input": {
+            "bytes": 100663433,
+            "sha256": "a342beabdfc7bf5c4cd42aab0b259cc1445d4076170bdf80e9ebeaa39db1cca8"
+          }
+        }
+      },
+      "target": {
+        "name": "AutoCFD5 Case 2b, deflectors, ANSA 25.20.000 medium",
+        "source": "https://autocfd.org/case2/",
+        "license": "unspecified (public workshop download)",
+        "url": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/Case_2b_DrivAet_Notchback_deflectors.tar.gz",
+        "filename": "Case_2b_DrivAet_Notchback_deflectors.tar.gz.prefix",
+        "etag": "\"13c29f3b3748283988d3b736709359f7-382\"",
+        "last_modified": "Wed, 18 Feb 2026 17:52:20 GMT",
+        "archive_bytes": 6553389255,
+        "member": "./Case2b_DrivAet_Notchbeck_deflectors/constant/polyMesh/points",
+        "member_bytes": 3267101460,
+        "original_points": 136129167,
+        "identity": {
+          "bytes": 98566144,
+          "sha256": "b22ade61bae49e237445e202941bc8d9920dae3ab1eb854d7facdd3399333593"
+        },
+        "observed": {
+          "original_payload_offset": 1447,
+          "coordinate_bytes": 100663296,
+          "original_coordinate_prefix_sha256": "329373d35b18f68a3cf5c0db6fe4b9750703e099e71dea0ed06ee48c58b4bb97",
+          "benchmarked_points": 4194304,
+          "points_input": {
+            "bytes": 100663433,
+            "sha256": "2848cbbf1d048506026c2c33c6007f2307f99f0b0d4b596203d06aed4ab19eb1"
+          }
+        }
+      }
+    },
+    "tmr_bump_points": {
+      "base": {
+        "name": "NASA TMR 3D Bump-in-channel hexahedral 9×89×41",
+        "source": "https://tmbwg.github.io/turbmodels/bump3d_grids.html",
+        "license": "unspecified for these grids (public NASA TMR download)",
+        "url": "https://www.nasa.gov/wp-content/uploads/2026/01/grid9x89x41-vol-b8-ugrid.zip",
+        "filename": "grid9x89x41-vol-b8-ugrid.zip",
+        "member": "grid9x89x41_vol.b8.ugrid",
+        "original_points": 32841,
+        "identity": {
+          "bytes": 642144,
+          "sha256": "3850c414e6ce5b3eec8b5bc17af949508cb64766aafb2792a3bc3c48772ed688"
+        },
+        "observed": {
+          "benchmarked_points": 32841,
+          "coordinate_bytes": 788184,
+          "original_coordinate_sha256": "357a372800371fe3b8cedc7162080709bf3a0486d505ee1bb982c7db9545e99c",
+          "boundary_quads": 9088,
+          "volume_hexes": 28160,
+          "ugrid_input": {
+            "bytes": 1871092,
+            "sha256": "a27386f473e0f6da4d8af1381630dba72e704c8b2766db44dbb6901d62c1e3ea"
+          },
+          "points_input": {
+            "bytes": 788319,
+            "sha256": "1c9dfa3f5e91f623e8e145ad4fdafed0c3b3c8369ff3652e334fc5a4c6d55fdd"
+          }
+        },
+        "etag": "\"c353b16ca07337d0\"",
+        "last_modified": "Mon, 05 Jan 2026 15:35:36 GMT"
+      },
+      "target": {
+        "name": "NASA TMR 3D Bump-in-channel hexahedral 17×177×81",
+        "source": "https://tmbwg.github.io/turbmodels/bump3d_grids.html",
+        "license": "unspecified for these grids (public NASA TMR download)",
+        "url": "https://www.nasa.gov/wp-content/uploads/2026/01/grid17x177x81-vol-b8-ugrid.zip",
+        "filename": "grid17x177x81-vol-b8-ugrid.zip",
+        "member": "grid17x177x81_vol.b8.ugrid",
+        "original_points": 243729,
+        "identity": {
+          "bytes": 5087110,
+          "sha256": "5b1de540b4aba90f702bdc46cf90429b0438794a13167c181d897e729fe841d3"
+        },
+        "observed": {
+          "benchmarked_points": 243729,
+          "coordinate_bytes": 5849496,
+          "original_coordinate_sha256": "6bd85867a2d80cdf7ee9ba1ebf2dd9513995cb4917fd8b9a7c9fad739684b646",
+          "boundary_quads": 36352,
+          "volume_hexes": 225280,
+          "ugrid_input": {
+            "bytes": 13785524,
+            "sha256": "8712ef97ad0c5d8084fb350370f1664e06ef4972f600f6dc1fbfa73390da81c1"
+          },
+          "points_input": {
+            "bytes": 5849632,
+            "sha256": "262e8010735fa887eac5cc33f6d527fb52c568f0ff8c7c556bb47f137ce64398"
+          }
+        },
+        "etag": "\"252831be42da43c7\"",
+        "last_modified": "Mon, 05 Jan 2026 15:35:44 GMT"
+      }
+    }
+  },
+  "full_medium_transfer_probe": {
+    "concurrency": 8,
+    "part_bytes": 16777216,
+    "wall_s": 149.676,
+    "verified_bytes": 134217728,
+    "verified_mib_per_s": 0.855,
+    "ranges": [
+      {
+        "role": "base",
+        "start": 98566144,
+        "end": 115343359,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "cb0a598234d2ca3c0e7b6e7b24b07e4595e59974cfdda81325afb74c8a8c4323",
+        "attempts": 1,
+        "elapsed_s": 53.864
+      },
+      {
+        "role": "base",
+        "start": 115343360,
+        "end": 132120575,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "374ab57463f31973bf22cc718aa7ab62a315675f169fe58f355363530214b4ac",
+        "attempts": 2,
+        "elapsed_s": 149.674
+      },
+      {
+        "role": "base",
+        "start": 132120576,
+        "end": 148897791,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "f2d0b79555324e309a1cd505abff329420ad13854d9b8df16cf9e9c0dbc64362",
+        "attempts": 2,
+        "elapsed_s": 106.651
+      },
+      {
+        "role": "base",
+        "start": 148897792,
+        "end": 165675007,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "8c5216511ede61ee4ea36993387c7330ff5e2aee53828237f1049c6c7a1df1ef",
+        "attempts": 1,
+        "elapsed_s": 43.578
+      },
+      {
+        "role": "target",
+        "start": 98566144,
+        "end": 115343359,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "8ba0811e2879af3f1897790db4bedf445490d7070a9fbfb23e9b618c642a6f36",
+        "attempts": 1,
+        "elapsed_s": 49.309
+      },
+      {
+        "role": "target",
+        "start": 115343360,
+        "end": 132120575,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "9127841571909c6b30d4e12778f110f4a2b20b8cbc23a2aa97e399d9a834534f",
+        "attempts": 1,
+        "elapsed_s": 58.89
+      },
+      {
+        "role": "target",
+        "start": 132120576,
+        "end": 148897791,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "1144df665575ac21ddbb60cb2bc3771b57c21a4662245a2ae26a494f0b638f98",
+        "attempts": 1,
+        "elapsed_s": 53.99
+      },
+      {
+        "role": "target",
+        "start": 148897792,
+        "end": 165675007,
+        "status": 206,
+        "bytes": 16777216,
+        "sha256": "afc10a48203cace0b2c85adb9fee5ef64d69e8ca71cce2bdad39550136b839b9",
+        "attempts": 1,
+        "elapsed_s": 50.043
+      }
+    ],
+    "contiguous_compressed_prefixes": {
+      "base": {
+        "bytes": 165675008,
+        "sha256": "fd20469d2cf2d06632882e11b31d48a46ddd61a87e72ca4e08499259737f24a8",
+        "decoded_tar_bytes": 188559834
+      },
+      "target": {
+        "bytes": 165675008,
+        "sha256": "70121716cf3c0149b23004a2e495abb26da1311944118321f9ab3093c8791e0f",
+        "decoded_tar_bytes": 188495916
+      }
+    },
+    "estimated_remaining_compressed_bytes": 5352538607,
+    "estimated_remaining_minutes_at_measured_rate": 99.5,
+    "estimate_basis": "Original member size times the observed compressed-to-decoded tar-prefix ratio for each object, less the already verified compressed prefix. Network planning only; actual end of either member is unknown.",
+    "decision": "Not retrieved in full: the remaining transfer was estimated above the approximately 30–45 minute aggregate budget."
+  }
+}

@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 707" font-family="Arial, sans-serif" font-size="20" fill="#20232a">
+<title>Target bytes as a share of the original · lower is better</title><rect width="100%" height="100%" fill="#fafafa"/>
+<text x="20" y="34" font-size="23" font-weight="bold">Target bytes as a share of the original · lower is better</text>
+<text x="290.0" y="78" fill="#535e71" font-weight="bold">Zstd-3</text>
+<text x="523.3333333333334" y="78" fill="#0a786b" font-weight="bold">FastCDC</text>
+<text x="756.6666666666667" y="78" fill="#5544bb" font-weight="bold">Spatial delta</text>
+<path d="M20 96h960" stroke="#d9dbe0"/>
+<text x="20" y="122" font-weight="bold">DrivAer</text>
+<text x="20" y="146" font-size="18" fill="#515865">Coarse · 7 files</text>
+<text x="290.0" y="125" >56.45%</text>
+<rect x="290.0" y="138" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="138" width="117.042" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="125" >56.27%</text>
+<rect x="523.3333333333334" y="138" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="138" width="116.663" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="125" >17.70%</text>
+<rect x="756.6666666666667" y="138" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="756.6666666666667" y="138" width="36.688" height="9" fill="#5544bb"/>
+<path d="M20 163h960" stroke="#d9dbe0"/>
+<text x="20" y="189" font-weight="bold">DrivAer</text>
+<text x="20" y="213" font-size="18" fill="#515865">Medium · 3.08% of points</text>
+<text x="290.0" y="192" >93.55%</text>
+<rect x="290.0" y="205" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="205" width="193.956" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="192" >93.52%</text>
+<rect x="523.3333333333334" y="205" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="205" width="193.892" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="192" >56.43%</text>
+<rect x="756.6666666666667" y="205" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="756.6666666666667" y="205" width="117.002" height="9" fill="#5544bb"/>
+<path d="M20 230h960" stroke="#d9dbe0"/>
+<text x="20" y="256" font-weight="bold">NASA channel</text>
+<text x="20" y="280" font-size="18" fill="#515865">Repacked coordinates</text>
+<text x="290.0" y="259" >13.86%</text>
+<rect x="290.0" y="272" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="272" width="28.731" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="259" >17.80%</text>
+<rect x="523.3333333333334" y="272" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="272" width="36.909" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="259" >8.23%</text>
+<rect x="756.6666666666667" y="272" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="756.6666666666667" y="272" width="17.072" height="9" fill="#5544bb"/>
+<path d="M20 297h960" stroke="#d9dbe0"/>
+<text x="20" y="323" font-weight="bold">NASA channel</text>
+<text x="20" y="347" font-size="18" fill="#515865">Complete UGRID</text>
+<text x="290.0" y="326" >26.24%</text>
+<rect x="290.0" y="339" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="339" width="54.414" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="326" >26.85%</text>
+<rect x="523.3333333333334" y="339" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="339" width="55.672" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="326" >—</text>
+<path d="M20 364h960" stroke="#d9dbe0"/>
+<text x="20" y="390" font-weight="bold">Windsor</text>
+<text x="20" y="414" font-size="18" fill="#515865">100% reordered</text>
+<text x="290.0" y="393" >46.41%</text>
+<rect x="290.0" y="406" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="406" width="96.232" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="393" >46.95%</text>
+<rect x="523.3333333333334" y="406" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="406" width="97.349" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="393" >11.08%</text>
+<rect x="756.6666666666667" y="406" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="756.6666666666667" y="406" width="22.976" height="9" fill="#5544bb"/>
+<path d="M20 431h960" stroke="#d9dbe0"/>
+<text x="20" y="457" font-weight="bold">Formula 1000</text>
+<text x="20" y="481" font-size="18" fill="#515865">SolidWorks · 441 files</text>
+<text x="290.0" y="460" >85.84%</text>
+<rect x="290.0" y="473" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="473" width="177.981" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="460" >49.61%</text>
+<rect x="523.3333333333334" y="473" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="473" width="102.848" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="460" >—</text>
+<path d="M20 498h960" stroke="#d9dbe0"/>
+<text x="20" y="524" font-weight="bold">Formula 1000</text>
+<text x="20" y="548" font-size="18" fill="#515865">STEP · 37 files</text>
+<text x="290.0" y="527" >28.64%</text>
+<rect x="290.0" y="540" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="540" width="59.370" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="527" >25.32%</text>
+<rect x="523.3333333333334" y="540" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="540" width="52.503" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="527" >—</text>
+<path d="M20 565h960" stroke="#d9dbe0"/>
+<text x="20" y="591" font-weight="bold">PERRINN 424</text>
+<text x="20" y="615" font-size="18" fill="#515865">Blender + FBX · 4 files</text>
+<text x="290.0" y="594" >43.05%</text>
+<rect x="290.0" y="607" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="607" width="89.263" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="594" >43.73%</text>
+<rect x="523.3333333333334" y="607" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="607" width="90.673" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="594" >—</text>
+<path d="M20 632h960" stroke="#d9dbe0"/>
+<text x="20" y="658" font-weight="bold">PERRINN 424</text>
+<text x="20" y="682" font-size="18" fill="#515865">STL · snapshot only</text>
+<text x="290.0" y="661" >44.55%</text>
+<rect x="290.0" y="674" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="674" width="92.360" height="9" fill="#535e71"/>
+<text x="523.3333333333334" y="661" >45.01%</text>
+<rect x="523.3333333333334" y="674" width="207.333" height="9" fill="#e5e7ec"/>
+<rect x="523.3333333333334" y="674" width="93.329" height="9" fill="#0a786b"/>
+<text x="756.6666666666667" y="661" >—</text>
+</svg>

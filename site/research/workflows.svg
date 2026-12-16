@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 707" font-family="Arial, sans-serif" font-size="20" fill="#20232a">
+<title>One measured workflow per target · higher is faster</title><rect width="100%" height="100%" fill="#fafafa"/>
+<text x="20" y="34" font-size="23" font-weight="bold">One measured workflow per target · higher is faster</text>
+<text x="290.0" y="78" fill="#0a786b" font-weight="bold">Write (MB/s)</text>
+<text x="640.0" y="78" fill="#5544bb" font-weight="bold">Restore (MB/s)</text>
+<path d="M20 96h960" stroke="#d9dbe0"/>
+<text x="20" y="122" font-weight="bold">DrivAer coarse</text>
+<text x="20" y="146" font-size="18" fill="#515865">VCS · mesh delta¹</text>
+<text x="290.0" y="125" >7.75</text>
+<rect x="290.0" y="138" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="138" width="14.120" height="9" fill="#0a786b"/>
+<text x="640.0" y="125" >18.90</text>
+<rect x="640.0" y="138" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="138" width="34.449" height="9" fill="#5544bb"/>
+<path d="M20 163h960" stroke="#d9dbe0"/>
+<text x="20" y="189" font-weight="bold">DrivAer prefix</text>
+<text x="20" y="213" font-size="18" fill="#515865">Point patch</text>
+<text x="290.0" y="192" >29.30</text>
+<rect x="290.0" y="205" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="205" width="53.395" height="9" fill="#0a786b"/>
+<text x="640.0" y="192" >126.28</text>
+<rect x="640.0" y="205" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="205" width="230.129" height="9" fill="#5544bb"/>
+<path d="M20 230h960" stroke="#d9dbe0"/>
+<text x="20" y="256" font-weight="bold">NASA coordinates</text>
+<text x="20" y="280" font-size="18" fill="#515865">Point patch</text>
+<text x="290.0" y="259" >18.72</text>
+<rect x="290.0" y="272" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="272" width="34.107" height="9" fill="#0a786b"/>
+<text x="640.0" y="259" >175.86</text>
+<rect x="640.0" y="272" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="272" width="320.496" height="9" fill="#5544bb"/>
+<path d="M20 297h960" stroke="#d9dbe0"/>
+<text x="20" y="323" font-weight="bold">NASA UGRID</text>
+<text x="20" y="347" font-size="18" fill="#515865">Chunk store</text>
+<text x="290.0" y="326" >105.17</text>
+<rect x="290.0" y="339" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="339" width="191.671" height="9" fill="#0a786b"/>
+<text x="640.0" y="326" >177.79</text>
+<rect x="640.0" y="339" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="339" width="324.000" height="9" fill="#5544bb"/>
+<path d="M20 364h960" stroke="#d9dbe0"/>
+<text x="20" y="390" font-weight="bold">Windsor reordered</text>
+<text x="20" y="414" font-size="18" fill="#515865">Point patch²</text>
+<text x="290.0" y="393" >6.43</text>
+<rect x="290.0" y="406" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="406" width="11.711" height="9" fill="#0a786b"/>
+<text x="640.0" y="393" >88.44</text>
+<rect x="640.0" y="406" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="406" width="161.165" height="9" fill="#5544bb"/>
+<path d="M20 431h960" stroke="#d9dbe0"/>
+<text x="20" y="457" font-weight="bold">Formula 1000 · CAD</text>
+<text x="20" y="481" font-size="18" fill="#515865">VCS · raw chunks</text>
+<text x="290.0" y="460" >81.05</text>
+<rect x="290.0" y="473" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="473" width="147.711" height="9" fill="#0a786b"/>
+<text x="640.0" y="460" >59.57</text>
+<rect x="640.0" y="473" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="473" width="108.555" height="9" fill="#5544bb"/>
+<path d="M20 498h960" stroke="#d9dbe0"/>
+<text x="20" y="524" font-weight="bold">Formula 1000 · STEP</text>
+<text x="20" y="548" font-size="18" fill="#515865">VCS · raw chunks</text>
+<text x="290.0" y="527" >73.21</text>
+<rect x="290.0" y="540" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="540" width="133.415" height="9" fill="#0a786b"/>
+<text x="640.0" y="527" >80.21</text>
+<rect x="640.0" y="540" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="540" width="146.180" height="9" fill="#5544bb"/>
+<path d="M20 565h960" stroke="#d9dbe0"/>
+<text x="20" y="591" font-weight="bold">PERRINN · Unity</text>
+<text x="20" y="615" font-size="18" fill="#515865">VCS · raw chunks</text>
+<text x="290.0" y="594" >74.29</text>
+<rect x="290.0" y="607" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="607" width="135.393" height="9" fill="#0a786b"/>
+<text x="640.0" y="594" >110.09</text>
+<rect x="640.0" y="607" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="607" width="200.630" height="9" fill="#5544bb"/>
+<path d="M20 632h960" stroke="#d9dbe0"/>
+<text x="20" y="658" font-weight="bold">PERRINN · STL</text>
+<text x="20" y="682" font-size="18" fill="#515865">Chunk store</text>
+<text x="290.0" y="661" >69.28</text>
+<rect x="290.0" y="674" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="290.0" y="674" width="126.250" height="9" fill="#0a786b"/>
+<text x="640.0" y="661" >132.37</text>
+<rect x="640.0" y="674" width="324.000" height="9" fill="#e5e7ec"/>
+<rect x="640.0" y="674" width="241.225" height="9" fill="#5544bb"/>
+</svg>

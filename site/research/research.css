@@ -14,6 +14,13 @@ input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
 .measure + .measure .bar::before { background: var(--accent); }
 .apply { padding-bottom: 96px; max-width: 760px; }
 .apply h2 { margin-top: 72px; }
+.compare-study { max-width: 1050px; margin-top: 80px; }
+.compare-study .sec-p, .compare-study > small { max-width: 75ch; }
+.compare-study .sec-h2, .apply .sec-h2 { max-width: 25ch; }
+.model-credit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 22px 0; }
+.model-credit img { width: 170px; height: auto; }
+.model-credit small { margin: 0; flex: 1 1 330px; }
+.model-credit a { text-decoration: underline; text-underline-offset: 3px; }
 code { color: var(--ink); font: .86em var(--font-mono); overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .nav__link { display: none; }

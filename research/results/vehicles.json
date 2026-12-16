@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "units": "bytes (logical file lengths)",
+  "talos_revision": "a494cc94f2053bb89190b0e0bff29477f6b39b68bb5a8a18d8cd7a7894f9f1d6",
+  "talosci": "0.1.0",
+  "python": "3.13.5",
+  "zstd_cli": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+  "encoding": "raw-cdc",
+  "results": [
+    {
+      "id": "formula-solidworks",
+      "target": "formula-solidworks-target",
+      "engine": "TalosRepository",
+      "target_files": 441,
+      "target_raw_bytes": 663408808,
+      "fresh_target": {
+        "framed_chunk_count": 832,
+        "framed_chunk_bytes": 556225990,
+        "framed_bytes_by_codec": {
+          "raw": 484908295,
+          "zstd": 71317695
+        },
+        "layout_count": 439,
+        "layout_bytes": 162320
+      },
+      "fresh_target_chunk_bytes_without_reuse": 577471295,
+      "zstd3_independent_file_bytes": 569488944,
+      "fresh_target_and_zstd_verified": true,
+      "base": "formula-solidworks-base",
+      "base_files": 441,
+      "base_raw_bytes": 697589919,
+      "fresh_base": {
+        "framed_chunk_count": 861,
+        "framed_chunk_bytes": 571846194,
+        "framed_bytes_by_codec": {
+          "raw": 484945766,
+          "zstd": 86900428
+        },
+        "layout_count": 438,
+        "layout_bytes": 165297
+      },
+      "paired_total": {
+        "framed_chunk_count": 1282,
+        "framed_chunk_bytes": 900931686,
+        "framed_bytes_by_codec": {
+          "raw": 802401966,
+          "zstd": 98529720
+        },
+        "layout_count": 665,
+        "layout_bytes": 252756
+      },
+      "target_added_to_base": {
+        "framed_chunk_count": 421,
+        "framed_chunk_bytes": 329085492,
+        "layout_count": 227,
+        "layout_bytes": 87459
+      },
+      "reuse": {
+        "same_path_unchanged_files": 214,
+        "changed_same_path_files": 227,
+        "added_paths": 0,
+        "removed_paths": 0,
+        "whole_file_reuse_any_base_path_files": 214,
+        "whole_file_reuse_any_base_path_raw_bytes": 282997510,
+        "unique_framed_bytes_referenced_by_whole_file_reuse": 187176086,
+        "unique_framed_bytes_reused_only_from_nonidentical_files": 39964412
+      },
+      "base_and_paired_target_verified": true
+    },
+    {
+      "id": "formula-step-release",
+      "target": "formula-step-target",
+      "engine": "TalosRepository",
+      "target_files": 37,
+      "target_raw_bytes": 203665518,
+      "fresh_target": {
+        "framed_chunk_count": 167,
+        "framed_chunk_bytes": 58431985,
+        "framed_bytes_by_codec": {
+          "zstd": 58431985
+        },
+        "layout_count": 37,
+        "layout_bytes": 24139
+      },
+      "fresh_target_chunk_bytes_without_reuse": 58431985,
+      "zstd3_independent_file_bytes": 58319946,
+      "fresh_target_and_zstd_verified": true,
+      "base": "formula-step-base",
+      "base_files": 2,
+      "base_raw_bytes": 28251163,
+      "fresh_base": {
+        "framed_chunk_count": 24,
+        "framed_chunk_bytes": 6857337,
+        "framed_bytes_by_codec": {
+          "zstd": 6857337
+        },
+        "layout_count": 2,
+        "layout_bytes": 2923
+      },
+      "paired_total": {
+        "framed_chunk_count": 167,
+        "framed_chunk_bytes": 58431985,
+        "framed_bytes_by_codec": {
+          "zstd": 58431985
+        },
+        "layout_count": 37,
+        "layout_bytes": 24139
+      },
+      "target_added_to_base": {
+        "framed_chunk_count": 143,
+        "framed_chunk_bytes": 51574648,
+        "layout_count": 35,
+        "layout_bytes": 21216
+      },
+      "reuse": {
+        "same_path_unchanged_files": 2,
+        "changed_same_path_files": 0,
+        "added_paths": 35,
+        "removed_paths": 0,
+        "whole_file_reuse_any_base_path_files": 2,
+        "whole_file_reuse_any_base_path_raw_bytes": 28251163,
+        "unique_framed_bytes_referenced_by_whole_file_reuse": 6857337,
+        "unique_framed_bytes_reused_only_from_nonidentical_files": 0
+      },
+      "base_and_paired_target_verified": true
+    },
+    {
+      "id": "perrinn-unity-v2",
+      "target": "perrinn-v2-target",
+      "engine": "TalosRepository",
+      "target_files": 4,
+      "target_raw_bytes": 40717916,
+      "fresh_target": {
+        "framed_chunk_count": 36,
+        "framed_chunk_bytes": 18269386,
+        "framed_bytes_by_codec": {
+          "raw": 2185979,
+          "zstd": 16083407
+        },
+        "layout_count": 4,
+        "layout_bytes": 4551
+      },
+      "fresh_target_chunk_bytes_without_reuse": 18269386,
+      "zstd3_independent_file_bytes": 17530301,
+      "fresh_target_and_zstd_verified": true,
+      "base": "perrinn-v2-base",
+      "base_files": 4,
+      "base_raw_bytes": 41075692,
+      "fresh_base": {
+        "framed_chunk_count": 38,
+        "framed_chunk_bytes": 19189366,
+        "framed_bytes_by_codec": {
+          "raw": 3793195,
+          "zstd": 15396171
+        },
+        "layout_count": 4,
+        "layout_bytes": 4765
+      },
+      "paired_total": {
+        "framed_chunk_count": 70,
+        "framed_chunk_bytes": 36996521,
+        "framed_bytes_by_codec": {
+          "raw": 5979174,
+          "zstd": 31017347
+        },
+        "layout_count": 6,
+        "layout_bytes": 8562
+      },
+      "target_added_to_base": {
+        "framed_chunk_count": 32,
+        "framed_chunk_bytes": 17807155,
+        "layout_count": 2,
+        "layout_bytes": 3797
+      },
+      "reuse": {
+        "same_path_unchanged_files": 2,
+        "changed_same_path_files": 2,
+        "added_paths": 0,
+        "removed_paths": 0,
+        "whole_file_reuse_any_base_path_files": 2,
+        "whole_file_reuse_any_base_path_raw_bytes": 1795500,
+        "unique_framed_bytes_referenced_by_whole_file_reuse": 462231,
+        "unique_framed_bytes_reused_only_from_nonidentical_files": 0
+      },
+      "base_and_paired_target_verified": true
+    },
+    {
+      "id": "perrinn-airshaper-2023",
+      "target": "perrinn-airshaper-2023",
+      "engine": "study_cdc",
+      "target_files": 1,
+      "target_raw_bytes": 860251484,
+      "fresh_target": {
+        "framed_chunk_count": 656,
+        "framed_chunk_bytes": 387231739,
+        "framed_bytes_by_codec": {
+          "zstd": 387231739
+        },
+        "layout_count": 1,
+        "layout_bytes": 72068
+      },
+      "fresh_target_chunk_bytes_without_reuse": 387231739,
+      "zstd3_independent_file_bytes": 383214752,
+      "fresh_target_and_zstd_verified": true
+    }
+  ]
+}
