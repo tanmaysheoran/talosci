@@ -1,0 +1,322 @@
+use std::fs::{File, OpenOptions};
+use std::io::{BufWriter, Seek, SeekFrom, Write};
+use std::path::Path;
+
+use super::container::{Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
+use super::foam::{bad, word_at, Mesh, Result, NONE};
+
+pub struct Predictors<'a> {
+    pub base: &'a Mesh,
+    pub face_map: &'a [u32],
+    pub cell_inverse: &'a [u32],
+}
+
+impl Predictors<'_> {
+    fn incidence(&self, face: usize, previous_owner: u32, previous_neighbour: u32) -> [u32; 2] {
+        let old_face = self.face_map[face];
+        if old_face == NONE {
+            return [previous_owner, previous_neighbour];
+        }
+        let [a, b] = self.base.incidence.at(old_face as usize).map(|cell| {
+            self.cell_inverse
+                .get(cell as usize)
+                .copied()
+                .unwrap_or(NONE)
+        });
+        match (a, b) {
+            (NONE, NONE) => [previous_owner, previous_neighbour],
+            (cell, NONE) | (NONE, cell) => [cell, previous_neighbour],
+            (a, b) => [a.min(b), a.max(b)],
+        }
+    }
+}
+
+fn face_code(base: &[u8], target: &[u8], vertex_map: &[u8]) -> Result<u32> {
+    let arity = base.len() / 4;
+    if target.len() != base.len() {
+        return Err(bad("matched face arity differs from its predictor"));
+    }
+    let first = word_at(vertex_map, word_at(target, 0) as usize);
+    let second = word_at(vertex_map, word_at(target, 1) as usize);
+    let start = (0..arity)
+        .find(|&i| word_at(base, i) == first)
+        .ok_or_else(|| bad("matched face has no rotation in its predictor"))?;
+    let reverse = word_at(base, (start + 1) % arity) != second;
+    if reverse && word_at(base, (start + arity - 1) % arity) != second {
+        return Err(bad("matched face has no winding in its predictor"));
+    }
+    Ok((start as u32) << 1 | u32::from(reverse))
+}
+
+#[derive(Default)]
+pub struct PayloadBytes {
+    pub faces: u64,
+    pub owner: u64,
+    pub neighbour: u64,
+}
+
+pub fn encode(
+    out: &mut Writer<impl Write>,
+    pack: &mut Pack,
+    predict: &Predictors<'_>,
+    target: &Mesh,
+    vertex_map: &[u8],
+) -> Result<PayloadBytes> {
+    let mut size = PayloadBytes::default();
+    let mut codes = Vec::with_capacity(FACE_BLOCK);
+    let mut literals = Vec::new();
+    let mut owner = Vec::with_capacity(FACE_BLOCK);
+    let mut neighbour = Vec::with_capacity(FACE_BLOCK);
+    let mut face = 0;
+    while face < target.faces.len() {
+        codes.clear();
+        literals.clear();
+        owner.clear();
+        neighbour.clear();
+        let mut block_labels = 0;
+        let mut previous = [0, 0];
+        while face < target.faces.len() && codes.len() < FACE_BLOCK {
+            let polygon = target.faces.at(face)?;
+            let arity = polygon.len() / 4;
+            if arity > WORD_LIMIT {
+                return Err(bad(format!(
+                    "face {face} exceeds the maximum supported arity"
+                )));
+            }
+            if block_labels + arity > WORD_LIMIT {
+                break;
+            }
+            block_labels += arity;
+            let old_face = predict.face_map[face];
+            let code = if old_face == NONE {
+                literals.extend(
+                    polygon
+                        .chunks_exact(4)
+                        .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap())),
+                );
+                arity as u32
+            } else {
+                face_code(
+                    predict.base.faces.at(old_face as usize)?,
+                    polygon,
+                    vertex_map,
+                )?
+            };
+            codes.push(code);
+            let predicted = predict.incidence(face, previous[0], previous[1]);
+            let actual = target.incidence.at(face);
+            owner.push(actual[0].wrapping_sub(predicted[0]));
+            previous[0] = actual[0];
+            if face < target.incidence.internal {
+                neighbour.push(actual[1].wrapping_sub(predicted[1]));
+                previous[1] = actual[1];
+            }
+            face += 1;
+        }
+        out.u32(codes.len() as u32)?;
+        size.faces += 4 + pack.words(out, &codes, false)?;
+        size.faces += pack.words(out, &literals, true)?;
+        size.owner += pack.words(out, &owner, false)?;
+        size.neighbour += pack.words(out, &neighbour, false)?;
+    }
+    Ok(size)
+}
+
+type Output = BufWriter<File>;
+
+fn put_word(out: &mut Output, value: u32) -> Result<()> {
+    out.write_all(&value.to_le_bytes())
+}
+
+struct OutputFiles {
+    offsets: Output,
+    labels: Output,
+    owner: Output,
+    neighbour: Output,
+}
+
+impl OutputFiles {
+    fn create(dir: &Path, layout: &Layout, framing: &[&[u8]; 7]) -> Result<Self> {
+        let create = |name| -> Result<Output> {
+            let file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(dir.join(name))?;
+            Ok(BufWriter::with_capacity(1 << 20, file))
+        };
+        let mut offsets = create("faces")?;
+        let mut labels = OpenOptions::new().write(true).open(dir.join("faces"))?;
+        // The two independently opened handles have their own seek positions. Write offsets and
+        // polygon labels in one pass, without retaining either list or using a second large file.
+        let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
+        labels.seek(SeekFrom::Start(label_start as u64))?;
+        offsets.write_all(framing[0])?;
+        put_word(&mut offsets, 0)?;
+        let mut owner = create("owner")?;
+        owner.write_all(framing[3])?;
+        let mut neighbour = create("neighbour")?;
+        neighbour.write_all(framing[5])?;
+        Ok(Self {
+            offsets,
+            labels: BufWriter::with_capacity(1 << 20, labels),
+            owner,
+            neighbour,
+        })
+    }
+
+    fn finish(mut self, layout: &Layout, framing: &[&[u8]; 7]) -> Result<()> {
+        self.offsets.write_all(framing[1])?;
+        self.labels.write_all(framing[2])?;
+        self.owner.write_all(framing[4])?;
+        // Validated padding is all -1; only its length and raw enclosing framing are stored.
+        let padding = [0xff; 64 * 1024];
+        let mut remaining = (layout.neighbours - layout.internal) * 4;
+        while remaining > 0 {
+            let size = remaining.min(padding.len());
+            self.neighbour.write_all(&padding[..size])?;
+            remaining -= size;
+        }
+        self.neighbour.write_all(framing[6])?;
+        for file in [
+            &mut self.offsets,
+            &mut self.labels,
+            &mut self.owner,
+            &mut self.neighbour,
+        ] {
+            file.flush()?;
+        }
+        Ok(())
+    }
+}
+
+fn replay_face(out: &mut Output, base: &[u8], code: u32, vertex_inverse: &[u32]) -> Result<()> {
+    let arity = base.len() / 4;
+    let start = (code >> 1) as usize;
+    if start >= arity {
+        return Err(bad(
+            "topology patch face rotation exceeds its predictor arity",
+        ));
+    }
+    let (before, after) = base.split_at(start * 4);
+    let mut emit = |bytes: &[u8]| {
+        let vertex = u32::from_le_bytes(bytes.try_into().unwrap());
+        let target = vertex_inverse.get(vertex as usize).copied().unwrap_or(NONE);
+        if target == NONE {
+            return Err(bad(
+                "topology patch matched face uses an unmapped baseline vertex",
+            ));
+        }
+        put_word(out, target)
+    };
+    if code & 1 != 0 {
+        emit(&after[..4])?;
+        before
+            .chunks_exact(4)
+            .rev()
+            .chain(after[4..].chunks_exact(4).rev())
+            .try_for_each(emit)
+    } else {
+        after
+            .chunks_exact(4)
+            .chain(before.chunks_exact(4))
+            .try_for_each(emit)
+    }
+}
+
+pub fn decode(
+    input: &mut Reader<'_>,
+    unpack: &mut Unpack,
+    predict: &Predictors<'_>,
+    layout: &Layout,
+    vertex_inverse: &[u32],
+    framing: &[&[u8]; 7],
+    dir: &Path,
+) -> Result<()> {
+    let mut out = OutputFiles::create(dir, layout, framing)?;
+    let mut codes = Vec::with_capacity(FACE_BLOCK);
+    let mut literals = Vec::new();
+    let mut owner = Vec::with_capacity(FACE_BLOCK);
+    let mut neighbour = Vec::with_capacity(FACE_BLOCK);
+    let mut label_count = 0;
+    let mut face = 0;
+    while face < layout.faces {
+        let count = input.u32()? as usize;
+        if count == 0 || count > FACE_BLOCK || count > layout.faces - face {
+            return Err(bad("invalid topology face block count"));
+        }
+        codes.clear();
+        literals.clear();
+        owner.clear();
+        neighbour.clear();
+        unpack.words(input, &mut codes, count, false)?;
+        let mut literal_count = 0;
+        for (&code, &old_face) in codes.iter().zip(&predict.face_map[face..face + count]) {
+            if old_face == NONE {
+                let arity = code as usize;
+                if !(3..=WORD_LIMIT).contains(&arity) || literal_count + arity > WORD_LIMIT {
+                    return Err(bad("invalid topology literal polygon count or arity"));
+                }
+                literal_count += arity;
+            }
+        }
+        let internal_count = layout.internal.saturating_sub(face).min(count);
+        unpack.words(input, &mut literals, literal_count, true)?;
+        unpack.words(input, &mut owner, count, false)?;
+        unpack.words(input, &mut neighbour, internal_count, false)?;
+        let mut literal_start = 0;
+        let mut block_labels = 0;
+        let mut previous = [0, 0];
+        for (i, code) in codes.iter().copied().enumerate() {
+            let old_face = predict.face_map[face];
+            let base_polygon = if old_face == NONE {
+                None
+            } else {
+                Some(predict.base.faces.at(old_face as usize)?)
+            };
+            let arity = base_polygon.map_or(code as usize, |polygon| polygon.len() / 4);
+            label_count += arity;
+            block_labels += arity;
+            if label_count > layout.labels || block_labels > WORD_LIMIT {
+                return Err(bad("topology polygon labels exceed their declared bound"));
+            }
+            if let Some(polygon) = base_polygon {
+                replay_face(&mut out.labels, polygon, code, vertex_inverse)?;
+            } else {
+                let end = literal_start + arity;
+                for &vertex in &literals[literal_start..end] {
+                    if vertex as usize >= layout.points {
+                        return Err(bad("topology literal vertex label out of range"));
+                    }
+                    put_word(&mut out.labels, vertex)?;
+                }
+                literal_start = end;
+            }
+            put_word(&mut out.offsets, label_count as u32)?;
+            let predicted = predict.incidence(face, previous[0], previous[1]);
+            let actual_owner = owner[i].wrapping_add(predicted[0]);
+            if actual_owner as usize >= layout.cells {
+                return Err(bad("decoded owner label out of range"));
+            }
+            put_word(&mut out.owner, actual_owner)?;
+            previous[0] = actual_owner;
+            if i < internal_count {
+                let actual_neighbour = neighbour[i].wrapping_add(predicted[1]);
+                if actual_neighbour as usize >= layout.cells || actual_neighbour == actual_owner {
+                    return Err(bad(
+                        "decoded internal neighbour label out of range or equals owner",
+                    ));
+                }
+                put_word(&mut out.neighbour, actual_neighbour)?;
+                previous[1] = actual_neighbour;
+            }
+            face += 1;
+        }
+    }
+    if label_count != layout.labels {
+        return Err(bad(
+            "decoded polygon label count does not match the topology patch",
+        ));
+    }
+    input.finish()?;
+    out.finish(layout, framing)
+}

@@ -192,3 +192,86 @@ are applied after matching and do not change the unrestricted matches.
 | Retained boundary faces | 32,461 | 2,615,646 | 5,728,155 | 6,164,093 | 6,201,926 | 6,203,614 |
 | Retained new deflector faces | 0 | 0 | 0 | 0 | 51 | 134 |
 | Retained cells | 2,727,035 | 33,268,671 | 61,032,371 | 65,218,233 | 65,773,349 | 65,803,883 |
+
+## Full `polyMesh` directory delta
+
+This Linux prototype operates on flat directories of regular files. It
+supports little-endian OpenFOAM binary `float64` points, `faceCompactList`
+faces with 32-bit offsets and labels, and 32-bit owner/neighbour labels
+(including padded `-1` neighbours). Pairing uses no distance cutoff; the
+patch reproduces exact file names and bytes, not filesystem metadata.
+Decoding requires the exact parent directory and patch. This experiment does
+not change the production VCS storage path.
+
+Run from the repo root after fetching the archives; no earlier extraction or
+experiment is required. Budget about **14 GiB** for the two extracted
+directories, at least **10 GiB** of transient encoding scratch, **1.30 GiB**
+for the patch, and **7.08 GiB** for the restored target. About **26 GiB free
+after fetching** covers the workflow as shown. Put the workspace on disk,
+not on a RAM-backed `/tmp`.
+
+```bash
+set -euo pipefail
+root="$(realpath ../talosci-corpus/autocfd5-drivaer)"
+case_a=Case_2a_DrivAer_Notchback_baseline_COARSE_OF
+case_b=Case_2a_DrivAer_Notchback_deflectors_COARSE  # 2b archive's internal name
+base_mesh="$root/extracted/2a/$case_a/constant/polyMesh"
+target_mesh="$root/extracted/2b/$case_b/constant/polyMesh"
+members=(boundary cellZones faceZones faces neighbour owner points)
+mkdir -p "$root/extracted/2a" "$root/extracted/2b"
+tar -xzf "$root/$case_a.tar.gz" \
+  -C "$root/extracted/2a" --skip-old-files --no-recursion --anchored --occurrence=1 \
+  "./$case_a/constant/polyMesh/"{boundary,cellZones,faceZones,faces,neighbour,owner,points}
+tar -xzf "$root/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz" \
+  -C "$root/extracted/2b" --skip-old-files --no-recursion --anchored --occurrence=1 \
+  "./$case_b/constant/polyMesh/"{boundary,cellZones,faceZones,faces,neighbour,owner,points}
+
+cargo build --offline --release -p talos-core \
+  --example polymesh_delta --example raw_cdc_delta
+work="$(mktemp -d "$root/full-polymesh-delta.XXXXXX")"
+mkdir "$work/cas-scratch" "$work/encode-scratch" "$work/decode-scratch"
+TMPDIR="$work/cas-scratch" target/release/examples/raw_cdc_delta \
+  "$base_mesh" "$target_mesh"
+
+.venv/bin/python scripts/polymesh_delta.py encode \
+  "$base_mesh" "$target_mesh" "$work/patch" --workers 8 \
+  --scratch-dir "$work/encode-scratch"
+.venv/bin/python scripts/polymesh_delta.py decode \
+  "$base_mesh" "$work/patch" "$work/restored" \
+  --scratch-dir "$work/decode-scratch"
+
+inventory() {
+  find "$1" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort
+}
+diff -u <(inventory "$target_mesh") <(inventory "$work/restored")
+for name in "${members[@]}"; do
+  cmp -- "$target_mesh/$name" "$work/restored/$name"
+done
+```
+
+### Measured 2a → 2b result
+
+| 2b representation | Bytes |
+| --- | ---: |
+| Raw `polyMesh` directory | 7,598,894,369 |
+| Current Talos raw-CDC incremental framed storage, given 2a | 4,275,757,831 |
+| Complete directory delta, given 2a | **1,397,581,431** |
+
+The raw-CDC control used FastCDC and `FsChunkStore`: it reused 2 of 5,922
+target chunks and counts stored chunk frames, excluding layouts, database
+metadata, and filesystem allocation. The complete delta includes
+`points.delta` (949,907,088 bytes), `topology.delta` including all topology
+maps (447,662,861 bytes), literal `boundary`, `cellZones`, and `faceZones`
+(9,313 bytes total), and the manifest (2,169 bytes). It saved
+**2,878,176,400 bytes (67.31%)** versus the current incremental storage
+control for this mesh pair.
+
+| Stage | Wall time | Peak process RSS |
+| --- | ---: | ---: |
+| Raw-CDC control (including Cargo) | 237.76 s | 3,991.5 MiB |
+| Encode (including pairing) | 751.96 s | 6,620.4 MiB |
+| Decode (including verification) | 270.61 s | 6,500.9 MiB |
+
+The restored directory passed the inventory check and `cmp` on all seven
+files. Its lengths and SHA-256 hashes also matched an independent streaming
+inventory of the original 2b archive.

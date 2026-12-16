@@ -26,21 +26,25 @@ struct Counts {
 }
 
 impl Counts {
-    fn matched(&mut self, reversed: bool, same_index: bool, separation: u8) {
+    fn matched(&mut self, reversed: bool, same_index: bool, separation: Option<u8>) {
         self.retained += 1;
         self.reversed += usize::from(reversed);
         self.forward += usize::from(!reversed);
         self.same_index += usize::from(same_index);
-        self.separation[separation as usize] += 1;
+        if let Some(separation) = separation {
+            self.separation[separation as usize] += 1;
+        }
     }
 
-    fn report(&self, label: &str) {
+    fn report(&self, label: &str, with_precision: bool) {
         println!(
             "{label}: total={} eligible={} missing_vertex={} eligible_no_match={} eligible_ambiguous={} retained={} forward={} reversed={} same_face_label={}",
             self.total, self.eligible, self.missing_vertex, self.no_match, self.ambiguous,
             self.retained, self.forward, self.reversed, self.same_index
         );
-        precision::report(label, &self.separation);
+        if with_precision {
+            precision::report(label, &self.separation);
+        }
     }
 }
 
@@ -73,11 +77,14 @@ impl Stats {
         }
     }
 
-    fn report(&self) {
-        self.overall.report("target_faces");
-        self.internal.report("target_internal_faces");
-        self.boundary.report("target_boundary_faces");
-        self.deflector.report("target_deflector_faces");
+    fn report(&self, with_precision: bool) {
+        self.overall.report("target_faces", with_precision);
+        self.internal
+            .report("target_internal_faces", with_precision);
+        self.boundary
+            .report("target_boundary_faces", with_precision);
+        self.deflector
+            .report("target_deflector_faces", with_precision);
         println!(
             "duplicate_canonical_cycles: base_keys={} base_faces={} eligible_target_keys={} eligible_target_faces={}",
             self.base_duplicate_keys, self.base_duplicate_faces, self.target_duplicate_keys,
@@ -106,7 +113,7 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 fn polygon(
     raw: &[u8],
     n_points: usize,
-    map: Option<(&[u8], &[u8])>,
+    map: Option<(&[u8], Option<&[u8]>)>,
     ring: &mut Vec<u32>,
     scratch: &mut Vec<u32>,
 ) -> Result<Option<u8>> {
@@ -141,7 +148,9 @@ fn polygon(
             if *label == NONE {
                 return Ok(None);
             }
-            worst = worst.max(classes[target]);
+            if let Some(classes) = classes {
+                worst = worst.max(classes[target]);
+            }
         }
     }
     Ok(Some(worst))
@@ -175,8 +184,8 @@ fn canonical_cycle(ring: &[u32], record: &mut Vec<u8>) -> bool {
 
 struct TargetPartition<'a> {
     vertex_map: &'a [u8],
-    vertex_classes: &'a [u8],
-    face_classes: &'a mut [u8],
+    vertex_classes: Option<&'a [u8]>,
+    face_classes: Option<&'a mut [u8]>,
 }
 
 fn partition(
@@ -194,7 +203,9 @@ fn partition(
         let class = polygon(raw, mesh.n_points, map, &mut ring, &mut scratch)
             .map_err(|error| bad(format!("face {face}: {error}")))?;
         if let Some(target) = &mut target {
-            target.face_classes[face] = class.unwrap_or(UNPAIRED);
+            if let Some(classes) = &mut target.face_classes {
+                classes[face] = class.unwrap_or(UNPAIRED);
+            }
             stats.counts(mesh, face, |counts| {
                 counts.total += 1;
                 counts.eligible += usize::from(class.is_some());
@@ -311,7 +322,7 @@ fn match_bucket(
                 (base_record.metadata(bytes) ^ target_record.metadata(bytes)) & REVERSE_FLAG != 0;
             map[new] = old as u32;
             stats.counts(target, new, |counts| {
-                counts.matched(reversed, new == old, face_classes[new]);
+                counts.matched(reversed, new == old, face_classes.get(new).copied());
             });
             match (base.patch(old), target.patch(new)) {
                 (Some(a), Some(b)) if a == b => stats.boundary_same_patch += 1,
@@ -335,11 +346,32 @@ fn match_bucket(
     Ok(())
 }
 
+#[allow(dead_code)] // Used by the connectivity example.
 pub fn match_faces(
     base: &Mesh,
     target: &Mesh,
     vertex_map: &[u8],
     vertex_classes: Vec<u8>,
+    tmp: &Path,
+) -> Result<(Vec<u32>, Vec<u8>)> {
+    match_impl(base, target, vertex_map, Some(vertex_classes), tmp)
+}
+
+#[allow(dead_code)] // Used by the delta example.
+pub fn match_face_ids(
+    base: &Mesh,
+    target: &Mesh,
+    vertex_map: &[u8],
+    tmp: &Path,
+) -> Result<Vec<u32>> {
+    Ok(match_impl(base, target, vertex_map, None, tmp)?.0)
+}
+
+fn match_impl(
+    base: &Mesh,
+    target: &Mesh,
+    vertex_map: &[u8],
+    vertex_classes: Option<Vec<u8>>,
     tmp: &Path,
 ) -> Result<(Vec<u32>, Vec<u8>)> {
     let scratch = tempfile::Builder::new()
@@ -358,11 +390,16 @@ pub fn match_faces(
         .map_err(|error| bad(format!("base: {error}")))?;
     eprintln!("base face partition: {:.2}s", start.elapsed().as_secs_f64());
     let start = Instant::now();
-    let mut face_classes = vec![UNPAIRED; target.faces.len()];
+    let with_precision = vertex_classes.is_some();
+    let mut face_classes = if with_precision {
+        vec![UNPAIRED; target.faces.len()]
+    } else {
+        Vec::new()
+    };
     let partition_input = TargetPartition {
         vertex_map,
-        vertex_classes: &vertex_classes,
-        face_classes: &mut face_classes,
+        vertex_classes: vertex_classes.as_deref(),
+        face_classes: with_precision.then_some(face_classes.as_mut_slice()),
     };
     partition(target, Some(partition_input), &mut writers, &mut stats)
         .map_err(|error| bad(format!("target: {error}")))?;
@@ -390,7 +427,7 @@ pub fn match_faces(
         )?;
         fs::remove_file(&path)?;
     }
-    stats.report();
+    stats.report(with_precision);
     eprintln!("face matching: {:.2}s", start.elapsed().as_secs_f64());
     scratch.close()?;
     Ok((face_map, face_classes))
@@ -424,7 +461,7 @@ mod tests {
         };
         let map = bytes(&[3, NONE, 5]);
         let classes = [0, UNPAIRED, 4];
-        let map = Some((map.as_slice(), classes.as_slice()));
+        let map = Some((map.as_slice(), Some(classes.as_slice())));
         let mut ring = Vec::new();
         let mut scratch = Vec::new();
         assert_eq!(

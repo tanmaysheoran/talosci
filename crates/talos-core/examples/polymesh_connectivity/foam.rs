@@ -318,6 +318,21 @@ pub struct Faces {
 }
 
 impl Faces {
+    #[allow(dead_code)] // Used by the delta example.
+    pub fn framing(&self) -> [&[u8]; 3] {
+        let bytes = &self.labels.map;
+        [
+            &bytes[..self.offsets.start],
+            &bytes[self.offsets.end..self.labels.range.start],
+            &bytes[self.labels.range.end..],
+        ]
+    }
+
+    #[allow(dead_code)] // Used by the delta example.
+    pub fn label_count(&self) -> usize {
+        self.labels.len()
+    }
+
     fn open(path: &Path) -> Result<Self> {
         let map = mmap(path)?;
         let parse = || {
@@ -406,6 +421,21 @@ pub struct Incidence {
 }
 
 impl Incidence {
+    #[allow(dead_code)] // Used by the delta example.
+    pub fn label_framing(&self) -> [[&[u8]; 2]; 2] {
+        [&self.owner, &self.neighbour].map(|words| {
+            [
+                &words.map[..words.range.start],
+                &words.map[words.range.end..],
+            ]
+        })
+    }
+
+    #[allow(dead_code)] // Used by the delta example.
+    pub fn neighbour_count(&self) -> usize {
+        self.neighbour.len()
+    }
+
     fn open(dir: &Path, n_faces: usize, internal: usize) -> Result<Self> {
         let (owner, owner_cells) = labels(&dir.join("owner"), "owner")?;
         let (neighbour, neighbour_cells) = labels(&dir.join("neighbour"), "neighbour")?;
