@@ -32,8 +32,10 @@ With no components you get the VCS, the talos command and remote sync.
   all          Every component
   lapsim-only  The standalone lap simulator, without the VCS
 
-Run it again to update. Name every component you want each time: the new
-install replaces the old one. lapsim-only is kept separately from the VCS.
+Afterwards, 'talos install' lists and adds components and 'talos update' gets
+new versions. To remove components, run this again and name the ones to keep:
+the new install replaces the old one. lapsim-only is kept separately from the
+VCS, and updates when you run this again.
 
 Environment:
   TALOS_REF      Branch, tag or commit to install (default: main)
@@ -165,6 +167,9 @@ main() {
   fetch "$REPO/archive/$ref.tar.gz" >"$app/source.tar.gz" ||
     die "Could not download '$ref' from $REPO."
   tar -xzf "$app/source.tar.gz" -C "$app" --strip-components=1
+  # GitHub stores the commit in the archive's first header. 'talos update' compares it.
+  commit=$(gzip -dc "$app/source.tar.gz" 2>/dev/null | dd bs=1024 count=1 2>/dev/null |
+    LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's/.*comment=\([0-9a-f]\{40,64\}\).*/\1/p')
   rm -f "$app/source.tar.gz"
   cd "$app"
 
@@ -187,6 +192,8 @@ main() {
     fi
   fi
   rm -rf target web/node_modules
+  printf 'ref=%s\ncommit=%s\ncomponents=%s\nbin_dir=%s\n' \
+    "$ref" "$commit" "${names# }" "$BIN_DIR" >.talos-install
 
   for name in talos talos-lapsim; do
     if [ -x "$app/.venv/bin/$name" ]; then
@@ -220,6 +227,7 @@ main() {
       printf '\n    export PATH="%s:$PATH"\n' "$BIN_DIR"
       ;;
   esac
+  [ -n "$standalone" ] || printf '\nAdd components with: talos install\nGet new versions with: talos update\n'
   printf '\nTo uninstall, delete %s and the talos links in %s.\n' "$HOME_DIR" "$BIN_DIR"
 }
 
