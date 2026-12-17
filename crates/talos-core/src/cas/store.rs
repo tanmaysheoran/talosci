@@ -11,10 +11,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
-use crate::cas::chunker::chunk_ranges;
+use crate::cas::chunker::{chunk_ranges, ChunkSlice};
 use crate::cas::hash::Hash;
 use crate::error::{Result, TalosError};
 
@@ -23,6 +24,15 @@ const FLAG_ZSTD: u8 = 0x01;
 const ZSTD_LEVEL: i32 = 3;
 /// Minimum byte length before attempting Zstd compression.
 const MIN_COMPRESS_LEN: usize = 128;
+
+// Limit both outstanding filesystem operations and the number of decoded buffers
+// waiting for the ordered consumer. Four FastCDC chunks are at most 16 MiB raw.
+fn batch_len(count: usize) -> usize {
+    if count < 2 {
+        return 1;
+    }
+    rayon::current_num_threads().min(4)
+}
 
 /// Reference to a single chunk within a stream or blob.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,10 +51,18 @@ pub trait ChunkSink: Send + Sync {
     fn put_stream(&self, bytes: &[u8]) -> Result<Vec<ChunkRef>> {
         let ranges = chunk_ranges(bytes);
         let mut refs = Vec::with_capacity(ranges.len());
-        for slice in ranges {
+        let put = |slice: &ChunkSlice| -> Result<ChunkRef> {
             let mut r = self.put(&bytes[slice.offset..slice.offset + slice.length])?;
             r.offset = slice.offset as u64;
-            refs.push(r);
+            Ok(r)
+        };
+        for batch in ranges.chunks(batch_len(ranges.len())) {
+            if let [single] = batch {
+                refs.push(put(single)?);
+            } else {
+                // Indexed parallel iterators collect in input order, not completion order.
+                refs.extend(batch.par_iter().map(put).collect::<Result<Vec<_>>>()?);
+            }
         }
         Ok(refs)
     }
@@ -64,18 +82,41 @@ pub trait ChunkSource: Send + Sync {
     fn get_stream(&self, chunks: &[ChunkRef]) -> Result<Vec<u8>> {
         let total: usize = chunks.iter().map(|c| c.size as usize).sum();
         let mut out = Vec::with_capacity(total);
-        for c in chunks {
-            let bytes = self.get(&c.hash)?;
-            if bytes.len() as u64 != c.size {
-                return Err(TalosError::ChunkCorrupted {
-                    expected: format!("{} bytes ({})", c.size, c.hash),
-                    actual: format!("{} bytes", bytes.len()),
-                });
-            }
-            out.extend_from_slice(&bytes);
-        }
+        read_chunks(self, chunks, |bytes| {
+            out.extend_from_slice(bytes);
+            Ok(())
+        })?;
         Ok(out)
     }
+}
+
+/// Decompress and verify a bounded batch in parallel. File writes and the
+/// incremental content hash always see the original byte order.
+pub(crate) fn read_chunks<S: ChunkSource + ?Sized>(
+    source: &S,
+    chunks: &[ChunkRef],
+    mut consume: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    let read = |chunk: &ChunkRef| -> Result<Vec<u8>> {
+        let bytes = source.get(&chunk.hash)?;
+        if bytes.len() as u64 != chunk.size {
+            return Err(TalosError::ChunkCorrupted {
+                expected: format!("{} bytes ({})", chunk.size, chunk.hash),
+                actual: format!("{} bytes", bytes.len()),
+            });
+        }
+        Ok(bytes)
+    };
+    for batch in chunks.chunks(batch_len(chunks.len())) {
+        if let [single] = batch {
+            consume(&read(single)?)?;
+        } else {
+            for bytes in batch.par_iter().map(read).collect::<Result<Vec<_>>>()? {
+                consume(&bytes)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Thread-safe in-memory chunk store for fast unit/property tests and in-memory benchmarks.
@@ -195,6 +236,23 @@ impl FsChunkStore {
         Ok(())
     }
 
+    /// Store a chunk for which [`compressed_frame_len`] already returned `None`,
+    /// skipping the repeated compression attempt. The hash is still verified.
+    pub(crate) fn put_incompressible(&self, expected: &Hash, bytes: &[u8]) -> Result<()> {
+        let actual = Hash::of_bytes(bytes);
+        if actual != *expected {
+            return Err(TalosError::ChunkCorrupted {
+                expected: expected.to_hex(),
+                actual: actual.to_hex(),
+            });
+        }
+        let path = self.chunk_path(expected);
+        if !path.exists() {
+            atomic_write(&path, &frame(FLAG_RAW, bytes))?;
+        }
+        Ok(())
+    }
+
     /// Return the on-disk compressed byte size of a chunk, if present.
     pub fn disk_size(&self, hash: &Hash) -> Result<u64> {
         let meta = fs::metadata(self.chunk_path(hash))?;
@@ -234,23 +292,40 @@ impl FsChunkStore {
     }
 }
 
-/// Encode raw bytes into our self-describing framed chunk payload.
-pub(crate) fn encode_chunk_frame(raw: &[u8]) -> Result<Vec<u8>> {
-    if raw.len() >= MIN_COMPRESS_LEN {
-        if let Ok(compressed) = zstd::bulk::compress(raw, ZSTD_LEVEL) {
-            // Only keep Zstd output if it saves at least 5% (automatically skips pre-compressed/random data).
-            if compressed.len() < (raw.len() * 95) / 100 {
-                let mut framed = Vec::with_capacity(1 + compressed.len());
-                framed.push(FLAG_ZSTD);
-                framed.extend_from_slice(&compressed);
-                return Ok(framed);
-            }
-        }
+/// Zstd payload for `raw`, or `None` when the chunk is stored uncompressed.
+fn compress_chunk(raw: &[u8]) -> Option<Vec<u8>> {
+    if raw.len() < MIN_COMPRESS_LEN {
+        return None;
     }
-    let mut framed = Vec::with_capacity(1 + raw.len());
-    framed.push(FLAG_RAW);
-    framed.extend_from_slice(raw);
-    Ok(framed)
+    // Only keep Zstd output if it saves at least 5% (automatically skips pre-compressed/random data).
+    zstd::bulk::compress(raw, ZSTD_LEVEL)
+        .ok()
+        .filter(|compressed| compressed.len() < (raw.len() * 95) / 100)
+}
+
+/// Framed size of `raw` if it would be stored compressed; `None` means a raw
+/// frame of [`raw_frame_len`] bytes.
+pub(crate) fn compressed_frame_len(raw: &[u8]) -> Option<u64> {
+    compress_chunk(raw).map(|compressed| 1 + compressed.len() as u64)
+}
+
+pub(crate) fn raw_frame_len(raw: &[u8]) -> u64 {
+    1 + raw.len() as u64
+}
+
+fn frame(flag: u8, payload: &[u8]) -> Vec<u8> {
+    let mut framed = Vec::with_capacity(1 + payload.len());
+    framed.push(flag);
+    framed.extend_from_slice(payload);
+    framed
+}
+
+/// Encode raw bytes into our self-describing framed chunk payload.
+fn encode_chunk_frame(raw: &[u8]) -> Vec<u8> {
+    match compress_chunk(raw) {
+        Some(compressed) => frame(FLAG_ZSTD, &compressed),
+        None => frame(FLAG_RAW, raw),
+    }
 }
 
 /// Decode a framed chunk payload back to raw bytes.
@@ -303,8 +378,7 @@ impl ChunkSink for FsChunkStore {
         let hash = Hash::of_bytes(bytes);
         let path = self.chunk_path(&hash);
         if !path.exists() {
-            let framed = encode_chunk_frame(bytes)?;
-            atomic_write(&path, &framed)?;
+            atomic_write(&path, &encode_chunk_frame(bytes))?;
         }
         Ok(ChunkRef {
             hash,
@@ -376,6 +450,16 @@ mod tests {
         let raw_file = fs::read(store.chunk_path(&r2.hash)).unwrap();
         assert_eq!(raw_file[0], FLAG_RAW);
         assert_eq!(store.get(&r2.hash).unwrap(), rand_buf);
+
+        // Pricing matches the stored frames, and the no-compression path writes the same one.
+        assert_eq!(compressed_frame_len(&zeros), Some(on_disk_1));
+        assert_eq!(compressed_frame_len(&rand_buf), None);
+        assert_eq!(raw_frame_len(&rand_buf), raw_file.len() as u64);
+        store.delete(&r2.hash).unwrap();
+        assert!(store.put_incompressible(&r2.hash, &zeros).is_err());
+        assert!(!store.exists(&r2.hash));
+        store.put_incompressible(&r2.hash, &rand_buf).unwrap();
+        assert_eq!(fs::read(store.chunk_path(&r2.hash)).unwrap(), raw_file);
     }
 
     #[test]

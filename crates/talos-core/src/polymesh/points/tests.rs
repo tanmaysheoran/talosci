@@ -163,6 +163,52 @@ fn block_boundary_and_overflow_distance_preserve_bytes() {
     assert_eq!(map_get(&paired, BLOCK + 1), NONE);
     decode(&base, &patch, &output).unwrap();
     assert_eq!(fs::read(output).unwrap(), original);
+
+    let expected = (original.len() as u64, blake3::hash(&original));
+    verify(&base, &patch, expected).unwrap();
+    assert!(verify(&base, &patch, (expected.0 + 1, expected.1)).is_err());
+    assert!(verify(&base, &patch, (expected.0, blake3::hash(b"other"))).is_err());
+
+    // Skipping the pairing must not change the patch.
+    let unpaired = root.path().join("unpaired");
+    encode_patch(&base, &target, &unpaired, None, root.path()).unwrap();
+    assert_eq!(fs::read(unpaired).unwrap(), fs::read(patch).unwrap());
+}
+
+#[test]
+fn trial_decode_rejects_wrong_base_and_damaged_patches() {
+    let root = tempfile::tempdir().unwrap();
+    let [base, target, patch, wrong] =
+        ["base", "target", "patch", "wrong"].map(|p| root.path().join(p));
+    fs::write(&base, foam(&[[1.0, 2.0, 3.0]], "base")).unwrap();
+    fs::write(&wrong, foam(&[[1.0, 2.0, 3.0]], "fake")).unwrap();
+    let original = foam(&[[1.0, 2.0, 3.5]], "target");
+    fs::write(&target, &original).unwrap();
+    encode_patch(&base, &target, &patch, None, root.path()).unwrap();
+    let expected = (original.len() as u64, blake3::hash(&original));
+    verify(&base, &patch, expected).unwrap();
+    assert!(verify(&wrong, &patch, expected).is_err());
+
+    let good = fs::read(&patch).unwrap();
+    let mut damaged_trailer = good.clone();
+    *damaged_trailer.last_mut().unwrap() ^= 1;
+    let mut trailing = good.clone();
+    trailing.push(0);
+    // A forged target hash under a valid patch checksum must also fail.
+    let mut forged = good.clone();
+    forged[8 + 40 + 8] ^= 1;
+    let end = forged.len() - 32;
+    let checksum = blake3::hash(&forged[..end]);
+    forged[end..].copy_from_slice(checksum.as_bytes());
+    for bytes in [
+        damaged_trailer,
+        trailing,
+        forged,
+        good[..good.len() - 1].to_vec(),
+    ] {
+        fs::write(&patch, bytes).unwrap();
+        assert!(verify(&base, &patch, expected).is_err());
+    }
 }
 
 #[test]

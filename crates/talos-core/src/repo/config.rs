@@ -262,6 +262,10 @@ pub struct CodecSection {
     pub mesh: MeshCodecSection,
     #[serde(default)]
     pub polymesh_delta: bool,
+    /// Opt in to `ugrid-v1` for binary AFLR3 meshes. `[codec.mesh]` still applies:
+    /// `enabled = false` and `max_bytes` also keep UGRID files raw.
+    #[serde(default)]
+    pub ugrid: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -463,6 +467,7 @@ impl RepoConfig {
             enforce_min_size: true,
             enforce_size_gate: true,
             force_roundtrip_mismatch: false,
+            ugrid: self.codec.ugrid,
         }
     }
 }
@@ -472,9 +477,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn polymesh_delta_defaults_off_in_older_repos() {
+    fn opt_in_codecs_default_off_in_older_repos() {
         let config: RepoConfig = toml::from_str("[codec.mesh]\nenabled = false").unwrap();
         assert!(!config.codec.polymesh_delta);
+        assert!(!config.codec.ugrid);
         assert!(!config.codec.mesh.enabled);
     }
 

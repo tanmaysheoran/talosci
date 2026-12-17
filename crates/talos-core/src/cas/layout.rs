@@ -12,6 +12,36 @@ use crate::error::{Result, TalosError};
 pub const ENCODING_RAW_CDC: &str = "raw-cdc";
 pub const ENCODING_MESH_CELLS_V1: &str = "mesh-cells-v1";
 pub const ENCODING_POLYMESH_DELTA_V1: &str = "polymesh-delta-v1";
+pub const ENCODING_UGRID_V1: &str = "ugrid-v1";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UgridByteOrder {
+    Big,
+    Little,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UgridPrecision {
+    F32,
+    F64,
+}
+
+/// Binary AFLR3 variant and its seven header counts, in file order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UgridHeader {
+    pub byte_order: UgridByteOrder,
+    pub precision: UgridPrecision,
+    pub points: u32,
+    pub triangles: u32,
+    pub quads: u32,
+    pub tetrahedra: u32,
+    pub pyramids: u32,
+    pub prisms: u32,
+    pub hexahedra: u32,
+}
 
 /// Fixed roles; serialized metadata never supplies filesystem paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +148,13 @@ pub enum LayoutBody {
         patch: PolyMeshStream,
         chunks: Vec<ChunkRef>,
     },
+
+    #[serde(rename = "ugrid-v1")]
+    UgridV1 {
+        grid: UgridHeader,
+        /// One transformed block per chunk; offsets exclude the 28-byte file header.
+        chunks: Vec<ChunkRef>,
+    },
 }
 
 /// Top-level canonical JSON `Layout` object stored in `.talos/store/objects/`.
@@ -179,6 +216,30 @@ impl Layout {
             LayoutBody::RawCdc { .. } => ENCODING_RAW_CDC,
             LayoutBody::MeshCellsV1 { .. } => ENCODING_MESH_CELLS_V1,
             LayoutBody::PolyMeshDeltaV1 { .. } => ENCODING_POLYMESH_DELTA_V1,
+            LayoutBody::UgridV1 { .. } => ENCODING_UGRID_V1,
+        }
+    }
+
+    pub(crate) fn ugrid_v1(
+        content_hash: Hash,
+        size_bytes: u64,
+        grid: UgridHeader,
+        chunks: Vec<ChunkRef>,
+    ) -> Self {
+        Self {
+            obj_type: "layout".into(),
+            schema_version: 1,
+            content_hash,
+            size_bytes,
+            body: LayoutBody::UgridV1 { grid, chunks },
+        }
+    }
+
+    /// Check encoding-specific metadata before any of it is trusted.
+    pub(crate) fn validate(&self) -> Result<()> {
+        match &self.body {
+            LayoutBody::UgridV1 { .. } => crate::mesh::ugrid::validate(self).map(|_| ()),
+            _ => self.validate_polymesh_delta(),
         }
     }
 
@@ -247,7 +308,9 @@ impl Layout {
     pub fn referenced_chunks(&self) -> Vec<Hash> {
         let mut hashes = Vec::new();
         match &self.body {
-            LayoutBody::RawCdc { chunks } | LayoutBody::PolyMeshDeltaV1 { chunks, .. } => {
+            LayoutBody::RawCdc { chunks }
+            | LayoutBody::PolyMeshDeltaV1 { chunks, .. }
+            | LayoutBody::UgridV1 { chunks, .. } => {
                 hashes.extend(chunks.iter().map(|c| c.hash));
             }
             LayoutBody::MeshCellsV1 {

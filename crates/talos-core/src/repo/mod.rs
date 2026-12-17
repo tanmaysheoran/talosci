@@ -31,7 +31,7 @@ use crate::mesh::meta::MeshSemanticMeta;
 use crate::mesh::preview::{decode_preview, PreviewMesh};
 use crate::mesh::{
     decode_layout, decode_layout_to_file, decode_layout_to_file_with_cache, encode_file,
-    inspect_layout, MeshCodecConfig, MeshInspectReport,
+    inspect_layout, ugrid, MeshCodecConfig, MeshInspectReport,
 };
 use crate::objects::{
     ActorType, Artifact, ArtifactKind, ConflictRecord, Derivation, GateSummary, Hydration,
@@ -549,11 +549,8 @@ impl TalosRepo {
         // Fast-path: if unchanged on disk (matching working_stat + HEAD) and no re-encoding override, skip!
         if !opts.force_raw_cdc && opts.codec_override.is_none() && prepared_layout.is_none() {
             if let (Some(he), Some(ws)) = (existing_head, self.index.get_working_stat(rel_path)?) {
-                if ws.hydrated
-                    && ws.mtime_ns == mtime_ns
-                    && ws.size_bytes == size_bytes
-                    && ws.artifact_id == he.artifact_id
-                    && he.hydration == hydration
+                if he.hydration == hydration
+                    && matches_working_stat(&ws, he.artifact_id, abs_path, &meta)?
                 {
                     self.index.delete_staging(rel_path)?;
                     return Ok(None);
@@ -764,11 +761,7 @@ impl TalosRepo {
 
             // Fast-path stat check: avoids re-hashing unchanged multi-GB files!
             if let Some(ws) = working_stats.get(path) {
-                if ws.hydrated
-                    && ws.artifact_id == *exp_aid
-                    && ws.mtime_ns == mtime
-                    && ws.size_bytes == size
-                {
+                if matches_working_stat(ws, *exp_aid, &abs, &meta)? {
                     continue;
                 }
             }
@@ -1819,7 +1812,7 @@ impl TalosRepo {
             .ok_or_else(|| TalosError::ObjectNotFound(format!("{rev}:{rel}")))?;
         let art: Artifact = self.objects.get(&entry.artifact_id)?;
         let layout = self.load_layout(&art.content_hash)?;
-        decode_preview(&layout, &self.chunks, max_triangles)
+        self.preview_layout(&rel, &layout, max_triangles)
     }
 
     /// List all stored `Derivation` objects in the index (for Audit & Compute Ledger views).
@@ -1989,7 +1982,7 @@ impl TalosRepo {
                 if let Some(lrow) = self.index.get_layout(&art.content_hash)? {
                     live_objects.insert(lrow.layout_id);
                     let layout: Layout = self.objects.get(&lrow.layout_id)?;
-                    layout.validate_polymesh_delta()?;
+                    layout.validate()?;
                     for ch in layout.referenced_chunks() {
                         live_chunks.insert(ch);
                     }
@@ -2085,10 +2078,24 @@ impl TalosRepo {
     pub fn mesh_verify(&self, path_or_hash: &str) -> Result<VerifyReport> {
         let ch = self.resolve_content_hash(path_or_hash)?;
         let layout = self.load_layout(&ch)?;
-        if matches!(layout.body, LayoutBody::PolyMeshDeltaV1 { .. }) {
-            PolyMeshDecoder::default().verify(&layout, &self.chunks)?;
-        } else {
-            decode_layout(&layout, &self.chunks)?;
+        match &layout.body {
+            LayoutBody::RawCdc { chunks } => {
+                crate::cas::polymesh_delta::decode_raw_to(
+                    &layout,
+                    chunks,
+                    &self.chunks,
+                    &mut std::io::sink(),
+                )?;
+            }
+            LayoutBody::PolyMeshDeltaV1 { .. } => {
+                PolyMeshDecoder::default().verify(&layout, &self.chunks)?;
+            }
+            LayoutBody::UgridV1 { .. } => {
+                ugrid::decode_to(&layout, &self.chunks, &mut std::io::sink())?;
+            }
+            _ => {
+                decode_layout(&layout, &self.chunks)?;
+            }
         }
         Ok(VerifyReport {
             content_hash: ch,
@@ -2101,7 +2108,22 @@ impl TalosRepo {
     pub fn mesh_preview(&self, path_or_hash: &str, max_triangles: u32) -> Result<PreviewMesh> {
         let ch = self.resolve_content_hash(path_or_hash)?;
         let layout = self.load_layout(&ch)?;
-        decode_preview(&layout, &self.chunks, max_triangles)
+        self.preview_layout(path_or_hash, &layout, max_triangles)
+    }
+
+    fn preview_layout(
+        &self,
+        path: &str,
+        layout: &Layout,
+        max_triangles: u32,
+    ) -> Result<PreviewMesh> {
+        // Raw layouts preview as STL. A malformed UGRID is only recognizable by name.
+        if matches!(layout.body, LayoutBody::RawCdc { .. }) && ugrid::is_ugrid_path(path) {
+            return Err(TalosError::MeshCodec(
+                "preview is unavailable for UGRID files stored as raw-cdc".into(),
+            ));
+        }
+        decode_preview(layout, &self.chunks, max_triangles)
     }
 
     // ---- Tamper-Evident FIA ATR Audit Ledger (`talos audit`) ----
@@ -2299,7 +2321,7 @@ impl TalosRepo {
                         actual: layout.content_hash.to_hex(),
                     });
                 }
-                layout.validate_polymesh_delta()?;
+                layout.validate()?;
                 let layout_id = self.objects.put(&layout)?;
                 self.index.upsert_layout(
                     &layout.content_hash,
@@ -2592,7 +2614,7 @@ impl TalosRepo {
                 actual: layout.content_hash.to_hex(),
             });
         }
-        layout.validate_polymesh_delta()?;
+        layout.validate()?;
         Ok(layout)
     }
 
@@ -2732,6 +2754,23 @@ impl TalosRepo {
         files.sort();
         Ok(files)
     }
+}
+
+fn matches_working_stat(
+    stat: &WorkingStatRow,
+    artifact_id: Hash,
+    path: &Path,
+    meta: &fs::Metadata,
+) -> Result<bool> {
+    // Small files such as boundary and zone lists can be rewritten in the same
+    // filesystem clock tick without changing length. Confirm those cheaply,
+    // preserving the stat-only fast path for large mesh payloads.
+    Ok(stat.hydrated
+        && stat.artifact_id == artifact_id
+        && stat.size_bytes == meta.len()
+        && stat.mtime_ns == file_mtime_ns(meta)
+        && (meta.len() > crate::cas::SINGLE_CHUNK_THRESHOLD as u64
+            || hash_file(path)? == stat.content_hash))
 }
 
 fn file_mtime_ns(meta: &fs::Metadata) -> i64 {

@@ -338,7 +338,7 @@ export const CodePage: React.FC = () => {
                       <tr key={file.path}>
                         <td>
                           <Link to={blobPath(repo, linkRef, file.path)} className="file-row-link">
-                            <Icon name={isCad ? "cube" : "file"} size={15} />
+                            <Icon name={isCad || /\.(ply|obj|ugrid)$/.test(lower) ? "cube" : "file"} size={15} />
                             <span>{file.name}</span>
                             {lock && (
                               <span

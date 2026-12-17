@@ -20,6 +20,44 @@ pub mod points;
 pub mod precision;
 mod topology;
 
+use std::io::{self, Read, Write};
+
+pub(crate) use topology::verify_topology;
 pub use topology::{
     decode_topology, decode_topology_with_report, encode_topology, encode_topology_with_report,
 };
+
+/// Hash exactly the bytes that pass through a reader or writer.
+struct HashIo<T> {
+    inner: T,
+    hash: blake3::Hasher,
+}
+
+impl<T> HashIo<T> {
+    fn new(inner: T) -> Self {
+        Self {
+            inner,
+            hash: blake3::Hasher::new(),
+        }
+    }
+}
+
+impl<T: Read> Read for HashIo<T> {
+    fn read(&mut self, data: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(data)?;
+        self.hash.update(&data[..n]);
+        Ok(n)
+    }
+}
+
+impl<T: Write> Write for HashIo<T> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(data)?;
+        self.hash.update(&data[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}

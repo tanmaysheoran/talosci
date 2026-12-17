@@ -8,7 +8,8 @@
 #[path = "tests.rs"]
 mod tests;
 
-use std::io::{self, BufWriter};
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::Instant;
 
@@ -322,6 +323,119 @@ fn decode(
     report: Option<&dyn Fn(&str)>,
 ) -> Result<()> {
     require_absent(output)?;
+    let start = Instant::now();
+    let staged = tempfile::Builder::new()
+        .prefix("polymesh-delta-")
+        .tempdir_in(containing_dir(output))?;
+    let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, |label_start| {
+        payload::create_files(staged.path(), label_start)
+    })?;
+    // Windows cannot rename a directory while files in it are open.
+    drop(outputs);
+    let stage = Instant::now();
+    faces.verify(&staged.path().join("faces"))?;
+    publish_dir(staged.path(), output)?;
+    progress!(
+        report,
+        "verifying and publishing topology output: {:.2}s",
+        stage.elapsed().as_secs_f64()
+    );
+    progress!(
+        report,
+        "topology decode total: {:.2}s",
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// Compare one sequential stream without mapping the entire target alongside the
+/// random-access base mesh. Each of the four streams uses at most 256 KiB.
+struct Matching(io::Take<BufReader<File>>);
+
+impl Matching {
+    fn open(path: &Path, start: u64, len: u64) -> Result<Self> {
+        let mut file = File::open(path)?;
+        if start != 0 {
+            file.seek(SeekFrom::Start(start))?;
+        }
+        Ok(Self(BufReader::with_capacity(256 * 1024, file).take(len)))
+    }
+}
+
+impl Write for Matching {
+    fn write(&mut self, bytes: &[u8]) -> Result<usize> {
+        let original = self.0.fill_buf()?;
+        let n = original.len().min(bytes.len());
+        if (n == 0 && !bytes.is_empty()) || original[..n] != bytes[..n] {
+            return Err(bad("decoded topology differs from the original target"));
+        }
+        self.0.consume(n);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Run the complete decoder against the original files in `target_dir` without storing its
+/// output. The files and the patch must both have the `expected` sizes and BLAKE3 hashes,
+/// in the order faces, owner, neighbour.
+pub(crate) fn verify_topology(
+    base_dir: &Path,
+    target_dir: &Path,
+    patch: &Path,
+    expected: [(u64, blake3::Hash); 3],
+) -> Result<()> {
+    let paths = OUTPUT_FILES.map(|name| target_dir.join(name));
+    for (path, (size, _)) in paths.iter().zip(expected) {
+        if path.metadata()?.len() != size {
+            return Err(bad("original topology size changed during encoding"));
+        }
+    }
+    let (identities, outputs) = reconstruct(base_dir, patch, None, |label_start| {
+        let split = label_start as u64;
+        let labels = expected[0]
+            .0
+            .checked_sub(split)
+            .ok_or_else(|| bad("original faces file is shorter than its patch declares"))?;
+        Ok([
+            Matching::open(&paths[0], 0, split)?,
+            Matching::open(&paths[0], split, labels)?,
+            Matching::open(&paths[1], 0, expected[1].0)?,
+            Matching::open(&paths[2], 0, expected[2].0)?,
+        ])
+    })?;
+    if [
+        outputs.offsets,
+        outputs.labels,
+        outputs.owner.inner,
+        outputs.neighbour.inner,
+    ]
+    .iter()
+    .any(|stream| stream.0.limit() != 0)
+    {
+        return Err(bad("decoded topology is shorter than the original target"));
+    }
+    // Owner and neighbour were hashed while decoding. Faces was decoded as two interleaved
+    // streams, so hash the original bytes that both of them matched.
+    identities[0].verify(&paths[0])?;
+    for ((identity, (size, hash)), path) in identities.iter().zip(expected).zip(&paths) {
+        identity.verify_measured(Identity::measured(size, hash), path)?;
+    }
+    Ok(())
+}
+
+/// Validate the patch and baseline, then decode into the streams made by `open`, which
+/// receives the position of the label payload in `faces`. Returns the target identities;
+/// owner and neighbour are already verified, while the caller must check `faces`.
+fn reconstruct<W: Write>(
+    base_dir: &Path,
+    patch: &Path,
+    report: Option<&dyn Fn(&str)>,
+    open: impl FnOnce(usize) -> Result<[W; 4]>,
+) -> Result<([Identity; 3], payload::Outputs<W>)> {
+    // Also refuse a trial decode where the real one could not publish its result.
     if !cfg!(any(target_os = "linux", target_os = "macos", windows)) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -375,38 +489,29 @@ fn decode(
     );
 
     let stage = Instant::now();
-    let staged = tempfile::Builder::new()
-        .prefix("polymesh-delta-")
-        .tempdir_in(containing_dir(output))?;
-    let [owner, neighbour] = payload::decode(
+    let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
+    let outputs = payload::decode(
         &mut input,
         &mut unpack,
         &predict,
         &layout,
         &vertex_inverse,
         &framing,
-        staged.path(),
+        open(label_start)?,
     )?;
+    for (identity, hash, name) in [
+        (&target_id[1], &outputs.owner.hash, "owner"),
+        (&target_id[2], &outputs.neighbour.hash, "neighbour"),
+    ] {
+        identity.verify_measured(
+            Identity::measured(hash.count(), hash.finalize()),
+            Path::new(name),
+        )?;
+    }
     progress!(
         report,
         "topology payload reconstruction: {:.2}s",
         stage.elapsed().as_secs_f64()
     );
-    let stage = Instant::now();
-    let [expected_faces, expected_owner, expected_neighbour] = target_id;
-    expected_faces.verify(&staged.path().join("faces"))?;
-    expected_owner.verify_measured(owner, &staged.path().join("owner"))?;
-    expected_neighbour.verify_measured(neighbour, &staged.path().join("neighbour"))?;
-    publish_dir(staged.path(), output)?;
-    progress!(
-        report,
-        "verifying and publishing topology output: {:.2}s",
-        stage.elapsed().as_secs_f64()
-    );
-    progress!(
-        report,
-        "topology decode total: {:.2}s",
-        start.elapsed().as_secs_f64()
-    );
-    Ok(())
+    Ok((target_id, outputs))
 }

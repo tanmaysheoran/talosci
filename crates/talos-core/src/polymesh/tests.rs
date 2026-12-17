@@ -219,6 +219,67 @@ fn wrong_base_and_bad_patches_do_not_publish_or_leave_staging() {
 }
 
 #[test]
+fn trial_decode_matches_every_original_byte_and_identity() {
+    // Padding in the neighbour target exercises the final stream writes.
+    let fixture = Fixture::new(TARGET, &[1, 0, 1, 1], &[0, NONE, NONE, NONE], 1);
+    fixture.encode().unwrap();
+    let originals = OUTPUT_FILES.map(|name| fs::read(fixture.target.join(name)).unwrap());
+    let expected = originals
+        .each_ref()
+        .map(|bytes| (bytes.len() as u64, blake3::hash(bytes)));
+    let verify =
+        |expected| verify_topology(&fixture.base, &fixture.target, &fixture.patch, expected);
+    verify(expected).unwrap();
+
+    for (index, name) in OUTPUT_FILES.into_iter().enumerate() {
+        let mut wrong = expected;
+        wrong[index].1 = blake3::hash(b"other");
+        let error = verify(wrong).unwrap_err().to_string();
+        assert!(
+            error.contains(name) && error.contains("identity"),
+            "{error}"
+        );
+
+        // Changes at either end, a missing byte and an extra byte must all be noticed.
+        let path = fixture.target.join(name);
+        let good = &originals[index];
+        let mut first = good.clone();
+        first[0] ^= 1;
+        let mut last = good.clone();
+        *last.last_mut().unwrap() ^= 1;
+        let short = good[..good.len() - 1].to_vec();
+        let long = [good.as_slice(), b"\n"].concat();
+        for bytes in [first, last, short, long] {
+            fs::write(&path, bytes).unwrap();
+            assert!(verify(expected).is_err(), "{name}");
+        }
+        fs::write(&path, good).unwrap();
+    }
+
+    let good_patch = fs::read(&fixture.patch).unwrap();
+    let mut damaged_trailer = good_patch.clone();
+    *damaged_trailer.last_mut().unwrap() ^= 1;
+    fs::write(&fixture.patch, damaged_trailer).unwrap();
+    assert!(verify(expected).unwrap_err().to_string().contains("BLAKE3"));
+    for (index, name) in OUTPUT_FILES.into_iter().enumerate() {
+        let mut forged = good_patch.clone();
+        forged[MAGIC.len() + (BASE_FILES.len() + index) * 40 + 8] ^= 1;
+        let end = forged.len() - 32;
+        let hash = blake3::hash(&forged[..end]);
+        forged[end..].copy_from_slice(hash.as_bytes());
+        fs::write(&fixture.patch, forged).unwrap();
+        let error = verify(expected).unwrap_err().to_string();
+        assert!(
+            error.contains(name) && error.contains("identity"),
+            "{error}"
+        );
+    }
+    fs::write(&fixture.patch, good_patch).unwrap();
+    verify(expected).unwrap();
+    fixture.assert_not_published();
+}
+
+#[test]
 fn never_overwrites_existing_patch_or_output_directory() {
     let fixture = Fixture::new(TARGET, &[1, 0, 1, 1], &[0], 1);
     fs::write(&fixture.patch, b"existing patch").unwrap();

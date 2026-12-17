@@ -416,6 +416,34 @@ fn deltas_roundtrip_across_checkpoints_gc_and_fresh_eager_and_lazy_pulls() {
 }
 
 #[test]
+fn same_tick_zone_rewrite_is_not_skipped_on_raw_fallback() {
+    let temp = tempfile::tempdir().unwrap();
+    TalosRepo::init(temp.path(), true).unwrap();
+    let repo = configure(temp.path(), None);
+    let zone = format!("{MESH}/cellZones");
+    let path = repo.root().join(&zone);
+    write_mesh(&repo, &make_mesh(12, 0));
+    let modified = path.metadata().unwrap().modified().unwrap();
+    add_mesh(&repo);
+    commit(&repo, "Base");
+
+    // Simulate a filesystem that gives both writes exactly the same timestamp.
+    let target = make_mesh(12, 1);
+    fs::write(&path, &target["cellZones"]).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    assert_eq!(repo.status().unwrap().modified, [zone.as_str()]);
+    let added = add_mesh(&repo);
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0].path, zone);
+    assert_eq!(added[0].content_hash, Hash::of_bytes(&target["cellZones"]));
+}
+
+#[test]
 fn full_selection_with_only_point_motion_emits_one_delta() {
     let temp = tempfile::tempdir().unwrap();
     TalosRepo::init(temp.path(), true).unwrap();

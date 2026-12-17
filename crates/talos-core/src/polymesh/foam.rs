@@ -564,7 +564,8 @@ impl Mesh {
         Self::open_with_degrees(dir, true)
     }
 
-    pub(super) fn open_for_decode(dir: &Path) -> Result<Self> {
+    /// Validate incidence with a bitset when the caller doesn't need cell degrees.
+    pub(crate) fn open_for_decode(dir: &Path) -> Result<Self> {
         Self::open_with_degrees(dir, false)
     }
 

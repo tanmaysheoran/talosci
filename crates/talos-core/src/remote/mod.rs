@@ -391,7 +391,7 @@ pub fn pull_from_backend(
         };
 
         let layout: crate::cas::Layout = serde_json::from_slice(&raw_layout)?;
-        layout.validate_polymesh_delta()?;
+        layout.validate()?;
         for ch in layout.referenced_chunks() {
             if !seen_chunks.insert(ch) {
                 continue;

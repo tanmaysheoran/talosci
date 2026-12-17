@@ -11,8 +11,8 @@ pub use chunker::{
 pub use hash::Hash;
 pub use layout::{
     canon_f32, AuxStreamLayout, CellLayoutEntry, HeadRef, Layout, LayoutBody, NormalMeta,
-    OrdStreamLayout, PolyMeshRole, PolyMeshStream, ENCODING_MESH_CELLS_V1,
-    ENCODING_POLYMESH_DELTA_V1, ENCODING_RAW_CDC,
+    OrdStreamLayout, PolyMeshRole, PolyMeshStream, UgridByteOrder, UgridHeader, UgridPrecision,
+    ENCODING_MESH_CELLS_V1, ENCODING_POLYMESH_DELTA_V1, ENCODING_RAW_CDC, ENCODING_UGRID_V1,
 };
 pub use objects::{serialize_canonical, FsObjectStore};
 pub use store::{

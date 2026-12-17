@@ -10,6 +10,7 @@ use crate::cas::{ChunkSource, Layout, LayoutBody};
 use crate::error::{Result, TalosError};
 use crate::mesh::cell::decode_cell_geom;
 use crate::mesh::stl::parse_binary_stl;
+use crate::mesh::ugrid;
 
 /// Lightweight indexed triangle mesh ready for direct Three.js `BufferGeometry` upload.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,6 +34,7 @@ pub struct PreviewMesh {
 /// For `mesh-cells-v1` layouts, reads **only** the `GEOM` cell chunks (skipping `AUX`, `ORD`,
 /// and `HEAD` completely) and applies spatial voxel vertex clustering when
 /// `triangle_count > max_triangles`. Falls back seamlessly to `raw-cdc` binary STL layouts.
+/// `ugrid-v1` layouts preview their boundary surface only.
 pub fn decode_preview<S: ChunkSource + ?Sized>(
     layout: &Layout,
     source: &S,
@@ -89,8 +91,27 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
         LayoutBody::PolyMeshDeltaV1 { .. } => Err(TalosError::MeshCodec(
             "preview is unavailable for OpenFOAM polyMesh layouts".into(),
         )),
+        LayoutBody::UgridV1 { grid, .. } => {
+            let tris = ugrid::boundary_triangles(layout, source)?;
+            let mut bmin = [f32::INFINITY; 3];
+            let mut bmax = [f32::NEG_INFINITY; 3];
+            for point in tris.iter().flatten() {
+                for a in 0..3 {
+                    bmin[a] = bmin[a].min(point[a]);
+                    bmax[a] = bmax[a].max(point[a]);
+                }
+            }
+            let count = grid.triangles + 2 * grid.quads;
+            cluster_triangle_soup(&tris, count, target, bmin, bmax)
+        }
         LayoutBody::RawCdc { chunks } => {
             let raw = source.get_stream(chunks)?;
+            // The STL length check tolerates trailing bytes, so it can accept a UGRID.
+            if ugrid::looks_like_ugrid(&raw) {
+                return Err(TalosError::MeshCodec(
+                    "preview is unavailable for UGRID files stored as raw-cdc".into(),
+                ));
+            }
             let stl = parse_binary_stl(&raw)?;
             let n = stl.declared_count;
             let mut bmin = [f32::INFINITY; 3];

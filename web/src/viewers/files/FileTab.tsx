@@ -111,7 +111,7 @@ export function FileTab(props: FileTabProps) {
           </select>}
           {writable && !editing && ["text", "yaml", "markdown"].includes(data.kind) &&
             <button type="button" className="btn btn-sm" onClick={() => { setEditing(true); setNotice(""); setCommittedRev(""); setSaveError(""); }}>Edit</button>}
-          {writable && !editing && ["stl", "binary", "image", "parquet"].includes(data.kind) &&
+          {writable && !editing && ["stl", "ply", "obj", "ugrid", "binary", "image", "parquet"].includes(data.kind) &&
             <><button type="button" className="btn btn-sm" disabled={busy || !status || Boolean(lock)} onClick={() => void changeLock(false)}>Lock</button>
              <button type="button" className="btn btn-sm" disabled={busy || !lock || (lock.owner !== props.session?.user.username && props.role !== "admin")}
               onClick={() => void changeLock(true)}>Unlock</button></>}

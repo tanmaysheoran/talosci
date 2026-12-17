@@ -119,6 +119,23 @@ export function StlViewer({ client, repo, theme, resource }: Props) {
     onToggleExpand={() => setExpanded(!expanded)} theme={theme} /></div>;
 }
 
+export function ModelViewer(props: Props) {
+  const { client, repo, theme, resource } = props;
+  const { rev, path, file } = resource;
+  const load = useCallback(async () => {
+    const { loadModel } = await import("./modelGeometry");
+    return loadModel(client, repo, { rev, path, file });
+  }, [client, repo, rev, path, file]);
+  const { data, loading, error } = useResource(load);
+  const [expanded, setExpanded] = useState(false);
+  if (error) return <><p className="file-content" role="alert">{error} You can still download the original file.</p><BinaryViewer {...props} /></>;
+  return <><div className="file-viewport"><Viewport3D baseMesh={null} headMesh={data?.mesh ?? null} meshDiff={null} geometryCheck={null}
+    meshPath={path} baseLabel="" headLabel={rev.slice(0, 10)} loading={loading} expanded={expanded}
+    onToggleExpand={() => setExpanded(!expanded)} theme={theme} /></div>
+    {data && <p className="file-content">Surface preview only. Units are not read from this file: viewport “mm” readouts are file
+      units{data.scale !== 1 && ` × ${data.scale.toLocaleString(undefined, { maximumSignificantDigits: 3 })}`}.</p>}</>;
+}
+
 export function YamlDiffViewer({ client, repo, resource }: Props) {
   const [draft, setDraft] = useState("main");
   const [base, setBase] = useState("main");

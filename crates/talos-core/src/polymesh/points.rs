@@ -8,9 +8,10 @@ mod block;
 mod search;
 
 use super::foam::{mmap, points_payload};
+use super::HashIo;
 use memmap2::MmapMut;
 use rayon::prelude::*;
-use search::{squared, Points, Tree, NONE, WIDTH};
+use search::{squared, Bounds, Points, Tree, NONE, WIDTH};
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -64,40 +65,6 @@ fn map_points(path: &Path) -> io::Result<memmap2::Mmap> {
 
 fn batch_blocks() -> usize {
     rayon::current_num_threads().clamp(1, 8)
-}
-
-struct HashIo<T> {
-    inner: T,
-    hash: blake3::Hasher,
-}
-
-impl<T> HashIo<T> {
-    fn new(inner: T) -> Self {
-        Self {
-            inner,
-            hash: blake3::Hasher::new(),
-        }
-    }
-}
-
-impl<T: Read> Read for HashIo<T> {
-    fn read(&mut self, data: &mut [u8]) -> io::Result<usize> {
-        let n = self.inner.read(data)?;
-        self.hash.update(&data[..n]);
-        Ok(n)
-    }
-}
-
-impl<T: Write> Write for HashIo<T> {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        let n = self.inner.write(data)?;
-        self.hash.update(&data[..n]);
-        Ok(n)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.flush()
-    }
 }
 
 fn read<const N: usize>(source: &mut impl Read) -> io::Result<[u8; N]> {
@@ -177,14 +144,32 @@ pub fn encode(
     pairing: &Path,
     scratch: &Path,
 ) -> io::Result<()> {
+    encode_patch(base, target, patch, Some(pairing), scratch)
+}
+
+/// As [`encode`], but without the reverse search and pairing file when no
+/// topology patch will need them. The patch bytes are the same either way.
+pub(crate) fn encode_patch(
+    base: &Path,
+    target: &Path,
+    patch: &Path,
+    pairing: Option<&Path>,
+    scratch: &Path,
+) -> io::Result<()> {
     let patch = output_path(patch)?;
-    let pairing = output_path(pairing)?;
-    if patch == pairing {
+    let pairing = pairing.map(output_path).transpose()?;
+    if pairing.as_ref() == Some(&patch) {
         return Err(invalid("patch and pairing paths must differ"));
     }
     let mut patch_file = NamedTempFile::new_in(patch.parent().unwrap())?;
-    let mut pairing_file = NamedTempFile::new_in(pairing.parent().unwrap())?;
-    let mut candidate_file = tempfile::tempfile_in(scratch)?;
+    let mut pairing_file = pairing
+        .as_ref()
+        .map(|path| NamedTempFile::new_in(path.parent().unwrap()))
+        .transpose()?;
+    let mut candidate_file = pairing
+        .as_ref()
+        .map(|_| tempfile::tempfile_in(scratch))
+        .transpose()?;
     let base_map = map_points(base)?;
     let target_map = map_points(target)?;
     let base_points = open_payload(&base_map, base)?;
@@ -193,7 +178,10 @@ pub fn encode(
     let target_bounds = target_points.bounds()?;
     let prefix = target_points.0.as_ptr() as usize - target_map.as_ptr() as usize;
     let suffix = prefix + target_points.0.len();
-    let mut candidates = empty_label_map(&mut candidate_file, base_points.len())?;
+    let mut candidates = match &mut candidate_file {
+        Some(file) => empty_label_map(file, base_points.len())?,
+        None => None,
+    };
     let batch = BLOCK * batch_blocks();
 
     let mut out = HashIo::new(BufWriter::with_capacity(BUFFER, patch_file.as_file_mut()));
@@ -215,7 +203,7 @@ pub fn encode(
         for group in target_points.0.chunks(batch * WIDTH) {
             let encoded: Vec<_> = group
                 .par_chunks(BLOCK * WIDTH)
-                .map(|points| block::encode(base_points, Points(points), &tree))
+                .map(|points| block::encode(base_points, Points(points), &tree, pairing.is_some()))
                 .collect::<io::Result<_>>()?;
             for block in encoded {
                 for base_label in block.candidates {
@@ -250,7 +238,40 @@ pub fn encode(
     out.flush()?;
     drop(out);
 
-    let mut labels = empty_label_map(pairing_file.as_file_mut(), target_points.len())?;
+    if let Some(file) = &mut pairing_file {
+        write_pairing(
+            file.as_file_mut(),
+            base_points,
+            target_points,
+            target_bounds,
+            candidates.as_deref().unwrap_or_default(),
+        )?;
+    }
+    patch_file.as_file().sync_all()?;
+    if let Some((file, path)) = pairing_file.zip(pairing.as_ref()) {
+        file.as_file().sync_all()?;
+        file.persist_noclobber(path).map_err(|err| err.error)?;
+    }
+    if let Err(err) = patch_file.persist_noclobber(&patch) {
+        // The patch is published last. Roll back only the pairing created above.
+        if let Some(pairing) = &pairing {
+            fs::remove_file(pairing)?;
+        }
+        return Err(err.error);
+    }
+    Ok(())
+}
+
+/// Keep the candidate pairs that are also uniquely nearest in reverse.
+fn write_pairing(
+    file: &mut File,
+    base_points: Points<'_>,
+    target_points: Points<'_>,
+    target_bounds: Bounds,
+    candidates: &[u8],
+) -> io::Result<()> {
+    let batch = BLOCK * batch_blocks();
+    let mut labels = empty_label_map(file, target_points.len())?;
     if !base_points.0.is_empty() && !target_points.0.is_empty() {
         let start = std::time::Instant::now();
         let tree = Tree::new(target_points, target_bounds);
@@ -259,7 +280,6 @@ pub fn encode(
             "points target index"
         );
         let start = std::time::Instant::now();
-        let candidates = candidates.as_deref().unwrap_or_default();
         let paired = labels.as_deref_mut().unwrap_or_default();
         for (group_index, group) in candidates.chunks(batch * 4).enumerate() {
             let start_label = group_index * batch;
@@ -296,16 +316,6 @@ pub fn encode(
     if let Some(labels) = labels {
         labels.flush()?;
     }
-    patch_file.as_file().sync_all()?;
-    pairing_file.as_file().sync_all()?;
-    pairing_file
-        .persist_noclobber(&pairing)
-        .map_err(|err| err.error)?;
-    if let Err(err) = patch_file.persist_noclobber(&patch) {
-        // The patch is published last. Roll back only the pairing created above.
-        fs::remove_file(&pairing)?;
-        return Err(err.error);
-    }
     Ok(())
 }
 
@@ -313,6 +323,33 @@ pub fn encode(
 /// A failed verification leaves the destination absent.
 pub fn decode(base: &Path, patch: &Path, output: &Path) -> io::Result<()> {
     let output = output_path(output)?;
+    let mut file = NamedTempFile::new_in(output.parent().unwrap())?;
+    decode_to(
+        base,
+        patch,
+        BufWriter::with_capacity(BUFFER, file.as_file_mut()),
+    )?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(output).map_err(|err| err.error)?;
+    Ok(())
+}
+
+/// Run the complete decoder without storing its output, which must have exactly
+/// the given size and BLAKE3 hash.
+pub(crate) fn verify(
+    base: &Path,
+    patch: &Path,
+    (size, hash): (u64, blake3::Hash),
+) -> io::Result<()> {
+    if decode_to(base, patch, io::sink())? != (size, hash) {
+        return Err(invalid("points patch does not restore the expected target"));
+    }
+    Ok(())
+}
+
+/// Stream the decoded file to `out` and return its verified size and hash.
+/// `out` may already have received bytes when an error is returned.
+fn decode_to(base: &Path, patch: &Path, out: impl Write) -> io::Result<(u64, blake3::Hash)> {
     if !patch.metadata()?.is_file() {
         return Err(invalid("points patch is not a regular file"));
     }
@@ -337,8 +374,7 @@ pub fn decode(base: &Path, patch: &Path, output: &Path) -> io::Result<()> {
         .and_then(|end| target_size.checked_sub(end))
         .filter(|_| count <= u64::from(NONE))
         .ok_or_else(|| invalid("invalid points target dimensions"))?;
-    let mut file = NamedTempFile::new_in(output.parent().unwrap())?;
-    let mut out = HashIo::new(BufWriter::with_capacity(BUFFER, file.as_file_mut()));
+    let mut out = HashIo::new(out);
     copy_exact(&mut patch, &mut out, prefix)?;
     let group_len = batch_blocks() * BLOCK;
     for start in (0..count).step_by(group_len) {
@@ -370,14 +406,12 @@ pub fn decode(base: &Path, patch: &Path, output: &Path) -> io::Result<()> {
     {
         return Err(invalid("points patch checksum mismatch or trailing bytes"));
     }
-    if target_hash != *out.hash.finalize().as_bytes() {
+    let hash = out.hash.finalize();
+    if target_size != out.hash.count() || target_hash != *hash.as_bytes() {
         return Err(invalid("decoded points target identity mismatch"));
     }
     out.flush()?;
-    drop(out);
-    file.as_file().sync_all()?;
-    file.persist_noclobber(output).map_err(|err| err.error)?;
-    Ok(())
+    Ok((target_size, hash))
 }
 
 #[cfg(test)]

@@ -298,7 +298,7 @@ def add(
     encoding: str = typer.Option(
         "auto",
         "--encoding",
-        help="Force encoding: 'auto' (mesh-cells-v1 for eligible STL) or 'raw-cdc'.",
+        help="Use 'auto' for eligible STL and configured OpenFOAM/UGRID codecs, or 'raw-cdc'.",
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
@@ -694,6 +694,17 @@ def mesh_inspect(
         console.print(
             f"Patch stream: {rep['total_codec_bytes']} B before CAS framing (base excluded)"
         )
+    elif rep["encoding"] == "ugrid-v1":
+        grid = rep["ugrid"]
+        console.print(f"UGRID:        {grid['byte_order']}-endian {grid['precision']}")
+        console.print(
+            f"Surface:      {grid['points']} points | {grid['triangles']} triangles | "
+            f"{grid['quads']} quads"
+        )
+        console.print(
+            f"Volume:       {grid['tetrahedra']} tetrahedra | {grid['pyramids']} pyramids | "
+            f"{grid['prisms']} prisms | {grid['hexahedra']} hexahedra"
+        )
 
 
 @mesh_app.command("canonicalize")
@@ -742,7 +753,7 @@ def mesh_preview(
     ),
     out: Path | None = typer.Option(None, "--out", help="Optional output JSON path for Three.js."),
 ) -> None:
-    """Decode a reduced-resolution UI preview mesh directly from GEOM cells."""
+    """Decode a reduced-resolution STL or UGRID boundary preview."""
     repo = _open_repo()
     try:
         rep = repo.mesh_preview(target, max_triangles=max_triangles)

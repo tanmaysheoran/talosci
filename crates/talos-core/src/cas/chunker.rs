@@ -21,22 +21,25 @@ pub struct ChunkSlice {
 ///
 /// Always returns at least one chunk for non-empty input; returns empty `Vec` for empty input.
 pub fn chunk_ranges(data: &[u8]) -> Vec<ChunkSlice> {
-    if data.is_empty() {
-        return Vec::new();
-    }
-    if data.len() <= SINGLE_CHUNK_THRESHOLD {
-        return vec![ChunkSlice {
+    chunk_iter(data).collect()
+}
+
+/// Lazy form of [`chunk_ranges`]: boundaries are only scanned for as they are consumed.
+pub(crate) fn chunk_iter(data: &[u8]) -> impl Iterator<Item = ChunkSlice> + '_ {
+    let single = (1..=SINGLE_CHUNK_THRESHOLD)
+        .contains(&data.len())
+        .then_some(ChunkSlice {
             offset: 0,
             length: data.len(),
-        }];
-    }
-    let chunker = FastCDC::new(data, CDC_MIN_SIZE, CDC_AVG_SIZE, CDC_MAX_SIZE);
-    chunker
-        .map(|c| ChunkSlice {
+        });
+    let cdc = (data.len() > SINGLE_CHUNK_THRESHOLD)
+        .then(|| FastCDC::new(data, CDC_MIN_SIZE, CDC_AVG_SIZE, CDC_MAX_SIZE));
+    single
+        .into_iter()
+        .chain(cdc.into_iter().flatten().map(|c| ChunkSlice {
             offset: c.offset,
             length: c.length,
-        })
-        .collect()
+        }))
 }
 
 #[cfg(test)]
@@ -55,6 +58,21 @@ mod tests {
                 length: data.len()
             }
         );
+    }
+
+    #[test]
+    fn threshold_boundaries_keep_their_chunk_shapes() {
+        assert!(chunk_ranges(&[]).is_empty());
+        for len in [1, SINGLE_CHUNK_THRESHOLD, SINGLE_CHUNK_THRESHOLD + 1] {
+            let chunks = chunk_ranges(&vec![7u8; len]);
+            assert_eq!(
+                chunks,
+                [ChunkSlice {
+                    offset: 0,
+                    length: len
+                }]
+            );
+        }
     }
 
     #[test]

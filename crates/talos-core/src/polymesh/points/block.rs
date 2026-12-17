@@ -62,10 +62,15 @@ fn prediction(base: Points<'_>, label: u32) -> [u64; 3] {
     }
 }
 
-pub(super) fn encode(base: Points<'_>, target: Points<'_>, tree: &Tree<'_>) -> io::Result<Encoded> {
+pub(super) fn encode(
+    base: Points<'_>,
+    target: Points<'_>,
+    tree: &Tree<'_>,
+    collect_pairs: bool,
+) -> io::Result<Encoded> {
     let len = target.len();
     debug_assert!(len <= BLOCK);
-    let mut candidates = Vec::with_capacity(len);
+    let mut candidates = Vec::with_capacity(if collect_pairs { len } else { 0 });
     let mut labels = vec![0; len * 4];
     let mut xor = vec![0; len * WIDTH];
     let mut zigzag_residual = vec![0; len * WIDTH];
@@ -97,7 +102,9 @@ pub(super) fn encode(base: Points<'_>, target: Points<'_>, tree: &Tree<'_>) -> i
                 zigzag(delta).to_le_bytes(),
             );
         }
-        candidates.push(if hit.tied { NONE } else { hit.label });
+        if collect_pairs {
+            candidates.push(if hit.tied { NONE } else { hit.label });
+        }
     }
     let mut compressor = zstd::bulk::Compressor::new(3)?;
     let labels = compressor.compress(&labels)?;

@@ -2,8 +2,9 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use super::container::{Identity, Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
+use super::container::{Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
 use super::foam::{bad, word_at, Mesh, Result, NONE};
+use super::HashIo;
 
 pub struct Predictors<'a> {
     pub base: &'a Mesh,
@@ -122,8 +123,6 @@ pub fn encode(
     Ok(size)
 }
 
-type Output = BufWriter<File>;
-
 fn put_words(out: &mut impl Write, words: &[u32]) -> Result<()> {
     #[cfg(target_endian = "little")]
     {
@@ -143,76 +142,48 @@ fn put_words(out: &mut impl Write, words: &[u32]) -> Result<()> {
     }
 }
 
-struct HashedFile {
-    file: File,
-    hash: blake3::Hasher,
-    written: u64,
+/// Create the files for [`decode`], with the labels stream starting at `label_start` in `faces`.
+pub fn create_files(dir: &Path, label_start: usize) -> Result<[BufWriter<File>; 4]> {
+    let create = |name| -> Result<File> {
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dir.join(name))
+    };
+    let offsets = create("faces")?;
+    // The two independently opened handles have their own seek positions. Write offsets and
+    // polygon labels in one pass, without retaining either list or using a second large file.
+    let mut labels = OpenOptions::new().write(true).open(dir.join("faces"))?;
+    labels.seek(SeekFrom::Start(label_start as u64))?;
+    Ok([offsets, labels, create("owner")?, create("neighbour")?]
+        .map(|file| BufWriter::with_capacity(1 << 20, file)))
 }
 
-impl HashedFile {
-    fn new(file: File) -> Self {
-        Self {
-            file,
-            hash: blake3::Hasher::new(),
-            written: 0,
-        }
-    }
-
-    fn identity(&self) -> Identity {
-        Identity::measured(self.written, self.hash.finalize())
-    }
+/// The four decoded streams. `faces` is split before its label payload, so only
+/// the other two files can be hashed as they are produced.
+pub(super) struct Outputs<W> {
+    pub(super) offsets: W,
+    pub(super) labels: W,
+    pub(super) owner: HashIo<W>,
+    pub(super) neighbour: HashIo<W>,
 }
 
-impl Write for HashedFile {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        let count = self.file.write(bytes)?;
-        self.hash.update(&bytes[..count]);
-        self.written += count as u64;
-        Ok(count)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.file.flush()
-    }
-}
-
-struct OutputFiles {
-    offsets: Output,
-    labels: Output,
-    owner: BufWriter<HashedFile>,
-    neighbour: BufWriter<HashedFile>,
-}
-
-impl OutputFiles {
-    fn create(dir: &Path, layout: &Layout, framing: &[&[u8]; 7]) -> Result<Self> {
-        let create = |name| -> Result<File> {
-            OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(dir.join(name))
-        };
-        let mut offsets = BufWriter::with_capacity(1 << 20, create("faces")?);
-        let mut labels = OpenOptions::new().write(true).open(dir.join("faces"))?;
-        // The two independently opened handles have their own seek positions. Write offsets and
-        // polygon labels in one pass, without retaining either list or using a second large file.
-        let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
-        labels.seek(SeekFrom::Start(label_start as u64))?;
-        offsets.write_all(framing[0])?;
-        offsets.write_all(&0_u32.to_le_bytes())?;
-        let mut owner = BufWriter::with_capacity(1 << 20, HashedFile::new(create("owner")?));
-        owner.write_all(framing[3])?;
-        let mut neighbour =
-            BufWriter::with_capacity(1 << 20, HashedFile::new(create("neighbour")?));
-        neighbour.write_all(framing[5])?;
-        Ok(Self {
+impl<W: Write> Outputs<W> {
+    fn start([offsets, labels, owner, neighbour]: [W; 4], framing: &[&[u8]; 7]) -> Result<Self> {
+        let mut out = Self {
             offsets,
-            labels: BufWriter::with_capacity(1 << 20, labels),
-            owner,
-            neighbour,
-        })
+            labels,
+            owner: HashIo::new(owner),
+            neighbour: HashIo::new(neighbour),
+        };
+        out.offsets.write_all(framing[0])?;
+        out.offsets.write_all(&0_u32.to_le_bytes())?;
+        out.owner.write_all(framing[3])?;
+        out.neighbour.write_all(framing[5])?;
+        Ok(out)
     }
 
-    fn finish(mut self, layout: &Layout, framing: &[&[u8]; 7]) -> Result<[Identity; 2]> {
+    fn finish(mut self, layout: &Layout, framing: &[&[u8]; 7]) -> Result<Self> {
         self.offsets.write_all(framing[1])?;
         self.labels.write_all(framing[2])?;
         self.owner.write_all(framing[4])?;
@@ -229,10 +200,7 @@ impl OutputFiles {
         self.labels.flush()?;
         self.owner.flush()?;
         self.neighbour.flush()?;
-        Ok([
-            self.owner.get_ref().identity(),
-            self.neighbour.get_ref().identity(),
-        ])
+        Ok(self)
     }
 }
 
@@ -271,16 +239,18 @@ fn replay_face(out: &mut Vec<u32>, base: &[u8], code: u32, vertex_inverse: &[u32
     }
 }
 
-pub fn decode(
+/// Reconstruct the face offsets, face labels, owner and neighbour streams, in that order,
+/// and return them flushed.
+pub(super) fn decode<W: Write>(
     input: &mut Reader<'_>,
     unpack: &mut Unpack,
     predict: &Predictors<'_>,
     layout: &Layout,
     vertex_inverse: &[u32],
     framing: &[&[u8]; 7],
-    dir: &Path,
-) -> Result<[Identity; 2]> {
-    let mut out = OutputFiles::create(dir, layout, framing)?;
+    outputs: [W; 4],
+) -> Result<Outputs<W>> {
+    let mut out = Outputs::start(outputs, framing)?;
     let mut codes = Vec::with_capacity(FACE_BLOCK);
     let mut literals = Vec::new();
     let mut owner = Vec::with_capacity(FACE_BLOCK);

@@ -14,6 +14,7 @@ pub mod ord;
 pub mod preview;
 pub mod segment;
 pub mod stl;
+pub(crate) mod ugrid;
 
 use std::path::Path;
 
@@ -21,10 +22,10 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::cas::polymesh_delta::PolyMeshDecoder;
+use crate::cas::polymesh_delta::{decode_raw_file, PolyMeshDecoder};
 use crate::cas::{
-    atomic_write, AuxStreamLayout, CellLayoutEntry, ChunkSink, ChunkSource, Hash, HeadRef, Layout,
-    LayoutBody, NormalMeta, OrdStreamLayout, SINGLE_CHUNK_THRESHOLD,
+    atomic_write, AuxStreamLayout, CellLayoutEntry, ChunkRef, ChunkSink, ChunkSource, Hash,
+    HeadRef, Layout, LayoutBody, NormalMeta, OrdStreamLayout, UgridHeader, SINGLE_CHUNK_THRESHOLD,
 };
 use crate::error::{Result, TalosError};
 use crate::mesh::aux::{
@@ -53,6 +54,8 @@ pub const DEFAULT_MAX_MESH_BYTES: usize = 2 * 1024 * 1024 * 1024; // 2 GiB
 #[serde(rename_all = "snake_case")]
 pub enum FallbackReason {
     NotBinaryStl,
+    /// Not a supported, unambiguous and internally consistent binary UGRID.
+    NotUgrid,
     TooSmall,
     TooLarge,
     ZeroTriangles,
@@ -66,6 +69,7 @@ impl FallbackReason {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::NotBinaryStl => "not_binary_stl",
+            Self::NotUgrid => "not_ugrid",
             Self::TooSmall => "too_small",
             Self::TooLarge => "too_large",
             Self::ZeroTriangles => "zero_triangles",
@@ -77,9 +81,10 @@ impl FallbackReason {
     }
 }
 
-/// Configuration controlling `mesh-cells-v1` encoding eligibility.
+/// Configuration controlling `mesh-cells-v1` and `ugrid-v1` encoding eligibility.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MeshCodecConfig {
+    /// Turns off every codec here, including an opted-in `ugrid`.
     pub enabled: bool,
     pub max_bytes: usize,
     /// Enforces `size > 64 KiB` per MESH_CODEC_PLAN.md §4.2 rule 3.
@@ -88,6 +93,9 @@ pub struct MeshCodecConfig {
     pub enforce_size_gate: bool,
     /// Test hook (§11.5) to force `roundtrip_mismatch` fallback.
     pub force_roundtrip_mismatch: bool,
+    /// Opt in to `ugrid-v1` for `.ugrid` files.
+    #[serde(default)]
+    pub ugrid: bool,
 }
 
 impl Default for MeshCodecConfig {
@@ -98,6 +106,7 @@ impl Default for MeshCodecConfig {
             enforce_min_size: true,
             enforce_size_gate: true,
             force_roundtrip_mismatch: false,
+            ugrid: false,
         }
     }
 }
@@ -129,6 +138,9 @@ pub struct MeshInspectReport {
     pub ord_bytes: Option<u64>,
     pub total_codec_bytes: Option<u64>,
     pub bytes_per_triangle: Option<f64>,
+    /// File variant and element counts of a `ugrid-v1` layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ugrid: Option<UgridHeader>,
 }
 
 /// Inspect a `Layout` and optional fallback reason into a structured report.
@@ -150,14 +162,21 @@ pub fn inspect_layout(layout: &Layout, fallback_reason: Option<String>) -> MeshI
         ord_bytes: None,
         total_codec_bytes: Some(total),
         bytes_per_triangle: None,
+        ugrid: None,
+    };
+    let chunk_total = |chunks: &[ChunkRef]| {
+        chunks
+            .iter()
+            .fold(0u64, |total, c| total.saturating_add(c.size))
     };
     match &layout.body {
         LayoutBody::RawCdc { chunks } => {
-            let total = chunks
-                .iter()
-                .fold(0u64, |total, c| total.saturating_add(c.size));
-            stream_report(Some(chunks.len()), total, fallback_reason)
+            stream_report(Some(chunks.len()), chunk_total(chunks), fallback_reason)
         }
+        LayoutBody::UgridV1 { grid, chunks } => MeshInspectReport {
+            ugrid: Some(*grid),
+            ..stream_report(None, chunk_total(chunks), fallback_reason)
+        },
         // Report the patch stream before CAS framing, without the borrowed raw base.
         LayoutBody::PolyMeshDeltaV1 { patch, .. } => {
             stream_report(None, patch.size, fallback_reason)
@@ -204,13 +223,15 @@ pub fn inspect_layout(layout: &Layout, fallback_reason: Option<String>) -> MeshI
                 ord_bytes: Some(ord_bytes),
                 total_codec_bytes: Some(total),
                 bytes_per_triangle: bpt,
+                ugrid: None,
             }
         }
     }
 }
 
-/// Encode bytes into `mesh-cells-v1` if eligible and verified, otherwise fall back safely to `raw-cdc`.
-pub fn encode_file<S: ChunkSink + ?Sized>(
+/// Encode bytes into `mesh-cells-v1` (or opted-in `ugrid-v1`) if eligible and verified,
+/// otherwise fall back safely to `raw-cdc`.
+pub fn encode_file<S: ChunkSink + ChunkSource + ?Sized>(
     rel_path: &str,
     kind: ArtifactKind,
     bytes: &[u8],
@@ -230,6 +251,17 @@ pub fn encode_file<S: ChunkSink + ?Sized>(
             })
         };
 
+    if cfg.ugrid && ugrid::is_ugrid_path(rel_path) {
+        return match ugrid::encode(rel_path, bytes, content_hash, cfg, sink)? {
+            Ok(layout) => Ok(EncodeOutcome {
+                layout,
+                semantic_meta: None,
+                fallback_reason: None,
+            }),
+            Err(reason) => fallback_raw(reason, None),
+        };
+    }
+
     let is_stl_ext = Path::new(rel_path)
         .extension()
         .and_then(|e| e.to_str())
@@ -240,15 +272,16 @@ pub fn encode_file<S: ChunkSink + ?Sized>(
         return fallback_raw(FallbackReason::NotBinaryStl, None);
     }
 
+    // Forced raw storage must also respect the semantic inspection memory limit.
+    if bytes.len() > cfg.max_bytes {
+        return fallback_raw(FallbackReason::TooLarge, None);
+    }
+
     if !cfg.enabled {
         let meta = parse_binary_stl(bytes)
             .ok()
             .map(|stl| compute_semantic_meta_from_stl(&stl));
         return fallback_raw(FallbackReason::CodecDisabled, meta);
-    }
-
-    if bytes.len() > cfg.max_bytes {
-        return fallback_raw(FallbackReason::TooLarge, None);
     }
 
     let Some(n) = detect_binary_stl_count(bytes) else {
@@ -546,6 +579,7 @@ pub fn decode_layout<S: ChunkSource + ?Sized>(layout: &Layout, source: &S) -> Re
         LayoutBody::PolyMeshDeltaV1 { .. } => {
             return PolyMeshDecoder::default().decode_bytes(layout, source);
         }
+        LayoutBody::UgridV1 { .. } => return ugrid::decode_bytes(layout, source),
         LayoutBody::MeshCellsV1 {
             triangle_count,
             head,
@@ -637,11 +671,15 @@ pub(crate) fn decode_layout_to_file_with_cache<S: ChunkSource + ?Sized>(
     dest_path: &Path,
     polymesh: &mut PolyMeshDecoder,
 ) -> Result<()> {
-    if matches!(layout.body, LayoutBody::PolyMeshDeltaV1 { .. }) {
-        return polymesh.decode_file(layout, source, dest_path);
+    match &layout.body {
+        LayoutBody::RawCdc { chunks } => decode_raw_file(layout, chunks, source, dest_path),
+        LayoutBody::PolyMeshDeltaV1 { .. } => polymesh.decode_file(layout, source, dest_path),
+        LayoutBody::UgridV1 { .. } => ugrid::decode_file(layout, source, dest_path),
+        LayoutBody::MeshCellsV1 { .. } => {
+            let bytes = decode_layout(layout, source)?;
+            atomic_write(dest_path, &bytes)
+        }
     }
-    let bytes = decode_layout(layout, source)?;
-    atomic_write(dest_path, &bytes)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1183,6 +1221,21 @@ mod tests {
             diff_local.cells_reused,
             diff_local.cells_b
         );
+    }
+
+    #[test]
+    fn forced_raw_respects_stl_inspection_budget() {
+        let raw = generate_parametric_wing_stl(1000.0, 300.0, 10.0, 40, 20, true);
+        let store = InMemoryChunkStore::new();
+        let cfg = MeshCodecConfig {
+            max_bytes: raw.len() - 1,
+            enabled: false,
+            ..MeshCodecConfig::default()
+        };
+        let out = encode_file("wing.stl", ArtifactKind::CadStl, &raw, &cfg, &store).unwrap();
+        assert_eq!(out.fallback_reason, Some(FallbackReason::TooLarge));
+        assert!(out.semantic_meta.is_none());
+        assert_eq!(decode_layout(&out.layout, &store).unwrap(), raw);
     }
 
     #[test]
