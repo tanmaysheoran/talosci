@@ -763,13 +763,13 @@
     <div class="wrap qs-grid">
       <div>
         <h2 class="sec-h2" id="install-h">Choose your installation</h2>
-        <p class="sec-p">Start with just the VCS, add components, or install LapSim on its own. Run these commands from the source checkout with Rust, Python 3.13 and uv.</p>
-        <a class="text-link" href="https://github.com/tanmaysheoran/talosci#quick-start">Read the setup guide <span aria-hidden="true">↗</span></a>
+        <p class="sec-p">Pick your components, then run one command on Linux or macOS. It builds TalosCI from source in your home folder, without sudo.</p>
+        <a class="text-link" href="https://github.com/tanmaysheoran/talosci/blob/main/site/install.sh">Read the install script <span aria-hidden="true">↗</span></a>
         <ul class="requirements">
-          <li><img class="icon-inv" src="icons/rust.svg" width="20" height="20" loading="lazy" alt="">Rust and Cargo compile the native tools.</li>
-          <li><img src="icons/python.svg" width="20" height="20" loading="lazy" alt="">uv manages the Python environment.</li>
+          <li><img class="icon-inv" src="icons/rust.svg" width="20" height="20" loading="lazy" alt="">Rust compiles the native tools. The script downloads it if needed.</li>
+          <li><img src="icons/python.svg" width="20" height="20" loading="lazy" alt="">uv manages Python. The script downloads it if needed.</li>
           <li><img src="icons/docker.svg" width="20" height="20" loading="lazy" alt="">OpenFOAM runs separately, locally or in Docker.</li>
-          <li><img src="icons/linux-tux.svg" width="20" height="20" loading="lazy" alt="">The commands use a Linux or macOS shell.</li>
+          <li><img src="icons/linux-tux.svg" width="20" height="20" loading="lazy" alt="">You need a C compiler: gcc on Linux, Xcode tools on macOS.</li>
         </ul>
       </div>
       <div class="qs-stack">
@@ -793,14 +793,14 @@
         <div class="qs-block">
           <div class="qs-block__head">
             <span class="qs-block__title mono">Terminal</span>
-            <button class="qs-copy" type="button" data-copy-btn aria-label="Copy installation commands">
+            <button class="qs-copy" type="button" data-copy-btn aria-label="Copy installation command">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
               <span aria-live="polite">Copy</span>
             </button>
           </div>
-          <pre data-copy-src aria-live="polite">uv sync --locked --no-dev
-.venv/bin/talos init ./my-model</pre>
+          <pre data-copy-src aria-live="polite">curl -fsSL https://talosci.com/install.sh | sh</pre>
         </div>
+        <p class="qs-next">Then run <code id="install-next">talos init ./my-model</code></p>
       </div>
     </div>
   </section>

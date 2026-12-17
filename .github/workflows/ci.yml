@@ -100,13 +100,39 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22.22"
-      - name: Verify showcase site assets, JS syntax, and README links
-        run: python3 scripts/check-site.py
+      - name: Verify showcase site assets, JS syntax, installer, and README links
+        run: |
+          python3 scripts/check-site.py
+          shellcheck site/install.sh
       - name: Validate Docker Compose configurations
         run: |
           docker compose config --quiet
           docker compose -f deploy/compose.prod.yaml config --quiet
           docker compose -f compose.yaml -f deploy/compose.docker-workers.yaml config --quiet
+
+  installer:
+    name: Installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      TALOS_REF: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+      - name: Install with components
+        run: sh -s -- server cad < site/install.sh
+      - name: Install LapSim alongside it
+        run: sh -s -- lapsim-only < site/install.sh
+      - name: Run the installed commands
+        run: |
+          "$HOME/.local/bin/talos" init "$RUNNER_TEMP/installed" --offline
+          (cd "$RUNNER_TEMP/installed" && "$HOME/.local/bin/talos" status)
+          "$HOME/.local/bin/talos-lapsim" circuits
 
   workbench-server:
     name: Containerized workbench
