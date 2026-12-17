@@ -49,7 +49,7 @@ assert "run_pipeline" in dir(talos_ci)
 try:
     talos_ci.run_pipeline
 except talos_ci._optional.MissingExtraError as exc:
-    assert "talosci[ci]" in str(exc)
+    assert "install.sh | sh -s -- ci\\n" in str(exc)
 else:
     raise AssertionError("the base install should report missing pipeline dependencies")
 """
@@ -92,7 +92,7 @@ def test_cli_names_the_required_extra(args, module, extra, block_modules):
     block_modules(module)
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 1
-    assert f"talosci[{extra}]" in result.output
+    assert f"curl -fsSL https://talosci.com/install.sh | sh -s -- {extra}\n" in result.output
     assert isinstance(result.exception, SystemExit)
 
 
@@ -104,9 +104,9 @@ def test_worker_specs_can_be_discovered_without_optional_engines(block_modules):
     assert AERO_FAST.digest
     assert LAPSIM.digest
     assert callable(GEOMETRY.load())
-    with pytest.raises(_optional.MissingExtraError, match=r"talosci\[aero\]"):
+    with pytest.raises(_optional.MissingExtraError, match=r"sh -s -- aero\n"):
         AERO_FAST.load()
-    with pytest.raises(_optional.MissingExtraError, match=r"talosci\[lapsim\]"):
+    with pytest.raises(_optional.MissingExtraError, match=r"sh -s -- lapsim\n"):
         LAPSIM.load()
 
     from talos_ci.worker_agent import TalosWorkerAgent
@@ -132,4 +132,4 @@ def test_hosted_lapsim_endpoints_report_plugin_unavailable(block_modules):
         )
     for error in (preview, track):
         assert error.value.status_code == 503
-        assert "talosci[lapsim]" in error.value.detail
+        assert "sh -s -- lapsim\n" in error.value.detail

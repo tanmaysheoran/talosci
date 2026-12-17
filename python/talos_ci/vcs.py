@@ -20,6 +20,7 @@ from talos_ci._native import (
     global_effective_author,
     mesh_bench_json,
 )
+from talos_ci._optional import install_hint
 
 
 def global_config_list() -> dict[str, str]:
@@ -56,8 +57,7 @@ def _lapsim() -> ModuleType:
         if exc.name != "talos_lapsim":
             raise
         raise RuntimeError(
-            "Lap simulation requires talosci-lapsim. Install `talosci[lapsim]` "
-            "or run `uv sync --extra lapsim`."
+            "Lap simulation needs the 'lapsim' component.\n" + install_hint("lapsim")
         ) from exc
 
 

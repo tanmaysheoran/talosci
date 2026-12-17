@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 
 import typer
@@ -13,8 +15,9 @@ from talos_ci import (
     canonicalize_stl,
     core_version,
     run_mesh_bench,
+    updates,
 )
-from talos_ci._optional import MissingExtraError, require_extra
+from talos_ci._optional import COMPONENTS, MissingExtraError, missing_modules, require_extra
 
 console = Console()
 err_console = Console(stderr=True)
@@ -80,15 +83,106 @@ def _require_cli_extra(extra: str) -> None:
         raise typer.Exit(1) from exc
 
 
+def _show_update_notice() -> None:
+    if not sys.stderr.isatty() or os.environ.get("CI") or os.environ.get("TALOS_NO_UPDATE_CHECK"):
+        return
+    if updates.update_available():
+        err_console.print("\nA TalosCI update is available. Run `talos update` to install it.")
+
+
 @app.callback()
-def main() -> None:
+def main(ctx: typer.Context) -> None:
     """TalosCI command-line interface."""
+    if ctx.invoked_subcommand not in {"install", "update"}:
+        ctx.call_on_close(_show_update_notice)
 
 
 @app.command()
 def version() -> None:
     """Print TalosCI and Rust core versions."""
     typer.echo(f"talos {core_version()}")
+
+
+def _run_installer(install: updates.Installation) -> None:
+    import httpx
+
+    try:
+        updates.run_installer(install)
+    except httpx.HTTPError as exc:
+        err_console.print(f"[red]error:[/red] Could not get the installer: {escape(str(exc))}")
+        raise typer.Exit(1) from exc
+
+
+@app.command()
+def install(
+    components: list[str] = typer.Argument(
+        None, help="Components to add. Leave empty to list them.", show_default=False
+    ),
+) -> None:
+    """List optional components, or add them to this TalosCI install."""
+    if not components:
+        table = Table(show_header=True, header_style="bold")
+        table.add_column("Component")
+        table.add_column("What it adds")
+        table.add_column("Installed")
+        for name, summary in COMPONENTS.items():
+            table.add_row(name, summary, "" if missing_modules(name) else "[green]yes[/green]")
+        console.print(table)
+        typer.echo("Add one or more with: talos install <component> [<component> ...]")
+        return
+
+    unknown = [name for name in components if name not in COMPONENTS]
+    if unknown:
+        err_console.print(
+            f"[red]error:[/red] Unknown component: {escape(', '.join(unknown))}. "
+            "Run `talos install` to see the list."
+        )
+        raise typer.Exit(1)
+    new = [name for name in dict.fromkeys(components) if missing_modules(name)]
+    if not new:
+        typer.echo(f"Already installed: {', '.join(dict.fromkeys(components))}")
+        return
+    current = updates.find_installation()
+    if current is None:
+        extras = " ".join(f"--extra {name}" for name in new)
+        err_console.print(
+            "[red]error:[/red] This copy was not installed with the install script, so it cannot "
+            "add components itself.\nFrom a source checkout, run this with any other extras you "
+            f"want to keep:\n\n  uv sync --no-dev {extras}\n"
+        )
+        raise typer.Exit(1)
+    typer.echo(f"Adding {', '.join(new)}. This also updates TalosCI to the latest {current.ref}.")
+    _run_installer(updates.with_components(current, new))
+
+
+@app.command()
+def update(
+    check: bool = typer.Option(False, "--check", help="Only say whether an update is available."),
+) -> None:
+    """Update TalosCI and its installed components."""
+    import httpx
+
+    current = updates.find_installation()
+    if current is None:
+        err_console.print(
+            "[red]error:[/red] This copy was not installed with the install script, so it cannot "
+            "update itself.\nFrom a source checkout, run `git pull`, then the same `uv sync` "
+            "command you installed with."
+        )
+        raise typer.Exit(1)
+    try:
+        latest = updates.latest_commit(current.ref)
+    except httpx.HTTPError as exc:
+        err_console.print(f"[red]error:[/red] Could not check for updates: {escape(str(exc))}")
+        raise typer.Exit(1) from exc
+    if latest == current.commit:
+        typer.echo(f"TalosCI is up to date ({current.ref}, {latest[:10]}).")
+        return
+    typer.echo(f"Update available on {current.ref}: {current.commit[:10] or 'unknown'} -> {latest[:10]}")
+    if check:
+        typer.echo("Run `talos update` to install it.")
+        return
+    _run_installer(current)
 
 
 @app.command()

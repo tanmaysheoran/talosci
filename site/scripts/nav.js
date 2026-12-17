@@ -95,7 +95,7 @@
       const web = requests.has('server') || requests.has('sso');
       info.textContent = web
         ? 'This includes the server, CI and browser interface. Install Node.js 22 or later and npm first.'
-        : extras.length ? 'Run it again to update or change components. Include every component you want to keep.' : intro;
+        : extras.length ? 'You can add more later with talos install, and get new versions with talos update.' : intro;
       output.textContent = command(profile === 'all' ? ['all'] : extras);
       next.textContent = web ? 'talos ui --open' : init;
     }
