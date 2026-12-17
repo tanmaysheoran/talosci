@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Verify showcase website assets, JS syntax, and README local links."""
+"""Verify showcase website assets, JS syntax, the installer, and README local links."""
 
 from __future__ import annotations
 
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +59,23 @@ def check_site_assets() -> None:
             fail(f"JS syntax error in {script.relative_to(ROOT)}:\n{res.stderr}")
 
 
+def check_installer() -> None:
+    script = SITE / "install.sh"
+    res = subprocess.run(["sh", "-n", str(script)], check=False, capture_output=True, text=True)
+    if res.returncode != 0:
+        fail(f"Syntax error in site/install.sh:\n{res.stderr}")
+
+    # The installer and the website picker must offer the extras the package defines.
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    extras = set(project["optional-dependencies"])
+    listed = re.search(r'^EXTRAS="([^"]+)"', script.read_text(encoding="utf-8"), re.MULTILINE)
+    if not listed or set(listed[1].split()) != extras:
+        fail("EXTRAS in site/install.sh does not match the extras in pyproject.toml")
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    if set(re.findall(r'<input type="checkbox" value="([^"]+)"', html)) | {"all"} != extras:
+        fail("Components in site/index.html do not match the extras in pyproject.toml")
+
+
 def check_readme_links() -> None:
     readme = ROOT / "README.md"
     text = readme.read_text(encoding="utf-8")
@@ -76,8 +94,9 @@ def check_readme_links() -> None:
 
 def main() -> None:
     check_site_assets()
+    check_installer()
     check_readme_links()
-    print("OK: site/ assets, JS syntax, and README.md links verified.")
+    print("OK: site/ assets, JS syntax, installer, and README.md links verified.")
 
 
 if __name__ == "__main__":

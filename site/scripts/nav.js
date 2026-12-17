@@ -67,13 +67,11 @@
     const choices = [...modules.querySelectorAll('input')];
     const output = document.querySelector('[data-copy-src]');
     const info = document.getElementById('profile-info');
+    const next = document.getElementById('install-next');
     const base = output.textContent;
+    const init = next.textContent;
     const intro = info.textContent;
-    const standalone = [
-      'uv venv --python 3.13 .venv-lap',
-      'uv pip install --python .venv-lap/bin/python ./crates/talos-lapsim-py',
-      '.venv-lap/bin/talos-lapsim circuits',
-    ].join('\n');
+    const command = names => base + (names.length ? ' -s -- ' + names.join(' ') : '');
     const includes = {
       server: ['ci'], sso: ['server', 'ci'], aero: ['ci'], lapsim: ['ci'],
       motorsport: ['ci', 'aero', 'lapsim'], mcp: ['ci'],
@@ -83,8 +81,9 @@
       profiles.forEach(btn => btn.setAttribute('aria-pressed', String(profile === btn.dataset.profile)));
       modules.hidden = profile === 'standalone';
       if (profile === 'standalone') {
-        info.textContent = 'Get the Rust lap simulator, its Python API and built-in circuits in a separate environment. No VCS required.';
-        output.textContent = standalone;
+        info.textContent = 'Get the Rust lap simulator, its Python API and built-in circuits without the VCS.';
+        output.textContent = command(['lapsim-only']);
+        next.textContent = 'talos-lapsim circuits';
         return;
       }
       const required = new Set([...requests].flatMap(k => includes[k] || []));
@@ -94,11 +93,11 @@
       });
       const extras = [...requests].filter(k => !required.has(k));
       const web = requests.has('server') || requests.has('sso');
-      const flags = profile === 'all' ? ' --extra all' : extras.map(k => ' --extra ' + k).join('');
       info.textContent = web
-        ? 'This installs the server and CI. The last two commands build the browser interface with Node.js and npm.'
-        : extras.length ? 'uv installs the selected components and their dependencies. Include all the extras you want to keep each time you sync.' : intro;
-      output.textContent = base.replace('--no-dev', '--no-dev' + flags) + (web ? '\nnpm --prefix web ci\nnpm --prefix web run build' : '');
+        ? 'This includes the server, CI and browser interface. Install Node.js 22 or later and npm first.'
+        : extras.length ? 'Run it again to update or change components. Include every component you want to keep.' : intro;
+      output.textContent = command(profile === 'all' ? ['all'] : extras);
+      next.textContent = web ? 'talos ui --open' : init;
     }
     profiles.forEach(btn => btn.addEventListener('click', () => {
       const profile = btn.dataset.profile;

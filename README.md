@@ -116,10 +116,36 @@ flowchart LR
 
 ## Quick Start
 
+### Install with one command
+
+On Linux or macOS, with a C compiler:
+
+```bash
+curl -fsSL https://talosci.com/install.sh | sh
+```
+
+Name any [components](#2-choose-optional-components) you want after `sh -s --`:
+
+```bash
+curl -fsSL https://talosci.com/install.sh | sh -s -- server cad
+```
+
+The [script](./site/install.sh) builds TalosCI from source in
+`~/.local/share/talosci` and links `talos` into `~/.local/bin`. It downloads uv
+and Rust into the same folder if you don't have them, and never uses sudo.
+`server`, `sso` and `all` also need Node.js 22 or later and npm. Use
+`lapsim-only` for the standalone lap simulator.
+
+Run it again to update, naming every component you want to keep. Set `TALOS_REF`
+to install a specific branch, tag or commit.
+
+The steps below work from a source checkout instead.
+
 ### 1. Install the VCS and make a commit
 
-From the repository root, with stable Rust and Cargo, [uv](https://docs.astral.sh/uv/),
-and Python 3.11 or later (the checkout defaults to 3.13):
+From the repository root, with Rust 1.88 or later and Cargo,
+[uv](https://docs.astral.sh/uv/), and Python 3.11 or later (the checkout
+defaults to 3.13):
 
 ```bash
 uv sync --locked --no-dev
