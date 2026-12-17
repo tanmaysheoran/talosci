@@ -26,6 +26,16 @@ def timed(operation, *args, **kwargs):
     return (time.perf_counter_ns() - start) / 1e9, result
 
 
+def compare_bytes(original: Path, restored: Path) -> None:
+    """Independent, bounded comparison outside the measured interval, including EOF."""
+    with original.open("rb") as source, restored.open("rb") as output:
+        while block := source.read(1 << 20):
+            if output.read(len(block)) != block:
+                raise ValueError(f"Reconstructed bytes differ: {restored}")
+        if output.read(1):
+            raise ValueError(f"Reconstruction has trailing bytes: {restored}")
+
+
 def frames(store):
     return sum(p.stat().st_size for p in (store / "chunks").rglob("*.chk"))
 
@@ -39,6 +49,7 @@ def points(work, pair):
     )
     restore, _ = timed(subprocess.check_output, [tool, "decode", base, patch, restored])
     scale.verified(pair["target"], restored)
+    compare_bytes(pair["target"], restored)
     return write, restore, patch.stat().st_size
 
 
@@ -55,6 +66,7 @@ def chunks(work, pair):
         subprocess.check_output, [tool, "cdc-decode", store, layout.strip(), restored]
     )
     scale.verified(pair["target"], restored)
+    compare_bytes(pair["target"], restored)
     return write, restore, frames(store) - before
 
 
@@ -75,6 +87,8 @@ def repository(work, pair):
     vehicles.remove_workspace_files(work, set(target))
     restore, _ = timed(repo.checkout, rev, force=True)
     vehicles.verify_workspace(work, expected)
+    for name, source in target.items():
+        compare_bytes(source, work / name)
     return write, restore, frames(store) - before
 
 
@@ -151,7 +165,7 @@ def main():
         "python": platform.python_version(),
         "rayon_threads": 2,
         "clock": "perf_counter_ns, wall time, process startup included for points and chunks",
-        "verification": "All restored lengths and SHA-256 hashes, paths for repositories, stored lengths vs study",
+        "verification": "Every original byte, length and SHA-256; paths for repositories; stored lengths vs study",
         "tools": {
             tool.name: file_info(tool)
             for tool in (

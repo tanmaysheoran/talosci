@@ -1,0 +1,700 @@
+{
+  "date": "2026-12-17",
+  "engine": "Local release build on 3d65f22 with changes subsequently committed as 94bdfe2facb8c6b1d155e2b6db1f51671f3f3ee81505d99ea470d698bf116577. Binary identities below.",
+  "host": "Intel i5-8250U, 4 physical cores, 8 logical CPUs, 7.7 GiB RAM, SATA SSD",
+  "verification": "Original length and bytes including EOF; repository paths compared; 44/44 corpus manifest hashes checked separately. All 9 published targets retained their recorded storage sizes.",
+  "timing": "Seconds, per-phase medians when repeated. Coarse run once. Cache uncontrolled. Different paths and worker counts; not a cross-format speed comparison.",
+  "storage": "Framed chunks (target given base, except independent STL) or complete standalone point patch. Layout bytes separate.",
+  "tools": {
+    "polymesh_points": {
+      "bytes": 2275672,
+      "sha256": "aff93a4378ad97295dc731a5ccb9eb01be9732952495b5328d163f009a3db3f2"
+    },
+    "study_cdc": {
+      "bytes": 2549336,
+      "sha256": "8c70d16d4f501348bb63182601f298b616a5cfae825cbec636da1721f8abe522"
+    },
+    "_native.cpython-313-x86_64-linux-gnu.so": {
+      "bytes": 10372512,
+      "sha256": "3d7f46060a19e0c1da2adadefe6012ef8ca32264dfc75150d253e16cb1996ae8"
+    },
+    "polymesh_vcs_bench": {
+      "sha256": "f4e8c3fba37707c11d1d9369d5deb4fd643ebd350ebc7e660a55e249a1e7a4a6"
+    }
+  },
+  "targets": {
+    "drivaer_coarse": {
+      "path": "repository",
+      "rayon_threads": 8,
+      "inputs": "research/results/full.json:target",
+      "files": 7,
+      "input_bytes": 7598894369,
+      "stored_bytes": 1344648290,
+      "layout_bytes": 2285564,
+      "write_s": 859.754,
+      "restore_s": 339.577,
+      "independent_compare_s": 23.907,
+      "peak_rss_kib": 7025164,
+      "sampled_peak_additional_disk_bytes": 22742089728,
+      "verified": true,
+      "trials": 1
+    },
+    "drivaer_medium_prefix": {
+      "path": "points",
+      "rayon_threads": 2,
+      "input_bytes": 100663433,
+      "stored_bytes": 56806135,
+      "write_s": 4.070103512,
+      "restore_s": 1.403245569,
+      "verified": true,
+      "trials": 3
+    },
+    "tmr_bump_ugrid_raw": {
+      "path": "chunks",
+      "rayon_threads": 2,
+      "input_bytes": 13785524,
+      "stored_bytes": 3701590,
+      "write_s": 0.22808264,
+      "restore_s": 0.183651109,
+      "verified": true,
+      "trials": 3
+    },
+    "tmr_bump_points": {
+      "path": "points",
+      "rayon_threads": 2,
+      "input_bytes": 5849632,
+      "stored_bytes": 481656,
+      "write_s": 0.31949088,
+      "restore_s": 0.054832671,
+      "verified": true,
+      "trials": 3
+    },
+    "formula-solidworks": {
+      "path": "repository",
+      "rayon_threads": 2,
+      "input_bytes": 663408808,
+      "stored_bytes": 329085492,
+      "write_s": 10.914163357,
+      "restore_s": 10.805980904,
+      "verified": true,
+      "trials": 3
+    },
+    "formula-step-release": {
+      "path": "repository",
+      "rayon_threads": 2,
+      "input_bytes": 203665518,
+      "stored_bytes": 51574648,
+      "write_s": 2.753076268,
+      "restore_s": 2.866334305,
+      "verified": true,
+      "trials": 3
+    },
+    "perrinn-unity-v2": {
+      "path": "repository",
+      "rayon_threads": 2,
+      "input_bytes": 40717916,
+      "stored_bytes": 17807155,
+      "write_s": 0.350881113,
+      "restore_s": 0.371180138,
+      "verified": true,
+      "trials": 3
+    },
+    "perrinn-airshaper-2023": {
+      "path": "chunks",
+      "rayon_threads": 2,
+      "input_bytes": 860251484,
+      "stored_bytes": 387231739,
+      "write_s": 10.55787457,
+      "restore_s": 11.005849394,
+      "verified": true,
+      "trials": 3
+    },
+    "windsor_reordered": {
+      "path": "points",
+      "rayon_threads": 1,
+      "input_bytes": 3145850,
+      "stored_bytes": 348608,
+      "write_s": 0.180627388,
+      "restore_s": 0.01812553,
+      "verified": true,
+      "trials": 3
+    }
+  },
+  "windsor_control_roundtrips": 108,
+  "additional_format_checks": {
+    "verification": "Fresh repository, GC, mesh verify, clean checkout, path, SHA-256 and byte comparison",
+    "rayon_threads": 4,
+    "scope": "41 individual model/sidecar inputs; raw and ugrid-v1 separately for both NASA files. Fresh framed chunks only. OpenFOAM archives tested separately.",
+    "results": [
+      {
+        "source": "fluent/legacy/elbow.msh",
+        "name": "elbow.msh",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 32114,
+        "sha256": "a7a3c88110d19f5534b5a225eb99102f1416d5113331c61ee47de1a416c299e3",
+        "framed_bytes": 14657,
+        "verified": true
+      },
+      {
+        "source": "fluent/legacy/room.cas",
+        "name": "room.cas",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 245270,
+        "sha256": "a705c249f7e86158ece8f321a42baffa28b6df200a14b77223f72fb89f0b7dca",
+        "framed_bytes": 94060,
+        "verified": true
+      },
+      {
+        "source": "fluent/h5/room.cas.h5",
+        "name": "room.cas.h5",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 489614,
+        "sha256": "cbfbb263036462392a5d53c2d8466d65596595513417a664962d482fb9b8bc83",
+        "framed_bytes": 142489,
+        "verified": true
+      },
+      {
+        "source": "fluent/h5/mesh_3ddp.cas.h5",
+        "name": "mesh_3ddp.cas.h5",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 5429150,
+        "sha256": "6715cf3487b2b3ad837c7d5892c0f3b840c8204eee9136b8a4ffbb2315a9c5ee",
+        "framed_bytes": 4805203,
+        "verified": true
+      },
+      {
+        "source": "fluent/h5/mixing_elbow.msh.h5",
+        "name": "mixing_elbow.msh.h5",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 2806981,
+        "sha256": "0e449d741dd7cdc48aa3f75e19f1f99281972b9f8d4637da2d1a6be25f9e2cb0",
+        "framed_bytes": 2572272,
+        "verified": true
+      },
+      {
+        "source": "fluent/h5/mixing_elbow.cas.h5",
+        "name": "mixing_elbow.cas.h5",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 3062081,
+        "sha256": "8145813f50f989a521ed8d1b02c891c7ca22ccc5fafa35a4eeba011949f19cbc",
+        "framed_bytes": 2581331,
+        "verified": true
+      },
+      {
+        "source": "fluent/static-mixer/Static_Mixer_Parameters_legacy_text.cas",
+        "name": "Static_Mixer_Parameters_legacy_text.cas",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 11215089,
+        "sha256": "ef75e61850ff7133f68200c2c3a7c84c41edb86cfbb937d5d17f84efd14f7d27",
+        "framed_bytes": 4225144,
+        "verified": true
+      },
+      {
+        "source": "fluent/static-mixer/Static_Mixer_Parameters_legacy_binary.cas",
+        "name": "Static_Mixer_Parameters_legacy_binary.cas",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 6504224,
+        "sha256": "a420f1c9234ca89d572a96f915adedfdf92609c73190cec00dfea998fc3dc8b0",
+        "framed_bytes": 3469916,
+        "verified": true
+      },
+      {
+        "source": "fluent/static-mixer/Static_Mixer_Parameters.cas.h5",
+        "name": "Static_Mixer_Parameters.cas.h5",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 3646168,
+        "sha256": "190ddd71f96f69c699f96d8d760291b81adb7237a7ab8dc68d0cd76f950f86d9",
+        "framed_bytes": 3295013,
+        "verified": true
+      },
+      {
+        "source": "vtk/can.vtu",
+        "name": "can.vtu",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 1072878,
+        "sha256": "14fc2b44ea5d35f505a96306ff470b0b699e795a13cf841a21c38cb0e2eba78d",
+        "framed_bytes": 395819,
+        "verified": true
+      },
+      {
+        "source": "vtk/notch_disp.vtu",
+        "name": "notch_disp.vtu",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 697400,
+        "sha256": "bd8ff6e0aa691c2503ac7ad994496849b2696d3d459fb5ad52ec6d092ba307c2",
+        "framed_bytes": 521359,
+        "verified": true
+      },
+      {
+        "source": "vtk/cow.vtp",
+        "name": "cow.vtp",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 60449,
+        "sha256": "d5aa4901d186902f90e17bf3b5917541cb6cb8cf223bfeea736631df4c047652",
+        "framed_bytes": 43255,
+        "verified": true
+      },
+      {
+        "source": "vtk/blow.vtk",
+        "name": "blow.vtk",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 307171,
+        "sha256": "a9a661052e214153c69c5a2aba62ac7900d625da46476488adcacc461e2174d5",
+        "framed_bytes": 84648,
+        "verified": true
+      },
+      {
+        "source": "vtk/office.binary.vtk",
+        "name": "office.binary.vtk",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 235391,
+        "sha256": "b71ac0334e92829a431fe7aaff54cec1add42f4d50e42a56fa4917560c9c8de5",
+        "framed_bytes": 122600,
+        "verified": true
+      },
+      {
+        "source": "autocfd2-windsor/wW1A_WMRANS.msh.tgz",
+        "name": "wW1A_WMRANS.msh",
+        "kind": "mesh.fluent",
+        "encoding": "raw-cdc",
+        "bytes": 443053041,
+        "sha256": "cac79fe7b02c514a95a91f62d60ea30eeabc133514e62e5c6df6101b907a31e3",
+        "framed_bytes": 173045983,
+        "verified": true
+      },
+      {
+        "source": "autocfd2-windsor/wW1A_WMRANS.cgns.tgz",
+        "name": "wW1A_WMRANS.cgns",
+        "kind": "mesh.cgns",
+        "encoding": "raw-cdc",
+        "bytes": 788979712,
+        "sha256": "0b4059e0d06fcc7ee098436f490e0ce6d2b97065a33f5792172154cb356f0a57",
+        "framed_bytes": 172096105,
+        "verified": true
+      },
+      {
+        "source": "autocfd2-windsor/wW1A_WMRANS.ccm.tgz",
+        "name": "wW1A_WMRANS.ccm",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 553095168,
+        "sha256": "bb66854ee51f78b6d20e173c08b325904d9879833349bf1178d7df04de74b8e4",
+        "framed_bytes": 195138709,
+        "verified": true
+      },
+      {
+        "source": "ahmedml/run_1/boundary_1.vtp",
+        "name": "boundary_1.vtp",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 82725933,
+        "sha256": "776faca99bab750f34d3658a75126fbc5f2fdc4e358d1d949425d674fe90ca86",
+        "framed_bytes": 39139760,
+        "verified": true
+      },
+      {
+        "source": "ahmedml/run_1/geo_parameters_1.csv",
+        "name": "geo_parameters_1.csv",
+        "kind": "generic.text",
+        "encoding": "raw-cdc",
+        "bytes": 283,
+        "sha256": "4c1fcd18d4c3135348b803209a78f891227b30da18925e9bd5f8c067ba96960a",
+        "framed_bytes": 183,
+        "verified": true
+      },
+      {
+        "source": "ahmedml/run_2/boundary_2.vtp",
+        "name": "boundary_2.vtp",
+        "kind": "mesh.vtk",
+        "encoding": "raw-cdc",
+        "bytes": 94599041,
+        "sha256": "5558fda9475c1101da11aff51429d38d400ba06a128cecbe9f8b7bb2c5516309",
+        "framed_bytes": 44670714,
+        "verified": true
+      },
+      {
+        "source": "ahmedml/run_2/geo_parameters_2.csv",
+        "name": "geo_parameters_2.csv",
+        "kind": "generic.text",
+        "encoding": "raw-cdc",
+        "bytes": 280,
+        "sha256": "4681168af1cf5f265252b75bf1c5c277d36bf68189d20e5ca9b06f513d861c41",
+        "framed_bytes": 183,
+        "verified": true
+      },
+      {
+        "source": "starccm/grid-levels/COARSE SP.sim",
+        "name": "COARSE SP.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 32259252,
+        "sha256": "a5b396b333e8150d5cd38f1c51438a2c2d5d70d87b3f19be24162c66178bf7c2",
+        "framed_bytes": 10157656,
+        "verified": true
+      },
+      {
+        "source": "starccm/grid-levels/MEDIUM SP.sim",
+        "name": "MEDIUM SP.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 32259768,
+        "sha256": "7498e7f0f19bd24919b3d30c74566877ec964b562cfa5b9d620a725dbf52426f",
+        "framed_bytes": 10157887,
+        "verified": true
+      },
+      {
+        "source": "starccm/grid-levels/FINE SP.sim",
+        "name": "FINE SP.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 32260228,
+        "sha256": "b1eb1b93f399307ef0523c2d2a87d7029633eaaeec688dbf3249c4f9d1c19b46",
+        "framed_bytes": 10156416,
+        "verified": true
+      },
+      {
+        "source": "starccm/water-depths/SP_DEEP WATER.sim",
+        "name": "SP_DEEP WATER.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 21170271,
+        "sha256": "262923b74a967b06b4a099391fe9d77b6a79a0238264d5621deaf751b74f56a7",
+        "framed_bytes": 6594048,
+        "verified": true
+      },
+      {
+        "source": "starccm/water-depths/H=4T-SP.sim",
+        "name": "H=4T-SP.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 22251754,
+        "sha256": "1e449a42dfd720a346d1690ac512f3d29e967246c9b8f9f90fc21532379e3db5",
+        "framed_bytes": 7382010,
+        "verified": true
+      },
+      {
+        "source": "starccm/water-depths/SP-H=3T.sim",
+        "name": "SP-H=3T.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 22349160,
+        "sha256": "903a979273a0bc9b1530802a6772a7d1f21062d4ff698c10edcb669b315c0b86",
+        "framed_bytes": 7383455,
+        "verified": true
+      },
+      {
+        "source": "starccm/water-depths/SP_ H=2T.sim",
+        "name": "SP_ H=2T.sim",
+        "kind": "mesh.starccm",
+        "encoding": "raw-cdc",
+        "bytes": 24822433,
+        "sha256": "879453e6c38deb5f93cc6f7678b333092b148f746e2014931ce588229e0ec26b",
+        "framed_bytes": 7525225,
+        "verified": true
+      },
+      {
+        "source": "autocfd5-drivaer/DrivAer_front_wheel_deflectors_geometry.stl.gz",
+        "name": "DrivAer_front_wheel_deflectors_geometry.stl",
+        "kind": "cad.stl",
+        "encoding": "raw-cdc",
+        "bytes": 3625595,
+        "sha256": "8c4addcd9a36847ee1d4004165743e40ec78426f7c2a25df70f06670343bac8f",
+        "framed_bytes": 483097,
+        "verified": true
+      },
+      {
+        "source": "scale/grid9x89x41-vol-b8-ugrid.zip",
+        "name": "grid9x89x41_vol.b8.ugrid",
+        "kind": "mesh.ugrid",
+        "encoding": "raw-cdc",
+        "bytes": 1871092,
+        "sha256": "a27386f473e0f6da4d8af1381630dba72e704c8b2766db44dbb6901d62c1e3ea",
+        "framed_bytes": 443952,
+        "verified": true
+      },
+      {
+        "source": "scale/grid9x89x41-vol-b8-ugrid.zip",
+        "name": "grid9x89x41_vol.b8.ugrid",
+        "kind": "mesh.ugrid",
+        "encoding": "ugrid-v1",
+        "bytes": 1871092,
+        "sha256": "a27386f473e0f6da4d8af1381630dba72e704c8b2766db44dbb6901d62c1e3ea",
+        "framed_bytes": 74634,
+        "verified": true,
+        "grid": {
+          "byte_order": "big",
+          "precision": "f64",
+          "points": 32841,
+          "triangles": 0,
+          "quads": 9088,
+          "tetrahedra": 0,
+          "pyramids": 0,
+          "prisms": 0,
+          "hexahedra": 28160
+        },
+        "boundary_triangles": 18176
+      },
+      {
+        "source": "scale/grid17x177x81-vol-b8-ugrid.zip",
+        "name": "grid17x177x81_vol.b8.ugrid",
+        "kind": "mesh.ugrid",
+        "encoding": "raw-cdc",
+        "bytes": 13785524,
+        "sha256": "8712ef97ad0c5d8084fb350370f1664e06ef4972f600f6dc1fbfa73390da81c1",
+        "framed_bytes": 3701590,
+        "verified": true
+      },
+      {
+        "source": "scale/grid17x177x81-vol-b8-ugrid.zip",
+        "name": "grid17x177x81_vol.b8.ugrid",
+        "kind": "mesh.ugrid",
+        "encoding": "ugrid-v1",
+        "bytes": 13785524,
+        "sha256": "8712ef97ad0c5d8084fb350370f1664e06ef4972f600f6dc1fbfa73390da81c1",
+        "framed_bytes": 754500,
+        "verified": true,
+        "grid": {
+          "byte_order": "big",
+          "precision": "f64",
+          "points": 243729,
+          "triangles": 0,
+          "quads": 36352,
+          "tetrahedra": 0,
+          "pyramids": 0,
+          "prisms": 0,
+          "hexahedra": 225280
+        },
+        "boundary_triangles": 72704
+      },
+      {
+        "source": "vehicles/archives/Body_CFD_Devel_4.zip",
+        "name": "Body_CFD_Devel_4.STEP",
+        "kind": "cad.step",
+        "encoding": "raw-cdc",
+        "bytes": 107176786,
+        "sha256": "a7f8e2ce345211e7ab9c66a837f06e6df13fdae70455f95bfd10729dedfc98b3",
+        "framed_bytes": 36750072,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 Collider source.blend",
+        "name": "Perrinn 424 V2 Collider source.blend",
+        "kind": "cad.blender",
+        "encoding": "raw-cdc",
+        "bytes": 1773328,
+        "sha256": "1f18569d0b042f7252a8ee41130f3d2c380cac49f09a74b36b114d46b07daca2",
+        "framed_bytes": 450508,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 source.blend",
+        "name": "Perrinn 424 V2 source.blend",
+        "kind": "cad.blender",
+        "encoding": "raw-cdc",
+        "bytes": 28396052,
+        "sha256": "d7c5f821a2e6912292ae8bed2756dcd3bb3a0ae8114fd0445064e150bd6b5db6",
+        "framed_bytes": 8613403,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Perrinn 424 V2 collider.fbx",
+        "name": "Perrinn 424 V2 collider.fbx",
+        "kind": "cad.fbx",
+        "encoding": "raw-cdc",
+        "bytes": 22172,
+        "sha256": "913a32db2cae1e8c15c6f9671fcdc7a12c7eaaf5bbf9028ffc9248e19c699450",
+        "framed_bytes": 11723,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Perrinn 424 V2.fbx",
+        "name": "Perrinn 424 V2.fbx",
+        "kind": "cad.fbx",
+        "encoding": "raw-cdc",
+        "bytes": 10884140,
+        "sha256": "ce00b9a591d370c3091700599db809e4b81e6203760cb2a110f024adf986d154",
+        "framed_bytes": 10113732,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 Collider source.blend",
+        "name": "Perrinn 424 V2 Collider source.blend",
+        "kind": "cad.blender",
+        "encoding": "raw-cdc",
+        "bytes": 1773328,
+        "sha256": "1f18569d0b042f7252a8ee41130f3d2c380cac49f09a74b36b114d46b07daca2",
+        "framed_bytes": 450508,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 source.blend",
+        "name": "Perrinn 424 V2 source.blend",
+        "kind": "cad.blender",
+        "encoding": "raw-cdc",
+        "bytes": 27992708,
+        "sha256": "0d3f966ce617bea7d90d6a1fd65efd5e151c570374b00680c9cf34657a0db141",
+        "framed_bytes": 7761323,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Perrinn 424 V2 collider.fbx",
+        "name": "Perrinn 424 V2 collider.fbx",
+        "kind": "cad.fbx",
+        "encoding": "raw-cdc",
+        "bytes": 22172,
+        "sha256": "913a32db2cae1e8c15c6f9671fcdc7a12c7eaaf5bbf9028ffc9248e19c699450",
+        "framed_bytes": 11723,
+        "verified": true
+      },
+      {
+        "source": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Perrinn 424 V2.fbx",
+        "name": "Perrinn 424 V2.fbx",
+        "kind": "cad.fbx",
+        "encoding": "raw-cdc",
+        "bytes": 10929708,
+        "sha256": "6f418f2436a1d10f1548f0893a82942ab1a3b195f96c0858bdf1da03d51923da",
+        "framed_bytes": 10045832,
+        "verified": true
+      },
+      {
+        "source": "vehicles/clipped.stl",
+        "name": "clipped.stl",
+        "kind": "cad.stl",
+        "encoding": "raw-cdc",
+        "bytes": 860251484,
+        "sha256": "3d81a39cbff4469a264b2edeb068ff122bb7b267132cd2939bf3fe7594ffbb1a",
+        "framed_bytes": 387231739,
+        "verified": true
+      }
+    ]
+  },
+  "nasa_fine_parallel_check": {
+    "scope": "Three fresh repositories per worker count using tmpfs; compare original with cmp after GC and checkout; identical ordered layout hashes and SHA-256 manifests of all framed chunks within each encoding. Other system work was not controlled.",
+    "raw-cdc": [
+      {
+        "threads": 1,
+        "add": 0.13382767399980366,
+        "restore": 0.038209683999411936,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.07875740499912354,
+        "restore": 0.032399090000581054,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.07198344800053746,
+        "restore": 0.035147141000379634,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      },
+      {
+        "threads": 1,
+        "add": 0.09643747099926259,
+        "restore": 0.04127875300036976,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      },
+      {
+        "threads": 1,
+        "add": 0.09558106099939323,
+        "restore": 0.037704860999838274,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.0699801649998335,
+        "restore": 0.02822228599961818,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true
+      }
+    ],
+    "ugrid-v1": [
+      {
+        "threads": 1,
+        "add": 0.11810897199939063,
+        "restore": 0.029159927000364405,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.0742315259994939,
+        "restore": 0.022978707999754988,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.07353045099989686,
+        "restore": 0.026299191000362043,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      },
+      {
+        "threads": 1,
+        "add": 0.11642883700005768,
+        "restore": 0.029336654999497114,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      },
+      {
+        "threads": 1,
+        "add": 0.11622014400018088,
+        "restore": 0.02982335900014732,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      },
+      {
+        "threads": 4,
+        "add": 0.0911254109996662,
+        "restore": 0.028563953000229958,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true
+      }
+    ]
+  }
+}

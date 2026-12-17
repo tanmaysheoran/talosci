@@ -306,6 +306,46 @@ raw-cdc. `talos add --encoding raw-cdc` bypasses delta encoding. Raw bases are
 embedded as chunk references, so restoring a delta never follows a delta chain.
 Clients need `polymesh-delta-v1` support to restore or sync these layouts.
 
+### Binary UGRID and other engineering formats
+
+[Research v5: The cost of cell order](https://talosci.com/research/lossless-ugrid/) ·
+[Full paper](https://lackofabetter.work/technical-papers/lossless-ugrid/) ·
+[Reproduction guide](./research/README.md) · [CPU and GPU roadmap](./research/ROADMAP.md)
+
+To try lossless AFLR3 storage, set `ugrid = true` in the existing `[codec]`
+section of `.talos/config.toml` **before adding** your mesh. Clients reading
+these layouts need `ugrid-v1` support. For example:
+
+```bash
+talos add case/grid.b8.ugrid
+talos mesh inspect case/grid.b8.ugrid
+talos mesh verify case/grid.b8.ugrid
+talos mesh preview case/grid.b8.ugrid --out boundary.json
+```
+
+The codec stores the original binary file, including coordinates, surface
+triangles/quads, boundary IDs and tetrahedral, pyramid, prism and hexahedral
+connectivity. It supports `.b8.ugrid`, `.lb8.ugrid`, `.b4.ugrid`, `.lb4.ugrid`
+and unambiguous `.ugrid` files with 32-bit labels. It shuffles coordinate
+**bytes**, without rounding floats, and stores reversible integer differences
+for connectivity. The encoder reverses and compares each block before selection.
+It uses `raw-cdc` for unsupported inputs, extra sections, ambiguous layouts,
+files outside the configured size limits, or when the transform would not
+reduce new storage. The boundary preview is a separate visualization; it
+never replaces the committed volume mesh.
+
+The Workbench also previews polygonal OBJ and PLY files. The VCS recognizes
+SolidWorks parts, assemblies, blocks and drawings, IGES, Blender, FBX, glTF/GLB,
+CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy
+`.msh`), Gmsh and VTK XML families. These get typed artifacts and explicit
+conflict resolution; recognition alone does not imply native CAD parsing.
+
+For low-memory runs, `RAYON_NUM_THREADS=4` selects four CPU workers.
+Raw chunk reads and writes and UGRID processing use batches of at most four.
+Chunk order and final file checks are independent of worker count. To limit
+STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
+`134217728` for 128 MiB. Larger STL files still round-trip through raw storage.
+
 ---
 
 ## Documentation, Specs &amp; License

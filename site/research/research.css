@@ -1,6 +1,15 @@
 .wrap { max-width: 1160px; }
 .nav__link { margin-left: auto; }
 .intro { padding: calc(var(--nav-h) + 7svh) 0 54px; }
+.latest-study { display: grid; grid-template-columns: 26% 1fr; align-items: center; gap: 4%; border-block: 1px solid var(--line-strong); padding: 20px 0; margin-bottom: 58px; color: var(--ink-2); }
+.latest-study img { width: 100%; height: auto; }
+.latest-study small { margin-top: 0; }
+.latest-study strong { display: block; font-size: clamp(22px, 2.4vw, 34px); line-height: 1.2; font-weight: 500; color: var(--ink); margin: 6px 0; letter-spacing: -.025em; }
+.latest-study:hover strong, .latest-study strong span { color: var(--accent); }
+.intro > small { margin: 0 0 14px; }
+@media (max-width: 620px) {
+  .latest-study { grid-template-columns: 1fr; gap: 18px; margin-bottom: 36px; }
+}
 h1 { font-size: clamp(42px, 6vw, 84px); line-height: 1.04; letter-spacing: -.04em; font-weight: 500; margin: 0; text-wrap: balance; }
 .intro p, .apply p { max-width: 65ch; color: var(--ink-2); font-size: clamp(18px, 1.5vw, 21px); margin: 24px 0; }
 figure { margin: 36px 0 0; }

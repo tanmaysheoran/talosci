@@ -1,0 +1,290 @@
+{
+  "grid9x89x41_vol.b8.ugrid": {
+    "original": {
+      "bytes": 1871092,
+      "sha256": "a27386f473e0f6da4d8af1381630dba72e704c8b2766db44dbb6901d62c1e3ea"
+    },
+    "whole_file_hex_steps": {
+      "1": 27456,
+      "2": 696,
+      "43": 7
+    },
+    "shuffled": {
+      "seed": 20261217,
+      "bytes": 1871092,
+      "sha256": "8c806042139ad9d0ce5139c65d468f67fd5e38837dd0d69729ff6ec7c15bdb73",
+      "raw-cdc": {
+        "add": 0.01037732,
+        "restore": 0.004085627,
+        "layout": "d0bd30677a2a3e6c89891d8e3906b19def20d0764f2dd56c7952506619e15745",
+        "chunks": 2,
+        "frames": "5f50eff27b39346d012776b55a817d74d1cd94c068bd445daf9333d5e05a2d16",
+        "verified": true,
+        "layout_bytes": 380,
+        "framed_bytes": 609661
+      },
+      "ugrid-v1": {
+        "add": 0.016181663,
+        "restore": 0.003562148,
+        "layout": "d0641440b27e40c4590482fd85a7319a64d0c4121bbe834409738df6115d07b5",
+        "chunks": 4,
+        "frames": "af94fd782ea9f334e1d3725544a889b823fc720875d2e40bdd829179cd1d4e8d",
+        "verified": true,
+        "layout_bytes": 735,
+        "framed_bytes": 139353,
+        "first_reference_bytes": {
+          "coordinates": 72997,
+          "quads": 1149,
+          "tags": 53,
+          "hexahedra": 65154
+        }
+      }
+    },
+    "raw-cdc": [
+      {
+        "threads": 4,
+        "add": 0.00853573,
+        "restore": 0.005361703,
+        "layout": "815a36c5d4e6fd5d86d2e2d7ea86b4c3f9021e9979f2285dde60c59c91e10254",
+        "chunks": 2,
+        "frames": "c5adf9e49eea57fca15849061825da8ceecd20819d20f2e9e69f00835d4114e1",
+        "verified": true,
+        "layout_bytes": 380,
+        "framed_bytes": 443952
+      }
+    ],
+    "ugrid-v1": [
+      {
+        "threads": 4,
+        "add": 0.015023358,
+        "restore": 0.003592914,
+        "layout": "1e0a26b2b2650688a0004e373eea868eee4c3d25f0443f6d273417372e45b1d5",
+        "chunks": 4,
+        "frames": "6f26b0a4d2af33584d0938fcc8a8908cc1f7dd525624c48753cca61bd25857de",
+        "verified": true,
+        "layout_bytes": 735,
+        "framed_bytes": 74634,
+        "first_reference_bytes": {
+          "coordinates": 72997,
+          "quads": 1149,
+          "tags": 53,
+          "hexahedra": 435
+        }
+      }
+    ]
+  },
+  "grid17x177x81_vol.b8.ugrid": {
+    "original": {
+      "bytes": 13785524,
+      "sha256": "8712ef97ad0c5d8084fb350370f1664e06ef4972f600f6dc1fbfa73390da81c1"
+    },
+    "whole_file_hex_steps": {
+      "1": 222464,
+      "2": 2800,
+      "83": 15
+    },
+    "shuffled": {
+      "seed": 20261217,
+      "bytes": 13785524,
+      "sha256": "5f1656607ca37f9806ed0e307be24d3537551110596c01d7b895962af00a1e6f",
+      "raw-cdc": {
+        "add": 0.069026184,
+        "restore": 0.023992679,
+        "layout": "a35c2e38e028dc65fd15188db4e9be9d42df12ce6bd8eb9f587081742d0d9da7",
+        "chunks": 9,
+        "frames": "bcc198f834f780ac27edc8d4098fddef8dba8bf8ba02243c7ccd5962a54496ee",
+        "verified": true,
+        "layout_bytes": 1137,
+        "framed_bytes": 6272982
+      },
+      "ugrid-v1": {
+        "add": 0.090546058,
+        "restore": 0.018089759,
+        "layout": "d678fc4c74631f7b105aa0e882a5f4a0bc48281815ab4986c985c5dfde8d3595",
+        "chunks": 15,
+        "frames": "4a63fdebaf261299da1da03286037bbe6bed8aa420ee5a99478a74e09c793265",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 1380546,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 627838
+        }
+      }
+    },
+    "raw-cdc": [
+      {
+        "threads": 1,
+        "add": 0.093217951,
+        "restore": 0.037339963,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      },
+      {
+        "threads": 4,
+        "add": 0.065366101,
+        "restore": 0.025017591,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      },
+      {
+        "threads": 4,
+        "add": 0.052902301,
+        "restore": 0.026441241,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      },
+      {
+        "threads": 1,
+        "add": 0.093400495,
+        "restore": 0.037623153,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      },
+      {
+        "threads": 1,
+        "add": 0.09168657,
+        "restore": 0.037289679,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      },
+      {
+        "threads": 4,
+        "add": 0.053888219,
+        "restore": 0.025699891,
+        "layout": "32a6ef2a6f3eb41ab980e24e7078648e1d7dff642c5abd1f2bb9f20e48b8d317",
+        "chunks": 10,
+        "frames": "d95dd546f879fa7b5fc35bee0b6b08392e445d13a4052fb91f4c4aa230ee7862",
+        "verified": true,
+        "layout_bytes": 1247,
+        "framed_bytes": 3701590
+      }
+    ],
+    "ugrid-v1": [
+      {
+        "threads": 1,
+        "add": 0.112721047,
+        "restore": 0.028415747,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      },
+      {
+        "threads": 4,
+        "add": 0.053667021,
+        "restore": 0.01791449,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      },
+      {
+        "threads": 4,
+        "add": 0.058812025,
+        "restore": 0.02091635,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      },
+      {
+        "threads": 1,
+        "add": 0.112513992,
+        "restore": 0.028418775,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      },
+      {
+        "threads": 1,
+        "add": 0.112505789,
+        "restore": 0.028450635,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      },
+      {
+        "threads": 4,
+        "add": 0.053624689,
+        "restore": 0.017867962,
+        "layout": "429ddf171473213b8bcc47256034eaf823f82fca624b1db43fbc9375a06ba7c4",
+        "chunks": 15,
+        "frames": "f65de4cf5b3795ad9067c63e12e056e193e489aa53eb68c6b4c9a9e2110ba1a6",
+        "verified": true,
+        "layout_bytes": 1934,
+        "framed_bytes": 754500,
+        "first_reference_bytes": {
+          "coordinates": 750041,
+          "quads": 2605,
+          "tags": 62,
+          "hexahedra": 1792
+        }
+      }
+    ]
+  }
+}

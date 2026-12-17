@@ -1,8 +1,39 @@
-# Lossless Geometry-Aware Delta Compression for Version Control of Computational Meshes
+# Lossless UGRID Compression: The Cost of Cell Order
 
-Tanmay Sheoran · 16 December 2026 · [Technical paper](https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/)
+Tanmay Sheoran · 17 December 2026 · Technical paper v5 · [Read the paper](https://lackofabetter.work/technical-papers/lossless-ugrid/) · [Interactive summary](https://talosci.com/research/lossless-ugrid/) · [Research roadmap](ROADMAP.md)
 
-This v4 companion groups the verified storage results by the methods each experiment measured. It preserves the original observations, including the v2 mesh and vehicle extensions and v3 write and restore trials. Source models are fetched separately.
+V5 measures complete NASA grids with no parent mesh. Shuffling only the 225,280 hexahedron records of the finer input increased the native representation from **754,500 to 1,380,546 framed bytes**. All 626,046 extra bytes came from the reordered section. Each decoder had to restore the exact ordering it received.
+
+## Reproduce v5
+
+Use the [research-v5 release](https://github.com/tanmaysheoran/talosci/releases/tag/research-v5) of TalosCI. Engine source: `94bdfe2facb8c6b1d155e2b6db1f51671f3f3ee81505d99ea470d698bf116577`. The companion ZIP contains the research files for this release. Use it at the root of that checkout if needed. Original models are obtained separately.
+
+On Linux with Rust, uv and Python 3.13, from the repository root:
+
+```bash
+uv venv --python 3.13
+source .venv/bin/activate
+uv pip install maturin==1.16.0 numpy==2.5.5 pillow==12.2.0
+maturin develop --release --locked --uv
+mkdir -p /tmp/opencode
+python scripts/fetch-corpus.py --set nasa-tmr-3d-bump-ugrid
+RAYON_NUM_THREADS=4 python research/benchmarks/ugrid.py ../talosci-corpus /tmp/opencode/ugrid.json
+python research/ugrid_figures.py ../talosci-corpus /tmp/opencode/v5-figures
+```
+
+`ugrid.py` checks the original SHA-256 digests, counts transitions in the hexahedron section and shuffles whole 32-byte records with seed `20261217`. It verifies each checkout after GC and checks that worker counts preserve layout and frame identities on the published fine grid. Use `--scratch` for an existing alternative directory. The reference thread trials used tmpfs. Compiler or Zstd changes may alter frame identities; compare like builds. `ugrid_figures.py` uses published measurements and reads the fine grid to draw the cover and cell-order plot.
+
+| Evidence | What it contains |
+| --- | --- |
+| [UGRID breakdown](results/ugrid.json) | Original and shuffled digests, per-section frame bytes, layouts and repeat trials. Count each unique frame at its first reference. |
+| [Model recheck](results/model-check.json) | Nine verified targets, 43 additional format checks, 108 Windsor controls and the original one/four-worker series used for the paper. |
+| [Next experiments](ROADMAP.md) | Profiling, bounded memory, GPU feasibility, exact CPU fallback and wider mesh coverage. |
+
+The comparison counts fresh framed chunks with or without the canonical layout. The CPU implementation shuffles raw XYZ bytes and stores modular column differences for integer sections. The permutation changes the input order; the encoder preserves that order. The study uses two related grids and one permutation per resolution.
+
+## Earlier study: geometry-aware delta (v4)
+
+[Technical paper, 16 December 2026](https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/). The earlier observations below include the v2 mesh and vehicle extensions and v3 write and restore trials. Use the v4 setup only to reproduce that release.
 
 ## Reading the data
 
@@ -69,6 +100,39 @@ The runner times three writes and three restores per target using the monotonic 
 - `chunks`: time raw `study_cdc` encode and decode commands including startup and I/O. UGRID has a base; the STL is a single independent snapshot. These bypass VCS metadata generation.
 
 Two rows in the chart come from earlier measurements: the coarse DrivAer VCS run (one observation, eight Rayon workers) and the fully reordered Windsor points trial (median of three, one worker, tmpfs). They were not rerun for v3. No solver fields are used. The data graphics use study results rather than visual estimates from the illustrations.
+
+### Current codec and extension checks
+
+The [17 December verification results](results/model-check.json) record all
+nine target checks, 43 additional format round trips and a one-worker versus
+four-worker comparison. On the complete NASA fine grid, `ugrid-v1` stored
+754,500 framed bytes versus 3,701,590 for raw CDC in separate fresh stores.
+Both restored the same 13,785,524 bytes. This is a reversible **single-grid**
+transform, distinct from the point-pair experiment.
+
+The historical tables above retain the original engines and measurements.
+For a fresh check, rebuild the examples and Python extension from the same tree.
+`workflows.py` now also compares original and reconstructed bytes in 1 MiB
+windows outside the timed intervals. Use the Windsor and coarse DrivAer
+recipes below for the two targets outside that seven-target runner.
+
+```bash
+cargo build --release --locked -p talos-core --example polymesh_points --example study_cdc --example polymesh_vcs_bench
+maturin develop --release --locked --uv
+RAYON_NUM_THREADS=4 python research/benchmarks/formats.py ../talosci-corpus /tmp/opencode/formats.json
+```
+
+`formats.py` uses the local [corpus manifest](../corpus/manifest.json).
+It verifies the pinned inputs, opens single-model archives and checks the
+actual model members in fresh offline repositories. It compares paths,
+lengths, SHA-256 and every byte after commit, GC, `mesh verify` and clean
+checkout. OpenFOAM directories are covered by their separate recipes.
+Add `--format aflr3-ugrid` to compare only the two complete NASA grids.
+Each gets both a forced raw run and an opt-in `ugrid-v1` run, including a
+boundary preview. Sizes are fresh framed chunks, excluding layout JSON and
+repository metadata. Neither encoding requires an older grid for this test.
+The STL check forces raw storage with a 128 MiB inspection cutoff so the
+full PERRINN file can also be tested through the VCS on an 8 GiB machine.
 
 ### Run the original controls
 

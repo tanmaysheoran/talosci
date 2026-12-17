@@ -23,11 +23,18 @@
     <nav class="wrap nav__bar" aria-label="Main">
       <a class="brand" href="../"><img width="29" height="29" alt="" src="../favicon.svg">TalosCI</a>
       <a class="nav__link" href="../#engines">Storage benchmark</a>
-      <a class="btn btn--primary btn--sm" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper <span aria-hidden="true">↗</span></a>
+      <a class="btn btn--primary btn--sm" href="lossless-ugrid/">Latest research · v5 <span aria-hidden="true">→</span></a>
     </nav>
   </header>
   <main>
     <section class="wrap intro">
+      <a class="latest-study" href="lossless-ugrid/">
+        <img src="lossless-ugrid/channel.webp" width="2040" height="820" alt="">
+        <span><small>17 December 2026 · Technical paper v5</small>
+          <strong>What does cell order cost? <span aria-hidden="true">→</span></strong>
+          <span>225,280 hexahedra, two orderings and a byte-for-byte checkout.</span></span>
+      </a>
+      <small>16 December 2026 · Technical paper v4</small>
       <h1>What survives a mesh revision?</h1>
       <p>After adding front wheel deflectors to the DrivAer, only 4.42% of points matched the original coordinates exactly. Yet 97.85% of faces still matched. TalosCI uses those matches to store a smaller revision.</p>
       <figure>
@@ -89,7 +96,7 @@
       </section>
       <section id="future-work">
         <h2 class="sec-h2">Future work</h2>
-        <p>Next, test Geometry-aware delta on the complete medium DrivAer pair and on NASA UGRID with connectivity. Extend matching to SolidWorks parts, STEP surfaces, and Blender and FBX objects. A second PERRINN STL revision would let us compare triangle matching with FastCDC and the separate <code>mesh-cells-v1</code> codec.</p>
+        <p><a class="text-link" href="lossless-ugrid/">Version 5 tests complete NASA UGRID files</a>, including connectivity, without a base. The next comparisons cover full medium DrivAer, mixed-element grids and GPU-assisted prediction with exact CPU verification.</p>
         <p><a class="text-link" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/#future-work">Read the planned experiments</a></p>
       </section>
       <h2 class="sec-h2">The paper</h2>
