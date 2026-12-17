@@ -40,6 +40,8 @@
 #profile-info { margin: 4px 0; color: var(--ink-2); min-height: 3.1em; }
 .qs-grid .qs-block pre { padding: 20px; font-size: 14px; }
 .qs-grid .qs-copy { min-height: 36px; font-size: 14px; }
+.qs-next { margin: 4px 0 0; color: var(--ink-2); }
+.qs-next code { font-family: var(--font-mono); font-size: 14px; color: var(--ink); }
 .qs-grid > *, .faq-grid > * { min-width: 0; }
 .faq-item:first-child { padding-top: 20px; }
 .faq-item h3 { font-size: 18px; }
