@@ -136,8 +136,21 @@ and Rust into the same folder if you don't have them, and never uses sudo.
 `server`, `sso` and `all` also need Node.js 22 or later and npm. Use
 `lapsim-only` for the standalone lap simulator.
 
-Run it again to update, naming every component you want to keep. Set `TALOS_REF`
-to install a specific branch, tag or commit.
+Afterwards, manage the install with `talos`:
+
+```bash
+talos install          # list components and show which are installed
+talos install cad mcp  # add components, keeping the ones you have
+talos update           # get the latest version with the same components
+```
+
+To remove components, run the script again and name the ones to keep. Set
+`TALOS_REF` to install a specific branch, tag or commit; `talos update` then
+follows it.
+
+Once a day, `talos` asks GitHub in the background whether that branch has a new
+commit, and tells you after a command if it does. Set `TALOS_NO_UPDATE_CHECK=1`
+to turn this off.
 
 The steps below work from a source checkout instead.
 
@@ -311,6 +324,8 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | Command | Purpose |
 | --- | --- |
 | `talos init [--example fsae-rear-wing\|f1-rear-wing] [--offline]` | Initialize a standalone `.talos/` engineering repository |
+| `talos install [<component> ...]` | List optional components, or add them to a copy made with the install script |
+| `talos update [--check]` | Update a copy made with the install script, keeping its components |
 | `talos add <paths> [--lazy]` / `talos commit -m "..."` | Chunk/encode (`mesh-cells-v1` / FastCDC), stage &amp; commit an immutable `Snapshot` |
 | `talos diff <base> <head> [--heatmap] [--json]` | Semantic YAML `%` diff + Rust 3D STL Hausdorff deviation &amp; chunk reuse |
 | `talos run [--profile fast\|cfd] [--commit "..."]` | Execute the `talos.yaml` DAG with Derivation memoization &amp; regression gates |

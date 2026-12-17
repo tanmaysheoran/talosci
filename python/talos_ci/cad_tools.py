@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from talos_ci._optional import install_hint
 from talos_ci.stl_tools import stl_bbox, write_binary_stl_arrays
 from talos_ci.vcs import TalosRepository, canonicalize_stl
 
@@ -45,7 +46,7 @@ def cad_capabilities() -> dict[str, Any]:
         "backend": None,
         "extensions": [],
         "qualities": [],
-        "reason": "Install optional STEP CAD support with `pip install 'talosci[cad]'` (cascadio + trimesh).",
+        "reason": "STEP and IGES files need the 'cad' component.\n" + install_hint("cad"),
     }
 
 
