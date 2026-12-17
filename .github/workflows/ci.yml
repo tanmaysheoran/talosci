@@ -133,6 +133,8 @@ jobs:
           "$HOME/.local/bin/talos" init "$RUNNER_TEMP/installed" --offline
           (cd "$RUNNER_TEMP/installed" && "$HOME/.local/bin/talos" status)
           "$HOME/.local/bin/talos-lapsim" circuits
+          "$HOME/.local/bin/talos" install
+          grep -x "commit=$GITHUB_SHA" "$HOME"/.local/share/talosci/app.*/.talos-install
 
   workbench-server:
     name: Containerized workbench
