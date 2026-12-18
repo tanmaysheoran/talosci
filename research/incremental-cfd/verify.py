@@ -7,6 +7,7 @@ from pathlib import Path
 import cadquery as cq
 import numpy as np
 import trimesh
+from geometry import body, running_gear
 from geometry.wings import rear_profile, rear_wing
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
@@ -25,8 +26,41 @@ def volume(solid):
     return props.Mass()
 
 
+def check_interfaces(parts):
+    """Catch misplaced mounts even when each separate solid is valid."""
+    # The attachment points are allowed to overlap the body, but must not
+    # project into the flow below the floor or the diffuser ceiling.
+    underside = [(body.DIFF_X0, 0), (body.DIFF_X1, 0), *reversed(body.diffuser_underside())]
+    channel = body._prism_xz(underside, -body.DIFF_HALF_W, body.DIFF_HALF_W)
+    feet = parts["halo_hoop"].intersect(parts["monocoque"]).Solids()
+    for side, suffix, sign in (("right", "r", 1), ("left", "l", -1)):
+        assert any(s.Center().y * sign > 0 for s in feet), f"Detached {side} halo foot"
+        for axle, mounts in running_gear.AXLES:
+            for x, y, z in (
+                *mounts.lower_inboard,
+                *mounts.upper_inboard,
+                mounts.rod_in,
+                mounts.steer_in,
+            ):
+                parent = "gearbox" if axle.name == "rear" else ("nose" if x < 0 else "monocoque")
+                assert parts[parent].isInside((x, sign * y, z)), (
+                    f"Pickup outside {parent}: {(x, y, z)}"
+                )
+        front = parts[f"fw_pylon_{suffix}"]
+        rear = parts[f"rear_pylon_{suffix}"]
+        assert front.distance(parts["nose"]) < 1e-5, f"Detached {side} front pylon"
+        assert rear.distance(parts["gearbox"]) < 1e-5, f"Detached {side} rear pylon"
+        assert rear.distance(parts["exhaust"]) > 0, f"{side} pylon intersects exhaust"
+        pod = parts[f"sidepod_{side}"]
+        assert pod.BoundingBox().zmin >= body.FLOOR_Z0, f"{side} sidepod below floor"
+        assert not pod.intersect(channel).Solids(), f"{side} sidepod inside diffuser"
+        for name in (f"rear_pylon_{suffix}", f"rear_{side}_lower_wishbone", f"rear_{side}_pullrod"):
+            assert parts[name].distance(parts["diffuser"]) > 0, f"{name} intersects diffuser"
+
+
 def verify(directory: Path):
     assembly = assemble(0.0)
+    check_interfaces({name: shape for name, _, _, shape in assembly})
     expected = {name for name, *_ in assembly}
     manifest = json.loads((directory / "parts.json").read_text())
     assert manifest == [
