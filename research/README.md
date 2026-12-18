@@ -1,4 +1,8 @@
-# Lossless UGRID Compression: The Cost of Cell Order
+# Research
+
+- [Incremental CFD on a W12-inspired CAD assembly](incremental-cfd/): edit individual parts, export STEP and GLB, and compare cold and mapped OpenFOAM starts.
+
+## Lossless UGRID Compression: The Cost of Cell Order
 
 Tanmay Sheoran · 17 December 2026 · Technical paper v5 · [Read the paper](https://lackofabetter.work/technical-papers/lossless-ugrid/) · [Interactive summary](https://talosci.com/research/lossless-ugrid/) · [Research roadmap](ROADMAP.md)
 

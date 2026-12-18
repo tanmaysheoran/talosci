@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080b">
+  <title>W12 / 2021 · Open CAD assembly · TalosCI</title>
+  <meta name="description" content="Explore an independent CAD reconstruction inspired by the 2021 Mercedes-AMG F1 W12. Orbit, isolate assembly groups, explode the model and download STEP or GLB.">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta property="og:title" content="W12 / 2021 · Open CAD assembly">
+  <meta property="og:description" content="Inspect the car part by part, then see what happens when the rear flap moves by two degrees.">
+  <link rel="canonical" href="https://tanmaysheoran.github.io/talosci/research/w12/">
+  <meta property="og:image" content="https://tanmaysheoran.github.io/talosci/research/w12/poster.webp">
+  <meta property="og:image:alt" content="Front three-quarter render of the W12 reconstruction in a light studio">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="viewer.css">
+  <script type="module" src="./bundle.js"></script>
+  <noscript><style>.x-status { display: none; }</style></noscript>
+</head>
+<body>
+  <a class="skip-link" href="#w12-panel">Skip to model controls</a>
+  <header class="nav">
+    <nav class="nav__bar x-nav" aria-label="Main">
+      <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../favicon.svg">TalosCI</a>
+      <a class="nav__link x-nav__back" href="../">All research</a>
+      <a class="btn btn--secondary btn--sm" href="#study">Study <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="x" id="explorer" aria-labelledby="w12-title" data-state="loading">
+      <header class="x-head">
+        <p class="x-kicker">Open CAD assembly</p>
+        <h1 id="w12-title">W12 <span>/ 2021</span></h1>
+        <p class="x-lede">An independent, approximate CAD model inspired by the Mercedes-AMG F1&nbsp;W12.</p>
+        <p class="x-counts" data-counts hidden></p>
+      </header>
+
+      <div class="x-stage" id="w12-stage">
+        <img class="x-poster" src="poster.webp" width="1600" height="900" alt="Front three-quarter render of the W12 reconstruction in a light studio" fetchpriority="high" decoding="async">
+
+        <div class="x-views" role="group" aria-label="Camera views" hidden>
+          <button type="button" data-view="hero" aria-pressed="true" title="Front three-quarter (1)">3/4</button>
+          <button type="button" data-view="front" aria-pressed="false" title="Front (2)">Front</button>
+          <button type="button" data-view="side" aria-pressed="false" title="Side (3)">Side</button>
+          <button type="button" data-view="top" aria-pressed="false" title="Top (4)">Top</button>
+          <button type="button" data-view="rear" aria-pressed="false" title="Rear (5)">Rear</button>
+          <span class="x-views__sep" aria-hidden="true"></span>
+          <button type="button" data-action="reset" title="Reset view, visibility and explode (R)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.1 6.2A5.2 5.2 0 1 1 3 9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M2.6 2.8v3.7h3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Reset
+          </button>
+        </div>
+
+        <div class="x-status" role="status" aria-live="polite">
+          <div class="x-status__card">
+            <p class="x-status__text"><span data-status-text>Loading the 3D model…</span><span class="x-status__pct" data-status-pct aria-hidden="true"></span></p>
+            <div class="x-progress" data-progress aria-hidden="true"><span></span></div>
+            <button type="button" class="x-status__retry" data-action="retry" hidden>Try again</button>
+          </div>
+        </div>
+
+        <div class="x-bottom" hidden>
+          <div class="x-pick" aria-live="polite">
+            <p class="x-hint" data-hint>Drag to orbit · Right-drag to pan · Scroll to zoom · Click a part</p>
+            <div class="x-chip" data-chip hidden>
+              <div class="x-chip__text">
+                <strong data-chip-name></strong>
+                <span data-chip-meta></span>
+              </div>
+              <button type="button" class="x-chip__btn" data-action="frame" title="Frame selection (F)">Frame</button>
+              <button type="button" class="x-chip__close" data-action="clear" aria-label="Clear selection" title="Clear selection (Esc)">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <label class="x-explode">
+            <span>Explode</span>
+            <input type="range" min="0" max="100" step="1" value="0" data-explode aria-label="Explode" aria-valuetext="0 percent">
+            <output data-explode-out>0%</output>
+          </label>
+        </div>
+      </div>
+
+      <div class="x-panel" id="w12-panel" tabindex="-1">
+        <section class="x-sec" aria-labelledby="asm-h">
+          <div class="x-sec__head">
+            <h2 id="asm-h">Assembly</h2>
+            <button type="button" class="x-link" data-action="show-all" disabled>Show all</button>
+          </div>
+          <ul class="x-tree" data-tree aria-labelledby="asm-h">
+            <li class="x-tree__empty">The part list appears once the model loads.</li>
+          </ul>
+        </section>
+
+        <section class="x-sec" aria-labelledby="dl-h">
+          <div class="x-sec__head"><h2 id="dl-h">Download</h2></div>
+          <a class="x-dl" href="w12.step" download="w12.step">
+            <span class="x-dl__fmt">STEP</span>
+            <span class="x-dl__desc">For CAD tools</span>
+            <span class="x-dl__size" data-size-for="w12.step"></span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v9M4 8l4 4 4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="x-dl" href="w12.glb" download="w12.glb">
+            <span class="x-dl__fmt">GLB</span>
+            <span class="x-dl__desc">For 3D viewers</span>
+            <span class="x-dl__size" data-size-for="w12.glb"></span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v9M4 8l4 4 4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </section>
+
+        <footer class="x-foot">
+          <a class="x-study" href="#study">Read the study <span aria-hidden="true">↓</span></a>
+          <p>Not affiliated with or endorsed by Mercedes-AMG Petronas F1 Team. Team and car names only identify the inspiration.</p>
+        </footer>
+      </div>
+    </section>
+
+    <section id="study" class="study" aria-labelledby="study-title">
+      <div class="wrap">
+        <p class="x-kicker">Rear wing experiment / OpenFOAM 2406</p>
+        <h2 id="study-title">Can we reuse the airflow?</h2>
+        <div class="study-layout">
+          <div>
+            <p>Rotate just the rear flap. Solve the new geometry twice: first from uniform air, then from the previous solution mapped onto the same new mesh. Both runs let the flow change everywhere.</p>
+            <p>We tested the two lifting elements in isolation at 45 m/s, with a symmetry plane halfway across the span. This coarse 3D test excludes the endplates, mounts and the rest of the car.</p>
+          </div>
+          <div>
+            <div class="study-key"><span>Velocity change · +2° vs baseline</span><span>m/s</span></div>
+            <img src="./flow.webp" loading="lazy" width="1200" height="600" alt="Section through the wing showing where the air velocity changed after a two-degree flap rotation. Flow is from left to right.">
+            <div class="study-scale" aria-label="Velocity difference scale in metres per second">
+              <span>0</span><span>0.25</span><span>1</span><span>2.5</span><span>≥5</span>
+            </div>
+          </div>
+        </div>
+        <table class="study-data">
+          <thead><tr><th>Flap edit</th><th>Cold solve</th><th>Map + solve</th><th>Time saved¹</th></tr></thead>
+          <tbody>
+            <tr><th>+0.5°</th><td>145.46 s</td><td>76.38 s</td><td>36.0%</td></tr>
+            <tr><th>+2°</th><td>146.89 s</td><td>84.75 s</td><td>32.1%</td></tr>
+          </tbody>
+        </table>
+        <p class="study-note">¹ Includes the same meshing and checking time on both sides. One run per start and angle on a shared machine. The baseline solution already existed.</p>
+        <p class="study-result">Both starts predicted a similar increase in downforce. At +2°, the warm start took 107 iterations instead of 199, but the local velocities still differed sharply near the wingtip. The separate 2D runs didn’t converge.</p>
+        <div class="study-links">
+          <a href="https://github.com/tanmaysheoran/talosci/tree/research/incremental-cfd-w12/research/incremental-cfd">Source, methods and measurements ↗</a>
+          <a href="#explorer">Back to the car ↑</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
