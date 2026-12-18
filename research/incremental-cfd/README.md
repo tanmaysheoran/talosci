@@ -37,6 +37,9 @@ checks 165 selectable nodes in nine groups and 179 STEP solids. Some logical
 parts, such as tyre pinstripes, contain several solids. The check matches
 imported solids by bounds, compares volumes, verifies each GLB node's extent
 and tests the midspan samples against the two CAD surfaces at all three angles.
+It also checks the halo feet against the monocoque, the suspension pickups
+and wing mounts against their supporting solids, and the sidepods and rear
+hardware for intrusions into the diffuser.
 
 | Coordinate | Convention |
 | --- | --- |
@@ -164,7 +167,7 @@ parts. STEP remains the full CAD assembly. The viewer source and assets are in
 
 Chromium checks cover loading, assembly isolation and reset, part selection,
 framing, explosion, download links, viewport widths from 320 to 1440 px and
-the still image with WebGL unavailable. The optimized GLB has 250,438
+the still image with WebGL unavailable. The optimized GLB has 250,102
 triangles and passed Khronos validation without warnings or errors.
 
 The separate landing-page design checker reported **GATE: OPEN 34** after

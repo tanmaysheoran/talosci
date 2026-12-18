@@ -424,14 +424,13 @@ def _rw_endplate_outline(flap_delta_deg):
 
 
 def _rw_pylon_outline(x_top0=3878.0, x_top1=4032.0):
-    """Return the pylon side profile: tail top (z ~ 185) to the mainplane underside."""
+    """Return the side profile from the gearbox casing to the mainplane underside."""
     xs = np.linspace(x_top0, x_top1, 18)
     top = [(x, _rw_interp_surface(False, x) + 5.0) for x in xs]  # 5 mm embed
     # Trailing edge sweeps aft as it climbs; leading edge is gently curved.
-    te = [(4020.0, 560.0), (3975.0, 400.0), (3925.0, 270.0), (3896.0, 185.0)]
-    base = [(3850.0, 185.0)]
-    le = [(3792.0, 185.0), (3800.0, 300.0), (3826.0, 430.0), (3856.0, 545.0)]
-    return np.array(top + te + base + le)
+    te = [(4020.0, 560.0), (3975.0, 400.0), (3958.0, 360.0)]
+    le = [(3812.0, 360.0), (3826.0, 430.0), (3856.0, 545.0)]
+    return np.array(top + te + le)
 
 
 def _rw_drs(flap_delta_deg):
@@ -515,8 +514,7 @@ def _rear_wing_cached(flap_delta_deg):
     out.append(("rear_endplate_l", "rear_wing", "carbon", _mirror_y(body)))
     out.append(("rear_endplate_cap_l", "rear_wing", "teal", _mirror_y(cap)))
 
-    # Twin pylons: from the tail top (x <= 3900, |y| <= 85, z ~ 200) up to
-    # the mainplane underside.
+    # Twin pylons mount above the suspension pickups in the gearbox.
     py_w = _xz_wire_poly(_rw_pylon_outline(), 41.0)
     # Keep these thin, segmented support profiles sharp: rolling a fillet
     # across the almost-tangent segments changes face areas on STEP import.

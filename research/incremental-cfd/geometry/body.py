@@ -85,12 +85,14 @@ SIDEPOD = [
     (1620, 230, 615, 300, 650, 3.0, 3.0, 0.94, 0.90),
     (1700, 220, 626, 225, 659, 3.0, 3.0, 0.93, 0.80),
     (1850, 200, 630, 118, 663, 3.0, 3.0, 0.92, 0.68),
-    (2050, 170, 618, 56, 652, 3.0, 3.2, 0.92, 0.60),
-    (2350, 140, 582, 56, 616, 2.8, 3.2, 0.90, 0.58),
-    (2700, 100, 500, 56, 541, 2.6, 3.0, 0.88, 0.60),
-    (3000, 60, 400, 58, 452, 2.6, 3.0, 0.86, 0.65),
-    (3250, 30, 300, 64, 372, 2.5, 3.0, 0.84, 0.70),
-    (3450, 0, 135, 92, 292, 2.4, 3.0, 0.82, 0.80),
+    # Allow for spline sag between stations without entering the airflow
+    # beneath the floor or the rising diffuser roof.
+    (2050, 170, 618, 60, 652, 3.0, 3.2, 0.92, 0.60),
+    (2350, 140, 582, 60, 616, 2.8, 3.2, 0.90, 0.58),
+    (2700, 100, 500, 60, 541, 2.6, 3.0, 0.88, 0.60),
+    (3000, 60, 400, 62, 452, 2.6, 3.0, 0.86, 0.65),
+    (3250, 30, 300, 70, 372, 2.5, 3.0, 0.84, 0.70),
+    (3450, 0, 135, 100, 292, 2.4, 3.0, 0.82, 0.80),
 ]
 INLET_INSET = 22.0
 INLET_DEPTH = 70.0
@@ -178,6 +180,12 @@ def roof_z(x):
     """Underside of the diffuser roof."""
     t = max(0.0, (x - DIFF_X0) / (DIFF_X1 - DIFF_X0))
     return FLOOR_Z0 + DIFF_RISE * t**1.6
+
+
+def diffuser_underside():
+    """XZ vertices of the actual, piecewise-linear diffuser ceiling."""
+    xs = [DIFF_X0 + (DIFF_X1 - DIFF_X0) * i / 24 for i in range(25)]
+    return [(x, roof_z(x)) for x in xs]
 
 
 def _resample(pts, n):
@@ -507,7 +515,7 @@ def _cockpit_parts():
 
     # Halo: one swept hoop with two rear legs, plus the curved front pylon.
     half = [
-        (2030, 290, 590),
+        (2040, 210, 600),  # feet inside the monocoque, clear of the cockpit opening
         (2010, 300, 720),
         (1950, 305, 850),
         (1820, 285, 905),
@@ -583,12 +591,12 @@ def _floor_parts():
         ("plank", "floor", "graphite", _box(700, 3100, -150, 150, PLANK_Z0, FLOOR_Z0 + 2)),
     ]
 
-    xs = [DIFF_X0 + (DIFF_X1 - DIFF_X0) * i / 24 for i in range(25)]
-    roof = [(x, roof_z(x)) for x in xs] + [(x, roof_z(x) + DIFF_T) for x in reversed(xs)]
+    underside = diffuser_underside()
+    roof = underside + [(x, z + DIFF_T) for x, z in reversed(underside)]
     parts.append(("diffuser", "floor", "carbon", _prism_xz(roof, -DIFF_HALF_W, DIFF_HALF_W)))
 
     fence = [(DIFF_X0, FLOOR_Z0), (DIFF_X1, FLOOR_Z0)] + [
-        (x, roof_z(x) + DIFF_T + 15) for x in reversed(xs)
+        (x, z + DIFF_T + 15) for x, z in reversed(underside)
     ]
     fence = _prism_xz(fence, DIFF_HALF_W - 6, DIFF_HALF_W + 6)
     side = [("diffuser_fence", fence)]
