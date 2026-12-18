@@ -1,0 +1,534 @@
+{
+  "schema": "talosci.incremental-cfd.section2d-benchmark/v1",
+  "status": "not-converged",
+  "ok": false,
+  "problems": [
+    "one or more runs did not satisfy the convergence rule; comparisons are not valid"
+  ],
+  "settings": {
+    "frame": "OpenFOAM (x, y) = CAD (x, z) / 1000; one cell in z over span; flow +x; Cl along +y (CAD up), so negative Cl is downforce",
+    "reference_from_baseline": {
+      "x_le": 3.779960659722811,
+      "x_te": 4.25066806929082,
+      "y_min": 0.6157144930955406,
+      "y_max": 0.8442370100690499,
+      "chord": 0.47070740956800927,
+      "y_mid": 0.7299757515822953
+    },
+    "force_reference": {
+      "l_ref": 0.47070740956800927,
+      "a_ref": 0.004707074095680093,
+      "cofr": [
+        3.8976375121148132,
+        0.7299757515822953,
+        0.0
+      ],
+      "mag_u_inf": 45.0,
+      "rho_inf": 1.225,
+      "lift_dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "drag_dir": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "flow": {
+      "speed": 45.0,
+      "nu": 1.5e-05,
+      "rho": 1.225,
+      "intensity": 0.01,
+      "viscosity_ratio": 10.0,
+      "k": 0.30375,
+      "omega": 2025.0
+    },
+    "turbulence": "kOmegaSST, nutUSpaldingWallFunction / omegaWallFunction / kqRWallFunction on foils",
+    "solver": {
+      "max_iterations": 800,
+      "stop_residual": 1e-05,
+      "algorithm": "simpleFoam SIMPLEC (consistent yes)",
+      "parallel": false
+    },
+    "mesh": {
+      "wall_size": 0.0015,
+      "edge_size": 0.0006,
+      "growth": 0.17,
+      "wake_size": 0.006,
+      "wake_growth": 0.1,
+      "wake_length_chords": 1.5,
+      "far_size": 0.5,
+      "curvature_points": 0,
+      "upstream_chords": 8.0,
+      "downstream_chords": 15.0,
+      "lateral_chords": 8.0,
+      "span": 0.01,
+      "corner_angle_deg": 30.0
+    },
+    "map_method": "mapNearest",
+    "convergence_rule": {
+      "window": 100,
+      "residual": 0.0001,
+      "coef_rel": 0.001,
+      "coef_floor": 0.01,
+      "description": "first iteration n >= 100 where every initial residual at n is <= 0.0001 and, over iterations n-99..n, max-min of total Cl and of total Cd is <= 0.001 * max(|value at n|, 0.01). Causal: uses no data after n."
+    }
+  },
+  "comparisons": [
+    {
+      "delta_deg": 0.5,
+      "cold_case": "cold_d0p50",
+      "warm_case": "warm_d0p50",
+      "same_polyMesh": true,
+      "baseline_converged": false,
+      "both_converged": false,
+      "valid": false,
+      "iterations_to_converge": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "solver_execution_s_to_converge": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "init_container_wall_s": {
+        "cold_potentialFoam": 1.568066969004576,
+        "warm_mapFields": 5.477348448999692
+      },
+      "init_wall_plus_execution_to_converge_s": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "iterations_run": {
+        "cold": 800,
+        "warm": 800
+      },
+      "container_wall_s_as_run": {
+        "cold": 138.7500547410018,
+        "warm": 84.44882947800215
+      },
+      "final_total": {
+        "cold": {
+          "Cd": 0.4738099685905,
+          "Cl": -2.475489517956,
+          "CmPitch": 0.4516259856492
+        },
+        "warm": {
+          "Cd": 0.6236682478358,
+          "Cl": -2.433075214956,
+          "CmPitch": 0.3665435052997
+        },
+        "warm_minus_cold": {
+          "Cd": 0.14985827924529999,
+          "Cl": 0.04241430299999971,
+          "CmPitch": -0.0850824803495
+        }
+      }
+    },
+    {
+      "delta_deg": 2.0,
+      "cold_case": "cold_d2p00",
+      "warm_case": "warm_d2p00",
+      "same_polyMesh": true,
+      "baseline_converged": false,
+      "both_converged": false,
+      "valid": false,
+      "iterations_to_converge": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "solver_execution_s_to_converge": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "init_container_wall_s": {
+        "cold_potentialFoam": 1.015994347006199,
+        "warm_mapFields": 6.576922931999434
+      },
+      "init_wall_plus_execution_to_converge_s": {
+        "cold": null,
+        "warm": null,
+        "cold_over_warm": null
+      },
+      "iterations_run": {
+        "cold": 800,
+        "warm": 800
+      },
+      "container_wall_s_as_run": {
+        "cold": 88.22990728600416,
+        "warm": 99.86291827299283
+      },
+      "final_total": {
+        "cold": {
+          "Cd": 0.4955683370192,
+          "Cl": -2.163360496006,
+          "CmPitch": 0.318109018341
+        },
+        "warm": {
+          "Cd": 0.7414575180956,
+          "Cl": -2.252112562875,
+          "CmPitch": 0.4967342418508
+        },
+        "warm_minus_cold": {
+          "Cd": 0.2458891810764,
+          "Cl": -0.08875206686899961,
+          "CmPitch": 0.17862522350979998
+        }
+      }
+    }
+  ],
+  "cases": {
+    "baseline_d0p00": {
+      "kind": "cold",
+      "delta_deg": 0.0,
+      "polyMesh_sha256": "e4ff88819a503e4dc4b9329a871a29f8e90c291b710d40218a47b04c2c995186",
+      "solver": {
+        "incomplete_last_iteration": false,
+        "residual_control_converged_at": null,
+        "bounding_messages": {
+          "omega": 3,
+          "k": 99
+        },
+        "ended": true,
+        "fatal": false,
+        "iterations_run": 800,
+        "stopped_by": "maxIterations",
+        "execution_s": 107.8,
+        "clock_s": 108.0,
+        "first_iteration_execution_s": 0.24
+      },
+      "final": {
+        "iteration": 800,
+        "initial_residuals": {
+          "Ux": 0.0105265533385,
+          "Uy": 0.0544836195163,
+          "p": 0.0131328825857,
+          "omega": 0.000613182739501,
+          "k": 0.00187803616156
+        },
+        "total": {
+          "Cd": 0.7463529724231,
+          "Cl": -2.775806907903,
+          "CmPitch": 0.4835166556413
+        },
+        "mainplane": {
+          "Cd": 0.4821733456096,
+          "Cl": -2.290237320765,
+          "CmPitch": 0.2081562021754
+        },
+        "flap": {
+          "Cd": 0.2641796268135,
+          "Cl": -0.4855695871384,
+          "CmPitch": 0.275360453466
+        },
+        "yPlus": {
+          "mainplane": {
+            "min": 2.709767523306,
+            "max": 126.6900764628,
+            "average": 43.12936430349
+          },
+          "flap": {
+            "min": 3.714768469533,
+            "max": 106.9169877172,
+            "average": 41.28466059603
+          }
+        }
+      },
+      "convergence": {
+        "converged": false,
+        "iteration": null,
+        "solver_execution_s": null,
+        "fields_checked": [
+          "Ux",
+          "Uy",
+          "k",
+          "omega",
+          "p"
+        ]
+      }
+    },
+    "cold_d0p50": {
+      "kind": "cold",
+      "delta_deg": 0.5,
+      "polyMesh_sha256": "4dda5172f1a1b5ed254edd7e8be69f14f0eefa05cd98cc67e7268e9ed707291b",
+      "solver": {
+        "incomplete_last_iteration": false,
+        "residual_control_converged_at": null,
+        "bounding_messages": {
+          "omega": 4,
+          "k": 117
+        },
+        "ended": true,
+        "fatal": false,
+        "iterations_run": 800,
+        "stopped_by": "maxIterations",
+        "execution_s": 135.52,
+        "clock_s": 136.0,
+        "first_iteration_execution_s": 0.43
+      },
+      "final": {
+        "iteration": 800,
+        "initial_residuals": {
+          "Ux": 0.0123594577245,
+          "Uy": 0.0475716716738,
+          "p": 0.0145171268356,
+          "omega": 0.000759505186549,
+          "k": 0.00214482906949
+        },
+        "total": {
+          "Cd": 0.4738099685905,
+          "Cl": -2.475489517956,
+          "CmPitch": 0.4516259856492
+        },
+        "mainplane": {
+          "Cd": 0.0581975688377,
+          "Cl": -1.80279917611,
+          "CmPitch": 0.04450436077069
+        },
+        "flap": {
+          "Cd": 0.4156123997528,
+          "Cl": -0.6726903418467,
+          "CmPitch": 0.4071216248785
+        },
+        "yPlus": {
+          "mainplane": {
+            "min": 3.544434976414,
+            "max": 143.2352118199,
+            "average": 39.72465496611
+          },
+          "flap": {
+            "min": 4.871536707991,
+            "max": 126.7211410337,
+            "average": 44.95972614323
+          }
+        }
+      },
+      "convergence": {
+        "converged": false,
+        "iteration": null,
+        "solver_execution_s": null,
+        "fields_checked": [
+          "Ux",
+          "Uy",
+          "k",
+          "omega",
+          "p"
+        ]
+      }
+    },
+    "warm_d0p50": {
+      "kind": "warm",
+      "delta_deg": 0.5,
+      "polyMesh_sha256": "4dda5172f1a1b5ed254edd7e8be69f14f0eefa05cd98cc67e7268e9ed707291b",
+      "solver": {
+        "incomplete_last_iteration": false,
+        "residual_control_converged_at": null,
+        "bounding_messages": {
+          "k": 184,
+          "omega": 1
+        },
+        "ended": true,
+        "fatal": false,
+        "iterations_run": 800,
+        "stopped_by": "maxIterations",
+        "execution_s": 78.25,
+        "clock_s": 79.0,
+        "first_iteration_execution_s": 0.32
+      },
+      "final": {
+        "iteration": 800,
+        "initial_residuals": {
+          "Ux": 0.0206948764156,
+          "Uy": 0.0454265882242,
+          "p": 0.020266375091,
+          "omega": 0.000633981969703,
+          "k": 0.00237510762091
+        },
+        "total": {
+          "Cd": 0.6236682478358,
+          "Cl": -2.433075214956,
+          "CmPitch": 0.3665435052997
+        },
+        "mainplane": {
+          "Cd": 0.3049638302363,
+          "Cl": -1.955520203806,
+          "CmPitch": 0.07616339158124
+        },
+        "flap": {
+          "Cd": 0.3187044175994,
+          "Cl": -0.4775550111506,
+          "CmPitch": 0.2903801137184
+        },
+        "yPlus": {
+          "mainplane": {
+            "min": 4.262892601769,
+            "max": 107.8081426899,
+            "average": 40.31689982571
+          },
+          "flap": {
+            "min": 6.609735127308,
+            "max": 101.2272165728,
+            "average": 44.31959834827
+          }
+        }
+      },
+      "convergence": {
+        "converged": false,
+        "iteration": null,
+        "solver_execution_s": null,
+        "fields_checked": [
+          "Ux",
+          "Uy",
+          "k",
+          "omega",
+          "p"
+        ]
+      }
+    },
+    "cold_d2p00": {
+      "kind": "cold",
+      "delta_deg": 2.0,
+      "polyMesh_sha256": "df1decb7f3cfe44c329be8f63ccf952444add19d05bfd473a95f6e9f52c3c56e",
+      "solver": {
+        "incomplete_last_iteration": false,
+        "residual_control_converged_at": null,
+        "bounding_messages": {
+          "omega": 1,
+          "k": 65
+        },
+        "ended": true,
+        "fatal": false,
+        "iterations_run": 800,
+        "stopped_by": "maxIterations",
+        "execution_s": 85.92,
+        "clock_s": 86.0,
+        "first_iteration_execution_s": 0.47
+      },
+      "final": {
+        "iteration": 800,
+        "initial_residuals": {
+          "Ux": 0.0104632897245,
+          "Uy": 0.0388291667404,
+          "p": 0.0150820953563,
+          "omega": 0.000819199608559,
+          "k": 0.00257616550931
+        },
+        "total": {
+          "Cd": 0.4955683370192,
+          "Cl": -2.163360496006,
+          "CmPitch": 0.318109018341
+        },
+        "mainplane": {
+          "Cd": 0.1691636253727,
+          "Cl": -1.679451111519,
+          "CmPitch": 0.02803114922681
+        },
+        "flap": {
+          "Cd": 0.3264047116465,
+          "Cl": -0.4839093844872,
+          "CmPitch": 0.2900778691142
+        },
+        "yPlus": {
+          "mainplane": {
+            "min": 2.341435295746,
+            "max": 143.6938510707,
+            "average": 37.96893390722
+          },
+          "flap": {
+            "min": 4.190204296945,
+            "max": 105.9879867055,
+            "average": 53.9344377596
+          }
+        }
+      },
+      "convergence": {
+        "converged": false,
+        "iteration": null,
+        "solver_execution_s": null,
+        "fields_checked": [
+          "Ux",
+          "Uy",
+          "k",
+          "omega",
+          "p"
+        ]
+      }
+    },
+    "warm_d2p00": {
+      "kind": "warm",
+      "delta_deg": 2.0,
+      "polyMesh_sha256": "df1decb7f3cfe44c329be8f63ccf952444add19d05bfd473a95f6e9f52c3c56e",
+      "solver": {
+        "incomplete_last_iteration": false,
+        "residual_control_converged_at": null,
+        "bounding_messages": {
+          "omega": 2,
+          "k": 111
+        },
+        "ended": true,
+        "fatal": false,
+        "iterations_run": 800,
+        "stopped_by": "maxIterations",
+        "execution_s": 92.4,
+        "clock_s": 93.0,
+        "first_iteration_execution_s": 0.38
+      },
+      "final": {
+        "iteration": 800,
+        "initial_residuals": {
+          "Ux": 0.0329244416993,
+          "Uy": 0.0528157139133,
+          "p": 0.0283063477429,
+          "omega": 0.000700239443029,
+          "k": 0.00289830794378
+        },
+        "total": {
+          "Cd": 0.7414575180956,
+          "Cl": -2.252112562875,
+          "CmPitch": 0.4967342418508
+        },
+        "mainplane": {
+          "Cd": 0.3018757640038,
+          "Cl": -1.515824784901,
+          "CmPitch": 0.07061473583102
+        },
+        "flap": {
+          "Cd": 0.4395817540918,
+          "Cl": -0.7362877779738,
+          "CmPitch": 0.4261195060197
+        },
+        "yPlus": {
+          "mainplane": {
+            "min": 3.324060694877,
+            "max": 108.7879860027,
+            "average": 39.00965815986
+          },
+          "flap": {
+            "min": 5.569837690574,
+            "max": 108.9239708212,
+            "average": 42.7440010039
+          }
+        }
+      },
+      "convergence": {
+        "converged": false,
+        "iteration": null,
+        "solver_execution_s": null,
+        "fields_checked": [
+          "Ux",
+          "Uy",
+          "k",
+          "omega",
+          "p"
+        ]
+      }
+    }
+  }
+}

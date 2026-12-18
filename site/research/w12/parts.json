@@ -1,0 +1,827 @@
+[
+  {
+    "name": "nose",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "monocoque",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "engine_cover",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "cockpit_liner",
+    "group": "cockpit",
+    "material": "graphite"
+  },
+  {
+    "name": "teal_pinstripe_nose_right",
+    "group": "body",
+    "material": "teal"
+  },
+  {
+    "name": "teal_pinstripe_nose_left",
+    "group": "body",
+    "material": "teal"
+  },
+  {
+    "name": "airbox",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "airbox_intake",
+    "group": "body",
+    "material": "graphite"
+  },
+  {
+    "name": "shark_fin",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "shark_fin_edge",
+    "group": "body",
+    "material": "teal"
+  },
+  {
+    "name": "sidepod_right",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "sidepod_left",
+    "group": "body",
+    "material": "black"
+  },
+  {
+    "name": "sidepod_shoulder_right",
+    "group": "body",
+    "material": "silver"
+  },
+  {
+    "name": "sidepod_shoulder_left",
+    "group": "body",
+    "material": "silver"
+  },
+  {
+    "name": "sidepod_inlet_right",
+    "group": "body",
+    "material": "graphite"
+  },
+  {
+    "name": "sidepod_inlet_left",
+    "group": "body",
+    "material": "graphite"
+  },
+  {
+    "name": "teal_pinstripe_sidepod_right",
+    "group": "body",
+    "material": "teal"
+  },
+  {
+    "name": "teal_pinstripe_sidepod_left",
+    "group": "body",
+    "material": "teal"
+  },
+  {
+    "name": "gearbox",
+    "group": "body",
+    "material": "carbon"
+  },
+  {
+    "name": "rain_light",
+    "group": "body",
+    "material": "red"
+  },
+  {
+    "name": "exhaust",
+    "group": "body",
+    "material": "silver"
+  },
+  {
+    "name": "exhaust_core",
+    "group": "body",
+    "material": "graphite"
+  },
+  {
+    "name": "cockpit_headrest",
+    "group": "cockpit",
+    "material": "graphite"
+  },
+  {
+    "name": "driver_torso",
+    "group": "cockpit",
+    "material": "graphite"
+  },
+  {
+    "name": "driver_neck",
+    "group": "cockpit",
+    "material": "graphite"
+  },
+  {
+    "name": "helmet",
+    "group": "cockpit",
+    "material": "white"
+  },
+  {
+    "name": "helmet_visor",
+    "group": "cockpit",
+    "material": "glass"
+  },
+  {
+    "name": "halo_hoop",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "halo_front_pylon",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "mirror_housing_right",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "mirror_housing_left",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "mirror_glass_right",
+    "group": "cockpit",
+    "material": "glass"
+  },
+  {
+    "name": "mirror_glass_left",
+    "group": "cockpit",
+    "material": "glass"
+  },
+  {
+    "name": "mirror_stalk_right",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "mirror_stalk_left",
+    "group": "cockpit",
+    "material": "black"
+  },
+  {
+    "name": "floor",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "plank",
+    "group": "floor",
+    "material": "graphite"
+  },
+  {
+    "name": "diffuser",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_fence_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_fence_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_strake_1_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_strake_1_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_strake_2_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "diffuser_strake_2_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_1_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_1_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_2_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_2_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_3_right",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "floor_fin_3_left",
+    "group": "floor",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_1_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_1_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_2_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_2_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_3_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "bargeboard_vane_3_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "sidepod_vane_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "sidepod_vane_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "chassis_vane_1_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "chassis_vane_1_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "chassis_vane_2_right",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "chassis_vane_2_left",
+    "group": "turning_vanes",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_mainplane",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_flap1_r",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_flap1_l",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_flap2_r",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_flap2_l",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_flap3_r",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_flap3_l",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_flap4_r",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_flap4_l",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_endplate_r",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_endplate_cap_r",
+    "group": "front_wing",
+    "material": "teal"
+  },
+  {
+    "name": "fw_endplate_l",
+    "group": "front_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "fw_endplate_cap_l",
+    "group": "front_wing",
+    "material": "teal"
+  },
+  {
+    "name": "fw_pylon_r",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_pylon_l",
+    "group": "front_wing",
+    "material": "black"
+  },
+  {
+    "name": "fw_strake1_r",
+    "group": "front_wing",
+    "material": "graphite"
+  },
+  {
+    "name": "fw_strake1_l",
+    "group": "front_wing",
+    "material": "graphite"
+  },
+  {
+    "name": "fw_strake2_r",
+    "group": "front_wing",
+    "material": "graphite"
+  },
+  {
+    "name": "fw_strake2_l",
+    "group": "front_wing",
+    "material": "graphite"
+  },
+  {
+    "name": "fw_flap_stay_r",
+    "group": "front_wing",
+    "material": "silver"
+  },
+  {
+    "name": "fw_flap_stay_l",
+    "group": "front_wing",
+    "material": "silver"
+  },
+  {
+    "name": "rear_mainplane",
+    "group": "rear_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_flap",
+    "group": "rear_wing",
+    "material": "black"
+  },
+  {
+    "name": "rear_endplate_r",
+    "group": "rear_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_endplate_cap_r",
+    "group": "rear_wing",
+    "material": "teal"
+  },
+  {
+    "name": "rear_endplate_l",
+    "group": "rear_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_endplate_cap_l",
+    "group": "rear_wing",
+    "material": "teal"
+  },
+  {
+    "name": "rear_pylon_r",
+    "group": "rear_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_pylon_l",
+    "group": "rear_wing",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_drs_pod",
+    "group": "rear_wing",
+    "material": "black"
+  },
+  {
+    "name": "rear_drs_pod_nose",
+    "group": "rear_wing",
+    "material": "red"
+  },
+  {
+    "name": "rear_drs_clevis",
+    "group": "rear_wing",
+    "material": "silver"
+  },
+  {
+    "name": "rear_drs_rod",
+    "group": "rear_wing",
+    "material": "silver"
+  },
+  {
+    "name": "front_left_tyre",
+    "group": "wheels",
+    "material": "rubber"
+  },
+  {
+    "name": "front_left_tyre_stripes",
+    "group": "wheels",
+    "material": "red"
+  },
+  {
+    "name": "front_left_rim",
+    "group": "wheels",
+    "material": "graphite"
+  },
+  {
+    "name": "front_left_rim_lip",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "front_left_wheel_hub",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "front_left_wheel_nut",
+    "group": "wheels",
+    "material": "teal"
+  },
+  {
+    "name": "front_left_brake_disc",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_brake_disc_bell",
+    "group": "brakes",
+    "material": "graphite"
+  },
+  {
+    "name": "front_left_brake_caliper",
+    "group": "brakes",
+    "material": "silver"
+  },
+  {
+    "name": "front_left_brake_drum",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_brake_duct_inlet",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_upright",
+    "group": "suspension",
+    "material": "graphite"
+  },
+  {
+    "name": "front_left_upper_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_lower_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_pushrod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_left_track_rod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_tyre",
+    "group": "wheels",
+    "material": "rubber"
+  },
+  {
+    "name": "front_right_tyre_stripes",
+    "group": "wheels",
+    "material": "red"
+  },
+  {
+    "name": "front_right_rim",
+    "group": "wheels",
+    "material": "graphite"
+  },
+  {
+    "name": "front_right_rim_lip",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "front_right_wheel_hub",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "front_right_wheel_nut",
+    "group": "wheels",
+    "material": "teal"
+  },
+  {
+    "name": "front_right_brake_disc",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_brake_disc_bell",
+    "group": "brakes",
+    "material": "graphite"
+  },
+  {
+    "name": "front_right_brake_caliper",
+    "group": "brakes",
+    "material": "silver"
+  },
+  {
+    "name": "front_right_brake_drum",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_brake_duct_inlet",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_upright",
+    "group": "suspension",
+    "material": "graphite"
+  },
+  {
+    "name": "front_right_upper_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_lower_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_pushrod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "front_right_track_rod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_tyre",
+    "group": "wheels",
+    "material": "rubber"
+  },
+  {
+    "name": "rear_left_tyre_stripes",
+    "group": "wheels",
+    "material": "red"
+  },
+  {
+    "name": "rear_left_rim",
+    "group": "wheels",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_left_rim_lip",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "rear_left_wheel_hub",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "rear_left_wheel_nut",
+    "group": "wheels",
+    "material": "teal"
+  },
+  {
+    "name": "rear_left_brake_disc",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_brake_disc_bell",
+    "group": "brakes",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_left_brake_caliper",
+    "group": "brakes",
+    "material": "silver"
+  },
+  {
+    "name": "rear_left_brake_drum",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_brake_duct_inlet",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_upright",
+    "group": "suspension",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_left_upper_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_lower_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_pullrod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_toe_link",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_left_drive_shaft",
+    "group": "suspension",
+    "material": "silver"
+  },
+  {
+    "name": "rear_left_drive_shaft_boots",
+    "group": "suspension",
+    "material": "black"
+  },
+  {
+    "name": "rear_right_tyre",
+    "group": "wheels",
+    "material": "rubber"
+  },
+  {
+    "name": "rear_right_tyre_stripes",
+    "group": "wheels",
+    "material": "red"
+  },
+  {
+    "name": "rear_right_rim",
+    "group": "wheels",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_right_rim_lip",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "rear_right_wheel_hub",
+    "group": "wheels",
+    "material": "silver"
+  },
+  {
+    "name": "rear_right_wheel_nut",
+    "group": "wheels",
+    "material": "teal"
+  },
+  {
+    "name": "rear_right_brake_disc",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_brake_disc_bell",
+    "group": "brakes",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_right_brake_caliper",
+    "group": "brakes",
+    "material": "silver"
+  },
+  {
+    "name": "rear_right_brake_drum",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_brake_duct_inlet",
+    "group": "brakes",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_upright",
+    "group": "suspension",
+    "material": "graphite"
+  },
+  {
+    "name": "rear_right_upper_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_lower_wishbone",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_pullrod",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_toe_link",
+    "group": "suspension",
+    "material": "carbon"
+  },
+  {
+    "name": "rear_right_drive_shaft",
+    "group": "suspension",
+    "material": "silver"
+  },
+  {
+    "name": "rear_right_drive_shaft_boots",
+    "group": "suspension",
+    "material": "black"
+  }
+]
