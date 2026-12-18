@@ -1,0 +1,236 @@
+#!/bin/sh
+# TalosCI installer for Linux and macOS.
+#
+#   curl -fsSL https://talosci.com/install.sh | sh
+#   curl -fsSL https://talosci.com/install.sh | sh -s -- server cad
+#
+# Builds TalosCI from source in ~/.local/share/talosci and links the commands
+# into ~/.local/bin. It never uses sudo or edits your shell profile.
+set -eu
+
+REPO="https://github.com/tanmaysheoran/talosci"
+EXTRAS="ci aero lapsim motorsport server mcp cad sso all"
+MIN_RUST=88 # 1.88, required by globset in Cargo.lock
+MIN_NODE=22 # required by react-router in web/package-lock.json
+
+usage() {
+  cat <<'EOF'
+Install TalosCI from source.
+
+  curl -fsSL https://talosci.com/install.sh | sh -s -- [component ...]
+
+With no components you get the VCS, the talos command and remote sync.
+
+  cad          STEP and IGES tools
+  ci           Simulation pipelines and reports
+  server       Workbench server and browser UI (needs Node.js 22+ and npm)
+  sso          OIDC single sign-on, includes server
+  aero         NeuralFoil aero worker, includes ci
+  lapsim       Lap-time worker, includes ci
+  motorsport   aero and lapsim
+  mcp          Agent tools, includes ci
+  all          Every component
+  lapsim-only  The standalone lap simulator, without the VCS
+
+Afterwards, 'talos install' lists and adds components and 'talos update' gets
+new versions. To remove components, run this again and name the ones to keep:
+the new install replaces the old one. lapsim-only is kept separately from the
+VCS, and updates when you run this again.
+
+Environment:
+  TALOS_REF      Branch, tag or commit to install (default: main)
+  TALOS_HOME     Install directory (default: ~/.local/share/talosci)
+  TALOS_BIN_DIR  Where to link the commands (default: ~/.local/bin)
+EOF
+}
+
+say() { printf '\n==> %s\n' "$*"; }
+die() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+fetch() { curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$1"; }
+
+rust_ok() {
+  have cargo && have rustc || return 1
+  # "rustc 1.88.0 (...)" -> "1 88"
+  rust_version=$(rustc --version 2>/dev/null | sed -n 's/^rustc \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
+  [ -n "$rust_version" ] || return 1
+  [ "${rust_version% *}" -gt 1 ] || [ "${rust_version#* }" -ge "$MIN_RUST" ]
+}
+
+node_ok() {
+  have node && have npm || return 1
+  node_major=$(node --version 2>/dev/null | sed -n 's/^v\([0-9]*\).*/\1/p')
+  [ -n "$node_major" ] && [ "$node_major" -ge "$MIN_NODE" ]
+}
+
+# Refuse to replace a command this installer did not create.
+check_link() {
+  link="$BIN_DIR/$1"
+  if [ -L "$link" ]; then
+    case "$(readlink "$link")" in "$HOME_DIR"/*) return 0 ;; esac
+  elif [ ! -e "$link" ]; then
+    return 0
+  fi
+  die "$link already exists and was not created by this installer. Move it, or set TALOS_BIN_DIR."
+}
+
+cleanup() {
+  status=$?
+  trap - EXIT
+  if [ -n "${app:-}" ] && [ -z "${installed:-}" ]; then
+    rm -rf "$app"
+    [ "$status" -eq 0 ] || printf '\nTalosCI was not installed. Any earlier install is unchanged.\n' >&2
+  fi
+  exit "$status"
+}
+
+main() {
+  standalone="" web="" flags="" names="" kind=app
+  for arg in "$@"; do
+    case "$arg" in
+      -h | --help) usage; exit 0 ;;
+      lapsim-only) standalone=1 kind=lapsim; continue ;;
+    esac
+    case " $EXTRAS " in
+      *" $arg "*) ;;
+      *) die "Unknown component '$arg'. Choose from: $EXTRAS lapsim-only" ;;
+    esac
+    case "$arg" in server | sso | all) web=1 ;; esac
+    flags="$flags --extra $arg"
+    names="$names $arg"
+  done
+  [ -z "$standalone" ] || [ -z "$names" ] ||
+    die "lapsim-only installs LapSim without the VCS. To get both, use 'lapsim' instead."
+
+  [ -n "${HOME:-}" ] || die "HOME is not set."
+  ref="${TALOS_REF:-main}"
+  HOME_DIR="${TALOS_HOME:-$HOME/.local/share/talosci}"
+  BIN_DIR="${TALOS_BIN_DIR:-$HOME/.local/bin}"
+  case "$HOME_DIR" in /*) ;; *) die "TALOS_HOME must be an absolute path." ;; esac
+  case "$BIN_DIR" in /*) ;; *) die "TALOS_BIN_DIR must be an absolute path." ;; esac
+
+  # Check everything we cannot install ourselves before downloading anything.
+  case "$(uname -s)" in
+    Linux) cc_hint="On Debian or Ubuntu: sudo apt install build-essential. On Fedora: sudo dnf install gcc." ;;
+    Darwin) cc_hint="Run: xcode-select --install" ;;
+    *) die "This installer supports Linux and macOS. On Windows, run it inside WSL." ;;
+  esac
+  for tool in curl tar gzip; do
+    have "$tool" || die "$tool is required."
+  done
+  # On macOS /usr/bin/cc exists without the tools, so run it.
+  cc --version >/dev/null 2>&1 || die "A C compiler is required to build TalosCI. $cc_hint"
+  [ -z "$web" ] || node_ok ||
+    die "The Workbench needs Node.js $MIN_NODE or later and npm to build its browser UI. Get it from https://nodejs.org, then run this again."
+  if [ -n "$standalone" ]; then
+    check_link talos-lapsim
+  else
+    check_link talos
+    case " $names " in *" lapsim "* | *" motorsport "* | *" all "*) check_link talos-lapsim ;; esac
+  fi
+
+  mkdir -p "$HOME_DIR" "$BIN_DIR"
+  tools="$HOME_DIR/tools"
+  # Prefer the user's own tools, including ones missing from a non-login PATH.
+  PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:$tools/uv"
+  export PATH
+  unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT
+
+  if ! have uv; then
+    say "Downloading uv to $tools"
+    fetch https://astral.sh/uv/install.sh >"$HOME_DIR/uv-install.sh"
+    UV_UNMANAGED_INSTALL="$tools/uv" sh "$HOME_DIR/uv-install.sh"
+    rm -f "$HOME_DIR/uv-install.sh"
+  fi
+
+  if ! rust_ok; then
+    CARGO_HOME="$tools/cargo" RUSTUP_HOME="$tools/rustup"
+    PATH="$CARGO_HOME/bin:$PATH"
+    export CARGO_HOME RUSTUP_HOME PATH
+    if ! rust_ok; then
+      say "Downloading Rust to $tools"
+      fetch https://sh.rustup.rs >"$HOME_DIR/rustup-init.sh"
+      RUSTUP_INIT_SKIP_PATH_CHECK=yes sh "$HOME_DIR/rustup-init.sh" \
+        -y --quiet --profile minimal --default-toolchain stable --no-modify-path
+      rm -f "$HOME_DIR/rustup-init.sh"
+      rust_ok || die "Rust 1.$MIN_RUST or later is required."
+    fi
+  fi
+
+  # Each install gets its own directory, so a failed update leaves the old one working.
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  app=$(mktemp -d "$HOME_DIR/$kind.XXXXXX")
+
+  say "Downloading TalosCI ($ref)"
+  fetch "$REPO/archive/$ref.tar.gz" >"$app/source.tar.gz" ||
+    die "Could not download '$ref' from $REPO."
+  tar -xzf "$app/source.tar.gz" -C "$app" --strip-components=1
+  # GitHub stores the commit in the archive's first header. 'talos update' compares it.
+  commit=$(gzip -dc "$app/source.tar.gz" 2>/dev/null | dd bs=1024 count=1 2>/dev/null |
+    LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's/.*comment=\([0-9a-f]\{40,64\}\).*/\1/p')
+  rm -f "$app/source.tar.gz"
+  cd "$app"
+
+  if [ -n "$standalone" ]; then
+    say "Building LapSim"
+    uv venv --quiet --python 3.13 .venv
+    uv pip install --python .venv/bin/python --reinstall-package talosci-lapsim ./crates/talos-lapsim-py
+    .venv/bin/talos-lapsim --help >/dev/null
+  else
+    say "Building TalosCI${names:+ with$names}. The first build takes a few minutes."
+    # shellcheck disable=SC2086 # flags is a list of validated extras
+    uv sync --locked --no-dev --python 3.13 \
+      --reinstall-package talosci --reinstall-package talosci-lapsim $flags
+    .venv/bin/talos --help >/dev/null
+    if [ -n "$web" ]; then
+      say "Building the Workbench UI"
+      # npm gives up on some temporary registry errors. A retry reuses its cache.
+      npm --prefix web ci --no-audit --no-fund || npm --prefix web ci --no-audit --no-fund
+      npm --prefix web run build
+    fi
+  fi
+  rm -rf target web/node_modules
+  printf 'ref=%s\ncommit=%s\ncomponents=%s\nbin_dir=%s\n' \
+    "$ref" "$commit" "${names# }" "$BIN_DIR" >.talos-install
+
+  for name in talos talos-lapsim; do
+    if [ -x "$app/.venv/bin/$name" ]; then
+      ln -sfn "$app/.venv/bin/$name" "$BIN_DIR/$name"
+    elif [ -L "$BIN_DIR/$name" ]; then
+      # Drop a link into the install being replaced, which had this component.
+      case "$(readlink "$BIN_DIR/$name")" in "$HOME_DIR/$kind".*) rm -f "$BIN_DIR/$name" ;; esac
+    fi
+  done
+  installed=1
+  for old in "$HOME_DIR/$kind".*; do
+    [ "$old" = "$app" ] || rm -rf "$old"
+  done
+
+  if [ -n "$standalone" ]; then
+    say "LapSim is installed. List the built-in circuits with:"
+    next="talos-lapsim circuits"
+  elif [ -n "$web" ]; then
+    say "TalosCI is installed. Open the Workbench with:"
+    next="talos ui --open"
+  else
+    say "TalosCI is installed. Start a project with:"
+    next="talos init ./my-model"
+  fi
+  printf '\n    %s\n' "$next"
+  case ":$ORIGINAL_PATH:" in
+    *":$BIN_DIR:"*) ;;
+    *)
+      printf '\n%s is not on your PATH. Add this line to your shell profile, then open a new terminal:\n' "$BIN_DIR"
+      # shellcheck disable=SC2016 # print $PATH literally
+      printf '\n    export PATH="%s:$PATH"\n' "$BIN_DIR"
+      ;;
+  esac
+  [ -n "$standalone" ] || printf '\nAdd components with: talos install\nGet new versions with: talos update\n'
+  printf '\nTo uninstall, delete %s and the talos links in %s.\n' "$HOME_DIR" "$BIN_DIR"
+}
+
+ORIGINAL_PATH="$PATH"
+# Called last so a partial download runs nothing. Build tools must not read the script from stdin.
+main "$@" </dev/null

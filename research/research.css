@@ -1,0 +1,44 @@
+.wrap { max-width: 1160px; }
+.nav__link { margin-left: auto; }
+.intro { padding: calc(var(--nav-h) + 7svh) 0 54px; }
+.latest-study { display: grid; grid-template-columns: 26% 1fr; align-items: center; gap: 4%; border-block: 1px solid var(--line-strong); padding: 20px 0; margin-bottom: 58px; color: var(--ink-2); }
+.latest-study img { width: 100%; height: auto; }
+.latest-study small { margin-top: 0; }
+.latest-study strong { display: block; font-size: clamp(22px, 2.4vw, 34px); line-height: 1.2; font-weight: 500; color: var(--ink); margin: 6px 0; letter-spacing: -.025em; }
+.latest-study:hover strong, .latest-study strong span { color: var(--accent); }
+.intro > small { margin: 0 0 14px; }
+@media (max-width: 620px) {
+  .latest-study { grid-template-columns: 1fr; gap: 18px; margin-bottom: 36px; }
+}
+h1 { font-size: clamp(42px, 6vw, 84px); line-height: 1.04; letter-spacing: -.04em; font-weight: 500; margin: 0; text-wrap: balance; }
+.intro p, .apply p { max-width: 65ch; color: var(--ink-2); font-size: clamp(18px, 1.5vw, 21px); margin: 24px 0; }
+figure { margin: 36px 0 0; }
+figure img { width: 100%; height: auto; }
+figcaption, small { display: block; margin-top: 14px; color: var(--ink-2); font-size: 14px; }
+figcaption span { color: var(--accent); }
+figcaption em { color: #ffab62; font-style: normal; }
+.sec { min-height: 0; }
+.bench-head label { display: flex; gap: 6px; align-items: center; cursor: pointer; min-height: 44px; }
+input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+.measure + .measure .bar::before { background: var(--accent); }
+.apply { padding-bottom: 96px; max-width: 760px; }
+.apply h2 { margin-top: 72px; }
+.compare-study { max-width: 1050px; margin-top: 80px; }
+.compare-study .sec-p, .compare-study > small { max-width: 75ch; }
+.compare-study .sec-h2, .apply .sec-h2 { max-width: 25ch; }
+.model-credit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 22px 0; }
+.model-credit img { width: 170px; height: auto; }
+.model-credit small { margin: 0; flex: 1 1 330px; }
+.model-credit a { text-decoration: underline; text-underline-offset: 3px; }
+code { color: var(--ink); font: .86em var(--font-mono); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .nav__link { display: none; }
+  .nav__bar { gap: 10px; }
+  .brand { font-size: 18px; gap: 6px; }
+  .nav .btn { padding-inline: 12px; font-size: 13px; }
+  .intro { padding-block: calc(var(--nav-h) + 36px) 44px; }
+  h1 { font-size: clamp(35px, 9.8vw, 54px); }
+  .intro p, .apply p { font-size: 17px; margin-block: 18px; }
+  .apply { padding-bottom: max(54px, env(safe-area-inset-bottom)); }
+  .apply h2 { margin-top: 44px; }
+}
