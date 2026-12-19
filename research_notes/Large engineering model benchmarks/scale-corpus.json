@@ -1,0 +1,27 @@
+{
+  "sets": {
+    "nasa-tmr-3d-bump-ugrid": "NASA Turbulence Modeling Resource 3D Bump-in-channel verification case at two nested hexahedral resolutions in binary AFLR3 UGRID format (ZIP)."
+  },
+  "entries": [
+    {
+      "path": "scale/grid9x89x41-vol-b8-ugrid.zip",
+      "url": "https://www.nasa.gov/wp-content/uploads/2026/01/grid9x89x41-vol-b8-ugrid.zip",
+      "format": "aflr3-ugrid",
+      "set": "nasa-tmr-3d-bump-ugrid",
+      "license": "unspecified for these grids (public NASA TMR download)",
+      "source": "https://tmbwg.github.io/turbmodels/bump3d_grids.html",
+      "bytes": 642144,
+      "sha256": "3850c414e6ce5b3eec8b5bc17af949508cb64766aafb2792a3bc3c48772ed688"
+    },
+    {
+      "path": "scale/grid17x177x81-vol-b8-ugrid.zip",
+      "url": "https://www.nasa.gov/wp-content/uploads/2026/01/grid17x177x81-vol-b8-ugrid.zip",
+      "format": "aflr3-ugrid",
+      "set": "nasa-tmr-3d-bump-ugrid",
+      "license": "unspecified for these grids (public NASA TMR download)",
+      "source": "https://tmbwg.github.io/turbmodels/bump3d_grids.html",
+      "bytes": 5087110,
+      "sha256": "5b1de540b4aba90f702bdc46cf90429b0438794a13167c181d897e729fe841d3"
+    }
+  ]
+}

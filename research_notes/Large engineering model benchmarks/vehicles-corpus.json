@@ -1,0 +1,130 @@
+{
+  "sets": {
+    "formula-1000-cad": "Ludemann Engineering Formula 1000 native SolidWorks and STEP snapshots, pinned to two Git revisions. Benchmark member hashes are in research/datasets/vehicles.json.",
+    "perrinn-424-unity-v2": "PERRINN 424 simulation Car V2 source meshes and collider, two successive Git revisions.",
+    "perrinn-424-airshaper-geometry": "Published AirShaper 3D Model download for PERRINN 424 (2023-05-19), binary STL geometry."
+  },
+  "entries": [
+    {
+      "path": "vehicles/archives/formula-1000-bd2d219ef7f4fa05c90c184750477ef3648d17f4.tar.gz",
+      "url": "https://codeload.github.com/LudemannEngineering/Formula-1000-Race-Car/tar.gz/bd2d219ef7f4fa05c90c184750477ef3648d17f4",
+      "format": "git-snapshot-tar-gz",
+      "set": "formula-1000-cad",
+      "license": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/bd2d219ef7f4fa05c90c184750477ef3648d17f4/LICENSE.txt",
+      "source": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/tree/bd2d219ef7f4fa05c90c184750477ef3648d17f4",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "path": "vehicles/archives/formula-1000-a5422d3245f94f233e1818a9e88a6414ee5547ee.tar.gz",
+      "url": "https://codeload.github.com/LudemannEngineering/Formula-1000-Race-Car/tar.gz/a5422d3245f94f233e1818a9e88a6414ee5547ee",
+      "format": "git-snapshot-tar-gz",
+      "set": "formula-1000-cad",
+      "license": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt",
+      "source": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/tree/a5422d3245f94f233e1818a9e88a6414ee5547ee",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "path": "vehicles/archives/Body_CFD_Devel_4.zip",
+      "url": "https://raw.githubusercontent.com/LudemannEngineering/Formula-1000-Race-Car/a5422d3245f94f233e1818a9e88a6414ee5547ee/STEP/Body/Body_CFD_Devel_4.zip",
+      "format": "step-zip",
+      "set": "formula-1000-cad",
+      "license": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt",
+      "source": "https://github.com/LudemannEngineering/Formula-1000-Race-Car/tree/a5422d3245f94f233e1818a9e88a6414ee5547ee/STEP/Body",
+      "bytes": 33402723,
+      "sha256": "55e91b661b704b4baa3335d6a1f4041b16175fcfda8903ee39adeb28b044e819"
+    },
+    {
+      "path": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 Collider source.blend",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/01ba19cfbc7a97dc242b6afec2bed72dfd13b886/Assets/424%203D%20Model/Car%20V2/Blender%20sources/Perrinn%20424%20V2%20Collider%20source.blend",
+      "format": "blend",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 1773328,
+      "sha256": "1f18569d0b042f7252a8ee41130f3d2c380cac49f09a74b36b114d46b07daca2"
+    },
+    {
+      "path": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 source.blend",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/01ba19cfbc7a97dc242b6afec2bed72dfd13b886/Assets/424%203D%20Model/Car%20V2/Blender%20sources/Perrinn%20424%20V2%20source.blend",
+      "format": "blend",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 28396052,
+      "sha256": "d7c5f821a2e6912292ae8bed2756dcd3bb3a0ae8114fd0445064e150bd6b5db6"
+    },
+    {
+      "path": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Perrinn 424 V2 collider.fbx",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/01ba19cfbc7a97dc242b6afec2bed72dfd13b886/Assets/424%203D%20Model/Car%20V2/Perrinn%20424%20V2%20collider.fbx",
+      "format": "fbx",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 22172,
+      "sha256": "913a32db2cae1e8c15c6f9671fcdc7a12c7eaaf5bbf9028ffc9248e19c699450"
+    },
+    {
+      "path": "vehicles/perrinn-v2-base/Assets/424 3D Model/Car V2/Perrinn 424 V2.fbx",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/01ba19cfbc7a97dc242b6afec2bed72dfd13b886/Assets/424%203D%20Model/Car%20V2/Perrinn%20424%20V2.fbx",
+      "format": "fbx",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 10884140,
+      "sha256": "ce00b9a591d370c3091700599db809e4b81e6203760cb2a110f024adf986d154"
+    },
+    {
+      "path": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 Collider source.blend",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/bdf262840ebf9c04bbd40b7c1ca748896f3f43d0/Assets/424%203D%20Model/Car%20V2/Blender%20sources/Perrinn%20424%20V2%20Collider%20source.blend",
+      "format": "blend",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 1773328,
+      "sha256": "1f18569d0b042f7252a8ee41130f3d2c380cac49f09a74b36b114d46b07daca2"
+    },
+    {
+      "path": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 source.blend",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/bdf262840ebf9c04bbd40b7c1ca748896f3f43d0/Assets/424%203D%20Model/Car%20V2/Blender%20sources/Perrinn%20424%20V2%20source.blend",
+      "format": "blend",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 27992708,
+      "sha256": "0d3f966ce617bea7d90d6a1fd65efd5e151c570374b00680c9cf34657a0db141"
+    },
+    {
+      "path": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Perrinn 424 V2 collider.fbx",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/bdf262840ebf9c04bbd40b7c1ca748896f3f43d0/Assets/424%203D%20Model/Car%20V2/Perrinn%20424%20V2%20collider.fbx",
+      "format": "fbx",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 22172,
+      "sha256": "913a32db2cae1e8c15c6f9671fcdc7a12c7eaaf5bbf9028ffc9248e19c699450"
+    },
+    {
+      "path": "vehicles/perrinn-v2-target/Assets/424 3D Model/Car V2/Perrinn 424 V2.fbx",
+      "url": "https://raw.githubusercontent.com/NicoPerrin424/project-424-unity/bdf262840ebf9c04bbd40b7c1ca748896f3f43d0/Assets/424%203D%20Model/Car%20V2/Perrinn%20424%20V2.fbx",
+      "format": "fbx",
+      "set": "perrinn-424-unity-v2",
+      "license": "No asset redistribution license identified",
+      "source": "https://github.com/NicoPerrin424/project-424-unity",
+      "bytes": 10929708,
+      "sha256": "6f418f2436a1d10f1548f0893a82942ab1a3b195f96c0858bdf1da03d51923da"
+    },
+    {
+      "path": "vehicles/clipped.stl",
+      "url": "https://app.airshaper.com/simulations/sim_gqO8zVwvreOPsxqgBEJPZ50d/download/geometry_file",
+      "format": "stl",
+      "set": "perrinn-424-airshaper-geometry",
+      "license": "No asset redistribution license identified",
+      "source": "https://app.airshaper.com/simulations/perrinn-424-06e288",
+      "bytes": 860251484,
+      "sha256": "3d81a39cbff4469a264b2edeb068ff122bb7b267132cd2939bf3fe7594ffbb1a",
+      "upstream": "md5:347905083cc1d058220e194ba9e91a66"
+    }
+  ]
+}
