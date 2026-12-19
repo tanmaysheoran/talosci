@@ -163,6 +163,7 @@ pub(crate) fn encode_patch(
     scratch: &Path,
     preference: Option<bool>,
 ) -> io::Result<()> {
+    let mut timing = super::profile::Timer::start();
     let patch = output_path(patch)?;
     let pairing = pairing.map(output_path).transpose()?;
     if pairing.as_ref() == Some(&patch) {
@@ -200,9 +201,11 @@ pub(crate) fn encode_patch(
     out.write_all(&(target_points.len() as u64).to_le_bytes())?;
     out.write_all(&(prefix as u64).to_le_bytes())?;
     out.write_all(&target_map[..prefix])?;
+    timing.lap("points.validate_hash");
     {
         let start = std::time::Instant::now();
         let tree = Tree::new(base_points, base_bounds);
+        timing.lap("points.base_index");
         tracing::debug!(seconds = start.elapsed().as_secs_f64(), "points base index");
         // Closed at the end of this scope, before the reverse search opens its own.
         let gpu = if base_points.0.is_empty() || target_points.0.is_empty() {
@@ -252,12 +255,14 @@ pub(crate) fn encode_patch(
             seconds = start.elapsed().as_secs_f64(),
             "points query and residual encoding"
         );
+        timing.lap("points.forward_residuals");
     }
     out.write_all(&target_map[suffix..])?;
     let digest = out.hash.finalize();
     out.inner.write_all(digest.as_bytes())?;
     out.flush()?;
     drop(out);
+    timing.lap("points.finish_patch");
 
     if let Some(file) = &mut pairing_file {
         write_pairing(
@@ -268,6 +273,7 @@ pub(crate) fn encode_patch(
             candidates.as_deref().unwrap_or_default(),
             preference,
         )?;
+        timing.lap("points.pairing");
     }
     patch_file.as_file().sync_all()?;
     if let Some((file, path)) = pairing_file.zip(pairing.as_ref()) {
@@ -281,6 +287,7 @@ pub(crate) fn encode_patch(
         }
         return Err(err.error);
     }
+    timing.lap("points.sync_publish");
     Ok(())
 }
 
@@ -296,8 +303,10 @@ fn write_pairing(
     let batch = BLOCK * batch_blocks();
     let mut labels = empty_label_map(file, target_points.len())?;
     if !base_points.0.is_empty() && !target_points.0.is_empty() {
+        let mut timing = super::profile::Timer::start();
         let start = std::time::Instant::now();
         let tree = Tree::new(target_points, target_bounds);
+        timing.lap("pairing.target_index");
         tracing::debug!(
             seconds = start.elapsed().as_secs_f64(),
             "points target index"
@@ -340,6 +349,7 @@ fn write_pairing(
             seconds = start.elapsed().as_secs_f64(),
             "points reciprocal verification"
         );
+        timing.lap("pairing.reverse");
     }
     if let Some(labels) = labels {
         labels.flush()?;

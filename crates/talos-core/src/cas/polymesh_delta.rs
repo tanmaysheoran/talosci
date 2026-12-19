@@ -10,6 +10,7 @@ use tempfile::{NamedTempFile, TempDir};
 
 use super::{ChunkRef, ChunkSource, Hash, Layout, LayoutBody, PolyMeshRole, PolyMeshStream};
 use crate::error::{Result, TalosError};
+use crate::polymesh::profile::Timer;
 use crate::polymesh::{decode_topology, points};
 
 pub(crate) fn write_stream<S: ChunkSource + ?Sized>(
@@ -110,7 +111,9 @@ fn publish_copy(layout: &Layout, path: &Path, dest: &Path) -> Result<()> {
 
 /// Verify a private scratch file, then rename it over `dest` without copying it.
 fn publish_move(layout: &Layout, path: &Path, dest: &Path) -> Result<()> {
+    let mut timing = Timer::start();
     copy_verified(layout, path, &mut io::sink())?;
+    timing.lap("publish.rehash");
     let file = OpenOptions::new().write(true).open(path)?;
     // Topology outputs follow the umask; match what a NamedTempFile would publish.
     #[cfg(unix)]
@@ -122,6 +125,7 @@ fn publish_move(layout: &Layout, path: &Path, dest: &Path) -> Result<()> {
     drop(file);
     create_parent(dest)?;
     if fs::rename(path, dest).is_ok() {
+        timing.lap("publish.sync_rename");
         return Ok(());
     }
     // Usually a different filesystem. A failed rename changes neither path, and a
@@ -250,7 +254,10 @@ impl PolyMeshDecoder {
                 if cached.base == *base && cached.patch == *patch && cached.chunks == *chunks {
                     let path = cached.output(*role);
                     if path.try_exists()? {
-                        return use_output(&path, !cached.retain);
+                        let mut timing = Timer::start();
+                        let result = use_output(&path, !cached.retain);
+                        timing.lap("restore.publish_sibling");
+                        return result;
                     }
                     retain = true;
                 }
@@ -261,6 +268,7 @@ impl PolyMeshDecoder {
             cached_points = cached.base_points(&base[0], &chunks[..base[0].chunk_count as usize]);
         }
 
+        let mut timing = Timer::start();
         let scratch = match source.scratch_directory() {
             Some(directory) => tempfile::tempdir_in(directory)?,
             None => tempfile::tempdir()?,
@@ -278,14 +286,19 @@ impl PolyMeshDecoder {
             remaining = tail;
         }
         let patch_path = inputs.path().join("patch");
+        timing.lap("restore.base_streams");
         write_stream(source, remaining, patch.hash, &patch_path)?;
+        timing.lap("restore.patch_streams");
         let decoded = scratch.path().join("decoded");
 
         if topology {
             decode_topology(&base_dir, &patch_path, &decoded)?;
+            timing.lap("restore.topology");
             fs::rename(base_dir.join("points"), scratch.path().join(BASE_POINTS))?;
             inputs.close()?;
+            timing.lap("restore.clean_inputs");
             let result = use_output(&decoded.join(role.file_name()), !retain)?;
+            timing.lap("restore.publish_topology");
             self.topology = Some(CachedTopology {
                 scratch,
                 base: base.clone(),
@@ -297,8 +310,12 @@ impl PolyMeshDecoder {
         } else {
             let base_points = cached_points.unwrap_or_else(|| base_dir.join("points"));
             points::decode_with_gpu(&base_points, &patch_path, &decoded, source.gpu_preference())?;
+            timing.lap("restore.points");
             inputs.close()?;
-            use_output(&decoded, true)
+            timing.lap("restore.clean_inputs");
+            let result = use_output(&decoded, true);
+            timing.lap("restore.publish_points");
+            result
         }
     }
 }

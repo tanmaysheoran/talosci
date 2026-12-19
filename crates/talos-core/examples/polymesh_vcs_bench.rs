@@ -70,6 +70,16 @@ fn timed<T, E>(
     let start = Instant::now();
     let result = operation();
     println!("{label}: {:.3} s", start.elapsed().as_secs_f64());
+    #[cfg(feature = "profile-polymesh")]
+    {
+        let stages = talos_core::polymesh::profile::take();
+        if !stages.is_empty() {
+            println!(
+                "profile {}",
+                serde_json::json!({"operation": label, "stages": stages})
+            );
+        }
+    }
     result
 }
 

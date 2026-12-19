@@ -356,7 +356,10 @@ fn partition(
     let run = PARTITION_BATCH.div_ceil(tasks);
     let mut runs: Vec<Run> = (0..tasks).map(|_| Run::default()).collect();
     let (with_classes, with_stats) = (face_classes.is_some(), stats.is_some());
+    mesh.faces.prefetch(0, run * tasks);
     for batch in (0..n).step_by(run * tasks) {
+        let mut timing = super::profile::Timer::start();
+        mesh.faces.prefetch(batch + run * tasks, run * tasks);
         let encode = |(index, out): (usize, &mut Run)| {
             let start = (batch + index * run).min(n);
             let faces = start..(start + run).min(n);
@@ -368,6 +371,7 @@ fn partition(
         } else {
             runs.par_iter_mut().enumerate().for_each(encode);
         }
+        timing.lap("partition.canonicalize");
         for out in &mut runs {
             // Runs are in face order, so this is the error a serial pass reports.
             if let Some(error) = out.error.take() {
@@ -384,6 +388,7 @@ fn partition(
                 pos = end;
             }
         }
+        timing.lap("partition.scatter_write");
     }
     if let Some(stats) = stats {
         for out in &runs {
@@ -418,6 +423,7 @@ impl Record {
 /// Parse a bucket and sort it by `key`, then by cycle, in place. `key` only orders records:
 /// groups always compare full cycles, which tests check with a constant key.
 fn sorted_records(bytes: &[u8], key: impl Fn(&[u8]) -> u64 + Sync) -> Result<Vec<Record>> {
+    let mut timing = super::profile::Timer::start();
     let mut records = Vec::with_capacity(bytes.len() / 20);
     let mut pos = 0;
     while pos < bytes.len() {
@@ -437,6 +443,7 @@ fn sorted_records(bytes: &[u8], key: impl Fn(&[u8]) -> u64 + Sync) -> Result<Vec
         });
         pos = end;
     }
+    timing.lap("bucket.parse");
     let hash = |record: &mut Record| record.hash = key(record.cycle(bytes));
     let order = |a: &Record, b: &Record| {
         a.hash
@@ -445,11 +452,14 @@ fn sorted_records(bytes: &[u8], key: impl Fn(&[u8]) -> u64 + Sync) -> Result<Vec
     };
     if parallel(records.len()) {
         records.par_iter_mut().for_each(hash);
+        timing.lap("bucket.hash");
         records.par_sort_unstable_by(order);
     } else {
         records.iter_mut().for_each(hash);
+        timing.lap("bucket.hash");
         records.sort_unstable_by(order);
     }
+    timing.lap("bucket.sort");
     Ok(records)
 }
 
@@ -528,6 +538,7 @@ fn match_bucket(
     map: &mut [u32],
     stats: Option<(&mut Stats, Census<'_>)>,
 ) {
+    let mut timing = super::profile::Timer::start();
     let same = |a: &Record, b: &Record| a.hash == b.hash && a.cycle(bytes) == b.cycle(bytes);
     let census = stats.as_ref().map(|(_, census)| *census);
     let step = |mut local: Stats, group: &mut [Record]| {
@@ -548,12 +559,14 @@ fn match_bucket(
     if let Some((stats, _)) = stats {
         stats.merge(&local);
     }
+    timing.lap("bucket.exact_groups");
     // Every target face has at most one record, so these writes are disjoint.
     for record in records.iter() {
         if record.hash != SKIP {
             map[(record.hash >> 32) as usize] = record.hash as u32;
         }
     }
+    timing.lap("bucket.publish");
 }
 
 pub fn match_faces(
@@ -602,10 +615,12 @@ fn match_impl(
         .iter()
         .map(|path| File::create(path).map(|file| BufWriter::with_capacity(256 * 1024, file)))
         .collect::<Result<Vec<_>>>()?;
+    let mut timing = super::profile::Timer::start();
     let mut stats = report.map(|_| Stats::default());
     let start = Instant::now();
     partition(base, None, None, &mut writers, None)
         .map_err(|error| bad(format!("base: {error}")))?;
+    timing.lap("faces.base_partition");
     progress!(
         report,
         "base face partition: {:.2}s",
@@ -631,6 +646,7 @@ fn match_impl(
         writer.flush()?;
     }
     drop(writers);
+    timing.lap("faces.target_partition");
     progress!(
         report,
         "target face partition: {:.2}s",
@@ -673,6 +689,7 @@ fn match_impl(
         prefetched = read?;
         fs::remove_file(path)?;
     }
+    timing.lap("faces.match_buckets");
     if let Some((report, stats)) = report.zip(stats) {
         stats.report(with_precision, report);
     }

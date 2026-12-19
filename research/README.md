@@ -170,6 +170,59 @@ bucket sorting and classification, cell lookups and filtering, and replays at
 most four topology blocks at once. Output offsets and files are written in
 order. These CPU optimizations apply with either GPU preference.
 
+#### Local topology profile
+
+The [stage counters](results/polymesh-profile.json) cover two local eight-worker
+CPU runs on the 7.7 GiB i5-8250U workstation. Both restored all 7,598,894,369
+bytes after GC, reproduced all seven layout IDs from the previous native run,
+and stored 1,344,648,290 new framed bytes. These are different runs from Colab.
+
+| Non-overlapping stages in the baseline run | Seconds | Share of operation |
+| --- | ---: | ---: |
+| Add: face partition and matching | 194.70 | 25.9% |
+| Add: materialize base points and topology from chunks | 126.31 | 16.8% |
+| Add: encode topology payload | 113.18 | 15.1% |
+| Add: trial topology reconstruction and verification | 74.82 | 10.0% |
+| Add: point patch with matching | 72.68 | 9.7% |
+| Checkout: reconstruct topology payload | 138.52 | 39.0% |
+| Checkout: materialize base and patch streams | 131.81 | 37.1% |
+| Checkout: reconstruct points | 35.40 | 10.0% |
+
+The expensive work inside face matching was processing both input meshes into
+scratch buckets (148.3 s, 9.15 GiB of block writes). Sorting took 15.4 s.
+Topology prediction took 107.8 s compared with 5.4 s packing and writing the
+residual frames. On checkout, replay took 117.6 s of the 138.5 s payload total
+and incurred 62,796 major faults. [GPU experiment priorities](ROADMAP.md#drivaer-topology-experiments)
+follow these measurements.
+
+**Rustix experiment.** On Linux, `polymesh-readahead` requests the next batch
+of face offsets and labels with `POSIX_FADV_WILLNEED` during partition and
+target prediction. Canonicalization faults fell from 14,881 to 3,567, yet that
+stage took 138.50 vs 138.20 s. Full add took 751.61 vs 753.50 s. The hint
+remains opt-in. It does not run on checkout; the observed 355.03 vs 334.83 s
+checkout times are not evidence for a restore speedup. One run per setting,
+baseline first, uncontrolled filesystem caches.
+
+To reproduce, use the [extracted input paths](../corpus/README.md#native-vcs-benchmark)
+and disk-backed scratch on the same filesystem with at least 25 GiB free:
+
+```bash
+for features in profile-polymesh profile-polymesh,polymesh-readahead; do
+  RAYON_NUM_THREADS=8 TALOS_POLYMESH_CUDA='' TMPDIR="$root" \
+    cargo run --locked --release -p talos-core --features "$features" \
+    --example polymesh_vcs_bench -- "$base_mesh" "$target_mesh" "$root" \
+    > "drivaer-$features.log"
+done
+```
+
+Use a CPU-only config for the comparison. Lines starting with `profile ` carry
+JSON grouped by operation. `add.*` and `restore.*` are outer stages. Nested
+groups are inclusive: for example `decode_payload.*` breaks down `decode.payload`
+inside either the add trial or checkout. Do not sum across levels. Linux CPU
+times and 512-byte block counters use process-wide `getrusage`, including
+concurrent workers and any overlapping prefetch. They are not logical file sizes.
+The default build has no profiling calls to the OS.
+
 #### Local CUDA setup
 
 For normal use, [enable the saved GPU preference](../README.md#gpu-acceleration).

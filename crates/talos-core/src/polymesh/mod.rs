@@ -18,6 +18,8 @@ mod payload;
 pub mod points;
 #[doc(hidden)]
 pub mod precision;
+#[doc(hidden)]
+pub mod profile;
 mod topology;
 
 use std::io::{self, Read, Write};

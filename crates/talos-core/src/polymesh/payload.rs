@@ -71,7 +71,10 @@ pub fn encode(
     let mut owner = Vec::with_capacity(FACE_BLOCK);
     let mut neighbour = Vec::with_capacity(FACE_BLOCK);
     let mut face = 0;
+    target.faces.prefetch(0, FACE_BLOCK);
     while face < target.faces.len() {
+        let mut timing = super::profile::Timer::start();
+        target.faces.prefetch(face + FACE_BLOCK, FACE_BLOCK);
         codes.clear();
         literals.clear();
         owner.clear();
@@ -116,11 +119,13 @@ pub fn encode(
             }
             face += 1;
         }
+        timing.lap("encode_payload.predict");
         out.u32(codes.len() as u32)?;
         size.faces += 4 + pack.words(out, &codes, false)?;
         size.faces += pack.words(out, &literals, true)?;
         size.owner += pack.words(out, &owner, false)?;
         size.neighbour += pack.words(out, &neighbour, false)?;
+        timing.lap("encode_payload.compress_write");
     }
     Ok(size)
 }
@@ -361,6 +366,7 @@ pub(super) fn decode<W: Write>(
     let mut label_count = 0;
     let mut face = 0;
     while face < layout.faces {
+        let mut timing = super::profile::Timer::start();
         let mut used = 0;
         for block in &mut blocks {
             block.read(input, unpack, predict.face_map, layout, face)?;
@@ -371,9 +377,11 @@ pub(super) fn decode<W: Write>(
             }
         }
         let batch = &mut blocks[..used];
+        timing.lap("decode_payload.unpack");
         batch
             .par_iter_mut()
             .try_for_each(|block| block.replay(predict, layout, vertex_inverse))?;
+        timing.lap("decode_payload.replay");
         for block in batch {
             if block.labels.len() > layout.labels - label_count {
                 return Err(bad("topology polygon labels exceed their declared bound"));
@@ -387,6 +395,7 @@ pub(super) fn decode<W: Write>(
             put_words(&mut out.owner, &block.owner)?;
             put_words(&mut out.neighbour, &block.neighbour)?;
         }
+        timing.lap("decode_payload.emit");
     }
     if label_count != layout.labels {
         return Err(bad(

@@ -108,12 +108,16 @@ fn encode(
 ) -> Result<()> {
     require_absent(patch)?;
     let start = Instant::now();
+    let mut timing = super::profile::Timer::start();
     let mut base = Mesh::open(base_dir)?;
     let mut target = Mesh::open(target_dir)?;
+    timing.lap("encode.open_meshes");
     let (vertex_map, vertex_matches, _) =
         foam::vertex_map(pairing, base.n_points, target.n_points)?;
+    timing.lap("encode.vertex_check");
     let base_id = identities(base_dir, BASE_FILES)?;
     let target_id = identities(target_dir, OUTPUT_FILES)?;
+    timing.lap("encode.input_hashes");
     let layout = Layout::of(&target);
     progress!(
         report,
@@ -123,11 +127,14 @@ fn encode(
 
     let stage = Instant::now();
     let face_map = face_match::match_face_ids(&base, &target, &vertex_map, scratch, report)?;
+    timing.lap("encode.faces");
     let (cell_map, cell_stats) =
         cell_match::match_cell_ids(&base.incidence, &target.incidence, &face_map);
+    timing.lap("encode.cells");
     let cell_inverse = invert(&cell_map, base.incidence.degree.len(), "cell")?;
     drop(std::mem::take(&mut base.incidence.degree));
     drop(std::mem::take(&mut target.incidence.degree));
+    timing.lap("encode.cell_inverse");
     progress!(
         report,
         "topology predictors: vertices={vertex_matches}/{} faces={}/{} cells={}/{}; {:.2}s",
@@ -168,8 +175,11 @@ fn encode(
         &mut out,
         (0..layout.points).map(|i| word_at(&vertex_map, i)),
     )?;
+    timing.lap("encode.vertex_map");
     let face_map_bytes = pack.map(&mut out, face_map.iter().copied())?;
+    timing.lap("encode.face_map");
     let cell_map_bytes = pack.map(&mut out, cell_map.into_iter())?;
+    timing.lap("encode.cell_map");
     progress!(
         report,
         "topology map encoding: {:.2}s",
@@ -183,9 +193,11 @@ fn encode(
         cell_inverse: &cell_inverse,
     };
     let size = payload::encode(&mut out, &mut pack, &predict, &target, &vertex_map)?;
+    timing.lap("encode.payload");
     let total = out.finish()?;
     temp.as_file().sync_all()?;
     temp.persist_noclobber(patch).map_err(|error| error.error)?;
+    timing.lap("encode.sync_publish");
     let overhead = total
         - vertex_bytes
         - face_map_bytes
@@ -333,8 +345,10 @@ fn decode(
     // Windows cannot rename a directory while files in it are open.
     drop(outputs);
     let stage = Instant::now();
+    let mut timing = super::profile::Timer::start();
     faces.verify(&staged.path().join("faces"))?;
     publish_dir(staged.path(), output)?;
+    timing.lap("decode.final_faces_hash_publish");
     progress!(
         report,
         "verifying and publishing topology output: {:.2}s",
@@ -419,7 +433,9 @@ pub(crate) fn verify_topology(
     }
     // Owner and neighbour were hashed while decoding. Faces was decoded as two interleaved
     // streams, so hash the original bytes that both of them matched.
+    let mut timing = super::profile::Timer::start();
     identities[0].verify(&paths[0])?;
+    timing.lap("decode.final_faces_hash_trial");
     for ((identity, (size, hash)), path) in identities.iter().zip(expected).zip(&paths) {
         identity.verify_measured(Identity::measured(size, hash), path)?;
     }
@@ -443,11 +459,14 @@ fn reconstruct<W: Write>(
         ));
     }
     let start = Instant::now();
+    let mut timing = super::profile::Timer::start();
     let bytes = mmap(patch)?;
     let mut input = Reader::verified(&bytes)?;
+    timing.lap("decode.patch_hash");
     for name in BASE_FILES {
         Identity::read(&mut input)?.verify(&base_dir.join(name))?;
     }
+    timing.lap("decode.base_hashes");
     let target_id = [
         Identity::read(&mut input)?,
         Identity::read(&mut input)?,
@@ -460,6 +479,7 @@ fn reconstruct<W: Write>(
     }
     layout.verify_file_lengths(&framing, &target_id)?;
     let base = Mesh::open_for_decode(base_dir)?;
+    timing.lap("decode.open_mesh");
     let base_cells = base.incidence.cell_count();
     progress!(
         report,
@@ -474,9 +494,12 @@ fn reconstruct<W: Write>(
         base.n_points,
         "vertex",
     )?;
+    timing.lap("decode.vertex_inverse");
     let face_map = unpack.map(&mut input, layout.faces)?;
     validate_faces(&face_map, base.faces.len())?;
+    timing.lap("decode.face_map");
     let cell_inverse = invert(&unpack.map(&mut input, layout.cells)?, base_cells, "cell")?;
+    timing.lap("decode.cell_inverse");
     let predict = Predictors {
         base: &base,
         face_map: &face_map,
@@ -499,6 +522,7 @@ fn reconstruct<W: Write>(
         &framing,
         open(label_start)?,
     )?;
+    timing.lap("decode.payload");
     for (identity, hash, name) in [
         (&target_id[1], &outputs.owner.hash, "owner"),
         (&target_id[2], &outputs.neighbour.hash, "neighbour"),

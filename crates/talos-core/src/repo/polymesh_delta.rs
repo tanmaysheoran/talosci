@@ -16,6 +16,7 @@ use crate::cas::{
     FsChunkStore, Hash, Layout, LayoutBody, PolyMeshRole, PolyMeshStream,
 };
 use crate::error::{Result, TalosError};
+use crate::polymesh::profile::Timer;
 use crate::polymesh::{encode_topology, points, verify_topology};
 
 struct Input {
@@ -80,6 +81,7 @@ impl TalosRepo {
         head: &BTreeMap<String, TreeEntry>,
         branch: &str,
     ) -> Result<Vec<(String, Layout)>> {
+        let mut timing = Timer::start();
         let mut inputs = Vec::with_capacity(members.len());
         let mut all_unchanged = true;
         for rel in members {
@@ -152,12 +154,14 @@ impl TalosRepo {
         let pairing = (topology_changed || inputs[1..].iter().any(Input::changed))
             .then(|| scratch.path().join("pairing"));
         let base_points = base_dir.path().join("points");
+        timing.lap("add.inspect_and_hash");
         write_stream(
             &self.chunks,
             &inputs[0].chunks,
             inputs[0].base.hash,
             &base_points,
         )?;
+        timing.lap("add.base_points");
         points::encode_patch(
             &base_points,
             &target_dir.join("points"),
@@ -166,9 +170,11 @@ impl TalosRepo {
             scratch.path(),
             self.chunks.gpu,
         )?;
+        timing.lap("add.point_patch");
 
         if points_changed {
             points::verify(&base_points, &points_patch, inputs[0].target_identity())?;
+            timing.lap("add.point_trial");
         }
         if let Some(pairing) = pairing {
             for (name, input) in PolyMeshRole::BASE_NAMES[1..].iter().zip(&inputs[1..]) {
@@ -179,6 +185,7 @@ impl TalosRepo {
                     &base_dir.path().join(name),
                 )?;
             }
+            timing.lap("add.base_topology");
             encode_topology(
                 base_dir.path(),
                 &target_dir,
@@ -186,6 +193,7 @@ impl TalosRepo {
                 &topo_patch,
                 scratch.path(),
             )?;
+            timing.lap("add.topology_patch");
             fs::remove_file(pairing)?;
             verify_topology(
                 base_dir.path(),
@@ -193,12 +201,14 @@ impl TalosRepo {
                 &topo_patch,
                 [1, 2, 3].map(|i| inputs[i].target_identity()),
             )?;
+            timing.lap("add.topology_trial");
         } else {
             // For points-only revisions, the unchanged topology needs no patch.
             // Still require a supported mesh directory before publishing a delta.
             crate::polymesh::foam::Mesh::open_for_decode(&target_dir)?;
         }
         base_dir.close()?;
+        timing.lap("add.clean_base");
 
         let mut layouts = Vec::new();
         if points_changed {
@@ -207,6 +217,7 @@ impl TalosRepo {
                 &[(PolyMeshRole::Points, &inputs[0])],
                 &points_patch,
             )?);
+            timing.lap("add.store_points");
         }
         if topology_changed {
             let outputs: Vec<_> = PolyMeshRole::OUTPUTS
@@ -217,6 +228,7 @@ impl TalosRepo {
                 .filter_map(|(output, changed)| changed.then_some(output))
                 .collect();
             layouts.extend(self.gainful_polymesh_patch(&inputs, &outputs, &topo_patch)?);
+            timing.lap("add.store_topology");
         }
         Ok(layouts)
     }
@@ -227,6 +239,7 @@ impl TalosRepo {
         outputs: &[(PolyMeshRole, &Input)],
         patch_path: &Path,
     ) -> Result<Vec<(String, Layout)>> {
+        let mut timing = Timer::start();
         let patch = map_file(patch_path)?;
         let mut delta_cost = CdcCost::default();
         let patch_refs = delta_cost.estimate(&self.chunks, &patch);
@@ -255,6 +268,7 @@ impl TalosRepo {
             layouts.push((input.rel.clone(), layout));
         }
 
+        timing.lap("store.price_delta");
         let mut raw_cost = CdcCost::default();
         let mut gainful = false;
         for &(_, input) in outputs {
@@ -263,6 +277,7 @@ impl TalosRepo {
             if raw.len() as u64 != input.target_size || Hash::of_bytes(&raw) != input.target_hash {
                 return Ok(Vec::new());
             }
+            timing.lap("store.recheck_target");
             if !gainful {
                 gainful = raw_cost.raw_exceeds(
                     &self.chunks,
@@ -270,6 +285,7 @@ impl TalosRepo {
                     &raw,
                     delta_cost.bytes,
                 )?;
+                timing.lap("store.price_raw");
             }
         }
         // `raw_bytes` is a lower bound when pricing stopped early.
@@ -298,6 +314,7 @@ impl TalosRepo {
                 self.chunks.put(&patch[start..end])?;
             }
         }
+        timing.lap("store.persist_chunks");
         Ok(layouts)
     }
 }

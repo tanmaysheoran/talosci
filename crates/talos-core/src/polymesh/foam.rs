@@ -14,8 +14,12 @@ pub fn bad(message: impl Into<String>) -> io::Error {
 
 pub fn mmap(path: &Path) -> Result<Mmap> {
     let file = File::open(path)?;
+    map_file(&file, path)
+}
+
+fn map_file(file: &File, path: &Path) -> Result<Mmap> {
     // The experiment only reads completed input files; they must not be modified during the run.
-    unsafe { Mmap::map(&file) }.map_err(|error| bad(format!("{}: {error}", path.display())))
+    unsafe { Mmap::map(file) }.map_err(|error| bad(format!("{}: {error}", path.display())))
 }
 
 pub fn word_at(bytes: &[u8], index: usize) -> u32 {
@@ -313,6 +317,8 @@ fn byte_range(map: &[u8], data: &[u8]) -> Range<usize> {
 }
 
 pub struct Faces {
+    #[cfg(all(target_os = "linux", feature = "polymesh-readahead"))]
+    file: File,
     offsets: Range<usize>,
     labels: Words,
 }
@@ -332,7 +338,8 @@ impl Faces {
     }
 
     fn open(path: &Path) -> Result<Self> {
-        let map = mmap(path)?;
+        let file = File::open(path)?;
+        let map = map_file(&file, path)?;
         let parse = || {
             let mut tokens = Tokens::new(&map);
             binary_header(&mut tokens, "faces", &["faceCompactList"])?;
@@ -354,9 +361,49 @@ impl Faces {
         };
         let (offsets, range) = parse().map_err(|error| path_error(path, error))?;
         Ok(Self {
+            #[cfg(all(target_os = "linux", feature = "polymesh-readahead"))]
+            file,
             offsets,
             labels: Words { map, range },
         })
+    }
+
+    /// Warm both disjoint byte streams of the next sequential face batch.
+    /// Avoid whole-file hints: the two DrivAer faces files alone exceed 8 GB.
+    pub(super) fn prefetch(&self, first: usize, count: usize) {
+        #[cfg(all(target_os = "linux", feature = "polymesh-readahead"))]
+        {
+            use rustix::fs::{fadvise, Advice};
+            use std::num::NonZeroU64;
+
+            if first >= self.len() || self.labels.map.len() < 64 << 20 {
+                return;
+            }
+            let last = (first + count).min(self.len());
+            let warm = |start: usize, end: usize| {
+                // WILLNEED can be capped by the kernel's device read-ahead window.
+                const WINDOW: usize = 256 << 10;
+                for offset in (start..end.min(start + (32 << 20))).step_by(WINDOW) {
+                    let len = NonZeroU64::new((end - offset).min(WINDOW) as u64);
+                    let _ = fadvise(&self.file, offset as u64, len, Advice::WillNeed);
+                }
+            };
+            warm(
+                self.offsets.start + first * 4,
+                self.offsets.start + (last + 1) * 4,
+            );
+            let offsets = &self.labels.map[self.offsets.clone()];
+            let start = word_at(offsets, first) as usize;
+            let end = word_at(offsets, last) as usize;
+            if start < end && end <= self.label_count() {
+                warm(
+                    self.labels.range.start + start * 4,
+                    self.labels.range.start + end * 4,
+                );
+            }
+        }
+        #[cfg(not(all(target_os = "linux", feature = "polymesh-readahead")))]
+        let _ = (first, count);
     }
 
     pub fn len(&self) -> usize {

@@ -118,6 +118,7 @@ fn match_impl(
     face_map: &[u32],
     face_classes: Option<&[u8]>,
 ) -> (Vec<u32>, CellStats) {
+    let mut timing = super::profile::Timer::start();
     let mut candidates = vec![[UNSET, UNSET]; target.degree.len()];
     let mut missing_face = Bits::new(target.degree.len());
     let mut separation = face_classes.map(|_| vec![0_u8; target.degree.len()]);
@@ -158,6 +159,7 @@ fn match_impl(
         }
     }
     drop(endpoints);
+    timing.lap("cells.gather_intersect");
 
     let mut cell_map = vec![NONE; target.degree.len()];
     let filtered = for_cells(&mut cell_map, |cell, slot, stats| {
@@ -182,6 +184,7 @@ fn match_impl(
     });
     drop(candidates);
     drop(missing_face);
+    timing.lap("cells.degree_filter");
 
     // Reuse detection must see every claim on a baseline cell, so it stays a serial scan.
     let mut used = Bits::new(base.degree.len());
@@ -192,6 +195,7 @@ fn match_impl(
         }
     }
     drop(used);
+    timing.lap("cells.reuse_scan");
     let classified = for_cells(&mut cell_map, |cell, id, stats| {
         if *id == NONE {
             return;
@@ -207,6 +211,7 @@ fn match_impl(
             }
         }
     });
+    timing.lap("cells.classify");
     (cell_map, filtered.merged(classified))
 }
 
