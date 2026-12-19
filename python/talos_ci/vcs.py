@@ -342,6 +342,18 @@ class TalosRepository:
     def config_get(self, key: str, *, global_only: bool = False) -> str | None:
         return self._native.config_get(key, global_only)
 
+    def set_gpu_preference(self, enabled: bool) -> None:
+        """Override the saved compute setting for this repository handle only."""
+        self._native.set_gpu_preference(enabled)
+
+    def local_gpu_preference(self) -> bool | None:
+        """None means this repository inherits the machine's global setting."""
+        return self._native.local_gpu_preference()
+
+    def configure_mesh(self, *, gpu: bool | None, ugrid: bool, polymesh_delta: bool) -> None:
+        """Save mesh storage and acceleration preferences in one config update."""
+        self._native.configure_mesh(gpu, ugrid, polymesh_delta)
+
     def config_set(self, key: str, value: str, *, global_: bool = False) -> None:
         self._native.config_set(key, value, global_)
 

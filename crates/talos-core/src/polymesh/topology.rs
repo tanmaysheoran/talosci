@@ -82,7 +82,7 @@ pub fn encode_topology(
     patch: &Path,
     scratch: &Path,
 ) -> Result<()> {
-    encode(base_dir, target_dir, pairing, patch, scratch, None)
+    encode(base_dir, target_dir, pairing, patch, scratch, None, None)
 }
 
 /// Encode with human-readable benchmark progress messages.
@@ -95,25 +95,38 @@ pub fn encode_topology_with_report(
     scratch: &Path,
     report: &dyn Fn(&str),
 ) -> Result<()> {
-    encode(base_dir, target_dir, pairing, patch, scratch, Some(report))
+    encode(
+        base_dir,
+        target_dir,
+        pairing,
+        patch,
+        scratch,
+        Some(report),
+        None,
+    )
 }
 
-fn encode(
+pub(crate) fn encode(
     base_dir: &Path,
     target_dir: &Path,
     pairing: &Path,
     patch: &Path,
     scratch: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
 ) -> Result<()> {
     require_absent(patch)?;
     let start = Instant::now();
+    let mut timing = super::profile::Timer::start();
     let mut base = Mesh::open(base_dir)?;
     let mut target = Mesh::open(target_dir)?;
+    timing.lap("encode.open_meshes");
     let (vertex_map, vertex_matches, _) =
         foam::vertex_map(pairing, base.n_points, target.n_points)?;
+    timing.lap("encode.vertex_check");
     let base_id = identities(base_dir, BASE_FILES)?;
     let target_id = identities(target_dir, OUTPUT_FILES)?;
+    timing.lap("encode.input_hashes");
     let layout = Layout::of(&target);
     progress!(
         report,
@@ -122,12 +135,16 @@ fn encode(
     );
 
     let stage = Instant::now();
-    let face_map = face_match::match_face_ids(&base, &target, &vertex_map, scratch, report)?;
+    let (face_map, quad_codes) =
+        face_match::match_face_ids(&base, &target, &vertex_map, scratch, report, gpu)?;
+    timing.lap("encode.faces");
     let (cell_map, cell_stats) =
         cell_match::match_cell_ids(&base.incidence, &target.incidence, &face_map);
+    timing.lap("encode.cells");
     let cell_inverse = invert(&cell_map, base.incidence.degree.len(), "cell")?;
     drop(std::mem::take(&mut base.incidence.degree));
     drop(std::mem::take(&mut target.incidence.degree));
+    timing.lap("encode.cell_inverse");
     progress!(
         report,
         "topology predictors: vertices={vertex_matches}/{} faces={}/{} cells={}/{}; {:.2}s",
@@ -168,8 +185,11 @@ fn encode(
         &mut out,
         (0..layout.points).map(|i| word_at(&vertex_map, i)),
     )?;
+    timing.lap("encode.vertex_map");
     let face_map_bytes = pack.map(&mut out, face_map.iter().copied())?;
+    timing.lap("encode.face_map");
     let cell_map_bytes = pack.map(&mut out, cell_map.into_iter())?;
+    timing.lap("encode.cell_map");
     progress!(
         report,
         "topology map encoding: {:.2}s",
@@ -182,10 +202,19 @@ fn encode(
         face_map: &face_map,
         cell_inverse: &cell_inverse,
     };
-    let size = payload::encode(&mut out, &mut pack, &predict, &target, &vertex_map)?;
+    let size = payload::encode(
+        &mut out,
+        &mut pack,
+        &predict,
+        &target,
+        &vertex_map,
+        quad_codes.as_deref(),
+    )?;
+    timing.lap("encode.payload");
     let total = out.finish()?;
     temp.as_file().sync_all()?;
     temp.persist_noclobber(patch).map_err(|error| error.error)?;
+    timing.lap("encode.sync_publish");
     let overhead = total
         - vertex_bytes
         - face_map_bytes
@@ -302,7 +331,7 @@ fn publish_dir(_staged: &Path, _output: &Path) -> Result<()> {
 
 /// Verify and decode a topology patch to a new directory containing exactly three files.
 pub fn decode_topology(base_dir: &Path, patch: &Path, output: &Path) -> Result<()> {
-    decode(base_dir, patch, output, None)
+    decode(base_dir, patch, output, None, None)
 }
 
 /// Decode with human-readable benchmark progress messages.
@@ -313,28 +342,31 @@ pub fn decode_topology_with_report(
     output: &Path,
     report: &dyn Fn(&str),
 ) -> Result<()> {
-    decode(base_dir, patch, output, Some(report))
+    decode(base_dir, patch, output, Some(report), None)
 }
 
-fn decode(
+pub(crate) fn decode(
     base_dir: &Path,
     patch: &Path,
     output: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
 ) -> Result<()> {
     require_absent(output)?;
     let start = Instant::now();
     let staged = tempfile::Builder::new()
         .prefix("polymesh-delta-")
         .tempdir_in(containing_dir(output))?;
-    let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, |label_start| {
+    let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, gpu, |label_start| {
         payload::create_files(staged.path(), label_start)
     })?;
     // Windows cannot rename a directory while files in it are open.
     drop(outputs);
     let stage = Instant::now();
+    let mut timing = super::profile::Timer::start();
     faces.verify(&staged.path().join("faces"))?;
     publish_dir(staged.path(), output)?;
+    timing.lap("decode.final_faces_hash_publish");
     progress!(
         report,
         "verifying and publishing topology output: {:.2}s",
@@ -393,7 +425,8 @@ pub(crate) fn verify_topology(
             return Err(bad("original topology size changed during encoding"));
         }
     }
-    let (identities, outputs) = reconstruct(base_dir, patch, None, |label_start| {
+    // A GPU-generated patch must also be usable by the original CPU decoder.
+    let (identities, outputs) = reconstruct(base_dir, patch, None, Some(false), |label_start| {
         let split = label_start as u64;
         let labels = expected[0]
             .0
@@ -419,7 +452,9 @@ pub(crate) fn verify_topology(
     }
     // Owner and neighbour were hashed while decoding. Faces was decoded as two interleaved
     // streams, so hash the original bytes that both of them matched.
+    let mut timing = super::profile::Timer::start();
     identities[0].verify(&paths[0])?;
+    timing.lap("decode.final_faces_hash_trial");
     for ((identity, (size, hash)), path) in identities.iter().zip(expected).zip(&paths) {
         identity.verify_measured(Identity::measured(size, hash), path)?;
     }
@@ -433,6 +468,7 @@ fn reconstruct<W: Write>(
     base_dir: &Path,
     patch: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
     open: impl FnOnce(usize) -> Result<[W; 4]>,
 ) -> Result<([Identity; 3], payload::Outputs<W>)> {
     // Also refuse a trial decode where the real one could not publish its result.
@@ -443,11 +479,14 @@ fn reconstruct<W: Write>(
         ));
     }
     let start = Instant::now();
+    let mut timing = super::profile::Timer::start();
     let bytes = mmap(patch)?;
     let mut input = Reader::verified(&bytes)?;
+    timing.lap("decode.patch_hash");
     for name in BASE_FILES {
         Identity::read(&mut input)?.verify(&base_dir.join(name))?;
     }
+    timing.lap("decode.base_hashes");
     let target_id = [
         Identity::read(&mut input)?,
         Identity::read(&mut input)?,
@@ -460,6 +499,7 @@ fn reconstruct<W: Write>(
     }
     layout.verify_file_lengths(&framing, &target_id)?;
     let base = Mesh::open_for_decode(base_dir)?;
+    timing.lap("decode.open_mesh");
     let base_cells = base.incidence.cell_count();
     progress!(
         report,
@@ -474,9 +514,12 @@ fn reconstruct<W: Write>(
         base.n_points,
         "vertex",
     )?;
+    timing.lap("decode.vertex_inverse");
     let face_map = unpack.map(&mut input, layout.faces)?;
     validate_faces(&face_map, base.faces.len())?;
+    timing.lap("decode.face_map");
     let cell_inverse = invert(&unpack.map(&mut input, layout.cells)?, base_cells, "cell")?;
+    timing.lap("decode.cell_inverse");
     let predict = Predictors {
         base: &base,
         face_map: &face_map,
@@ -490,15 +533,21 @@ fn reconstruct<W: Write>(
 
     let stage = Instant::now();
     let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
+    let replay = super::cuda::Replay::open(&base, &vertex_inverse, &cell_inverse, gpu);
+    timing.lap("decode.prepare_replay");
     let outputs = payload::decode(
         &mut input,
         &mut unpack,
         &predict,
         &layout,
-        &vertex_inverse,
+        payload::Vertices {
+            inverse: &vertex_inverse,
+            replay: replay.as_ref(),
+        },
         &framing,
         open(label_start)?,
     )?;
+    timing.lap("decode.payload");
     for (identity, hash, name) in [
         (&target_id[1], &outputs.owner.hash, "owner"),
         (&target_id[2], &outputs.neighbour.hash, "neighbour"),

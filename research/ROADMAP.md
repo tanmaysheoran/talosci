@@ -62,6 +62,56 @@ the fixed coarse pair. Report misses rather than weakening verification.
 
 ## 3. GPU feasibility and go/no-go decision
 
+### DrivAer topology experiments
+
+The [first integrated T4 run](results/polymesh-topology-t4.json) reduced
+add time by 26.3% and checkout by 14.4% on one coarse revision pair. The
+implementation uses an exact on-device hash table rather than the proposed
+sort below, four replay streams, and predictor IDs plus tie flags. Returning
+fewer bytes did not win the standalone point encode comparison. All seven
+layouts matched the [earlier point-only run](results/polymesh-t4.json).
+
+Next, alternate backend order on repeated trials, measure device memory and
+test a second mesh family. Investigate the 87.68 s spent rebuilding streams on
+checkout and 117.83 s in independent CPU topology verification on add. Keep
+the verification gate. The original proposals from the
+[local full-mesh profile](results/polymesh-profile.json) follow for comparison.
+
+1. **Match quadrilaterals without scratch buckets.** The compact face offsets
+   show 198,800,122 of 204,385,222 base faces and 202,292,603 of 207,956,264
+   target faces are quads (97.3% on each side). Stream validated records to
+   the GPU and canonicalize four labels per face. A packed base index of four
+   `u32` labels plus one face ID costs 3.70 GiB before sort workspace. Keep the
+   sorted base on-device and stream target batches. Compare whole cycles, mark
+   duplicate base keys, and count target claims **across all batches** before
+   publishing unique matches. Retain the CPU matcher for other arities and
+   insufficient VRAM. Reuse rotation and winding from the match for payload
+   prediction if profiling justifies buffering those codes. A GPU sort alone
+   leaves the bulk of partition I/O intact.
+2. **Replay against a device-resident base.** The base faces, owner and
+   neighbour files total 5.34 GiB. Budget separately for inverse vertex/cell
+   maps, staging and temporary scans. Start with large devices and keep a
+   bounded CPU fallback. Stream the target face map, codes, literals and
+   incidence residuals by existing 65,536-face blocks. Compute polygon offsets
+   by prefix scan, replay rotations and winding, and use segmented scans for
+   previous-owner/neighbour predictors. Reset at each block, validate bounds,
+   emit in original order and keep CPU checksum and atomic publication. Count
+   the cost of returning 5.44 GiB of target topology to the host.
+3. **Trim point transfers.** Test returning just the predictor IDs and tie
+   flags from the forward search. The host already recomputes both residuals
+   in `device_planes`; writing them there instead of reading both GPU planes
+   would reduce the forward result from 53 to 5 bytes per point (3.52 GB less
+   on 2b). Compare both paths with the same compression and pairing checks.
+   This optimizes a smaller part of the full workflow than topology.
+
+Gate each pilot on the published pairing digest, identical patch and layout
+hashes, collision and duplicate tests, and all seven restored files. Alternate
+CPU and GPU runs on one machine and include transfers and synchronization.
+Measure the separate cost of rebuilding base streams: GPU kernels alone cannot
+eliminate it.
+
+### Original v5 plan
+
 The v5 host has Intel UHD 620 graphics. In the test session OpenCL enumerated
 zero platforms and Vulkan exposed only `llvmpipe`, a CPU implementation. No
 GPU acceleration was measured. The Workbench renderer and storage codec are

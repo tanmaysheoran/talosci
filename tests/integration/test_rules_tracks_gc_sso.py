@@ -214,6 +214,29 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert "fsae_skidpad_lap_time_s" in wres.metrics
 
 
+def test_project_mesh_settings_persist_and_inherit(tmp_path, monkeypatch):
+    monkeypatch.setenv("TALOS_CONFIG_DIR", str(tmp_path / "global"))
+    with TestClient(_create_standalone_app(tmp_path)) as client:
+        repo_dir = _init_project(client, "mesh-car")
+        repo = TalosRepository.open(repo_dir)
+        repo.config_set("compute.gpu", "true", global_=True)
+        path = "/api/repos/mesh-car/settings/compute"
+        assert client.get(path).json() == {
+            "gpu": None, "machine_gpu": True, "ugrid": False, "polymesh_delta": False,
+        }
+        settings = {"gpu": False, "ugrid": True, "polymesh_delta": True}
+        assert client.put(path, json=settings, headers=WRITE_HEADERS).status_code == 200
+        assert client.get(path).json() == {**settings, "machine_gpu": True}
+        assert repo.config_get("compute.gpu") == "false"
+        assert repo.config_get("codec.polymesh_delta") == "true"
+        invalid = settings | {"gpu": "some-library.so"}
+        assert client.put(path, json=invalid, headers=WRITE_HEADERS).status_code == 422
+        settings["gpu"] = None
+        assert client.put(path, json=settings, headers=WRITE_HEADERS).status_code == 200
+        assert repo.config_get("compute.gpu") == "true"
+        assert TalosRepository.open(repo_dir).local_gpu_preference() is None
+
+
 def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "gc-car")

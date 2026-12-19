@@ -7,12 +7,21 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Core storage, mesh-cells-v1 codec, typed object model, SQLite index, and VCS engine for TalosCI"
 
+[features]
+profile-polymesh = ["dep:libc"]
+polymesh-readahead = ["dep:rustix"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["fs"], optional = true }
+
 [dependencies]
 blake3.workspace = true
 chrono.workspace = true
 fastcdc.workspace = true
 globset.workspace = true
 hex.workspace = true
+libc = { version = "0.2", optional = true }
+libloading = "0.8"
 memmap2.workspace = true
 rayon.workspace = true
 rusqlite = { workspace = true, features = ["backup"] }

@@ -1,0 +1,86 @@
+{
+  "gpu": "Tesla T4, 580.82.07, 15360 MiB",
+  "nvcc": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+  "cpu_affinity_count": 2,
+  "source_zip_sha256": "b6cdb33b683eb260a81619bb7a0bb95eac95fb388e1668ea4c1d1346191db33c",
+  "benchmark": {
+    "rayon_threads": 4,
+    "library_sha256": "12eb114a3495db1c1e8bb841f5d0c53135e122eed781ed65cd2f69b960fd1b07",
+    "inputs": "research/results/full.json:base,target",
+    "protocol": "One cold process per trial, CPU then CUDA, same host. Fresh stores.",
+    "points": {
+      "cpu": {
+        "encode_s": 158.933,
+        "decode_s": 15.816,
+        "calls": {},
+        "pairing_sha256": "b47c912586bb0accce21e01e82a87f5a4d765a2adeaa36eadd9a8d7bfb049ed8",
+        "patch_sha256": "89e60db766df874e52a09f150335fbd22735cfed16fb05228bda4d8a388ddc20",
+        "patch_bytes": 896982270
+      },
+      "cuda": {
+        "encode_s": 98.005,
+        "decode_s": 11.487,
+        "calls": {
+          "forward": 280,
+          "reverse": 276,
+          "decode": 280
+        },
+        "pairing_sha256": "b47c912586bb0accce21e01e82a87f5a4d765a2adeaa36eadd9a8d7bfb049ed8",
+        "patch_sha256": "89e60db766df874e52a09f150335fbd22735cfed16fb05228bda4d8a388ddc20",
+        "patch_bytes": 896982270
+      }
+    },
+    "repository": {
+      "cpu": {
+        "seconds": {
+          "base ingest": 119.267,
+          "base commit": 0.014,
+          "target ingest": 833.8,
+          "target commit": 0.011,
+          "gc": 0.202,
+          "clean target checkout": 287.699,
+          "independent byte verification": 52.697
+        },
+        "calls": {},
+        "target_layouts": {
+          "boundary": "65062238e868215c2e2a0318bfa479bcd86fc4ac07872c9e54426ab19487672e",
+          "cellZones": "956b492b77b2fbb729a7fe6f1d813633a71ae9439715bdd979f1354a24ced902",
+          "faceZones": "33019b91a09848469d9141e5415bf02d3e2896274f53692c6d79dc29c6727da7",
+          "faces": "fad620fd643364ecdc3bfc267d131671544c799a000b8e1d439656a45267fc9c",
+          "neighbour": "5ed282862fd42ee889a7db33e790e89c2533e29d4f11720cf14a64c2c68acf09",
+          "owner": "4942566b1a8d41f26dace0af4660bc848d080d4c35557264854755008d8e0c42",
+          "points": "3a6b29ce0bd19d94522040562c10a519078883ff7382b99e10c44638f51bcf38"
+        },
+        "verified_files": 7,
+        "peak_rss_kib": 6262648
+      },
+      "cuda": {
+        "seconds": {
+          "base ingest": 105.237,
+          "base commit": 0.012,
+          "target ingest": 806.861,
+          "target commit": 0.013,
+          "gc": 0.176,
+          "clean target checkout": 287.126,
+          "independent byte verification": 52.591
+        },
+        "calls": {
+          "forward": 280,
+          "reverse": 276,
+          "decode": 280
+        },
+        "target_layouts": {
+          "boundary": "65062238e868215c2e2a0318bfa479bcd86fc4ac07872c9e54426ab19487672e",
+          "cellZones": "956b492b77b2fbb729a7fe6f1d813633a71ae9439715bdd979f1354a24ced902",
+          "faceZones": "33019b91a09848469d9141e5415bf02d3e2896274f53692c6d79dc29c6727da7",
+          "faces": "fad620fd643364ecdc3bfc267d131671544c799a000b8e1d439656a45267fc9c",
+          "neighbour": "5ed282862fd42ee889a7db33e790e89c2533e29d4f11720cf14a64c2c68acf09",
+          "owner": "4942566b1a8d41f26dace0af4660bc848d080d4c35557264854755008d8e0c42",
+          "points": "3a6b29ce0bd19d94522040562c10a519078883ff7382b99e10c44638f51bcf38"
+        },
+        "verified_files": 7,
+        "peak_rss_kib": 6477864
+      }
+    }
+  }
+}

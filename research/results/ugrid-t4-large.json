@@ -1,0 +1,288 @@
+{
+  "setup_seconds": 295.202,
+  "python": "3.13.18",
+  "native_sha256": "c5d26f094758ff63e8b2d907068d633d2212cf7943869076a4153f4b33d6b2fe",
+  "cpu_affinity_count": 2,
+  "gpu": "Tesla T4, 580.82.07, 15360 MiB",
+  "nvcc": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+  "source_zip_sha256": "f98779110bd43eec92122e6899e0f03221769a1c33cc5bf63ae068823ebe6763",
+  "benchmark": {
+    "codec": "ugrid-v1",
+    "units": {
+      "time": "milliseconds",
+      "size": "bytes"
+    },
+    "timing": "Wall time of repo.add, and of repo.checkout after commit and GC. The first trial in each process is cold, including CUDA setup on GPU. Includes GPU trace writes.",
+    "verification": "Fresh offline repository, byte comparison and mesh verify per trial. Same layout and frame hashes across CPU and GPU. Reject any GPU fallback.",
+    "rayon_threads": "4",
+    "library": {
+      "bytes": 1035920,
+      "sha256": "6edf57ef4b17abedf72e41d279e3712333dfe7a5d4de032be7bdc4bc934576d8"
+    },
+    "datasets": {
+      "nasa_hex33": {
+        "synthetic": false,
+        "source": "https://www.nasa.gov/wp-content/uploads/2026/01/grid33x353x161-vol-b8-ugrid.zip?emrc=696f8b38d0df8",
+        "zip_sha256": "27e2d318a53d682e83c32b023653b8f61c27c451fdaf11e8a9779dc4e99a8169",
+        "file": "grid33x353x161_vol.b8.ugrid",
+        "bytes": 105591604,
+        "sha256": "1a9e85f311485490a514a0bc53830a16f2eef208143a0a2233a093a3a1424c03",
+        "grid": {
+          "points": 1875489,
+          "triangles": 0,
+          "quads": 145408,
+          "tetrahedra": 0,
+          "pyramids": 0,
+          "prisms": 0,
+          "hexahedra": 1802240
+        },
+        "stored": {
+          "layout": "1cf6701792838a399c872102c3ed1b3de771efd2dff5019399bad4e932181cc7",
+          "frames": "68e6e3ff0a5564e031d0bbd651dd4336f912db3a3a09452114109308412bb935",
+          "chunks": 102,
+          "layout_bytes": 11429,
+          "framed_bytes": 9414126,
+          "first_reference_bytes": {
+            "coordinates": 9394239,
+            "quads": 7281,
+            "tags": 78,
+            "hexahedra": 12528
+          }
+        },
+        "gpu_block_calls": {
+          "encode": 816,
+          "decode": 816
+        },
+        "cpu": {
+          "cold": {
+            "add_ms": 1139.221,
+            "checkout_ms": 667.865
+          },
+          "warm": [
+            {
+              "add_ms": 1108.575,
+              "checkout_ms": 666.393
+            },
+            {
+              "add_ms": 1084.631,
+              "checkout_ms": 665.675
+            },
+            {
+              "add_ms": 1151.134,
+              "checkout_ms": 760.033
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 1108.575,
+            "checkout_ms": 666.393
+          }
+        },
+        "gpu": {
+          "cold": {
+            "add_ms": 1568.255,
+            "checkout_ms": 564.516
+          },
+          "warm": [
+            {
+              "add_ms": 852.172,
+              "checkout_ms": 560.081
+            },
+            {
+              "add_ms": 878.265,
+              "checkout_ms": 584.74
+            },
+            {
+              "add_ms": 874.905,
+              "checkout_ms": 566.1
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 874.905,
+            "checkout_ms": 566.1
+          }
+        },
+        "speedup_cpu_over_gpu": {
+          "add_ms": 1.267,
+          "checkout_ms": 1.177
+        }
+      },
+      "nasa_tet33": {
+        "synthetic": false,
+        "source": "https://www.nasa.gov/wp-content/uploads/2026/01/tetgrid33x353x161-vol-b8-ugrid.zip?emrc=696f8b38d1fa1",
+        "zip_sha256": "ddd50bf81a593f8cde1c13df5c169b62500a3877bd711fd0543ddf5484c06c1e",
+        "file": "tetgrid33x353x161_vol.b8.ugrid",
+        "bytes": 222679860,
+        "sha256": "507541ea1e6452f141c11634a1f27dde28b124a7c00c7ae8dea22b36cd9442f0",
+        "grid": {
+          "points": 1875489,
+          "triangles": 290816,
+          "quads": 0,
+          "tetrahedra": 10813440,
+          "pyramids": 0,
+          "prisms": 0,
+          "hexahedra": 0
+        },
+        "stored": {
+          "layout": "763edc4100085d06ac35bb3db395729134264f68adabc39e5e3fce5e7a36f930",
+          "frames": "38129655a41f048740c64520e3502fa7f40d45d8ac5221604cefdb02e72a7bdd",
+          "chunks": 214,
+          "layout_bytes": 23749,
+          "framed_bytes": 9569145,
+          "first_reference_bytes": {
+            "coordinates": 9394239,
+            "triangles": 30723,
+            "tags": 111,
+            "tetrahedra": 144072
+          }
+        },
+        "gpu_block_calls": {
+          "encode": 1712,
+          "decode": 1712
+        },
+        "cpu": {
+          "cold": {
+            "add_ms": 1845.557,
+            "checkout_ms": 1198.054
+          },
+          "warm": [
+            {
+              "add_ms": 1750.34,
+              "checkout_ms": 1134.863
+            },
+            {
+              "add_ms": 1725.11,
+              "checkout_ms": 1147.396
+            },
+            {
+              "add_ms": 2522.994,
+              "checkout_ms": 1185.467
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 1750.34,
+            "checkout_ms": 1147.396
+          }
+        },
+        "gpu": {
+          "cold": {
+            "add_ms": 1663.854,
+            "checkout_ms": 1053.191
+          },
+          "warm": [
+            {
+              "add_ms": 1390.161,
+              "checkout_ms": 1194.42
+            },
+            {
+              "add_ms": 1384.256,
+              "checkout_ms": 1258.548
+            },
+            {
+              "add_ms": 1716.635,
+              "checkout_ms": 1078.013
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 1390.161,
+            "checkout_ms": 1194.42
+          }
+        },
+        "speedup_cpu_over_gpu": {
+          "add_ms": 1.259,
+          "checkout_ms": 0.961
+        }
+      },
+      "drivaer_2b_xyz_only": {
+        "source": "https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/Case_2b_DrivAer_Notchback_deflectors_COARSE_OF.tar.gz",
+        "member": "./Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/points",
+        "member_sha256": "5bd355989f7675b4b24a974ba7ce19663b74fa81da52de9e847130d76fd0b919",
+        "synthetic": false,
+        "derivation": "All 2b XYZ bytes in original order, points-only lb8 UGRID; no topology",
+        "file": "drivaer-2b-xyz.lb8.ugrid",
+        "bytes": 1759930732,
+        "sha256": "3b3541cc0ccc202bfa7105d2e7b2a802f3f88210c3e71c15af33b058f3e12921",
+        "grid": {
+          "points": 73330446,
+          "triangles": 0,
+          "quads": 0,
+          "tetrahedra": 0,
+          "pyramids": 0,
+          "prisms": 0,
+          "hexahedra": 0
+        },
+        "stored": {
+          "layout": "59ee54de330880037cf931a79021ce37f410ee44c67900619e4e6346f838ffcb",
+          "frames": "f4f682ff8d2c620ab12b3f5493c63d6317907550c7a2ec73bbbee5ba57fab173",
+          "chunks": 1679,
+          "layout_bytes": 185621,
+          "framed_bytes": 1190185283,
+          "first_reference_bytes": {
+            "coordinates": 1190185283
+          }
+        },
+        "gpu_block_calls": {
+          "encode": 13432,
+          "decode": 13432
+        },
+        "cpu": {
+          "cold": {
+            "add_ms": 33528.303,
+            "checkout_ms": 11756.19
+          },
+          "warm": [
+            {
+              "add_ms": 31453.257,
+              "checkout_ms": 12353.739
+            },
+            {
+              "add_ms": 31803.94,
+              "checkout_ms": 12251.349
+            },
+            {
+              "add_ms": 31471.976,
+              "checkout_ms": 11672.193
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 31471.976,
+            "checkout_ms": 12251.349
+          }
+        },
+        "gpu": {
+          "cold": {
+            "add_ms": 29080.511,
+            "checkout_ms": 7621.383
+          },
+          "warm": [
+            {
+              "add_ms": 29618.821,
+              "checkout_ms": 9131.779
+            },
+            {
+              "add_ms": 29188.459,
+              "checkout_ms": 12991.774
+            },
+            {
+              "add_ms": 29669.456,
+              "checkout_ms": 7331.024
+            }
+          ],
+          "warm_count": 3,
+          "warm_median": {
+            "add_ms": 29618.821,
+            "checkout_ms": 9131.779
+          }
+        },
+        "speedup_cpu_over_gpu": {
+          "add_ms": 1.063,
+          "checkout_ms": 1.342
+        }
+      }
+    }
+  }
+}

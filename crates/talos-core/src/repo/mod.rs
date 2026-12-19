@@ -215,7 +215,8 @@ impl TalosRepo {
             atomic_write(&talosignore_path, DEFAULT_TALOSIGNORE.as_bytes())?;
         }
 
-        let chunks = FsChunkStore::new(talos_dir.join("store/chunks"))?;
+        let mut chunks = FsChunkStore::new(talos_dir.join("store/chunks"))?;
+        chunks.gpu = config.gpu_preference();
         let objects = FsObjectStore::new(talos_dir.join("store/objects"))?;
         let index = SqliteIndex::open(&talos_dir.join(INDEX_FILE))?;
         let audit = AuditLedger::open(&talos_dir.join(AUDIT_FILE))?;
@@ -243,11 +244,12 @@ impl TalosRepo {
         loop {
             let candidate = cur.join(TALOS_DIR);
             if candidate.is_dir() {
-                let chunks = FsChunkStore::new(candidate.join("store/chunks"))?;
+                let mut chunks = FsChunkStore::new(candidate.join("store/chunks"))?;
                 let objects = FsObjectStore::new(candidate.join("store/objects"))?;
                 let index = SqliteIndex::open(&candidate.join(INDEX_FILE))?;
                 let audit = AuditLedger::open(&candidate.join(AUDIT_FILE))?;
                 let config = RepoConfig::load(&candidate.join(CONFIG_FILE))?;
+                chunks.gpu = config.gpu_preference();
                 return Ok(Self {
                     root: cur,
                     talos_dir: candidate,
@@ -2421,35 +2423,63 @@ impl TalosRepo {
         global.get_key(key)
     }
 
+    /// Override the preference for this handle only. Never affects other projects.
+    pub fn set_gpu_preference(&mut self, gpu: bool) {
+        self.chunks.gpu = Some(gpu);
+    }
+
+    /// Save the project's mesh settings together using the normal atomic config write.
+    pub fn configure_mesh(&mut self, gpu: Option<bool>, ugrid: bool, polymesh: bool) -> Result<()> {
+        let mut config = self.live_config();
+        config.compute.gpu = gpu;
+        config.codec.ugrid = ugrid;
+        config.codec.polymesh_delta = polymesh;
+        config.save(&self.talos_dir.join(CONFIG_FILE))?;
+        self.chunks.gpu = config.gpu_preference();
+        self.config = config;
+        Ok(())
+    }
+
     pub fn config_set(&mut self, key: &str, value: &str, global: bool) -> Result<()> {
         if global {
             let mut g = GlobalConfig::load()?;
             g.set_key(key, value)?;
-            g.save()
+            g.save()?;
         } else {
             self.config = self.live_config();
             self.config.set_key(key, value)?;
-            self.config.save(&self.talos_dir.join(CONFIG_FILE))
+            self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
         }
+        if key == "compute.gpu" {
+            self.chunks.gpu = self.config.gpu_preference();
+        }
+        Ok(())
     }
 
     pub fn config_unset(&mut self, key: &str, global: bool) -> Result<bool> {
-        if global {
+        let removed = if global {
             let mut g = GlobalConfig::load()?;
             let removed = g.unset_key(key)?;
             g.save()?;
-            Ok(removed)
+            removed
         } else {
             self.config = self.live_config();
             let removed = self.config.unset_key(key)?;
             self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
-            Ok(removed)
+            removed
+        };
+        if key == "compute.gpu" {
+            self.chunks.gpu = self.config.gpu_preference();
         }
+        Ok(removed)
     }
 
     pub fn config_list(&self, global_only: bool) -> Result<BTreeMap<String, String>> {
         let global = GlobalConfig::load()?;
         let mut out = BTreeMap::new();
+        if let Some(gpu) = global.compute.gpu {
+            out.insert("compute.gpu".into(), gpu.to_string());
+        }
         if let Some(u) = global.user.as_ref() {
             if let Some(name) = u.name.as_ref() {
                 out.insert("user.name".into(), name.clone());
@@ -2460,6 +2490,14 @@ impl TalosRepo {
         }
         if !global_only {
             let cfg = self.live_config();
+            if let Some(gpu) = cfg.compute.gpu {
+                out.insert("compute.gpu".into(), gpu.to_string());
+            }
+            for key in ["codec.ugrid", "codec.polymesh_delta"] {
+                if cfg.get_key(key)?.as_deref() == Some("true") {
+                    out.insert(key.into(), "true".into());
+                }
+            }
             if let Some(u) = cfg.user.as_ref() {
                 if let Some(name) = u.name.as_ref() {
                     out.insert("user.name".into(), name.clone());

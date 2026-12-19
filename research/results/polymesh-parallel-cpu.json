@@ -1,0 +1,30 @@
+{
+  "rayon_threads": 8,
+  "host": "Intel i5-8250U, 7.7 GiB RAM, CPU only",
+  "trials": 1,
+  "tool_sha256": "9ba3085e1a199ca1fd62e886fea809afc7c8385bd615f29a0fbb2e88c2ec536e",
+  "inputs": "research/results/full.json:base,target",
+  "seconds": {
+    "base ingest": 141.331,
+    "base commit": 0.073,
+    "target ingest": 751.978,
+    "target commit": 0.016,
+    "gc": 0.109,
+    "clean target checkout": 349.365,
+    "independent byte verification": 24.884
+  },
+  "target_layouts": {
+    "boundary": "65062238e868215c2e2a0318bfa479bcd86fc4ac07872c9e54426ab19487672e",
+    "cellZones": "956b492b77b2fbb729a7fe6f1d813633a71ae9439715bdd979f1354a24ced902",
+    "faceZones": "33019b91a09848469d9141e5415bf02d3e2896274f53692c6d79dc29c6727da7",
+    "faces": "fad620fd643364ecdc3bfc267d131671544c799a000b8e1d439656a45267fc9c",
+    "neighbour": "5ed282862fd42ee889a7db33e790e89c2533e29d4f11720cf14a64c2c68acf09",
+    "owner": "4942566b1a8d41f26dace0af4660bc848d080d4c35557264854755008d8e0c42",
+    "points": "3a6b29ce0bd19d94522040562c10a519078883ff7382b99e10c44638f51bcf38"
+  },
+  "verified_files": 7,
+  "peak_rss_kib": 6791504,
+  "sampled_peak_additional_disk_bytes": 22742142976,
+  "new_framed_bytes": 1344648290,
+  "new_layout_bytes": 2285564
+}

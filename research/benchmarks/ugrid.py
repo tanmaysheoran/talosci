@@ -70,16 +70,21 @@ def trial(model, root, codec):
         "framed_bytes": sum(path.stat().st_size for path in chunks.values()),
     }
     if codec == "ugrid-v1":
-        # These two published grids have only quadrilateral boundaries and hexahedra.
         obj = json.loads(layout.read_bytes())
+        result["blocks"] = len(obj["chunks"])
         grid = obj["grid"]
-        if any(grid[k] for k in ("triangles", "tetrahedra", "pyramids", "prisms")):
-            raise ValueError("Not a channel grid")
         ends = []
         end = 0
+        # All benchmark inputs use double-precision XYZ and 32-bit labels.
         for field, size in [
-            ("coordinates", grid["points"] * 24), ("quads", grid["quads"] * 16),
-            ("tags", grid["quads"] * 4), ("hexahedra", grid["hexahedra"] * 32),
+            ("coordinates", grid["points"] * 24),
+            ("triangles", grid["triangles"] * 12),
+            ("quads", grid["quads"] * 16),
+            ("tags", (grid["triangles"] + grid["quads"]) * 4),
+            ("tetrahedra", grid["tetrahedra"] * 16),
+            ("pyramids", grid["pyramids"] * 20),
+            ("prisms", grid["prisms"] * 24),
+            ("hexahedra", grid["hexahedra"] * 32),
         ]:
             end += size
             ends.append((field, end))

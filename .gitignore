@@ -29,6 +29,7 @@ web/playwright-report/
 demo-mesh-repo/
 
 # Local scratch / session notes / design check caches
+/.talos-handbook/
 notes.txt
 .DS_Store
 *.swp

@@ -1,0 +1,1399 @@
+{
+  "baseline_commit": "bf76a1a676c8fb5a4c254202349d3269126a14ecad60555b2223a5206d565ce3",
+  "host": "Intel i5-8250U, 7.7 GiB RAM, CPU only",
+  "kernel": "6.12.122+deb13-amd64",
+  "rayon_threads": 8,
+  "inputs": "research/results/full.json:base,target",
+  "conditions": "One fresh local store per trial. Profile first, then add-only Rustix hints. No explicit cache eviction. Native release build; CPU only.",
+  "counters": "Per-stage wall and process CPU microseconds. RUSAGE_SELF block counts use 512-byte units. Counters for nested stages overlap.",
+  "arity": {
+    "base": {
+      "faces": 204385222,
+      "labels": 821529517,
+      "arity_counts": {
+        "3": 1190911,
+        "4": 198800122,
+        "5": 3619158,
+        "6": 764729,
+        "7": 10284,
+        "8": 18
+      }
+    },
+    "target": {
+      "faces": 207956264,
+      "labels": 835868245,
+      "arity_counts": {
+        "3": 1209578,
+        "4": 202292603,
+        "5": 3665802,
+        "6": 777896,
+        "7": 10367,
+        "8": 18
+      }
+    }
+  },
+  "runs": {
+    "baseline": {
+      "features": "profile-polymesh",
+      "tool_sha256": "d923f2e23e7d1a0c4fd171b1086b2ce82b860a04af4e53afeb02796e9d40a3ea",
+      "seconds": {
+        "base ingest": 175.175,
+        "base commit": 0.068,
+        "target ingest": 751.612,
+        "target commit": 0.017,
+        "gc": 0.108,
+        "clean target checkout": 355.025,
+        "independent byte verification": 23.538
+      },
+      "verified_files": 7,
+      "target_layouts": {
+        "boundary": "65062238e868215c2e2a0318bfa479bcd86fc4ac07872c9e54426ab19487672e",
+        "cellZones": "956b492b77b2fbb729a7fe6f1d813633a71ae9439715bdd979f1354a24ced902",
+        "faceZones": "33019b91a09848469d9141e5415bf02d3e2896274f53692c6d79dc29c6727da7",
+        "faces": "fad620fd643364ecdc3bfc267d131671544c799a000b8e1d439656a45267fc9c",
+        "neighbour": "5ed282862fd42ee889a7db33e790e89c2533e29d4f11720cf14a64c2c68acf09",
+        "owner": "4942566b1a8d41f26dace0af4660bc848d080d4c35557264854755008d8e0c42",
+        "points": "3a6b29ce0bd19d94522040562c10a519078883ff7382b99e10c44638f51bcf38"
+      },
+      "new_framed_bytes": 1344648290,
+      "new_layout_bytes": 2285564,
+      "peak_rss_kib": 6803536,
+      "sampled_peak_additional_disk_bytes": 22742126592,
+      "stages": {
+        "target ingest": {
+          "add.base_points": {
+            "calls": 1,
+            "cpu_us": 12376966,
+            "major_faults": 6,
+            "read_blocks": 2322608,
+            "wall_us": 31657813,
+            "written_blocks": 3379568
+          },
+          "add.base_topology": {
+            "calls": 1,
+            "cpu_us": 47810819,
+            "major_faults": 0,
+            "read_blocks": 5291728,
+            "wall_us": 94654942,
+            "written_blocks": 11208520
+          },
+          "add.clean_base": {
+            "calls": 1,
+            "cpu_us": 369674,
+            "major_faults": 7,
+            "read_blocks": 1712,
+            "wall_us": 399717,
+            "written_blocks": 0
+          },
+          "add.inspect_and_hash": {
+            "calls": 1,
+            "cpu_us": 8352991,
+            "major_faults": 0,
+            "read_blocks": 14841904,
+            "wall_us": 19821228,
+            "written_blocks": 0
+          },
+          "add.point_patch": {
+            "calls": 1,
+            "cpu_us": 333441352,
+            "major_faults": 111,
+            "read_blocks": 4404384,
+            "wall_us": 72682016,
+            "written_blocks": 3781696
+          },
+          "add.point_trial": {
+            "calls": 1,
+            "cpu_us": 12333188,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 3536236,
+            "written_blocks": 0
+          },
+          "add.store_points": {
+            "calls": 1,
+            "cpu_us": 11932491,
+            "major_faults": 784,
+            "read_blocks": 5212080,
+            "wall_us": 27764915,
+            "written_blocks": 1754592
+          },
+          "add.store_topology": {
+            "calls": 1,
+            "cpu_us": 9153869,
+            "major_faults": 416,
+            "read_blocks": 9281144,
+            "wall_us": 24481473,
+            "written_blocks": 875680
+          },
+          "add.topology_patch": {
+            "calls": 1,
+            "cpu_us": 330348139,
+            "major_faults": 154758,
+            "read_blocks": 94735088,
+            "wall_us": 394873644,
+            "written_blocks": 20071928
+          },
+          "add.topology_trial": {
+            "calls": 1,
+            "cpu_us": 59516436,
+            "major_faults": 37888,
+            "read_blocks": 40901120,
+            "wall_us": 74820353,
+            "written_blocks": 0
+          },
+          "bucket.exact_groups": {
+            "calls": 128,
+            "cpu_us": 53167524,
+            "major_faults": 7,
+            "read_blocks": 443904,
+            "wall_us": 6995093,
+            "written_blocks": 0
+          },
+          "bucket.hash": {
+            "calls": 128,
+            "cpu_us": 11505325,
+            "major_faults": 11,
+            "read_blocks": 1205432,
+            "wall_us": 1592770,
+            "written_blocks": 0
+          },
+          "bucket.parse": {
+            "calls": 128,
+            "cpu_us": 7443040,
+            "major_faults": 2,
+            "read_blocks": 4904992,
+            "wall_us": 5378478,
+            "written_blocks": 0
+          },
+          "bucket.publish": {
+            "calls": 128,
+            "cpu_us": 3842881,
+            "major_faults": 0,
+            "read_blocks": 118768,
+            "wall_us": 3721712,
+            "written_blocks": 0
+          },
+          "bucket.sort": {
+            "calls": 128,
+            "cpu_us": 101564361,
+            "major_faults": 2,
+            "read_blocks": 10498784,
+            "wall_us": 15396343,
+            "written_blocks": 0
+          },
+          "cells.classify": {
+            "calls": 1,
+            "cpu_us": 438964,
+            "major_faults": 3,
+            "read_blocks": 216,
+            "wall_us": 57103,
+            "written_blocks": 0
+          },
+          "cells.degree_filter": {
+            "calls": 1,
+            "cpu_us": 3383686,
+            "major_faults": 35839,
+            "read_blocks": 1043120,
+            "wall_us": 4842793,
+            "written_blocks": 0
+          },
+          "cells.gather_intersect": {
+            "calls": 1,
+            "cpu_us": 14106191,
+            "major_faults": 19716,
+            "read_blocks": 6345944,
+            "wall_us": 11697411,
+            "written_blocks": 0
+          },
+          "cells.reuse_scan": {
+            "calls": 1,
+            "cpu_us": 151070,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 151075,
+            "written_blocks": 0
+          },
+          "decode.base_hashes": {
+            "calls": 1,
+            "cpu_us": 7347695,
+            "major_faults": 367,
+            "read_blocks": 13313152,
+            "wall_us": 16754080,
+            "written_blocks": 0
+          },
+          "decode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 1128836,
+            "major_faults": 4,
+            "read_blocks": 64,
+            "wall_us": 1130880,
+            "written_blocks": 0
+          },
+          "decode.face_map": {
+            "calls": 1,
+            "cpu_us": 2467091,
+            "major_faults": 39,
+            "read_blocks": 1224,
+            "wall_us": 2480820,
+            "written_blocks": 0
+          },
+          "decode.final_faces_hash_trial": {
+            "calls": 1,
+            "cpu_us": 4090802,
+            "major_faults": 87,
+            "read_blocks": 7920864,
+            "wall_us": 9677474,
+            "written_blocks": 0
+          },
+          "decode.open_mesh": {
+            "calls": 1,
+            "cpu_us": 1025064,
+            "major_faults": 144,
+            "read_blocks": 15648,
+            "wall_us": 1065983,
+            "written_blocks": 0
+          },
+          "decode.patch_hash": {
+            "calls": 1,
+            "cpu_us": 447127,
+            "major_faults": 7,
+            "read_blocks": 854176,
+            "wall_us": 862431,
+            "written_blocks": 0
+          },
+          "decode.payload": {
+            "calls": 1,
+            "cpu_us": 41786507,
+            "major_faults": 37207,
+            "read_blocks": 18793488,
+            "wall_us": 41615016,
+            "written_blocks": 0
+          },
+          "decode.vertex_inverse": {
+            "calls": 1,
+            "cpu_us": 914416,
+            "major_faults": 10,
+            "read_blocks": 1040,
+            "wall_us": 917211,
+            "written_blocks": 0
+          },
+          "decode_payload.emit": {
+            "calls": 794,
+            "cpu_us": 6162501,
+            "major_faults": 1,
+            "read_blocks": 11355928,
+            "wall_us": 15675537,
+            "written_blocks": 0
+          },
+          "decode_payload.replay": {
+            "calls": 794,
+            "cpu_us": 30117538,
+            "major_faults": 37148,
+            "read_blocks": 7281200,
+            "wall_us": 20310148,
+            "written_blocks": 0
+          },
+          "decode_payload.unpack": {
+            "calls": 794,
+            "cpu_us": 5453742,
+            "major_faults": 30,
+            "read_blocks": 102752,
+            "wall_us": 5504196,
+            "written_blocks": 0
+          },
+          "encode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 349010,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 349047,
+            "written_blocks": 0
+          },
+          "encode.cell_map": {
+            "calls": 1,
+            "cpu_us": 1525392,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 1525320,
+            "written_blocks": 170592
+          },
+          "encode.cells": {
+            "calls": 1,
+            "cpu_us": 18079947,
+            "major_faults": 55559,
+            "read_blocks": 7389288,
+            "wall_us": 16748567,
+            "written_blocks": 0
+          },
+          "encode.face_map": {
+            "calls": 1,
+            "cpu_us": 5674941,
+            "major_faults": 140,
+            "read_blocks": 2776,
+            "wall_us": 5873513,
+            "written_blocks": 542464
+          },
+          "encode.faces": {
+            "calls": 1,
+            "cpu_us": 243733338,
+            "major_faults": 15637,
+            "read_blocks": 34723416,
+            "wall_us": 194701676,
+            "written_blocks": 19197544
+          },
+          "encode.input_hashes": {
+            "calls": 1,
+            "cpu_us": 14855824,
+            "major_faults": 236,
+            "read_blocks": 24910608,
+            "wall_us": 51112643,
+            "written_blocks": 0
+          },
+          "encode.open_meshes": {
+            "calls": 1,
+            "cpu_us": 4306805,
+            "major_faults": 246,
+            "read_blocks": 4502704,
+            "wall_us": 9004282,
+            "written_blocks": 0
+          },
+          "encode.payload": {
+            "calls": 1,
+            "cpu_us": 40095533,
+            "major_faults": 82840,
+            "read_blocks": 22063416,
+            "wall_us": 113182899,
+            "written_blocks": 128616
+          },
+          "encode.sync_publish": {
+            "calls": 1,
+            "cpu_us": 1430,
+            "major_faults": 10,
+            "read_blocks": 1200,
+            "wall_us": 14752,
+            "written_blocks": 704
+          },
+          "encode.vertex_check": {
+            "calls": 1,
+            "cpu_us": 395275,
+            "major_faults": 1,
+            "read_blocks": 572896,
+            "wall_us": 630562,
+            "written_blocks": 0
+          },
+          "encode.vertex_map": {
+            "calls": 1,
+            "cpu_us": 1028401,
+            "major_faults": 61,
+            "read_blocks": 567864,
+            "wall_us": 1421886,
+            "written_blocks": 32008
+          },
+          "encode_payload.compress_write": {
+            "calls": 3174,
+            "cpu_us": 5335733,
+            "major_faults": 37,
+            "read_blocks": 992,
+            "wall_us": 5351840,
+            "written_blocks": 128616
+          },
+          "encode_payload.predict": {
+            "calls": 3174,
+            "cpu_us": 34749578,
+            "major_faults": 82798,
+            "read_blocks": 22062032,
+            "wall_us": 107812973,
+            "written_blocks": 0
+          },
+          "faces.base_partition": {
+            "calls": 1,
+            "cpu_us": 26981509,
+            "major_faults": 6840,
+            "read_blocks": 8076968,
+            "wall_us": 65620033,
+            "written_blocks": 9573480
+          },
+          "faces.match_buckets": {
+            "calls": 1,
+            "cpu_us": 181386302,
+            "major_faults": 35,
+            "read_blocks": 17903352,
+            "wall_us": 46324849,
+            "written_blocks": 0
+          },
+          "faces.target_partition": {
+            "calls": 1,
+            "cpu_us": 35355957,
+            "major_faults": 8706,
+            "read_blocks": 8740320,
+            "wall_us": 82681462,
+            "written_blocks": 9624064
+          },
+          "pairing.reverse": {
+            "calls": 1,
+            "cpu_us": 65796070,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 9291370,
+            "written_blocks": 327352
+          },
+          "pairing.target_index": {
+            "calls": 1,
+            "cpu_us": 75734406,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 11473550,
+            "written_blocks": 0
+          },
+          "partition.canonicalize": {
+            "calls": 394,
+            "cpu_us": 53324668,
+            "major_faults": 14881,
+            "read_blocks": 16800920,
+            "wall_us": 138503464,
+            "written_blocks": 0
+          },
+          "partition.scatter_write": {
+            "calls": 394,
+            "cpu_us": 8995138,
+            "major_faults": 632,
+            "read_blocks": 15544,
+            "wall_us": 9764465,
+            "written_blocks": 19156088
+          },
+          "points.base_index": {
+            "calls": 1,
+            "cpu_us": 64710976,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 9942699,
+            "written_blocks": 0
+          },
+          "points.finish_patch": {
+            "calls": 1,
+            "cpu_us": 23998,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 24056,
+            "written_blocks": 0
+          },
+          "points.forward_residuals": {
+            "calls": 1,
+            "cpu_us": 119656429,
+            "major_faults": 2,
+            "read_blocks": 120,
+            "wall_us": 18995656,
+            "written_blocks": 2318184
+          },
+          "points.pairing": {
+            "calls": 1,
+            "cpu_us": 141950530,
+            "major_faults": 0,
+            "read_blocks": 24,
+            "wall_us": 26550401,
+            "written_blocks": 900248
+          },
+          "points.sync_publish": {
+            "calls": 1,
+            "cpu_us": 191459,
+            "major_faults": 0,
+            "read_blocks": 32,
+            "wall_us": 5054754,
+            "written_blocks": 0
+          },
+          "points.validate_hash": {
+            "calls": 1,
+            "cpu_us": 6728043,
+            "major_faults": 109,
+            "read_blocks": 4404208,
+            "wall_us": 11934510,
+            "written_blocks": 563264
+          },
+          "store.persist_chunks": {
+            "calls": 2,
+            "cpu_us": 5766151,
+            "major_faults": 4,
+            "read_blocks": 12616,
+            "wall_us": 27000274,
+            "written_blocks": 2630272
+          },
+          "store.price_delta": {
+            "calls": 2,
+            "cpu_us": 3477881,
+            "major_faults": 1141,
+            "read_blocks": 2639328,
+            "wall_us": 5884249,
+            "written_blocks": 0
+          },
+          "store.price_raw": {
+            "calls": 2,
+            "cpu_us": 5594013,
+            "major_faults": 1,
+            "read_blocks": 5384,
+            "wall_us": 5637924,
+            "written_blocks": 0
+          },
+          "store.recheck_target": {
+            "calls": 4,
+            "cpu_us": 6153134,
+            "major_faults": 53,
+            "read_blocks": 11835800,
+            "wall_us": 13628408,
+            "written_blocks": 0
+          }
+        },
+        "clean target checkout": {
+          "decode.base_hashes": {
+            "calls": 1,
+            "cpu_us": 7134632,
+            "major_faults": 15,
+            "read_blocks": 13868216,
+            "wall_us": 16875845,
+            "written_blocks": 0
+          },
+          "decode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 1153301,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 1153287,
+            "written_blocks": 0
+          },
+          "decode.face_map": {
+            "calls": 1,
+            "cpu_us": 2849904,
+            "major_faults": 73,
+            "read_blocks": 295144,
+            "wall_us": 3850131,
+            "written_blocks": 0
+          },
+          "decode.final_faces_hash_publish": {
+            "calls": 1,
+            "cpu_us": 4372048,
+            "major_faults": 16,
+            "read_blocks": 7063200,
+            "wall_us": 10273157,
+            "written_blocks": 0
+          },
+          "decode.open_mesh": {
+            "calls": 1,
+            "cpu_us": 1001416,
+            "major_faults": 292,
+            "read_blocks": 15680,
+            "wall_us": 1058853,
+            "written_blocks": 0
+          },
+          "decode.patch_hash": {
+            "calls": 1,
+            "cpu_us": 159202,
+            "major_faults": 1,
+            "read_blocks": 32,
+            "wall_us": 159452,
+            "written_blocks": 0
+          },
+          "decode.payload": {
+            "calls": 1,
+            "cpu_us": 55245956,
+            "major_faults": 63355,
+            "read_blocks": 8617432,
+            "wall_us": 138522539,
+            "written_blocks": 11406024
+          },
+          "decode.vertex_inverse": {
+            "calls": 1,
+            "cpu_us": 988113,
+            "major_faults": 50,
+            "read_blocks": 36680,
+            "wall_us": 1244594,
+            "written_blocks": 0
+          },
+          "decode_payload.emit": {
+            "calls": 794,
+            "cpu_us": 8314065,
+            "major_faults": 65,
+            "read_blocks": 4072,
+            "wall_us": 8834101,
+            "written_blocks": 11353200
+          },
+          "decode_payload.replay": {
+            "calls": 794,
+            "cpu_us": 40593036,
+            "major_faults": 62796,
+            "read_blocks": 8470216,
+            "wall_us": 117605810,
+            "written_blocks": 0
+          },
+          "decode_payload.unpack": {
+            "calls": 794,
+            "cpu_us": 6284100,
+            "major_faults": 473,
+            "read_blocks": 140576,
+            "wall_us": 11891757,
+            "written_blocks": 0
+          },
+          "publish.rehash": {
+            "calls": 4,
+            "cpu_us": 4361168,
+            "major_faults": 0,
+            "read_blocks": 3923008,
+            "wall_us": 7103465,
+            "written_blocks": 0
+          },
+          "publish.sync_rename": {
+            "calls": 4,
+            "cpu_us": 260706,
+            "major_faults": 2,
+            "read_blocks": 584,
+            "wall_us": 6166896,
+            "written_blocks": 0
+          },
+          "restore.base_streams": {
+            "calls": 2,
+            "cpu_us": 57847384,
+            "major_faults": 2770,
+            "read_blocks": 8451048,
+            "wall_us": 115160401,
+            "written_blocks": 14588088
+          },
+          "restore.clean_inputs": {
+            "calls": 2,
+            "cpu_us": 406011,
+            "major_faults": 2,
+            "read_blocks": 592,
+            "wall_us": 425332,
+            "written_blocks": 0
+          },
+          "restore.patch_streams": {
+            "calls": 2,
+            "cpu_us": 7162852,
+            "major_faults": 1431,
+            "read_blocks": 2727040,
+            "wall_us": 16649563,
+            "written_blocks": 2626264
+          },
+          "restore.points": {
+            "calls": 1,
+            "cpu_us": 15547742,
+            "major_faults": 1388,
+            "read_blocks": 4633312,
+            "wall_us": 35403595,
+            "written_blocks": 3437368
+          },
+          "restore.publish_points": {
+            "calls": 1,
+            "cpu_us": 1100330,
+            "major_faults": 0,
+            "read_blocks": 674792,
+            "wall_us": 1808004,
+            "written_blocks": 0
+          },
+          "restore.publish_sibling": {
+            "calls": 2,
+            "cpu_us": 1610734,
+            "major_faults": 0,
+            "read_blocks": 3248216,
+            "wall_us": 3659205,
+            "written_blocks": 0
+          },
+          "restore.publish_topology": {
+            "calls": 1,
+            "cpu_us": 1910882,
+            "major_faults": 3,
+            "read_blocks": 592,
+            "wall_us": 7803672,
+            "written_blocks": 0
+          },
+          "restore.topology": {
+            "calls": 1,
+            "cpu_us": 73180466,
+            "major_faults": 63821,
+            "read_blocks": 29897480,
+            "wall_us": 173500424,
+            "written_blocks": 11406024
+          }
+        }
+      }
+    },
+    "read_ahead": {
+      "features": "profile-polymesh,polymesh-readahead",
+      "tool_sha256": "e07f3cb8d4be21ee7ce04914aea0dea1e1cfdeb1c6610992cc108945fd2c86ef",
+      "seconds": {
+        "base ingest": 136.928,
+        "base commit": 0.018,
+        "target ingest": 753.504,
+        "target commit": 0.065,
+        "gc": 0.11,
+        "clean target checkout": 334.833,
+        "independent byte verification": 23.524
+      },
+      "verified_files": 7,
+      "target_layouts": {
+        "boundary": "65062238e868215c2e2a0318bfa479bcd86fc4ac07872c9e54426ab19487672e",
+        "cellZones": "956b492b77b2fbb729a7fe6f1d813633a71ae9439715bdd979f1354a24ced902",
+        "faceZones": "33019b91a09848469d9141e5415bf02d3e2896274f53692c6d79dc29c6727da7",
+        "faces": "fad620fd643364ecdc3bfc267d131671544c799a000b8e1d439656a45267fc9c",
+        "neighbour": "5ed282862fd42ee889a7db33e790e89c2533e29d4f11720cf14a64c2c68acf09",
+        "owner": "4942566b1a8d41f26dace0af4660bc848d080d4c35557264854755008d8e0c42",
+        "points": "3a6b29ce0bd19d94522040562c10a519078883ff7382b99e10c44638f51bcf38"
+      },
+      "new_framed_bytes": 1344648290,
+      "new_layout_bytes": 2285564,
+      "peak_rss_kib": 6815444,
+      "sampled_peak_additional_disk_bytes": 22742130688,
+      "stages": {
+        "target ingest": {
+          "add.base_points": {
+            "calls": 1,
+            "cpu_us": 8918299,
+            "major_faults": 6,
+            "read_blocks": 1558248,
+            "wall_us": 30736822,
+            "written_blocks": 3379568
+          },
+          "add.base_topology": {
+            "calls": 1,
+            "cpu_us": 48860944,
+            "major_faults": 0,
+            "read_blocks": 5289416,
+            "wall_us": 93900429,
+            "written_blocks": 11208520
+          },
+          "add.clean_base": {
+            "calls": 1,
+            "cpu_us": 354181,
+            "major_faults": 7,
+            "read_blocks": 1392,
+            "wall_us": 374324,
+            "written_blocks": 0
+          },
+          "add.inspect_and_hash": {
+            "calls": 1,
+            "cpu_us": 6787752,
+            "major_faults": 0,
+            "read_blocks": 14841896,
+            "wall_us": 14950647,
+            "written_blocks": 0
+          },
+          "add.point_patch": {
+            "calls": 1,
+            "cpu_us": 329439260,
+            "major_faults": 141,
+            "read_blocks": 3267616,
+            "wall_us": 80834439,
+            "written_blocks": 3924496
+          },
+          "add.point_trial": {
+            "calls": 1,
+            "cpu_us": 12323332,
+            "major_faults": 0,
+            "read_blocks": 8,
+            "wall_us": 3542225,
+            "written_blocks": 0
+          },
+          "add.store_points": {
+            "calls": 1,
+            "cpu_us": 11752931,
+            "major_faults": 770,
+            "read_blocks": 5211744,
+            "wall_us": 25336655,
+            "written_blocks": 1754592
+          },
+          "add.store_topology": {
+            "calls": 1,
+            "cpu_us": 9531869,
+            "major_faults": 665,
+            "read_blocks": 8917288,
+            "wall_us": 24647785,
+            "written_blocks": 875680
+          },
+          "add.topology_patch": {
+            "calls": 1,
+            "cpu_us": 348029250,
+            "major_faults": 136734,
+            "read_blocks": 91940776,
+            "wall_us": 396251053,
+            "written_blocks": 20069584
+          },
+          "add.topology_trial": {
+            "calls": 1,
+            "cpu_us": 57270426,
+            "major_faults": 36242,
+            "read_blocks": 40177064,
+            "wall_us": 75870506,
+            "written_blocks": 0
+          },
+          "bucket.exact_groups": {
+            "calls": 128,
+            "cpu_us": 52881161,
+            "major_faults": 2,
+            "read_blocks": 161056,
+            "wall_us": 6926779,
+            "written_blocks": 0
+          },
+          "bucket.hash": {
+            "calls": 128,
+            "cpu_us": 11529840,
+            "major_faults": 7,
+            "read_blocks": 1230216,
+            "wall_us": 2123996,
+            "written_blocks": 0
+          },
+          "bucket.parse": {
+            "calls": 128,
+            "cpu_us": 8031236,
+            "major_faults": 1,
+            "read_blocks": 5585528,
+            "wall_us": 5659934,
+            "written_blocks": 0
+          },
+          "bucket.publish": {
+            "calls": 128,
+            "cpu_us": 3768633,
+            "major_faults": 0,
+            "read_blocks": 29928,
+            "wall_us": 3699354,
+            "written_blocks": 0
+          },
+          "bucket.sort": {
+            "calls": 128,
+            "cpu_us": 102639566,
+            "major_faults": 2,
+            "read_blocks": 10835320,
+            "wall_us": 15552339,
+            "written_blocks": 0
+          },
+          "cells.classify": {
+            "calls": 1,
+            "cpu_us": 480222,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 69207,
+            "written_blocks": 0
+          },
+          "cells.degree_filter": {
+            "calls": 1,
+            "cpu_us": 2269301,
+            "major_faults": 33632,
+            "read_blocks": 1043000,
+            "wall_us": 2066730,
+            "written_blocks": 0
+          },
+          "cells.gather_intersect": {
+            "calls": 1,
+            "cpu_us": 13798530,
+            "major_faults": 19826,
+            "read_blocks": 6345920,
+            "wall_us": 11064907,
+            "written_blocks": 0
+          },
+          "cells.reuse_scan": {
+            "calls": 1,
+            "cpu_us": 152938,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 152953,
+            "written_blocks": 0
+          },
+          "decode.base_hashes": {
+            "calls": 1,
+            "cpu_us": 6756940,
+            "major_faults": 414,
+            "read_blocks": 12903112,
+            "wall_us": 18791967,
+            "written_blocks": 0
+          },
+          "decode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 1152022,
+            "major_faults": 14,
+            "read_blocks": 37680,
+            "wall_us": 1176917,
+            "written_blocks": 0
+          },
+          "decode.face_map": {
+            "calls": 1,
+            "cpu_us": 2651966,
+            "major_faults": 555,
+            "read_blocks": 178640,
+            "wall_us": 3452138,
+            "written_blocks": 0
+          },
+          "decode.final_faces_hash_trial": {
+            "calls": 1,
+            "cpu_us": 3457190,
+            "major_faults": 197,
+            "read_blocks": 7884216,
+            "wall_us": 8443215,
+            "written_blocks": 0
+          },
+          "decode.open_mesh": {
+            "calls": 1,
+            "cpu_us": 937536,
+            "major_faults": 56,
+            "read_blocks": 5504,
+            "wall_us": 953013,
+            "written_blocks": 0
+          },
+          "decode.patch_hash": {
+            "calls": 1,
+            "cpu_us": 418815,
+            "major_faults": 6,
+            "read_blocks": 813784,
+            "wall_us": 832328,
+            "written_blocks": 0
+          },
+          "decode.payload": {
+            "calls": 1,
+            "cpu_us": 40686631,
+            "major_faults": 34970,
+            "read_blocks": 18350848,
+            "wall_us": 40995655,
+            "written_blocks": 0
+          },
+          "decode.vertex_inverse": {
+            "calls": 1,
+            "cpu_us": 904771,
+            "major_faults": 15,
+            "read_blocks": 1688,
+            "wall_us": 915608,
+            "written_blocks": 0
+          },
+          "decode_payload.emit": {
+            "calls": 794,
+            "cpu_us": 5972193,
+            "major_faults": 0,
+            "read_blocks": 11353872,
+            "wall_us": 16422238,
+            "written_blocks": 0
+          },
+          "decode_payload.replay": {
+            "calls": 794,
+            "cpu_us": 29015113,
+            "major_faults": 34920,
+            "read_blocks": 6837096,
+            "wall_us": 18829934,
+            "written_blocks": 0
+          },
+          "decode_payload.unpack": {
+            "calls": 794,
+            "cpu_us": 5651486,
+            "major_faults": 28,
+            "read_blocks": 106648,
+            "wall_us": 5664989,
+            "written_blocks": 0
+          },
+          "encode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 382206,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 381917,
+            "written_blocks": 0
+          },
+          "encode.cell_map": {
+            "calls": 1,
+            "cpu_us": 1557260,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 1557205,
+            "written_blocks": 170592
+          },
+          "encode.cells": {
+            "calls": 1,
+            "cpu_us": 16701106,
+            "major_faults": 53459,
+            "read_blocks": 7389104,
+            "wall_us": 13354294,
+            "written_blocks": 0
+          },
+          "encode.face_map": {
+            "calls": 1,
+            "cpu_us": 4998042,
+            "major_faults": 1,
+            "read_blocks": 8,
+            "wall_us": 4997886,
+            "written_blocks": 542464
+          },
+          "encode.faces": {
+            "calls": 1,
+            "cpu_us": 265290336,
+            "major_faults": 4231,
+            "read_blocks": 34995600,
+            "wall_us": 200015769,
+            "written_blocks": 19195216
+          },
+          "encode.input_hashes": {
+            "calls": 1,
+            "cpu_us": 13537253,
+            "major_faults": 341,
+            "read_blocks": 23933712,
+            "wall_us": 50735019,
+            "written_blocks": 0
+          },
+          "encode.open_meshes": {
+            "calls": 1,
+            "cpu_us": 3169462,
+            "major_faults": 9,
+            "read_blocks": 3250472,
+            "wall_us": 5101984,
+            "written_blocks": 0
+          },
+          "encode.payload": {
+            "calls": 1,
+            "cpu_us": 40494718,
+            "major_faults": 78494,
+            "read_blocks": 21704384,
+            "wall_us": 116548212,
+            "written_blocks": 128600
+          },
+          "encode.sync_publish": {
+            "calls": 1,
+            "cpu_us": 17034,
+            "major_faults": 10,
+            "read_blocks": 1664,
+            "wall_us": 589894,
+            "written_blocks": 704
+          },
+          "encode.vertex_check": {
+            "calls": 1,
+            "cpu_us": 669911,
+            "major_faults": 1,
+            "read_blocks": 572896,
+            "wall_us": 1616049,
+            "written_blocks": 0
+          },
+          "encode.vertex_map": {
+            "calls": 1,
+            "cpu_us": 932428,
+            "major_faults": 164,
+            "read_blocks": 92464,
+            "wall_us": 1068316,
+            "written_blocks": 32008
+          },
+          "encode_payload.compress_write": {
+            "calls": 3174,
+            "cpu_us": 5612802,
+            "major_faults": 30,
+            "read_blocks": 488,
+            "wall_us": 5622903,
+            "written_blocks": 128600
+          },
+          "encode_payload.predict": {
+            "calls": 3174,
+            "cpu_us": 34871087,
+            "major_faults": 78462,
+            "read_blocks": 21701296,
+            "wall_us": 110906789,
+            "written_blocks": 0
+          },
+          "faces.base_partition": {
+            "calls": 1,
+            "cpu_us": 38842712,
+            "major_faults": 1212,
+            "read_blocks": 8092232,
+            "wall_us": 74831569,
+            "written_blocks": 9572248
+          },
+          "faces.match_buckets": {
+            "calls": 1,
+            "cpu_us": 182393257,
+            "major_faults": 20,
+            "read_blocks": 18155336,
+            "wall_us": 47649087,
+            "written_blocks": 0
+          },
+          "faces.target_partition": {
+            "calls": 1,
+            "cpu_us": 44048676,
+            "major_faults": 2939,
+            "read_blocks": 8744504,
+            "wall_us": 77454622,
+            "written_blocks": 9622968
+          },
+          "pairing.reverse": {
+            "calls": 1,
+            "cpu_us": 66197760,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 9455500,
+            "written_blocks": 469088
+          },
+          "pairing.target_index": {
+            "calls": 1,
+            "cpu_us": 73473416,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 11743021,
+            "written_blocks": 0
+          },
+          "partition.canonicalize": {
+            "calls": 394,
+            "cpu_us": 73377345,
+            "major_faults": 3567,
+            "read_blocks": 16742464,
+            "wall_us": 138163471,
+            "written_blocks": 0
+          },
+          "partition.scatter_write": {
+            "calls": 394,
+            "cpu_us": 9428213,
+            "major_faults": 577,
+            "read_blocks": 15528,
+            "wall_us": 12918531,
+            "written_blocks": 19153784
+          },
+          "points.base_index": {
+            "calls": 1,
+            "cpu_us": 66620948,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 10299122,
+            "written_blocks": 0
+          },
+          "points.finish_patch": {
+            "calls": 1,
+            "cpu_us": 26274,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 26274,
+            "written_blocks": 0
+          },
+          "points.forward_residuals": {
+            "calls": 1,
+            "cpu_us": 116446704,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 21757645,
+            "written_blocks": 2319248
+          },
+          "points.pairing": {
+            "calls": 1,
+            "cpu_us": 140055452,
+            "major_faults": 0,
+            "read_blocks": 0,
+            "wall_us": 26135144,
+            "written_blocks": 1041984
+          },
+          "points.sync_publish": {
+            "calls": 1,
+            "cpu_us": 160643,
+            "major_faults": 0,
+            "read_blocks": 16,
+            "wall_us": 4661713,
+            "written_blocks": 0
+          },
+          "points.validate_hash": {
+            "calls": 1,
+            "cpu_us": 5943089,
+            "major_faults": 141,
+            "read_blocks": 3267600,
+            "wall_us": 17768344,
+            "written_blocks": 563264
+          },
+          "store.persist_chunks": {
+            "calls": 2,
+            "cpu_us": 5554548,
+            "major_faults": 6,
+            "read_blocks": 5264,
+            "wall_us": 23123174,
+            "written_blocks": 2630272
+          },
+          "store.price_delta": {
+            "calls": 2,
+            "cpu_us": 3411764,
+            "major_faults": 1202,
+            "read_blocks": 2614728,
+            "wall_us": 5864776,
+            "written_blocks": 0
+          },
+          "store.price_raw": {
+            "calls": 2,
+            "cpu_us": 5621151,
+            "major_faults": 0,
+            "read_blocks": 12032,
+            "wall_us": 5810917,
+            "written_blocks": 0
+          },
+          "store.recheck_target": {
+            "calls": 4,
+            "cpu_us": 6593248,
+            "major_faults": 227,
+            "read_blocks": 11497008,
+            "wall_us": 15081468,
+            "written_blocks": 0
+          }
+        },
+        "clean target checkout": {
+          "decode.base_hashes": {
+            "calls": 1,
+            "cpu_us": 7112981,
+            "major_faults": 13,
+            "read_blocks": 13899960,
+            "wall_us": 21880081,
+            "written_blocks": 0
+          },
+          "decode.cell_inverse": {
+            "calls": 1,
+            "cpu_us": 1111689,
+            "major_faults": 3,
+            "read_blocks": 171096,
+            "wall_us": 1199588,
+            "written_blocks": 0
+          },
+          "decode.face_map": {
+            "calls": 1,
+            "cpu_us": 2606205,
+            "major_faults": 0,
+            "read_blocks": 541952,
+            "wall_us": 2727337,
+            "written_blocks": 0
+          },
+          "decode.final_faces_hash_publish": {
+            "calls": 1,
+            "cpu_us": 4271228,
+            "major_faults": 19,
+            "read_blocks": 6882072,
+            "wall_us": 10324295,
+            "written_blocks": 0
+          },
+          "decode.open_mesh": {
+            "calls": 1,
+            "cpu_us": 1118823,
+            "major_faults": 52,
+            "read_blocks": 51624,
+            "wall_us": 3107460,
+            "written_blocks": 0
+          },
+          "decode.patch_hash": {
+            "calls": 1,
+            "cpu_us": 173774,
+            "major_faults": 2,
+            "read_blocks": 48,
+            "wall_us": 174115,
+            "written_blocks": 0
+          },
+          "decode.payload": {
+            "calls": 1,
+            "cpu_us": 52200761,
+            "major_faults": 97340,
+            "read_blocks": 8665616,
+            "wall_us": 112342853,
+            "written_blocks": 11405840
+          },
+          "decode.vertex_inverse": {
+            "calls": 1,
+            "cpu_us": 913769,
+            "major_faults": 56,
+            "read_blocks": 36824,
+            "wall_us": 926676,
+            "written_blocks": 0
+          },
+          "decode_payload.emit": {
+            "calls": 794,
+            "cpu_us": 8081325,
+            "major_faults": 93,
+            "read_blocks": 5640,
+            "wall_us": 8828737,
+            "written_blocks": 11353024
+          },
+          "decode_payload.replay": {
+            "calls": 794,
+            "cpu_us": 37733256,
+            "major_faults": 97159,
+            "read_blocks": 8527928,
+            "wall_us": 93814137,
+            "written_blocks": 0
+          },
+          "decode_payload.unpack": {
+            "calls": 794,
+            "cpu_us": 6350666,
+            "major_faults": 63,
+            "read_blocks": 129672,
+            "wall_us": 9429033,
+            "written_blocks": 0
+          },
+          "publish.rehash": {
+            "calls": 4,
+            "cpu_us": 4628163,
+            "major_faults": 1,
+            "read_blocks": 4855136,
+            "wall_us": 8465004,
+            "written_blocks": 0
+          },
+          "publish.sync_rename": {
+            "calls": 4,
+            "cpu_us": 225513,
+            "major_faults": 2,
+            "read_blocks": 616,
+            "wall_us": 3976234,
+            "written_blocks": 0
+          },
+          "restore.base_streams": {
+            "calls": 2,
+            "cpu_us": 56327955,
+            "major_faults": 2695,
+            "read_blocks": 8438856,
+            "wall_us": 117911329,
+            "written_blocks": 14588096
+          },
+          "restore.clean_inputs": {
+            "calls": 2,
+            "cpu_us": 422699,
+            "major_faults": 4,
+            "read_blocks": 520,
+            "wall_us": 438304,
+            "written_blocks": 0
+          },
+          "restore.patch_streams": {
+            "calls": 2,
+            "cpu_us": 7116712,
+            "major_faults": 1512,
+            "read_blocks": 2733864,
+            "wall_us": 15118966,
+            "written_blocks": 2626264
+          },
+          "restore.points": {
+            "calls": 1,
+            "cpu_us": 14744319,
+            "major_faults": 1260,
+            "read_blocks": 3471448,
+            "wall_us": 35006611,
+            "written_blocks": 3437368
+          },
+          "restore.publish_points": {
+            "calls": 1,
+            "cpu_us": 1325779,
+            "major_faults": 0,
+            "read_blocks": 1606896,
+            "wall_us": 3183848,
+            "written_blocks": 0
+          },
+          "restore.publish_sibling": {
+            "calls": 2,
+            "cpu_us": 1644641,
+            "major_faults": 1,
+            "read_blocks": 3248240,
+            "wall_us": 3641949,
+            "written_blocks": 0
+          },
+          "restore.publish_topology": {
+            "calls": 1,
+            "cpu_us": 1883382,
+            "major_faults": 4,
+            "read_blocks": 720,
+            "wall_us": 5615991,
+            "written_blocks": 0
+          },
+          "restore.topology": {
+            "calls": 1,
+            "cpu_us": 69803244,
+            "major_faults": 97495,
+            "read_blocks": 30250592,
+            "wall_us": 153008473,
+            "written_blocks": 11405840
+          }
+        }
+      }
+    }
+  }
+}

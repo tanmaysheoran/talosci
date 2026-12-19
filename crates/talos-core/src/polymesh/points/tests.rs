@@ -71,6 +71,85 @@ fn nearest_and_bounded_reverse_agree_with_3d_oracle() {
 }
 
 #[test]
+fn device_reverse_answers_give_the_cpu_pairing() {
+    let base_bytes = coordinates(&[
+        [0.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [8.0, 0.0, 0.0],
+        [20.0, 0.0, 0.0],
+        [1e200, 0.0, 0.0],
+    ]);
+    let target_bytes = coordinates(&[
+        [-3.0, 0.0, 0.0],
+        [2.5, 0.0, 0.0],
+        [8.0, 0.0, 0.0],
+        [8.0, 0.0, 0.0],
+        [19.0, 0.0, 0.0],
+    ]);
+    let (base, target) = (Points(&base_bytes), Points(&target_bytes));
+    let tree = Tree::new(target, target.bounds().unwrap());
+    // Every pair, so unique, tied, farther and overflowing candidates all appear.
+    let candidates: Vec<(u32, u32)> = (0..target.len() as u32)
+        .flat_map(|t| (0..base.len() as u32).map(move |b| (t, b)))
+        .collect();
+    let expected: Vec<_> = candidates
+        .iter()
+        .copied()
+        .filter(|&(t, b)| is_reciprocal(base, target, &tree, t, b))
+        .collect();
+    assert!(expected.contains(&(1, 1)) && expected.contains(&(4, 3)));
+    assert!(!expected.iter().any(|&(t, _)| t == 2 || t == 3));
+
+    let honest = || {
+        let (ids, ties) = candidates
+            .iter()
+            .map(|&(_, b)| {
+                let hit = tree.nearest(base.at(b));
+                (hit.label, u8::from(hit.tied))
+            })
+            .unzip();
+        Found {
+            ids,
+            ties,
+            xor: Vec::new(),
+            zigzag: Vec::new(),
+        }
+    };
+    let pairs = |found| device_pairs(base, target, &tree, &candidates, found);
+    assert_eq!(pairs(honest()), Some(expected.clone()));
+
+    // Ambiguous answers are decided on the CPU rather than trusted.
+    let mut found = honest();
+    for (id, tie) in found.ids.iter().zip(&mut found.ties) {
+        *tie = u8::from(*id != NONE);
+    }
+    assert_eq!(pairs(found), Some(expected.clone()));
+    let mut found = honest();
+    found.ids.fill(NONE);
+    found.ties.fill(0);
+    assert_eq!(pairs(found), Some(expected.clone()));
+    // A wrong, farther nearest target is rechecked.
+    let mut found = honest();
+    for (id, &(t, _)) in found.ids.iter_mut().zip(&candidates) {
+        if *id != t {
+            *id = if t == 0 { 4 } else { 0 };
+        }
+    }
+    assert_eq!(pairs(found), Some(expected));
+
+    // Out-of-range answers are rejected whole.
+    let mut found = honest();
+    found.ids[0] = target.len() as u32;
+    assert!(pairs(found).is_none());
+    let mut found = honest();
+    found.ties[0] = 2;
+    assert!(pairs(found).is_none());
+    let mut found = honest();
+    found.ids.pop();
+    assert!(pairs(found).is_none());
+}
+
+#[test]
 fn round_trip_and_reciprocity_with_ties_and_signed_zero() {
     let root = tempfile::tempdir().unwrap();
     let [base, target, patch, pairing, output] =
@@ -171,7 +250,7 @@ fn block_boundary_and_overflow_distance_preserve_bytes() {
 
     // Skipping the pairing must not change the patch.
     let unpaired = root.path().join("unpaired");
-    encode_patch(&base, &target, &unpaired, None, root.path()).unwrap();
+    encode_patch(&base, &target, &unpaired, None, root.path(), Some(false)).unwrap();
     assert_eq!(fs::read(unpaired).unwrap(), fs::read(patch).unwrap());
 }
 
@@ -184,7 +263,7 @@ fn trial_decode_rejects_wrong_base_and_damaged_patches() {
     fs::write(&wrong, foam(&[[1.0, 2.0, 3.0]], "fake")).unwrap();
     let original = foam(&[[1.0, 2.0, 3.5]], "target");
     fs::write(&target, &original).unwrap();
-    encode_patch(&base, &target, &patch, None, root.path()).unwrap();
+    encode_patch(&base, &target, &patch, None, root.path(), None).unwrap();
     let expected = (original.len() as u64, blake3::hash(&original));
     verify(&base, &patch, expected).unwrap();
     assert!(verify(&wrong, &patch, expected).is_err());
