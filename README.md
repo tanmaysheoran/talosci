@@ -377,6 +377,10 @@ never replaces the committed volume mesh.
 
 ### GPU acceleration
 
+[Research v6: OpenFOAM on a T4](https://talosci.com/research/openfoam-cuda/) ·
+[Full paper](https://lackofabetter.work/technical-papers/openfoam-cuda/) ·
+[Reproduction guide](./research/README.md#reproduce-v6)
+
 In **Project settings → Mesh processing**, select **Use GPU when available**,
 choose the mesh formats to optimize, and save. Or use the CLI:
 

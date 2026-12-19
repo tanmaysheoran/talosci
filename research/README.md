@@ -1,4 +1,26 @@
-# Lossless UGRID Compression: The Cost of Cell Order
+# CUDA Acceleration for Lossless OpenFOAM Mesh Versioning
+
+Tanmay Sheoran · 19 December 2026 · Technical paper v6 · [Full paper](https://lackofabetter.work/technical-papers/openfoam-cuda/) · [Interactive timings](https://talosci.com/research/openfoam-cuda/) · [Release](https://github.com/tanmaysheoran/talosci/releases/tag/research-v6)
+
+## Reproduce v6
+
+Start from `research-v6` (engine commit `264706135206bb7ec633789e611d32cf49970ad1db5b1cbe74db419a72dda4df`).
+Install the [Colab CLI and authenticate](#compare-add-and-restore-on-a-colab-cpu).
+From the repository root, run:
+
+```bash
+COLAB_AUTH=adc COLAB_GPU=T4 bash research/benchmarks/colab_gpu.sh --polymesh > trial.json
+```
+
+The [protocol and stage timings](#native-openfoam-benchmark) cover the two
+repository trials and three standalone point trials. The
+[reference result](results/polymesh-topology-t4.json) records the VM, source
+archive and CUDA library SHA-256 digests, layout IDs, dispatch counts and
+inclusive wall times. Compare identities, not elapsed times or ZIP timestamps,
+when reproducing the experiment. The launcher requests a disposable GPU VM;
+the [roadmap](ROADMAP.md#drivaer-topology-experiments) lists follow-up tests.
+
+## Lossless UGRID Compression: The Cost of Cell Order
 
 Tanmay Sheoran · 17 December 2026 · Technical paper v5 · [Read the paper](https://lackofabetter.work/technical-papers/lossless-ugrid/) · [Interactive summary](https://talosci.com/research/lossless-ugrid/) · [Research roadmap](ROADMAP.md)
 
