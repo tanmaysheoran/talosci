@@ -28,6 +28,9 @@ web/playwright-report/
 .talos/
 demo-mesh-repo/
 
+# Local social posts, drafts and artwork
+/content/
+
 # Local scratch / session notes / design check caches
 notes.txt
 .DS_Store
