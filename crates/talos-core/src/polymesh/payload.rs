@@ -2,6 +2,8 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
+use rayon::prelude::*;
+
 use super::container::{Layout, Pack, Reader, Unpack, Writer, FACE_BLOCK, WORD_LIMIT};
 use super::foam::{bad, word_at, Mesh, Result, NONE};
 use super::HashIo;
@@ -239,8 +241,111 @@ fn replay_face(out: &mut Vec<u32>, base: &[u8], code: u32, vertex_inverse: &[u32
     }
 }
 
-/// Reconstruct the face offsets, face labels, owner and neighbour streams, in that order,
-/// and return them flushed.
+// Incidence prediction resets at every block. Only the prefix of the face
+// offsets depends on earlier blocks, so apply it when publishing in wire order.
+#[derive(Default)]
+struct FaceBlock {
+    first: usize,
+    codes: Vec<u32>, // replaced by local end offsets during replay
+    literals: Vec<u32>,
+    owner: Vec<u32>,
+    neighbour: Vec<u32>,
+    labels: Vec<u32>,
+}
+
+impl FaceBlock {
+    fn read(
+        &mut self,
+        input: &mut Reader<'_>,
+        unpack: &mut Unpack,
+        face_map: &[u32],
+        layout: &Layout,
+        face: usize,
+    ) -> Result<()> {
+        let count = input.u32()? as usize;
+        if count == 0 || count > FACE_BLOCK || count > layout.faces - face {
+            return Err(bad("invalid topology face block count"));
+        }
+        self.first = face;
+        self.codes.clear();
+        self.literals.clear();
+        self.owner.clear();
+        self.neighbour.clear();
+        self.labels.clear();
+        unpack.words(input, &mut self.codes, count, false)?;
+        let mut literal_count = 0;
+        for (&code, &old_face) in self.codes.iter().zip(&face_map[face..face + count]) {
+            if old_face == NONE {
+                let arity = code as usize;
+                if !(3..=WORD_LIMIT).contains(&arity) || literal_count + arity > WORD_LIMIT {
+                    return Err(bad("invalid topology literal polygon count or arity"));
+                }
+                literal_count += arity;
+            }
+        }
+        let internal_count = layout.internal.saturating_sub(face).min(count);
+        unpack.words(input, &mut self.literals, literal_count, true)?;
+        unpack.words(input, &mut self.owner, count, false)?;
+        unpack.words(input, &mut self.neighbour, internal_count, false)
+    }
+
+    fn replay(
+        &mut self,
+        predict: &Predictors<'_>,
+        layout: &Layout,
+        vertex_inverse: &[u32],
+    ) -> Result<()> {
+        let mut literal_start = 0;
+        let mut previous = [0, 0];
+        for (i, code) in self.codes.iter_mut().enumerate() {
+            let face = self.first + i;
+            let old_face = predict.face_map[face];
+            let base_polygon = if old_face == NONE {
+                None
+            } else {
+                Some(predict.base.faces.at(old_face as usize)?)
+            };
+            let arity = base_polygon.map_or(*code as usize, |polygon| polygon.len() / 4);
+            if arity > WORD_LIMIT - self.labels.len() {
+                return Err(bad("topology polygon labels exceed their declared bound"));
+            }
+            if let Some(polygon) = base_polygon {
+                replay_face(&mut self.labels, polygon, *code, vertex_inverse)?;
+            } else {
+                let end = literal_start + arity;
+                for &vertex in &self.literals[literal_start..end] {
+                    if vertex as usize >= layout.points {
+                        return Err(bad("topology literal vertex label out of range"));
+                    }
+                    self.labels.push(vertex);
+                }
+                literal_start = end;
+            }
+            *code = self.labels.len() as u32;
+            let predicted = predict.incidence(face, previous[0], previous[1]);
+            let actual_owner = self.owner[i].wrapping_add(predicted[0]);
+            if actual_owner as usize >= layout.cells {
+                return Err(bad("decoded owner label out of range"));
+            }
+            self.owner[i] = actual_owner;
+            previous[0] = actual_owner;
+            if i < self.neighbour.len() {
+                let actual_neighbour = self.neighbour[i].wrapping_add(predicted[1]);
+                if actual_neighbour as usize >= layout.cells || actual_neighbour == actual_owner {
+                    return Err(bad(
+                        "decoded internal neighbour label out of range or equals owner",
+                    ));
+                }
+                self.neighbour[i] = actual_neighbour;
+                previous[1] = actual_neighbour;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Unpack sequentially, replay up to four blocks at once, then write in order.
+/// Reuse the bounded scratch buffers across the entire mesh.
 pub(super) fn decode<W: Write>(
     input: &mut Reader<'_>,
     unpack: &mut Unpack,
@@ -251,92 +356,37 @@ pub(super) fn decode<W: Write>(
     outputs: [W; 4],
 ) -> Result<Outputs<W>> {
     let mut out = Outputs::start(outputs, framing)?;
-    let mut codes = Vec::with_capacity(FACE_BLOCK);
-    let mut literals = Vec::new();
-    let mut owner = Vec::with_capacity(FACE_BLOCK);
-    let mut neighbour = Vec::with_capacity(FACE_BLOCK);
-    let mut offsets = Vec::with_capacity(FACE_BLOCK);
-    let mut labels = Vec::new();
+    let mut blocks = Vec::new();
+    blocks.resize_with(rayon::current_num_threads().min(4), FaceBlock::default);
     let mut label_count = 0;
     let mut face = 0;
     while face < layout.faces {
-        let count = input.u32()? as usize;
-        if count == 0 || count > FACE_BLOCK || count > layout.faces - face {
-            return Err(bad("invalid topology face block count"));
-        }
-        codes.clear();
-        literals.clear();
-        owner.clear();
-        neighbour.clear();
-        offsets.clear();
-        labels.clear();
-        unpack.words(input, &mut codes, count, false)?;
-        let mut literal_count = 0;
-        for (&code, &old_face) in codes.iter().zip(&predict.face_map[face..face + count]) {
-            if old_face == NONE {
-                let arity = code as usize;
-                if !(3..=WORD_LIMIT).contains(&arity) || literal_count + arity > WORD_LIMIT {
-                    return Err(bad("invalid topology literal polygon count or arity"));
-                }
-                literal_count += arity;
+        let mut used = 0;
+        for block in &mut blocks {
+            block.read(input, unpack, predict.face_map, layout, face)?;
+            face += block.codes.len();
+            used += 1;
+            if face == layout.faces {
+                break;
             }
         }
-        let internal_count = layout.internal.saturating_sub(face).min(count);
-        unpack.words(input, &mut literals, literal_count, true)?;
-        unpack.words(input, &mut owner, count, false)?;
-        unpack.words(input, &mut neighbour, internal_count, false)?;
-        let mut literal_start = 0;
-        let mut block_labels = 0;
-        let mut previous = [0, 0];
-        for (i, code) in codes.iter().copied().enumerate() {
-            let old_face = predict.face_map[face];
-            let base_polygon = if old_face == NONE {
-                None
-            } else {
-                Some(predict.base.faces.at(old_face as usize)?)
-            };
-            let arity = base_polygon.map_or(code as usize, |polygon| polygon.len() / 4);
-            label_count += arity;
-            block_labels += arity;
-            if label_count > layout.labels || block_labels > WORD_LIMIT {
+        let batch = &mut blocks[..used];
+        batch
+            .par_iter_mut()
+            .try_for_each(|block| block.replay(predict, layout, vertex_inverse))?;
+        for block in batch {
+            if block.labels.len() > layout.labels - label_count {
                 return Err(bad("topology polygon labels exceed their declared bound"));
             }
-            if let Some(polygon) = base_polygon {
-                replay_face(&mut labels, polygon, code, vertex_inverse)?;
-            } else {
-                let end = literal_start + arity;
-                for &vertex in &literals[literal_start..end] {
-                    if vertex as usize >= layout.points {
-                        return Err(bad("topology literal vertex label out of range"));
-                    }
-                    labels.push(vertex);
-                }
-                literal_start = end;
+            for offset in &mut block.codes {
+                *offset += label_count as u32;
             }
-            offsets.push(label_count as u32);
-            let predicted = predict.incidence(face, previous[0], previous[1]);
-            let actual_owner = owner[i].wrapping_add(predicted[0]);
-            if actual_owner as usize >= layout.cells {
-                return Err(bad("decoded owner label out of range"));
-            }
-            owner[i] = actual_owner;
-            previous[0] = actual_owner;
-            if i < internal_count {
-                let actual_neighbour = neighbour[i].wrapping_add(predicted[1]);
-                if actual_neighbour as usize >= layout.cells || actual_neighbour == actual_owner {
-                    return Err(bad(
-                        "decoded internal neighbour label out of range or equals owner",
-                    ));
-                }
-                neighbour[i] = actual_neighbour;
-                previous[1] = actual_neighbour;
-            }
-            face += 1;
+            label_count += block.labels.len();
+            put_words(&mut out.offsets, &block.codes)?;
+            put_words(&mut out.labels, &block.labels)?;
+            put_words(&mut out.owner, &block.owner)?;
+            put_words(&mut out.neighbour, &block.neighbour)?;
         }
-        put_words(&mut out.offsets, &offsets)?;
-        put_words(&mut out.labels, &labels)?;
-        put_words(&mut out.owner, &owner)?;
-        put_words(&mut out.neighbour, &neighbour)?;
     }
     if label_count != layout.labels {
         return Err(bad(

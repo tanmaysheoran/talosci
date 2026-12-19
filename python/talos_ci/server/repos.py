@@ -199,6 +199,39 @@ def _pinned_snapshots(request: Request, repository: TalosRepository) -> list[str
     return sorted(roots)
 
 
+class MeshSettings(BaseModel, extra="forbid", strict=True):
+    gpu: bool | None
+    ugrid: bool
+    polymesh_delta: bool
+
+
+def _mesh_settings(repository: TalosRepository) -> dict[str, bool | None]:
+    return {
+        "gpu": repository.local_gpu_preference(),
+        "machine_gpu": repository.config_get("compute.gpu", global_only=True) == "true",
+        "ugrid": repository.config_get("codec.ugrid") == "true",
+        "polymesh_delta": repository.config_get("codec.polymesh_delta") == "true",
+    }
+
+
+@router.get("/settings/compute")
+def get_mesh_settings(
+    repo: str, repository: Repository, request: Request, user: CurrentUser
+) -> dict[str, bool | None]:
+    require_repo_role(request, user, repo, "admin")
+    return _mesh_settings(repository)
+
+
+@router.put("/settings/compute")
+def save_mesh_settings(
+    repo: str, body: MeshSettings, repository: Repository, request: Request, user: CurrentUser
+) -> dict[str, bool | None]:
+    require_repo_role(request, user, repo, "admin")
+    with repo_lock(repository):
+        repository.configure_mesh(**body.model_dump())
+        return _mesh_settings(repository)
+
+
 class GcRequest(BaseModel):
     dry_run: bool = False
     prune_runs: bool = False

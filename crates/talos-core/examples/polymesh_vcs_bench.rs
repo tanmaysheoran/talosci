@@ -93,12 +93,16 @@ impl Storage {
             let art = repo.get_artifact(&entry.artifact_id)?;
             let inspect = repo.mesh_inspect(&art.content_hash.to_hex())?;
             let layout = repo.export_raw_blob("layout", &art.content_hash)?;
-            if self.layouts.insert(Hash::of_bytes(&layout)) {
+            let layout_id = Hash::of_bytes(&layout);
+            if self.layouts.insert(layout_id) {
                 layout_bytes += layout.len();
             }
             println!(
-                "{phase} {} encoding={} raw_bytes={}",
-                entry.path, inspect.encoding, art.size_bytes
+                "{phase} {} encoding={} raw_bytes={} layout={}",
+                entry.path,
+                inspect.encoding,
+                art.size_bytes,
+                layout_id.to_hex()
             );
         }
         println!(

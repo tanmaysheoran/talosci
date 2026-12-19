@@ -4084,7 +4084,7 @@ footer.report-toolbar {
 .account-form { display: grid; gap: 12px; align-content: start; }
 .section-panel.account-form { padding: 16px; }
 .account-form h1, .account-form h2, .account-form h3 { margin: 0; }
-.account-form label { display: grid; align-content: start; gap: 4px; }
+.account-form label:not(.form-checkbox) { display: grid; align-content: start; gap: 4px; }
 .account-form input:not([type="checkbox"]) { min-width: 0; color: inherit; border: 1px solid var(--hairline); background: var(--bg-control); padding: 6px 8px; }
 .account-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .dag-stage-btn[data-run-state="stage_started"] { border-color: var(--accent); }

@@ -73,6 +73,11 @@ pub trait ChunkSource: Send + Sync {
     fn get(&self, hash: &Hash) -> Result<Vec<u8>>;
     fn exists(&self, hash: &Hash) -> bool;
 
+    /// Per-repository compute preference. None leaves explicit plugin overrides in effect.
+    fn gpu_preference(&self) -> Option<bool> {
+        None
+    }
+
     /// Directory for disk-backed scratch files used by file-oriented codecs.
     fn scratch_directory(&self) -> Option<&Path> {
         None
@@ -189,13 +194,14 @@ impl ChunkSource for InMemoryChunkStore {
 #[derive(Debug, Clone)]
 pub struct FsChunkStore {
     root: PathBuf,
+    pub(crate) gpu: Option<bool>,
 }
 
 impl FsChunkStore {
     pub fn new(chunks_root: impl Into<PathBuf>) -> Result<Self> {
         let root = chunks_root.into();
         fs::create_dir_all(&root)?;
-        Ok(Self { root })
+        Ok(Self { root, gpu: None })
     }
 
     pub fn root(&self) -> &Path {
@@ -389,6 +395,10 @@ impl ChunkSink for FsChunkStore {
 }
 
 impl ChunkSource for FsChunkStore {
+    fn gpu_preference(&self) -> Option<bool> {
+        self.gpu
+    }
+
     fn get(&self, hash: &Hash) -> Result<Vec<u8>> {
         let path = self.chunk_path(hash);
         if !path.exists() {

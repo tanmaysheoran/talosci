@@ -6,6 +6,13 @@
 //! shuffled as raw bits. Connectivity and boundary tags are first replaced by
 //! wrapping differences from the previous record, starting from zero in each block.
 //! The block size is part of the format.
+//!
+//! An opt-in GPU plugin (`cuda`) may run the block transforms, but it must match the
+//! CPU byte for byte. On add, its encoded blocks are used only after the CPU has checked
+//! their labels and decoded them back to the input. Restore keeps checking the content
+//! hash before anything is published.
+
+mod cuda;
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -21,6 +28,7 @@ use crate::cas::{
 };
 use crate::error::{Result, TalosError};
 use crate::mesh::{FallbackReason, MeshCodecConfig};
+use cuda::Op;
 
 const HEADER_LEN: usize = 28;
 const BLOCK_BYTES: usize = 1 << 20;
@@ -248,6 +256,50 @@ impl Block {
         Some(shuffle(&deltas, self.width))
     }
 
+    /// The vertex reference check of `encode`, without encoding.
+    fn labels_in_range(self, header: UgridHeader, raw: &[u8]) -> bool {
+        matches!(self.kind, Kind::Points | Kind::Tags)
+            || raw
+                .chunks_exact(4)
+                .all(|word| (1..=header.points).contains(&header.byte_order.read(word)))
+    }
+
+    /// Encode `raw` and decode it back on the CPU. GPU output is used only if it passes
+    /// that check and the CPU label check; otherwise the block is encoded here.
+    fn encode_verified(
+        self,
+        header: UgridHeader,
+        raw: &[u8],
+        gpu: Option<bool>,
+    ) -> std::result::Result<Vec<u8>, FallbackReason> {
+        let decodes_to_raw = |encoded: &[u8]| self.decode(header, encoded) == raw;
+        let gpu = cuda::run(gpu, Op::Encode, header, self, raw, |encoded| {
+            self.labels_in_range(header, raw) && decodes_to_raw(encoded)
+        });
+        if let Some(encoded) = gpu {
+            return Ok(encoded);
+        }
+        let encoded = self.encode(header, raw).ok_or(FallbackReason::NotUgrid)?;
+        if !decodes_to_raw(&encoded) {
+            return Err(FallbackReason::RoundtripMismatch);
+        }
+        Ok(encoded)
+    }
+
+    /// Encode `raw` again, or `None` if it no longer encodes to `expected`. Bytes with
+    /// the hash `encode_verified` priced need no further check, from the GPU or not.
+    fn encode_matching(
+        self,
+        header: UgridHeader,
+        raw: &[u8],
+        expected: Hash,
+        gpu: Option<bool>,
+    ) -> Option<Vec<u8>> {
+        let matches = |encoded: &[u8]| Hash::of_bytes(encoded) == expected;
+        cuda::run(gpu, Op::Encode, header, self, raw, matches)
+            .or_else(|| self.encode(header, raw).filter(|encoded| matches(encoded)))
+    }
+
     fn decode(self, header: UgridHeader, encoded: &[u8]) -> Vec<u8> {
         let mut raw = unshuffle(encoded, self.width);
         if self.kind != Kind::Points {
@@ -262,12 +314,8 @@ impl Block {
         raw
     }
 
-    fn load<S: ChunkSource + ?Sized>(
-        self,
-        header: UgridHeader,
-        source: &S,
-        chunk: &ChunkRef,
-    ) -> Result<Vec<u8>> {
+    /// The stored encoded block, which must have this block's length.
+    fn fetch<S: ChunkSource + ?Sized>(self, source: &S, chunk: &ChunkRef) -> Result<Vec<u8>> {
         let encoded = source.get(&chunk.hash)?;
         if encoded.len() != self.len {
             return Err(TalosError::ChunkCorrupted {
@@ -275,7 +323,37 @@ impl Block {
                 actual: format!("{} bytes", encoded.len()),
             });
         }
-        Ok(self.decode(header, &encoded))
+        Ok(encoded)
+    }
+
+    /// Decode a stored block on the CPU, for readers with no content hash to check.
+    fn load<S: ChunkSource + ?Sized>(
+        self,
+        header: UgridHeader,
+        source: &S,
+        chunk: &ChunkRef,
+    ) -> Result<Vec<u8>> {
+        Ok(self.decode(header, &self.fetch(source, chunk)?))
+    }
+
+    /// Decode a stored block, on the GPU if enabled. Only for `decode_to`, whose content
+    /// hash check is what rejects a wrong GPU result.
+    fn restore<S: ChunkSource + ?Sized>(
+        self,
+        header: UgridHeader,
+        source: &S,
+        chunk: &ChunkRef,
+    ) -> Result<Vec<u8>> {
+        let encoded = self.fetch(source, chunk)?;
+        Ok(cuda::run(
+            source.gpu_preference(),
+            Op::Decode,
+            header,
+            self,
+            &encoded,
+            |_| true,
+        )
+        .unwrap_or_else(|| self.decode(header, &encoded)))
     }
 }
 
@@ -356,8 +434,9 @@ fn raw_exceeds<S: ChunkSource + ?Sized>(
 }
 
 /// Encode a mapped file, or give the reason to store it raw. Nothing is written until
-/// every block has been decoded back to its input and the size gate has passed.
-/// Blocks are then encoded again, so neither pass retains encoded data.
+/// every block has been decoded back to its input on the CPU and the size gate has
+/// passed. Blocks are then encoded again and must match the hashes priced, so neither
+/// pass retains encoded data.
 pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
     path: &str,
     bytes: &[u8],
@@ -388,14 +467,11 @@ pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
         let verified = batch
             .par_iter()
             .map(|block| {
-                let raw = block.raw(payload);
-                let encoded = block.encode(header, raw).ok_or(FallbackReason::NotUgrid)?;
-                if block.decode(header, &encoded) != raw {
-                    return Err(FallbackReason::RoundtripMismatch);
-                }
+                let encoded =
+                    block.encode_verified(header, block.raw(payload), store.gpu_preference())?;
                 Ok(price(store, &encoded, block.offset))
             })
-            .collect::<std::result::Result<Vec<_>, _>>();
+            .collect::<std::result::Result<Vec<_>, FallbackReason>>();
         match verified {
             Ok(priced) => cost.extend(priced),
             Err(reason) => return Ok(Err(reason)),
@@ -417,8 +493,12 @@ pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
             .zip(refs)
             .try_for_each(|(block, chunk)| -> Result<()> {
                 let encoded = block
-                    .encode(header, block.raw(payload))
-                    .filter(|encoded| Hash::of_bytes(encoded) == chunk.hash)
+                    .encode_matching(
+                        header,
+                        block.raw(payload),
+                        chunk.hash,
+                        store.gpu_preference(),
+                    )
                     .ok_or_else(|| bad("UGRID file changed while it was being stored"))?;
                 if store.exists(&chunk.hash) {
                     if store.get(&chunk.hash)? != encoded {
@@ -460,7 +540,8 @@ pub(crate) fn validate(layout: &Layout) -> Result<(UgridHeader, &[ChunkRef])> {
 }
 
 /// Stream the original bytes to `out`. The content hash is only known to match once
-/// this returns, so callers must not publish partial output.
+/// this returns, so callers must not publish partial output. That check also rejects
+/// a wrong block from the GPU plugin.
 pub(crate) fn decode_to<S: ChunkSource + ?Sized>(
     layout: &Layout,
     source: &S,
@@ -476,7 +557,7 @@ pub(crate) fn decode_to<S: ChunkSource + ?Sized>(
         let decoded = blocks
             .par_iter()
             .zip(chunks)
-            .map(|(block, chunk)| block.load(header, source, chunk))
+            .map(|(block, chunk)| block.restore(header, source, chunk))
             .collect::<Result<Vec<_>>>()?;
         for raw in decoded {
             hasher.update(&raw);
@@ -583,4 +664,45 @@ pub(super) fn boundary_triangles<S: ChunkSource + ?Sized>(
         return Err(bad("UGRID has no boundary faces to preview"));
     }
     Ok(triangles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// GPU encodings are accepted only with this check, so it must agree with `encode`.
+    #[test]
+    fn label_check_matches_cpu_encoder() {
+        let header = UgridHeader {
+            byte_order: UgridByteOrder::Big,
+            precision: UgridPrecision::F32,
+            points: 3,
+            triangles: 1,
+            quads: 0,
+            tetrahedra: 0,
+            pyramids: 0,
+            prisms: 0,
+            hexahedra: 0,
+        };
+        for (kind, width) in [(Kind::Triangles, 12), (Kind::Tags, 4)] {
+            let block = Block {
+                kind,
+                width,
+                first_row: 0,
+                offset: 0,
+                len: 12,
+            };
+            for labels in [[1, 2, 3], [3, 3, 1], [0, 1, 2], [1, 2, 4], [1, u32::MAX, 2]] {
+                let raw: Vec<u8> = labels
+                    .iter()
+                    .flat_map(|&label| header.byte_order.write(label))
+                    .collect();
+                assert_eq!(
+                    block.labels_in_range(header, &raw),
+                    block.encode(header, &raw).is_some(),
+                    "width {width}, labels {labels:?}",
+                );
+            }
+        }
+    }
 }

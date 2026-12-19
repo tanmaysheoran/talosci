@@ -40,6 +40,91 @@ interface StorageStats {
   };
 }
 
+interface MeshSettings {
+  gpu: boolean | null;
+  machine_gpu: boolean;
+  ugrid: boolean;
+  polymesh_delta: boolean;
+}
+
+function MeshSettingsForm({ repo }: { repo: string }) {
+  const { client } = useSession();
+  const load = useCallback(async () => {
+    if (!client.repoData) throw new Error("Mesh settings unavailable");
+    return client.repoData<MeshSettings>(repo, "settings/compute");
+  }, [client, repo]);
+  const { data, error } = useResource(load);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !client.mutate) return;
+    const fields = new FormData(event.currentTarget);
+    const gpu = fields.get("gpu");
+    setBusy(true);
+    setFailure("");
+    setSaved(false);
+    try {
+      await client.mutate(repo, "settings/compute", {
+        gpu: gpu === "inherit" ? null : gpu === "true",
+        ugrid: fields.has("ugrid"),
+        polymesh_delta: fields.has("polymesh_delta"),
+      }, "PUT");
+      setSaved(true);
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="section-panel account-form">
+      <h2>Mesh processing</h2>
+      {error ? <p className="form-error" role="alert">{error}</p> : !data ? (
+        <p role="status">Loading mesh settings…</p>
+      ) : (
+        <form className="account-form" onSubmit={save} onChange={() => setSaved(false)}>
+          <label className="form-field">
+            <span>Hardware for adding and restoring meshes</span>
+            <select
+              name="gpu"
+              className="ref-select form-select"
+              defaultValue={data.gpu === null ? "inherit" : String(data.gpu)}
+              disabled={busy}
+            >
+              <option value="inherit">Machine default ({data.machine_gpu ? "GPU if available" : "CPU only"})</option>
+              <option value="true">Use GPU when available</option>
+              <option value="false">CPU only</option>
+            </select>
+          </label>
+          <p className="gh-page-subtitle">
+            Talos uses the NVIDIA GPU on the machine running the operation. If CUDA is unavailable,
+            it uses the CPU. Choose which formats to optimize for new revisions.
+          </p>
+          <label className="form-checkbox">
+            <input type="checkbox" name="ugrid" defaultChecked={data.ugrid} disabled={busy} />
+            <span>Compress binary UGRID meshes</span>
+          </label>
+          <label className="form-checkbox">
+            <input type="checkbox" name="polymesh_delta" defaultChecked={data.polymesh_delta} disabled={busy} />
+            <span>Store OpenFOAM polyMesh changes relative to a compatible base</span>
+          </label>
+          <div className="inline-actions">
+            <button type="submit" className="btn btn-primary" disabled={busy || !client.mutate}>
+              {busy ? "Saving…" : "Save mesh settings"}
+            </button>
+            {saved && <span role="status">Mesh settings saved.</span>}
+          </div>
+          {failure && <p className="form-error" role="alert">{failure}</p>}
+        </form>
+      )}
+    </section>
+  );
+}
+
 function fmtBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -48,7 +133,7 @@ function fmtBytes(bytes: number): string {
 
 export const RepoSettingsPage: React.FC = () => {
   const { client, mode } = useSession();
-  const { repo, isRepoAdmin } = useRepo();
+  const { repo, project, isRepoAdmin } = useRepo();
   const [tick, setTick] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -231,7 +316,7 @@ export const RepoSettingsPage: React.FC = () => {
         <div>
           <h1 className="gh-page-title">Project settings</h1>
           <p className="gh-page-subtitle">
-            Configure pull request policies, webhooks, storage GC{mode === "server" ? ", and collaborator roles" : ""} for {repo}.
+            Manage mesh processing, pull requests, webhooks and storage for {project?.name ?? repo}.
           </p>
         </div>
       </div>
@@ -240,6 +325,8 @@ export const RepoSettingsPage: React.FC = () => {
         <p className="form-error" role="alert">{error || membersRes.error}</p>
       )}
       {notice && <p className="form-notice" role="status">{notice}</p>}
+
+      <MeshSettingsForm key={repo} repo={repo} />
 
       <section className="section-panel account-form">
         <h2>Pull Request &amp; Auto-CI Policy</h2>

@@ -164,6 +164,7 @@ impl TalosRepo {
             &points_patch,
             pairing.as_deref(),
             scratch.path(),
+            self.chunks.gpu,
         )?;
 
         if points_changed {

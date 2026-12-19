@@ -6,6 +6,7 @@
 
 pub mod audit;
 pub mod cas;
+pub mod cuda;
 pub mod diff;
 pub mod error;
 pub mod geom;

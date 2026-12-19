@@ -103,9 +103,30 @@ pub fn global_config_path() -> PathBuf {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ComputeSection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<bool>,
+}
+
+impl ComputeSection {
+    fn is_empty(&self) -> bool {
+        self.gpu.is_none()
+    }
+}
+
+fn boolean(key: &str, value: &str) -> Result<bool> {
+    value
+        .trim()
+        .parse()
+        .map_err(|_| TalosError::InvalidOperation(format!("{key} must be true or false")))
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GlobalConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<UserSection>,
+    #[serde(default, skip_serializing_if = "ComputeSection::is_empty")]
+    pub compute: ComputeSection,
 }
 
 impl GlobalConfig {
@@ -135,16 +156,21 @@ impl GlobalConfig {
 
     pub fn get_key(&self, key: &str) -> Result<Option<String>> {
         match key {
+            "compute.gpu" => Ok(self.compute.gpu.map(|v| v.to_string())),
             "user.name" => Ok(self.user.as_ref().and_then(|u| u.name.clone())),
             "user.email" => Ok(self.user.as_ref().and_then(|u| u.email.clone())),
             _ => Err(TalosError::InvalidOperation(format!(
-                "unsupported config key '{key}' (supported: user.name, user.email)"
+                "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu)"
             ))),
         }
     }
 
     pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
         match key {
+            "compute.gpu" => {
+                self.compute.gpu = Some(boolean(key, value)?);
+                Ok(())
+            }
             "user.name" => {
                 let valid = validate_user_name(value)?;
                 self.user.get_or_insert_with(UserSection::default).name = Some(valid);
@@ -156,18 +182,19 @@ impl GlobalConfig {
                 Ok(())
             }
             _ => Err(TalosError::InvalidOperation(format!(
-                "unsupported config key '{key}' (supported: user.name, user.email)"
+                "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu)"
             ))),
         }
     }
 
     pub fn unset_key(&mut self, key: &str) -> Result<bool> {
         let changed = match key {
+            "compute.gpu" => self.compute.gpu.take().is_some(),
             "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
             "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
             _ => {
                 return Err(TalosError::InvalidOperation(format!(
-                    "unsupported config key '{key}' (supported: user.name, user.email)"
+                    "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu)"
                 )))
             }
         };
@@ -285,11 +312,19 @@ pub struct RepoConfig {
     pub user: Option<UserSection>,
     #[serde(default)]
     pub codec: CodecSection,
+    #[serde(default, skip_serializing_if = "ComputeSection::is_empty")]
+    pub compute: ComputeSection,
     #[serde(default)]
     pub remotes: BTreeMap<String, RemoteSpec>,
 }
 
 impl RepoConfig {
+    pub(crate) fn gpu_preference(&self) -> Option<bool> {
+        self.compute
+            .gpu
+            .or_else(|| GlobalConfig::load().ok()?.compute.gpu)
+    }
+
     pub fn load(path: &Path) -> Result<Self> {
         if !path.exists() {
             return Ok(Self::default());
@@ -305,16 +340,31 @@ impl RepoConfig {
 
     pub fn get_key(&self, key: &str) -> Result<Option<String>> {
         match key {
+            "compute.gpu" => Ok(self.compute.gpu.map(|v| v.to_string())),
+            "codec.ugrid" => Ok(Some(self.codec.ugrid.to_string())),
+            "codec.polymesh_delta" => Ok(Some(self.codec.polymesh_delta.to_string())),
             "user.name" => Ok(self.user.as_ref().and_then(|u| u.name.clone())),
             "user.email" => Ok(self.user.as_ref().and_then(|u| u.email.clone())),
             _ => Err(TalosError::InvalidOperation(format!(
-                "unsupported config key '{key}' (supported: user.name, user.email)"
+                "unsupported config key '{key}'"
             ))),
         }
     }
 
     pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
         match key {
+            "compute.gpu" => {
+                self.compute.gpu = Some(boolean(key, value)?);
+                Ok(())
+            }
+            "codec.ugrid" => {
+                self.codec.ugrid = boolean(key, value)?;
+                Ok(())
+            }
+            "codec.polymesh_delta" => {
+                self.codec.polymesh_delta = boolean(key, value)?;
+                Ok(())
+            }
             "user.name" => {
                 let valid = validate_user_name(value)?;
                 self.user.get_or_insert_with(UserSection::default).name = Some(valid);
@@ -326,18 +376,21 @@ impl RepoConfig {
                 Ok(())
             }
             _ => Err(TalosError::InvalidOperation(format!(
-                "unsupported config key '{key}' (supported: user.name, user.email)"
+                "unsupported config key '{key}'"
             ))),
         }
     }
 
     pub fn unset_key(&mut self, key: &str) -> Result<bool> {
         let changed = match key {
+            "compute.gpu" => self.compute.gpu.take().is_some(),
+            "codec.ugrid" => std::mem::take(&mut self.codec.ugrid),
+            "codec.polymesh_delta" => std::mem::take(&mut self.codec.polymesh_delta),
             "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
             "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
             _ => {
                 return Err(TalosError::InvalidOperation(format!(
-                    "unsupported config key '{key}' (supported: user.name, user.email)"
+                    "unsupported config key '{key}'"
                 )))
             }
         };

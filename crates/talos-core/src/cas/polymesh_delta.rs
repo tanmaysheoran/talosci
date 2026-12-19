@@ -296,7 +296,7 @@ impl PolyMeshDecoder {
             Ok(result)
         } else {
             let base_points = cached_points.unwrap_or_else(|| base_dir.join("points"));
-            points::decode(&base_points, &patch_path, &decoded)?;
+            points::decode_with_gpu(&base_points, &patch_path, &decoded, source.gpu_preference())?;
             inputs.close()?;
             use_output(&decoded, true)
         }

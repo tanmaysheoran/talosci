@@ -13,6 +13,7 @@ chrono.workspace = true
 fastcdc.workspace = true
 globset.workspace = true
 hex.workspace = true
+libloading = "0.8"
 memmap2.workspace = true
 rayon.workspace = true
 rusqlite = { workspace = true, features = ["backup"] }

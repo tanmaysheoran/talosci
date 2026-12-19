@@ -23,6 +23,178 @@ python research/ugrid_figures.py ../talosci-corpus /tmp/opencode/v5-figures
 
 `ugrid.py` checks the original SHA-256 digests, counts transitions in the hexahedron section and shuffles whole 32-byte records with seed `20261217`. It verifies each checkout after GC and checks that worker counts preserve layout and frame identities on the published fine grid. Use `--scratch` for an existing alternative directory. The reference thread trials used tmpfs. Compiler or Zstd changes may alter frame identities; compare like builds. `ugrid_figures.py` uses published measurements and reads the fine grid to draw the cover and cell-order plot.
 
+### Compare add and restore on a Colab CPU
+
+From the repository root, use the [Colab CLI](https://github.com/googlecolab/google-colab-cli)
+with Google Application Default Credentials that include the `colaboratory`
+and `userinfo.email` scopes. For browser sign-in instead, omit `--auth=adc`
+from both commands.
+
+```bash
+uv tool install google-colab-cli
+colab --auth=adc sessions
+colab --auth=adc run -s talos-ugrid --timeout 900 research/benchmarks/colab_ugrid.py > colab-ugrid.json
+```
+
+The temporary VM builds the public `research-v5` tag, fetches both NASA grids
+and runs `ugrid.py` on VM-local storage. `colab run` releases the VM on exit.
+`fine_grid_median_ms` compares one and four Rayon workers (three trials each).
+`restore` measures checkout after garbage collection. `setup_seconds` reports the
+clone, dataset download and build separately. The medians exclude VM startup,
+setup and independent byte verification. The CLI sends only the runner script;
+this measures CPU scaling for data already on the VM.
+
+In [one CPU runtime with two logical CPUs available](results/colab-ugrid.json),
+setup took 348 seconds. On the 13.8 MB fine grid, four workers reduced the
+median `ugrid-v1` add time from 222.1 to 184.9 ms. Restore took 80.3 and
+81.5 ms respectively. All 18 trials across both grids and codecs restored the
+original bytes and matched the local v5 layout and frame hashes. These timings
+describe this VM and its storage, not an end-to-end speedup for local files.
+
+### Experimental CUDA add and restore
+
+To compare the same Rust build on CPU and GPU in one Colab T4 runtime, run
+from the repository root with `git`, `zip` and the Colab CLI installed:
+
+```bash
+bash research/benchmarks/colab_gpu.sh > colab-gpu.json
+```
+
+The launcher uses ADC (`COLAB_AUTH=oauth2` selects browser sign-in) and requests
+a T4 by default (`COLAB_GPU=A100` requests an A100). It uploads
+a source snapshot of the working tree, including local edits to the codec,
+builds the CUDA library and Rust extension on the VM, fetches the public NASA
+grids, and releases the session on exit. Before timing, a NumPy reference
+checks both byte orders, every record width, wrapping differences, partial
+blocks and invalid vertex IDs. The benchmark includes transfers to and from
+the GPU and measures the repository's `add` and `checkout` calls.
+
+**[Tesla T4 results](results/ugrid-t4.json)** — median of three warm trials on
+one VM with two logical CPUs and four Rayon workers. All 16 repository trials
+used fresh stores and restored the input byte for byte. CPU and CUDA produced
+identical layout and frame hashes for each input. The GPU runs logged 1,064
+successful encode calls and 1,064 decode calls, including mesh verification.
+
+| Input | CPU add | T4 add | CPU restore | T4 restore |
+| --- | ---: | ---: | ---: | ---: |
+| NASA fine, 13.8 MB | 139.7 ms | 120.7 ms | 70.7 ms | 60.2 ms |
+| Synthetic, 121.9 MB | 975.8 ms | 684.7 ms | 771.2 ms | 704.1 ms |
+
+The synthetic case repeats the NASA hexahedra 16 times, rotating each copy
+by a different number of records. It stresses integer transforms rather than
+representing a second independent mesh. CUDA setup is included in the first
+add per process: on the smaller grid that call took 419.0 ms on GPU versus
+149.9 ms on CPU. Separate CLI invocations pay startup again. Checkout followed
+add in the same process. These comparisons exclude VM provisioning, the
+291-second build and setup, and network transfer of user files.
+
+#### Larger inputs
+
+```bash
+bash research/benchmarks/colab_gpu.sh --large > colab-gpu-large.json
+```
+
+The [larger T4 run](results/ugrid-t4-large.json) used both complete
+[NASA 33×353×161 UGRID meshes](https://tmbwg.github.io/turbmodels/bump3d_grids.html)
+and all 73,330,446 XYZ triples from the AutoCFD5 DrivAer 2b coarse grid.
+The runner checks the original OpenFOAM `points` member against its published
+SHA-256, then stores the unchanged little-endian coordinate bytes behind a
+28-byte UGRID header. This measures **coordinates only**. It excludes faces,
+cell ownership, boundary data and matching against 2a. The seven-file
+[OpenFOAM benchmark](#drivaer-full-mesh) uses a different CPU codec.
+
+| Input | CPU add | T4 add | CPU restore | T4 restore |
+| --- | ---: | ---: | ---: | ---: |
+| NASA hexahedra, 105.6 MB | 1.109 s | 0.875 s | 0.666 s | 0.566 s |
+| NASA tetrahedra, 222.7 MB | 1.750 s | 1.390 s | 1.147 s | 1.194 s |
+| DrivAer 2b XYZ only, 1.76 GB | 31.472 s | 29.619 s | 12.251 s | 9.132 s |
+
+Each row compares three warm trials per backend on the same two-vCPU VM,
+CPU first. One initial trial per process is recorded separately. All 24
+round trips matched every input byte and the stored layout and frame hashes
+agreed across backends. The trace counted 31,920 CUDA block operations with
+no fallback. GPU restore times on DrivAer ranged from 7.33 to 12.99 seconds,
+so the median reduction of 25.5% needs more trials to establish repeatability.
+
+The [original-format CPU checks](results/large-models-cpu.json) ran once each
+on the local i5-8250U. They use separate codecs from UGRID. The full DrivAer
+2b revision used 1,344,648,290 new framed bytes over 2a. All seven files
+matched after GC and clean checkout. The 167.1 s base add and 26.6 s independent
+comparison are outside the target times below.
+
+| Original input | Codec | Add | Restore |
+| --- | --- | ---: | ---: |
+| DrivAer 2b over 2a, 7.60 GB | OpenFOAM delta + raw CDC | 805.71 s | 329.69 s |
+| PERRINN AirShaper STL, 860 MB | Raw CDC | 12.50 s | 15.15 s |
+| Formula 1000 SolidWorks revision, 441 files, 663 MB | Raw CDC | 10.06 s | 15.54 s |
+
+#### Native OpenFOAM benchmark
+
+```bash
+bash research/benchmarks/colab_gpu.sh --polymesh > colab-polymesh.json
+```
+
+This run downloads both public AutoCFD5 coarse archives on the VM. Allow at
+least 48 GiB of free disk. The runner validates the 14 input files against
+[the original inventory](results/full.json) and benchmarks the standalone
+point patch and the full seven-file `polymesh-delta-v1` repository workflow
+on CPU then CUDA. The repository comparison uses the saved `compute.gpu`
+setting. It requires identical point patches, the published reciprocal vertex
+map, matching target layouts and byte-exact recovery after GC. Trace checks
+reject silent CPU fallback.
+
+**[Full DrivAer result](results/polymesh-t4.json)** — one run per backend
+on the same Colab T4 VM (two logical CPUs, four Rayon workers). The standalone
+point timings and the repository timings are separate measurements, not
+additive phases.
+
+| Operation | CPU | CUDA enabled | Time reduction |
+| --- | ---: | ---: | ---: |
+| Points encode + reciprocal pairing | 158.933 s | 98.005 s | 38.3% |
+| Points decode | 15.816 s | 11.487 s | 27.4% |
+| Full 7.60 GB target add over 2a | 833.800 s | 806.861 s | 3.2% |
+| Full clean checkout after GC | 287.699 s | 287.126 s | 0.2% |
+
+The point stage benefited most. The 0.57 s difference on full checkout is
+too small to claim a repeatable improvement. CPU and CUDA produced identical
+896,982,270-byte point patches and reciprocal maps. All seven layout hashes
+also matched the [local eight-worker CPU run](results/polymesh-parallel-cpu.json).
+The full CUDA run dispatched 280 forward, 276 reverse and 280 decode batches
+and restored all seven files byte for byte.
+
+The GPU walks the same balanced spatial trees as Rust, using binary64 without
+fused multiply-add contraction. The CPU builds the trees, checks predictor
+ranges and residuals, rechecks ambiguous reverse hits, and selects and compresses
+residuals. Trial decode on add uses the CPU. Rayon parallelizes face partition,
+bucket sorting and classification, cell lookups and filtering, and replays at
+most four topology blocks at once. Output offsets and files are written in
+order. These CPU optimizations apply with either GPU preference.
+
+#### Local CUDA setup
+
+For normal use, [enable the saved GPU preference](../README.md#gpu-acceleration).
+To test a custom UGRID backend locally on Linux with an NVIDIA GPU and CUDA
+Toolkit (NumPy is needed for the verification script):
+
+```bash
+mkdir -p target
+nvcc -O3 -std=c++17 -arch=native --shared -Xcompiler -fPIC \
+  crates/talos-core/cuda/ugrid.cu -o target/libtalos_ugrid.so
+export TALOS_UGRID_CUDA="$PWD/target/libtalos_ugrid.so"
+python research/benchmarks/check_ugrid_cuda.py "$TALOS_UGRID_CUDA"
+```
+
+Use a Talos build from this branch and enable `ugrid = true` under `[codec]`
+in `.talos/config.toml` for new adds. Set `TALOS_UGRID_CUDA_TRACE=1` to see
+dispatch on stderr. These variables are read once per process. A missing
+library or a reported CUDA failure falls back to CPU for that block. A wrong
+restored content hash aborts publication. Unset `TALOS_UGRID_CUDA` to use
+the CPU. Both paths use the existing `ugrid-v1` format.
+The GPU transforms the coordinate bytes and
+integer columns; the CPU handles compression, hashing and file publication.
+
+### Evidence
+
 | Evidence | What it contains |
 | --- | --- |
 | [UGRID breakdown](results/ugrid.json) | Original and shuffled digests, per-section frame bytes, layouts and repeat trials. Count each unique frame at its first reference. |

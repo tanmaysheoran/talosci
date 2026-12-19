@@ -151,6 +151,35 @@ impl Fixture {
 }
 
 #[test]
+fn replay_offsets_cross_batches_and_the_internal_boundary() {
+    let n = 4 * container::FACE_BLOCK + 3;
+    let internal = container::FACE_BLOCK + 7;
+    let mut polygons = vec![TARGET[3]; n];
+    // Mix literals of different arities with a matched face in the final short batch.
+    for face in polygons.iter_mut().step_by(5) {
+        *face = TARGET[0];
+    }
+    polygons[n - 1] = TARGET[1];
+    let owners: Vec<_> = (0..n).map(|i| (i % 2) as u32).collect();
+    let neighbours: Vec<_> = owners[..internal].iter().map(|owner| 1 - owner).collect();
+    let fixture = Fixture::new(&polygons, &owners, &neighbours, internal);
+    let run = |n| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(n)
+            .build()
+            .unwrap()
+    };
+    run(1).install(|| fixture.encode()).unwrap();
+    let serial = fs::read(&fixture.patch).unwrap();
+    fs::remove_file(&fixture.patch).unwrap();
+    run(4).install(|| {
+        fixture.encode().unwrap();
+        assert_eq!(fs::read(&fixture.patch).unwrap(), serial);
+        fixture.remove_target_and_verify_decode();
+    });
+}
+
+#[test]
 fn fresh_decode_restores_renumbered_rotated_reversed_faces_and_swapped_incidence() {
     // Internal owner/neighbour order is descending, so a sorted endpoint prediction needs
     // residuals. The base neighbour list is padded, but the target list is not.

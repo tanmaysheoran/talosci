@@ -103,6 +103,64 @@ def version() -> None:
     typer.echo(f"talos {core_version()}")
 
 
+@app.command("gpu")
+def gpu_status(
+    build: bool = typer.Option(False, "--build", help="Rebuild the local CUDA backend with nvcc."),
+) -> None:
+    """Show GPU preference and CUDA build status on this machine."""
+    import shutil
+
+    from talos_ci import _native
+    from talos_ci.vcs import global_config_get
+
+    try:
+        repo = TalosRepository.open(Path.cwd())
+    except RuntimeError:
+        repo = None
+    try:
+        setting = repo.config_get("compute.gpu") if repo else global_config_get("compute.gpu")
+        typer.echo(f"Use GPU when available: {'yes' if setting == 'true' else 'no'}")
+        if repo:
+            for key in ("codec.ugrid", "codec.polymesh_delta"):
+                typer.echo(f"{key}: {repo.config_get(key)}")
+        typer.echo(f"CUDA compiler: {shutil.which('nvcc') or 'not found'}")
+        path = Path(_native.cuda_build() if build else _native.cuda_cache_path())
+        typer.echo(f"Cached backend: {path if path.is_file() else 'not built'}")
+        for key in ("TALOS_UGRID_CUDA", "TALOS_POLYMESH_CUDA"):
+            if os.getenv(key):
+                typer.echo(f"{key}: {os.environ[key]}")
+    except RuntimeError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+
+
+def _mesh_repo(ctx: typer.Context, gpu: bool | None) -> TalosRepository:
+    from talos_ci import _native
+
+    repo = _open_repo()
+    if gpu is not None:
+        repo.set_gpu_preference(gpu)
+    if gpu is False or (gpu is None and repo.config_get("compute.gpu") != "true"):
+        return repo
+    before = _native.cuda_usage()
+
+    def report() -> None:
+        ugrid, foam, fallback = (a - b for a, b in zip(_native.cuda_usage(), before))
+        if ugrid or foam or fallback:
+            typer.echo(
+                f"CUDA calls: UGRID {ugrid}, OpenFOAM {foam}; CPU fallbacks: {fallback}",
+                err=True,
+            )
+        else:
+            typer.echo("No CUDA work performed. Check eligible codecs with `talos gpu`.", err=True)
+
+    ctx.call_on_close(report)
+    return repo
+
+
+_GPU_HELP = "Override compute.gpu for this command. Use CUDA when available for eligible meshes."
+
+
 def _run_installer(install: updates.Installation) -> None:
     import httpx
 
@@ -387,7 +445,9 @@ def status(
 
 @app.command()
 def add(
+    ctx: typer.Context,
     paths: list[str] = typer.Argument(..., help="Paths to chunk, classify, and stage."),
+    gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
     lazy: bool = typer.Option(False, "--lazy", help="Mark staged artifacts for lazy hydration."),
     encoding: str = typer.Option(
         "auto",
@@ -400,7 +460,7 @@ def add(
     if encoding not in ("auto", "raw-cdc", "mesh-cells-v1"):
         err_console.print(f"[red]error:[/red] unsupported encoding '{encoding}'")
         raise typer.Exit(2)
-    repo = _open_repo()
+    repo = _mesh_repo(ctx, gpu)
     try:
         added = repo.add(paths, lazy=lazy, force_raw_cdc=(encoding == "raw-cdc"))
     except RuntimeError as exc:
@@ -514,12 +574,14 @@ def branch(
 
 @app.command()
 def checkout(
+    ctx: typer.Context,
     target_ref: str = typer.Argument(..., help="Branch, tag, or snapshot hash to check out."),
+    gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
     lazy: bool = typer.Option(False, "--lazy", help="Skip materializing lazy-flagged artifacts."),
     force: bool = typer.Option(False, "--force", help="Overwrite uncommitted changes."),
 ) -> None:
     """Materialize a snapshot into the workspace."""
-    repo = _open_repo()
+    repo = _mesh_repo(ctx, gpu)
     try:
         snap = repo.checkout(target_ref, lazy=lazy, force=force)
     except RuntimeError as exc:
@@ -544,10 +606,12 @@ def checkout(
 
 @app.command()
 def hydrate(
+    ctx: typer.Context,
     paths: list[str] = typer.Argument(None, help="Lazy paths to materialize (omit for all)."),
+    gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
 ) -> None:
     """Materialize lazy unhydrated artifacts locally."""
-    repo = _open_repo()
+    repo = _mesh_repo(ctx, gpu)
     try:
         done = repo.hydrate(paths or [])
     except RuntimeError as exc:
@@ -820,11 +884,13 @@ def mesh_canonicalize(
 
 @mesh_app.command("verify")
 def mesh_verify(
+    ctx: typer.Context,
     target: str = typer.Argument(..., help="Workspace path or content hash."),
+    gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """Decode a stored mesh layout and verify exact content_hash match."""
-    repo = _open_repo()
+    repo = _mesh_repo(ctx, gpu)
     try:
         rep = repo.mesh_verify(target)
     except RuntimeError as exc:
@@ -1283,7 +1349,7 @@ def remote_remove(
 
 @app.command("config")
 def config_cmd(
-    key: str | None = typer.Argument(None, help="Config key (user.name or user.email)."),
+    key: str | None = typer.Argument(None, help="user.name, user.email, compute.gpu, codec.ugrid or codec.polymesh_delta."),
     value: str | None = typer.Argument(None, help="Value to set."),
     global_scope: bool = typer.Option(False, "--global", "-g", help="Read/write global ~/.config/talos/config.toml."),
     list_all: bool = typer.Option(False, "--list", "-l", help="List configured keys."),
@@ -1291,7 +1357,7 @@ def config_cmd(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Get, set, unset, or list Talos user identity configuration."""
+    """Manage identity, GPU preferences and repository mesh codecs."""
     from talos_ci.vcs import (
         global_config_get,
         global_config_list,

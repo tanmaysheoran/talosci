@@ -27,6 +27,24 @@ fn core_version() -> &'static str {
 }
 
 #[pyfunction]
+fn cuda_build() -> PyResult<String> {
+    Ok(talos_core::cuda::build()
+        .map_err(to_py_err)?
+        .display()
+        .to_string())
+}
+
+#[pyfunction]
+fn cuda_cache_path() -> String {
+    talos_core::cuda::cache_path().display().to_string()
+}
+
+#[pyfunction]
+fn cuda_usage() -> (u64, u64, u64) {
+    talos_core::cuda::usage()
+}
+
+#[pyfunction]
 fn blake3_hex(data: &[u8]) -> String {
     talos_core::blake3_hex(data)
 }
@@ -710,6 +728,22 @@ impl NativeRepo {
             .map_err(to_py_err)
     }
 
+    fn set_gpu_preference(&self, enabled: bool) -> PyResult<()> {
+        self.guard()?.set_gpu_preference(enabled);
+        Ok(())
+    }
+
+    fn local_gpu_preference(&self) -> PyResult<Option<bool>> {
+        Ok(self.guard()?.config().compute.gpu)
+    }
+
+    #[pyo3(signature = (gpu, ugrid, polymesh))]
+    fn configure_mesh(&self, gpu: Option<bool>, ugrid: bool, polymesh: bool) -> PyResult<()> {
+        self.guard()?
+            .configure_mesh(gpu, ugrid, polymesh)
+            .map_err(to_py_err)
+    }
+
     #[pyo3(signature = (key, value, global=false))]
     fn config_set(&self, key: &str, value: &str, global: bool) -> PyResult<()> {
         self.guard()?
@@ -807,6 +841,9 @@ fn global_config_unset(key: &str) -> PyResult<bool> {
 fn global_config_list_json() -> PyResult<String> {
     let g = GlobalConfig::load().map_err(to_py_err)?;
     let mut out = BTreeMap::new();
+    if let Some(enabled) = g.compute.gpu {
+        out.insert("compute.gpu".to_string(), enabled.to_string());
+    }
     if let Some(u) = g.user.as_ref() {
         if let Some(name) = u.name.as_ref() {
             out.insert("user.name".to_string(), name.clone());
@@ -829,6 +866,9 @@ fn global_effective_author() -> PyResult<String> {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(core_version, m)?)?;
+    m.add_function(wrap_pyfunction!(cuda_build, m)?)?;
+    m.add_function(wrap_pyfunction!(cuda_cache_path, m)?)?;
+    m.add_function(wrap_pyfunction!(cuda_usage, m)?)?;
     m.add_function(wrap_pyfunction!(blake3_hex, m)?)?;
     m.add_function(wrap_pyfunction!(compute_derivation_key, m)?)?;
     m.add_function(wrap_pyfunction!(generate_wing_stl, m)?)?;

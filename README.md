@@ -375,6 +375,37 @@ files outside the configured size limits, or when the transform would not
 reduce new storage. The boundary preview is a separate visualization; it
 never replaces the committed volume mesh.
 
+### GPU acceleration
+
+In **Project settings → Mesh processing**, select **Use GPU when available**,
+choose the mesh formats to optimize, and save. Or use the CLI:
+
+```bash
+talos config --global compute.gpu true     # machine default for this user
+talos config codec.ugrid true              # enable UGRID for this repository
+talos config codec.polymesh_delta true     # enable OpenFOAM deltas for this repository
+talos gpu                                # show preference, compiler and cache
+```
+
+`talos config compute.gpu false` keeps one project on CPU. Use
+`talos config --unset compute.gpu` to inherit the machine default again.
+`add`, `checkout`, `hydrate` and `mesh verify` accept `--gpu` or `--no-gpu`
+for one command. An explicit GPU request reports actual calls and CPU fallbacks
+on stderr. GPU use defaults to off. It does not change which formats are enabled.
+
+On Linux with an NVIDIA GPU, driver and CUDA Toolkit, Talos builds and caches
+its CUDA code on first use. `talos gpu --build` rebuilds it after a hardware
+change. CUDA runs on the host executing Talos; saving the setting does not start
+a Colab session. Missing CUDA support falls back to CPU, and the same committed
+data works on CPU-only hosts.
+
+CUDA accelerates binary UGRID block transforms and OpenFOAM point searches,
+coordinate residuals and reconstruction. The CPU handles compression, integrity
+checks, parallel face and cell matching, and ordered topology reconstruction.
+See [measurements and Colab commands](./research/README.md#experimental-cuda-add-and-restore).
+
+### Other engineering formats
+
 The Workbench also previews polygonal OBJ and PLY files. The VCS recognizes
 SolidWorks parts, assemblies, blocks and drawings, IGES, Blender, FBX, glTF/GLB,
 CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy

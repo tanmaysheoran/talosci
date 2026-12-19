@@ -96,12 +96,22 @@ impl Bounds {
     }
 }
 
+/// One interior node. `repr(C)` gives `{ double value; uint64_t axis; }` on the
+/// little-endian 64-bit hosts that may pass it to the GPU plugin.
 #[derive(Clone, Copy, Default)]
-struct Split {
+#[repr(C)]
+pub(super) struct Split {
     value: f64,
     axis: usize,
 }
 
+/// The GPU plugin receives this tree as it is. A node owns a run of `labels` and a
+/// slice of `splits` whose length is one less than a power of two; the root owns all
+/// of both. A run of at most `LEAF` (32) labels is a leaf, scanned in order. Otherwise
+/// the node's split is the first entry of its slice, the left child owns the first
+/// `len / 2` labels and the next `(slice - 1) / 2` splits, and the right child the rest
+/// of each. A search descends left when `query[axis] - value <= 0.0`, and visits the
+/// other child only when the square of that gap is at most its bound.
 pub(super) struct Tree<'a> {
     points: Points<'a>,
     labels: Vec<u32>,
@@ -119,6 +129,18 @@ impl<'a> Tree<'a> {
             labels,
             splits,
         }
+    }
+
+    pub(super) fn points(&self) -> Points<'a> {
+        self.points
+    }
+
+    pub(super) fn labels(&self) -> &[u32] {
+        &self.labels
+    }
+
+    pub(super) fn splits(&self) -> &[Split] {
+        &self.splits
     }
 
     pub(super) fn nearest(&self, query: [f64; 3]) -> Nearest {

@@ -1,3 +1,4 @@
+use super::cuda::{Found, Gpu};
 use super::search::{Points, Tree, NONE, WIDTH};
 use super::{invalid, BLOCK};
 use std::io;
@@ -11,6 +12,14 @@ pub(super) struct Encoded {
     pub(super) labels: Vec<u8>,
     pub(super) mode: u8,
     pub(super) residual: Vec<u8>,
+}
+
+/// One block before compression: label deltas and both residual planes.
+struct Planes {
+    candidates: Vec<u32>,
+    labels: Vec<u8>,
+    xor: Vec<u8>,
+    zigzag: Vec<u8>,
 }
 
 #[inline]
@@ -62,14 +71,99 @@ fn prediction(base: Points<'_>, label: u32) -> [u64; 3] {
     }
 }
 
+#[inline]
+fn residuals(bits: u64, predicted: u64) -> (u64, u64) {
+    (
+        bits ^ predicted,
+        zigzag(ordered(bits).wrapping_sub(ordered(predicted))),
+    )
+}
+
 pub(super) fn encode(
     base: Points<'_>,
     target: Points<'_>,
     tree: &Tree<'_>,
+    gpu: Option<&Gpu>,
     collect_pairs: bool,
 ) -> io::Result<Encoded> {
+    debug_assert!(target.len() <= BLOCK);
+    let planes = gpu
+        .and_then(|gpu| {
+            gpu.forward(target, |found| {
+                device_planes(base, target, found, collect_pairs)
+            })
+        })
+        .unwrap_or_else(|| cpu_planes(base, target, tree, collect_pairs));
+    compress(planes)
+}
+
+/// The block's planes from the plugin's answer, or `None` unless every label is in
+/// range and both residual planes are exactly those its labels give.
+fn device_planes(
+    base: Points<'_>,
+    target: Points<'_>,
+    found: Found,
+    collect_pairs: bool,
+) -> Option<Planes> {
     let len = target.len();
-    debug_assert!(len <= BLOCK);
+    if found.ids.len() != len
+        || found.xor.len() != len * WIDTH
+        || found.zigzag.len() != len * WIDTH
+        || !found.in_range(base.len())
+    {
+        return None;
+    }
+    let Found {
+        ids,
+        ties,
+        xor,
+        zigzag,
+    } = found;
+    let mut labels = vec![0; len * 4];
+    let mut previous = 0u32;
+    for (i, &label) in ids.iter().enumerate() {
+        let bits = target.bits(i);
+        let predicted = prediction(base, label);
+        for axis in 0..3 {
+            let offset = len * axis * 8;
+            let (expected_xor, expected_zigzag) = residuals(bits[axis], predicted[axis]);
+            if u64::from_le_bytes(get_lane(&xor[offset..], len, i)) != expected_xor
+                || u64::from_le_bytes(get_lane(&zigzag[offset..], len, i)) != expected_zigzag
+            {
+                return None;
+            }
+        }
+        set_lane(
+            &mut labels,
+            len,
+            i,
+            label.wrapping_sub(previous).to_le_bytes(),
+        );
+        previous = label;
+    }
+    let candidates = if collect_pairs {
+        ids.iter()
+            .zip(&ties)
+            .map(|(&label, &tied)| if tied != 0 { NONE } else { label })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Some(Planes {
+        candidates,
+        labels,
+        xor,
+        zigzag,
+    })
+}
+
+fn cpu_planes(
+    base: Points<'_>,
+    target: Points<'_>,
+    tree: &Tree<'_>,
+    collect_pairs: bool,
+) -> Planes {
+    let len = target.len();
     let mut candidates = Vec::with_capacity(if collect_pairs { len } else { 0 });
     let mut labels = vec![0; len * 4];
     let mut xor = vec![0; len * WIDTH];
@@ -88,28 +182,38 @@ pub(super) fn encode(
         let predicted = prediction(base, hit.label);
         for axis in 0..3 {
             let offset = len * axis * 8;
-            set_lane(
-                &mut xor[offset..],
-                len,
-                i,
-                (bits[axis] ^ predicted[axis]).to_le_bytes(),
-            );
-            let delta = ordered(bits[axis]).wrapping_sub(ordered(predicted[axis]));
+            let (xor_bits, zigzag_bits) = residuals(bits[axis], predicted[axis]);
+            set_lane(&mut xor[offset..], len, i, xor_bits.to_le_bytes());
             set_lane(
                 &mut zigzag_residual[offset..],
                 len,
                 i,
-                zigzag(delta).to_le_bytes(),
+                zigzag_bits.to_le_bytes(),
             );
         }
         if collect_pairs {
             candidates.push(if hit.tied { NONE } else { hit.label });
         }
     }
+    Planes {
+        candidates,
+        labels,
+        xor,
+        zigzag: zigzag_residual,
+    }
+}
+
+fn compress(planes: Planes) -> io::Result<Encoded> {
+    let Planes {
+        candidates,
+        labels,
+        xor,
+        zigzag,
+    } = planes;
     let mut compressor = zstd::bulk::Compressor::new(3)?;
     let labels = compressor.compress(&labels)?;
     let xor = compressor.compress(&xor)?;
-    let zigzag = compressor.compress(&zigzag_residual)?;
+    let zigzag = compressor.compress(&zigzag)?;
     // Both modes have the same framing cost. Choose XOR on exact size ties.
     let (mode, residual) = if zigzag.len() < xor.len() {
         (ORDERED_ZIGZAG, zigzag)
@@ -124,14 +228,36 @@ pub(super) fn encode(
     })
 }
 
+/// The absolute predictor labels of a block, each checked against the base.
+fn predictors(base: Points<'_>, labels: &[u8]) -> io::Result<Vec<u32>> {
+    let len = labels.len() / 4;
+    let mut label = 0u32;
+    (0..len)
+        .map(|i| {
+            label = label.wrapping_add(u32::from_le_bytes(get_lane(labels, len, i)));
+            if label != NONE && label as usize >= base.len() {
+                return Err(invalid("points predictor label outside the base"));
+            }
+            Ok(label)
+        })
+        .collect()
+}
+
 pub(super) fn decode(
     base: Points<'_>,
+    gpu: Option<&Gpu>,
     labels: &[u8],
     mode: u8,
     residual: &[u8],
 ) -> io::Result<Vec<u8>> {
     if mode != XOR && mode != ORDERED_ZIGZAG {
         return Err(invalid("unknown points residual mode"));
+    }
+    if let Some(gpu) = gpu {
+        let ids = predictors(base, labels)?;
+        if let Some(xyz) = gpu.decode(&ids, residual, mode) {
+            return Ok(xyz);
+        }
     }
     let len = labels.len() / 4;
     let mut output = Vec::with_capacity(len * WIDTH);
@@ -171,5 +297,94 @@ mod tests {
                 assert_eq!(from_ordered(result), target.to_bits());
             }
         }
+    }
+
+    fn coordinates(points: &[[f64; 3]]) -> Vec<u8> {
+        points
+            .iter()
+            .flatten()
+            .flat_map(|v| v.to_le_bytes())
+            .collect()
+    }
+
+    #[test]
+    fn device_planes_are_used_only_when_they_match_the_cpu() {
+        let base_bytes = coordinates(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [8.0, 4.0, 1.0]]);
+        let target_bytes = coordinates(&[
+            [0.5, 0.0, 0.0],
+            [-0.0, 0.0, -0.0],
+            [8.0, 4.0, 1.5],
+            [1e200, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+        ]);
+        let (base, target) = (Points(&base_bytes), Points(&target_bytes));
+        let tree = Tree::new(base, base.bounds().unwrap());
+        let cpu = cpu_planes(base, target, &tree, true);
+        // A tie, and an overflowing distance that leaves no predictor.
+        assert_eq!(cpu.candidates, [NONE, 0, 2, NONE, 1]);
+        let honest = || {
+            let (ids, ties) = (0..target.len() as u32)
+                .map(|i| {
+                    let hit = tree.nearest(target.at(i));
+                    (hit.label, u8::from(hit.tied))
+                })
+                .unzip();
+            Found {
+                ids,
+                ties,
+                xor: cpu.xor.clone(),
+                zigzag: cpu.zigzag.clone(),
+            }
+        };
+        let gpu = device_planes(base, target, honest(), true).unwrap();
+        assert_eq!(gpu.candidates, cpu.candidates);
+        assert_eq!(gpu.labels, cpu.labels);
+        assert_eq!(gpu.xor, cpu.xor);
+        assert_eq!(gpu.zigzag, cpu.zigzag);
+        assert!(device_planes(base, target, honest(), false)
+            .unwrap()
+            .candidates
+            .is_empty());
+
+        let damages: [fn(&mut Found); 7] = [
+            |found| found.xor[7] ^= 1,
+            |found| *found.zigzag.last_mut().unwrap() ^= 0x80,
+            // In range, but not the predictor these residuals were made from.
+            |found| found.ids[0] = 2,
+            |found| found.ids[1] = 3,
+            |found| found.ties[2] = 2,
+            |found| found.ties[3] = 1,
+            |found| {
+                found.ties.pop();
+            },
+        ];
+        for damage in damages {
+            let mut found = honest();
+            damage(&mut found);
+            assert!(device_planes(base, target, found, true).is_none());
+        }
+    }
+
+    #[test]
+    fn predictors_are_absolute_and_checked_before_use() {
+        let base_bytes = coordinates(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]);
+        let base = Points(&base_bytes);
+        let deltas = |ids: &[u32]| {
+            let mut labels = vec![0; ids.len() * 4];
+            let mut previous = 0u32;
+            for (i, &id) in ids.iter().enumerate() {
+                set_lane(
+                    &mut labels,
+                    ids.len(),
+                    i,
+                    id.wrapping_sub(previous).to_le_bytes(),
+                );
+                previous = id;
+            }
+            labels
+        };
+        let ids = [1, 0, NONE, 1];
+        assert_eq!(predictors(base, &deltas(&ids)).unwrap(), ids);
+        assert!(predictors(base, &deltas(&[0, 2])).is_err());
     }
 }
