@@ -1,0 +1,26 @@
+.intro figure img { max-height: 52svh; object-fit: contain; background: #07090e; }
+.times { max-width: 940px; }
+.times .sec-p { max-width: 70ch; }
+.switches, .downloads { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 32px 0; }
+.switches[hidden] { display: none; }
+.switches button { color: var(--ink-2); background: transparent; font: inherit; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 6px; min-height: 44px; cursor: pointer; }
+.switches button:hover { color: var(--ink); background: var(--bg-hover); }
+.switches button[aria-pressed=true] { color: var(--bg); background: var(--accent); }
+.downloads { gap: 24px; }
+#timings { font-variant-numeric: tabular-nums; margin: 26px 0; }
+#timings h3 { font-size: clamp(24px, 3vw, 34px); font-weight: 500; margin: 0 0 22px; letter-spacing: -.025em; }
+.duration { display: grid; grid-template-columns: 100px minmax(0,1fr) 95px; gap: 12px; align-items: center; margin: 12px 0; }
+.duration i { display: block; background: var(--ink-2); height: 19px; }
+.duration + .duration i { background: var(--accent); }
+.duration span:last-child { text-align: right; }
+#timings table { margin-top: 30px; width: 100%; border-collapse: collapse; font-size: 16px; }
+#timings th, #timings td { text-align: right; padding: 12px 0 12px 12px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+#timings th { color: var(--ink-2); font-weight: 500; }
+#timings :is(td, th):first-child { padding-left: 0; text-align: left; white-space: normal; }
+#timings td:last-child { color: var(--accent); }
+@media (max-width: 620px) {
+  .duration { grid-template-columns: 84px minmax(0,1fr) 75px; gap: 6px; font-size: 14px; }
+  #timings table { font-size: 14px; }
+  .switches button { padding: 0 10px; font-size: 14px; }
+  .downloads { gap: 15px; }
+}
