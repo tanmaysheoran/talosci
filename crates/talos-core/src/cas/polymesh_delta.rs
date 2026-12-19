@@ -11,7 +11,7 @@ use tempfile::{NamedTempFile, TempDir};
 use super::{ChunkRef, ChunkSource, Hash, Layout, LayoutBody, PolyMeshRole, PolyMeshStream};
 use crate::error::{Result, TalosError};
 use crate::polymesh::profile::Timer;
-use crate::polymesh::{decode_topology, points};
+use crate::polymesh::{decode_with_gpu, points};
 
 pub(crate) fn write_stream<S: ChunkSource + ?Sized>(
     source: &S,
@@ -292,7 +292,13 @@ impl PolyMeshDecoder {
         let decoded = scratch.path().join("decoded");
 
         if topology {
-            decode_topology(&base_dir, &patch_path, &decoded)?;
+            decode_with_gpu(
+                &base_dir,
+                &patch_path,
+                &decoded,
+                None,
+                source.gpu_preference(),
+            )?;
             timing.lap("restore.topology");
             fs::rename(base_dir.join("points"), scratch.path().join(BASE_POINTS))?;
             inputs.close()?;

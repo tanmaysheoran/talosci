@@ -8,13 +8,19 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
-const UGRID_SOURCE: &str = include_str!("../cuda/ugrid.cu");
-const POLYMESH_SOURCE: &str = include_str!("../cuda/polymesh.cu");
+const SOURCES: [(&str, &str); 4] = [
+    ("ugrid.cu", include_str!("../cuda/ugrid.cu")),
+    ("polymesh.cu", include_str!("../cuda/polymesh.cu")),
+    ("quads.cu", include_str!("../cuda/quads.cu")),
+    ("replay.cu", include_str!("../cuda/replay.cu")),
+];
 
 pub fn cache_path() -> PathBuf {
     let mut hash = blake3::Hasher::new();
-    hash.update(UGRID_SOURCE.as_bytes());
-    hash.update(POLYMESH_SOURCE.as_bytes());
+    for (name, source) in SOURCES {
+        hash.update(name.as_bytes());
+        hash.update(source.as_bytes());
+    }
     crate::repo::config::global_config_dir()
         .join("cuda")
         .join(format!("talos-{}.so", hash.finalize().to_hex()))
@@ -37,8 +43,9 @@ pub fn build() -> io::Result<PathBuf> {
     let dir = path.parent().unwrap();
     fs::create_dir_all(dir)?;
     let work = tempfile::tempdir_in(dir)?;
-    fs::write(work.path().join("ugrid.cu"), UGRID_SOURCE)?;
-    fs::write(work.path().join("polymesh.cu"), POLYMESH_SOURCE)?;
+    for (name, source) in SOURCES {
+        fs::write(work.path().join(name), source)?;
+    }
     let output = Command::new("nvcc")
         .current_dir(work.path())
         .args([
@@ -49,11 +56,9 @@ pub fn build() -> io::Result<PathBuf> {
             "--shared",
             "-Xcompiler",
             "-fPIC",
-            "ugrid.cu",
-            "polymesh.cu",
-            "-o",
-            "talos.so",
         ])
+        .args(SOURCES.map(|(name, _)| name))
+        .args(["-o", "talos.so"])
         .output()
         .map_err(|e| io::Error::other(format!("CUDA compiler (nvcc): {e}")))?;
     if !output.status.success() {

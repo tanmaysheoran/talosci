@@ -30,12 +30,11 @@ trap cleanup EXIT
 git ls-files -- 'crates/*.rs' 'crates/*/Cargo.toml' 'crates/talos-lapsim/tracks/*.json' \
     'python/talos_ci/*.py' | zip -q "$tmp/source.zip" -@
 zip -q "$tmp/source.zip" Cargo.toml Cargo.lock README.md LICENSE pyproject.toml \
-    crates/talos-core/cuda/{ugrid,polymesh}.cu crates/talos-core/src/mesh/ugrid/cuda.rs \
-    crates/talos-core/src/cuda.rs crates/talos-core/src/polymesh/points/cuda.rs \
+    crates/talos-core/cuda/{ugrid,polymesh,quads,replay}.cu crates/talos-core/src/polymesh/cuda.rs \
     scripts/fetch-corpus.py corpus/manifest.json research/datasets/scale.json research/results/full.json \
     research/benchmarks/{check_ugrid_cuda,ugrid_gpu,ugrid_large,ugrid,formats,workflows,geometry,scale,vehicles}.py
 if [[ ${1:-} == --polymesh ]]; then
-    zip -q "$tmp/source.zip" research/benchmarks/polymesh_gpu.py
+    zip -q "$tmp/source.zip" research/benchmarks/polymesh_gpu.py research/results/polymesh-t4.json
 fi
 
 "${colab[@]}" new -s "$session" --gpu "$gpu" >&2

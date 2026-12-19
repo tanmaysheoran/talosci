@@ -136,14 +136,48 @@ bash research/benchmarks/colab_gpu.sh --polymesh > colab-polymesh.json
 
 This run downloads both public AutoCFD5 coarse archives on the VM. Allow at
 least 48 GiB of free disk. The runner validates the 14 input files against
-[the original inventory](results/full.json) and benchmarks the standalone
-point patch and the full seven-file `polymesh-delta-v1` repository workflow
-on CPU then CUDA. The repository comparison uses the saved `compute.gpu`
+[the original inventory](results/full.json) and benchmarks the
+full seven-file `polymesh-delta-v1` repository workflow and the standalone
+point patch on CUDA then CPU. The repository comparison uses the saved `compute.gpu`
 setting. It requires identical point patches, the published reciprocal vertex
 map, matching target layouts and byte-exact recovery after GC. Trace checks
 reject silent CPU fallback.
 
-**[Full DrivAer result](results/polymesh-t4.json)** — one run per backend
+**[Points and topology on a T4](results/polymesh-topology-t4.json)** — one
+CUDA trial followed by one CPU trial in fresh repositories on the same VM
+(two logical CPUs, four Rayon workers). Timings include device transfers,
+CPU verification on add and file writes. Base ingestion, commits, GC and the
+independent file comparison are separate. Rows below the two totals are
+selected stages, not additional costs.
+
+| Operation | CPU | CUDA enabled |
+| --- | ---: | ---: |
+| Full 7.60 GB target add | 886.717 s | 653.811 s |
+| Clean checkout after GC | 289.404 s | 247.670 s |
+| Add: point patch | 180.18 s | 131.12 s |
+| Add: face matching | 202.58 s | 71.58 s |
+| Add: topology payload encoding | 119.77 s | 76.99 s |
+| Add: independent CPU topology trial | 118.50 s | 117.83 s |
+| Checkout: prepare GPU replay | <0.01 s | 16.85 s |
+| Checkout: replay inside payload decode | 74.37 s | 3.71 s |
+| Checkout: rebuild base and patch streams | 86.29 s | 87.68 s |
+| Peak process RSS | 6.16 GiB | 6.38 GiB |
+| Sampled peak extra disk | 21.18 GiB | 18.04 GiB |
+
+Add took 26.3% less time and checkout 14.4% less. Both restored all
+7,598,894,369 bytes and reproduced the seven reference layout IDs,
+1,344,648,290 new framed bytes and 2,285,564 new layout bytes. CUDA dispatched
+one quad match, 3,174 replay blocks, 280 forward, 276 reverse and 280 point
+decode batches without fallback. Repeat in alternating order before drawing
+conclusions about typical speedup.
+
+Standalone point encode/decode times were 157.877/14.448 s on CPU,
+120.375/15.626 s with CUDA predictor IDs and 110.115/23.141 s with full
+residual transfer. All matched the reference pairing and patch. Returning 5
+instead of 53 bytes per point reduced traffic, but did not improve encode time
+in this run. The transfer setting only affects encoding.
+
+**[Point acceleration only](results/polymesh-t4.json)** — one run per backend
 on the same Colab T4 VM (two logical CPUs, four Rayon workers). The standalone
 point timings and the repository timings are separate measurements, not
 additive phases.
@@ -162,13 +196,21 @@ also matched the [local eight-worker CPU run](results/polymesh-parallel-cpu.json
 The full CUDA run dispatched 280 forward, 276 reverse and 280 decode batches
 and restored all seven files byte for byte.
 
-The GPU walks the same balanced spatial trees as Rust, using binary64 without
-fused multiply-add contraction. The CPU builds the trees, checks predictor
-ranges and residuals, rechecks ambiguous reverse hits, and selects and compresses
-residuals. Trial decode on add uses the CPU. Rayon parallelizes face partition,
-bucket sorting and classification, cell lookups and filtering, and replays at
-most four topology blocks at once. Output offsets and files are written in
-order. These CPU optimizations apply with either GPU preference.
+The GPU walks the same balanced spatial trees as Rust using binary64. The
+default forward transfer now returns only predictor IDs and tie flags. The CPU
+checks the IDs, rechecks ambiguous reverse hits and builds residuals while
+packing label deltas. The benchmark also runs the full-transfer path
+(`TALOS_POLYMESH_GPU_RESIDUALS=1`), checking both downloaded residuals.
+
+The topology backend indexes complete quadrilateral cycles on the GPU. Hash
+collisions require exact cycle comparison. Duplicate keys on either side stay
+literal. The matcher returns rotation and winding codes for reuse during add;
+the CPU processes other polygon sizes. A CPU trial decode checks every new
+patch. During checkout the base topology stays on the device, with four
+independent streams for blocks of up to 65,536 faces. A segmented prefix scan
+reconstructs the owner and neighbour predictions, including resets. The CPU
+writes the blocks in order and checks file identities before publication.
+If allocation fails, matching and reconstruction can each fall back to CPU.
 
 #### Local topology profile
 

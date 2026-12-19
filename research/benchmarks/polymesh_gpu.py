@@ -64,7 +64,8 @@ def run(tool, args, env, required):
             if line.startswith(TRACE):
                 calls[line.removeprefix(TRACE)] += 1
             else:
-                print(line, flush=True)
+                if not line.startswith("profile "):
+                    print(line, flush=True)
                 lines.append(line)
         if proc.wait():
             raise RuntimeError(f"{tool} failed with status {proc.returncode}")
@@ -110,8 +111,10 @@ def repository(base, target, work, env, cuda):
         "polymesh_vcs_bench",
         [base, target, work],
         env,
-        {"forward", "reverse", "decode"} if cuda else set(),
+        {"forward", "reverse", "decode", "quads", "replay"} if cuda else set(),
     )
+    if cuda and (calls["quads"] != 1 or calls["replay"] != 3174):
+        raise ValueError(f"Expected a full quad match and every DrivAer replay block: {calls}")
     layouts = dict(re.findall(r"target case/constant/polyMesh/(\w+) .* layout=([0-9a-f]+)", log))
     if (
         len(layouts) != 7
@@ -121,12 +124,23 @@ def repository(base, target, work, env, cuda):
     ):
         raise ValueError("Incomplete checkout or unexpected fallback/storage size")
     timings = {k: float(v) for k, v in re.findall(r"^([a-z ]+): ([0-9.]+) s$", log, re.MULTILINE)}
+    profile = {}
+    for line in log.splitlines():
+        if line.startswith("profile "):
+            record = json.loads(line.removeprefix("profile "))
+            profile[record["operation"]] = {
+                name: values["wall_us"] / 1e6 for name, values in record["stages"].items()
+            }
     return {
         "seconds": timings,
+        "inclusive_stage_seconds": profile,
         "calls": calls,
         "target_layouts": layouts,
         "verified_files": 7,
         "peak_rss_kib": int(re.search(r"peak resident memory: (\d+)", log)[1]),
+        "sampled_peak_additional_disk_bytes": int(
+            re.search(r"sampled_peak_additional_filesystem_bytes=(\d+)", log)[1]
+        ),
     }
 
 
@@ -137,7 +151,7 @@ def main(work, library, output):
         from puccinialin import setup_rust
 
         os.environ.update(setup_rust(work / "rust"))
-    cpu = {k: v for k, v in os.environ.items() if not k.startswith("TALOS_POLYMESH_CUDA")}
+    cpu = {k: v for k, v in os.environ.items() if not k.startswith("TALOS_POLYMESH_")}
     cpu["TALOS_CONFIG_DIR"] = str(work / "cpu-config")
     settings = work / "cuda-config"
     settings.mkdir()
@@ -151,10 +165,13 @@ def main(work, library, output):
         [
             "cargo",
             "build",
+            "--quiet",
             "--locked",
             "--release",
             "-p",
             "talos-core",
+            "--features",
+            "profile-polymesh",
             "--example",
             "polymesh_points",
             "--example",
@@ -162,11 +179,36 @@ def main(work, library, output):
         ],
         check=True,
     )
+    tests = [
+        "cargo",
+        "test",
+        "--quiet",
+        "--locked",
+        "--release",
+        "-p",
+        "talos-core",
+        "--lib",
+        "polymesh::",
+    ]
+    subprocess.run(tests, check=True, env=cuda)
     subprocess.run(
-        ["cargo", "test", "--locked", "--release", "-p", "talos-core", "--lib", "polymesh::"],
+        [*tests[:-1], "device_rejects_invalid_polygons", "--", "--ignored"],
         check=True,
         env=cuda,
     )
+    smoke = subprocess.run(
+        [*tests[:-1], "mixed_quad_matching_and_replay", "--", "--nocapture"],
+        check=False,
+        env=cuda,
+        text=True,
+        stderr=subprocess.PIPE,
+    )
+    if (
+        smoke.returncode
+        or any(TRACE + op not in smoke.stderr for op in ("quads", "replay"))
+        or TRACE + "fallback" in smoke.stderr
+    ):
+        raise RuntimeError(f"Native topology CUDA probe failed: {smoke.stderr[-1500:]}")
     # Prove the built-in two-codec library compiles and runs before fetching 7 GB.
     probe = subprocess.run(
         [
@@ -209,16 +251,23 @@ def main(work, library, output):
         "rayon_threads": int(cpu["RAYON_NUM_THREADS"]),
         "library_sha256": sha(library),
         "inputs": "research/results/full.json:base,target",
-        "protocol": "One cold process per trial, CPU then CUDA, same host. Fresh stores.",
+        "protocol": "One process per trial, CUDA then CPU, same host. Fresh stores. "
+        "Standalone points also compare the prior full residual transfer path.",
     }
-    for operation, key in ((points, "patch_sha256"), (repository, "target_layouts")):
+    reference = json.loads((ROOT / "research/results/polymesh-t4.json").read_text())["benchmark"]
+    for operation, key in ((repository, "target_layouts"), (points, "patch_sha256")):
         results = {}
-        for name, env in (("cpu", cpu), ("cuda", cuda)):
+        variants = {"cuda": cuda, "cpu": cpu}
+        if operation is points:
+            variants["cuda_full_residuals"] = cuda | {"TALOS_POLYMESH_GPU_RESIDUALS": "1"}
+        for name, env in variants.items():
             print(f"{operation.__name__}: {name}", flush=True)
-            results[name] = operation(base, target, work, env, name == "cuda")
-            print(json.dumps(results[name]), flush=True)
-        if results["cpu"][key] != results["cuda"][key]:
-            raise ValueError(f"CPU and GPU disagree on {key}")
+            result = operation(base, target, work, env, name != "cpu")
+            if result[key] != reference[operation.__name__]["cpu"][key]:
+                raise ValueError(f"{name}: {key} differs from the original CPU codec")
+            results[name] = result
+            print("checkpoint", operation.__name__, name, json.dumps(result), flush=True)
+            print(result.get("seconds", result), flush=True)
         report[operation.__name__] = results
     output.write_text(json.dumps(report, indent=2) + "\n")
 

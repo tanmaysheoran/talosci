@@ -151,6 +151,60 @@ impl Fixture {
 }
 
 #[test]
+fn mixed_quad_matching_and_replay_match_the_cpu_format() {
+    // Repeated keys on either side must stay literal, even when their
+    // rotations are far apart. Include triangles and one unpaired vertex.
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let n = 4099;
+    let points = n + 4;
+    let mut base: Vec<Vec<u32>> = (0..n as u32)
+        .map(|i| (i..i + if i % 13 == 0 { 3 } else { 4 }).collect())
+        .collect();
+    let flip = |id: u32| points as u32 - 1 - id;
+    let mut target: Vec<Vec<u32>> = base
+        .iter()
+        .enumerate()
+        .map(|(i, ring)| {
+            let mut mapped: Vec<_> = ring.iter().copied().map(flip).collect();
+            mapped.rotate_left((i / 2) % ring.len());
+            if i % 2 == 0 {
+                mapped.reverse();
+            }
+            mapped
+        })
+        .collect();
+    base[n - 2] = base[1].clone();
+    target[n - 3] = target[3].clone();
+    target[4].swap(1, 2);
+    let owners: Vec<_> = (0..n as u32).collect();
+    let neighbours: Vec<_> = (1..3001).collect();
+    let a = root.join("base");
+    let b = root.join("target");
+    let vertex_map = root.join("pairing");
+    let mut pairs: Vec<_> = (0..points as u32).map(flip).collect();
+    pairs[500] = NONE;
+    fs::write(&vertex_map, raw_words(&pairs)).unwrap();
+    for (path, polygons) in [(&a, base), (&b, target)] {
+        face_match::tests::mesh(path, &polygons, points, &owners, &neighbours);
+    }
+
+    let cpu = root.join("cpu.patch");
+    let selected = root.join("selected.patch");
+    super::encode(&a, &b, &vertex_map, &cpu, root, None, Some(false)).unwrap();
+    encode(&a, &b, &vertex_map, &selected, root).unwrap();
+    assert_eq!(fs::read(&cpu).unwrap(), fs::read(&selected).unwrap());
+    let out = root.join("decoded");
+    decode(&a, &cpu, &out).unwrap();
+    for name in OUTPUT_FILES {
+        assert_eq!(
+            fs::read(b.join(name)).unwrap(),
+            fs::read(out.join(name)).unwrap()
+        );
+    }
+}
+
+#[test]
 fn replay_offsets_cross_batches_and_the_internal_boundary() {
     let n = 4 * container::FACE_BLOCK + 3;
     let internal = container::FACE_BLOCK + 7;

@@ -82,7 +82,7 @@ pub fn encode_topology(
     patch: &Path,
     scratch: &Path,
 ) -> Result<()> {
-    encode(base_dir, target_dir, pairing, patch, scratch, None)
+    encode(base_dir, target_dir, pairing, patch, scratch, None, None)
 }
 
 /// Encode with human-readable benchmark progress messages.
@@ -95,16 +95,25 @@ pub fn encode_topology_with_report(
     scratch: &Path,
     report: &dyn Fn(&str),
 ) -> Result<()> {
-    encode(base_dir, target_dir, pairing, patch, scratch, Some(report))
+    encode(
+        base_dir,
+        target_dir,
+        pairing,
+        patch,
+        scratch,
+        Some(report),
+        None,
+    )
 }
 
-fn encode(
+pub(crate) fn encode(
     base_dir: &Path,
     target_dir: &Path,
     pairing: &Path,
     patch: &Path,
     scratch: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
 ) -> Result<()> {
     require_absent(patch)?;
     let start = Instant::now();
@@ -126,7 +135,8 @@ fn encode(
     );
 
     let stage = Instant::now();
-    let face_map = face_match::match_face_ids(&base, &target, &vertex_map, scratch, report)?;
+    let (face_map, quad_codes) =
+        face_match::match_face_ids(&base, &target, &vertex_map, scratch, report, gpu)?;
     timing.lap("encode.faces");
     let (cell_map, cell_stats) =
         cell_match::match_cell_ids(&base.incidence, &target.incidence, &face_map);
@@ -192,7 +202,14 @@ fn encode(
         face_map: &face_map,
         cell_inverse: &cell_inverse,
     };
-    let size = payload::encode(&mut out, &mut pack, &predict, &target, &vertex_map)?;
+    let size = payload::encode(
+        &mut out,
+        &mut pack,
+        &predict,
+        &target,
+        &vertex_map,
+        quad_codes.as_deref(),
+    )?;
     timing.lap("encode.payload");
     let total = out.finish()?;
     temp.as_file().sync_all()?;
@@ -314,7 +331,7 @@ fn publish_dir(_staged: &Path, _output: &Path) -> Result<()> {
 
 /// Verify and decode a topology patch to a new directory containing exactly three files.
 pub fn decode_topology(base_dir: &Path, patch: &Path, output: &Path) -> Result<()> {
-    decode(base_dir, patch, output, None)
+    decode(base_dir, patch, output, None, None)
 }
 
 /// Decode with human-readable benchmark progress messages.
@@ -325,21 +342,22 @@ pub fn decode_topology_with_report(
     output: &Path,
     report: &dyn Fn(&str),
 ) -> Result<()> {
-    decode(base_dir, patch, output, Some(report))
+    decode(base_dir, patch, output, Some(report), None)
 }
 
-fn decode(
+pub(crate) fn decode(
     base_dir: &Path,
     patch: &Path,
     output: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
 ) -> Result<()> {
     require_absent(output)?;
     let start = Instant::now();
     let staged = tempfile::Builder::new()
         .prefix("polymesh-delta-")
         .tempdir_in(containing_dir(output))?;
-    let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, |label_start| {
+    let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, gpu, |label_start| {
         payload::create_files(staged.path(), label_start)
     })?;
     // Windows cannot rename a directory while files in it are open.
@@ -407,7 +425,8 @@ pub(crate) fn verify_topology(
             return Err(bad("original topology size changed during encoding"));
         }
     }
-    let (identities, outputs) = reconstruct(base_dir, patch, None, |label_start| {
+    // A GPU-generated patch must also be usable by the original CPU decoder.
+    let (identities, outputs) = reconstruct(base_dir, patch, None, Some(false), |label_start| {
         let split = label_start as u64;
         let labels = expected[0]
             .0
@@ -449,6 +468,7 @@ fn reconstruct<W: Write>(
     base_dir: &Path,
     patch: &Path,
     report: Option<&dyn Fn(&str)>,
+    gpu: Option<bool>,
     open: impl FnOnce(usize) -> Result<[W; 4]>,
 ) -> Result<([Identity; 3], payload::Outputs<W>)> {
     // Also refuse a trial decode where the real one could not publish its result.
@@ -513,12 +533,17 @@ fn reconstruct<W: Write>(
 
     let stage = Instant::now();
     let label_start = framing[0].len() + (layout.faces + 1) * 4 + framing[1].len();
+    let replay = super::cuda::Replay::open(&base, &vertex_inverse, &cell_inverse, gpu);
+    timing.lap("decode.prepare_replay");
     let outputs = payload::decode(
         &mut input,
         &mut unpack,
         &predict,
         &layout,
-        &vertex_inverse,
+        payload::Vertices {
+            inverse: &vertex_inverse,
+            replay: replay.as_ref(),
+        },
         &framing,
         open(label_start)?,
     )?;

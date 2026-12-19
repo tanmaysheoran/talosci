@@ -399,9 +399,11 @@ change. CUDA runs on the host executing Talos; saving the setting does not start
 a Colab session. Missing CUDA support falls back to CPU, and the same committed
 data works on CPU-only hosts.
 
-CUDA accelerates binary UGRID block transforms and OpenFOAM point searches,
-coordinate residuals and reconstruction. The CPU handles compression, integrity
-checks, parallel face and cell matching, and ordered topology reconstruction.
+CUDA accelerates binary UGRID transforms, OpenFOAM point searches and decoding,
+quadrilateral matching, and topology reconstruction. The CPU handles other
+polygon types, cell matching, residual packing, compression, and verification.
+When a mesh exceeds available device memory, Talos can fall back to the CPU
+for that stage. No new storage format is required.
 See [measurements and Colab commands](./research/README.md#experimental-cuda-add-and-restore).
 
 ### Other engineering formats

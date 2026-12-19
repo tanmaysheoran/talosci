@@ -11,6 +11,7 @@ macro_rules! progress {
 #[doc(hidden)]
 pub mod cell_match;
 mod container;
+mod cuda;
 #[doc(hidden)]
 pub mod face_match;
 pub mod foam;
@@ -24,7 +25,7 @@ mod topology;
 
 use std::io::{self, Read, Write};
 
-pub(crate) use topology::verify_topology;
+pub(crate) use topology::{decode as decode_with_gpu, encode as encode_with_gpu, verify_topology};
 pub use topology::{
     decode_topology, decode_topology_with_report, encode_topology, encode_topology_with_report,
 };

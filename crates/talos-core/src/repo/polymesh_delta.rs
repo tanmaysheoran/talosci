@@ -17,7 +17,7 @@ use crate::cas::{
 };
 use crate::error::{Result, TalosError};
 use crate::polymesh::profile::Timer;
-use crate::polymesh::{encode_topology, points, verify_topology};
+use crate::polymesh::{encode_with_gpu, points, verify_topology};
 
 struct Input {
     rel: String,
@@ -186,12 +186,14 @@ impl TalosRepo {
                 )?;
             }
             timing.lap("add.base_topology");
-            encode_topology(
+            encode_with_gpu(
                 base_dir.path(),
                 &target_dir,
                 &pairing,
                 &topo_patch,
                 scratch.path(),
+                None,
+                self.chunks.gpu,
             )?;
             timing.lap("add.topology_patch");
             fs::remove_file(pairing)?;

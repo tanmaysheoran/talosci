@@ -324,6 +324,14 @@ pub struct Faces {
 }
 
 impl Faces {
+    /// Unaligned little-endian word arrays, excluding OpenFOAM framing.
+    pub(super) fn compact(&self) -> (&[u8], &[u8]) {
+        (
+            &self.labels.map[self.offsets.clone()],
+            self.labels.as_bytes(),
+        )
+    }
+
     pub fn framing(&self) -> [&[u8]; 3] {
         let bytes = &self.labels.map;
         [
@@ -471,6 +479,13 @@ pub struct Incidence {
 }
 
 impl Incidence {
+    pub(super) fn endpoints(&self) -> (&[u8], &[u8]) {
+        (
+            self.owner.as_bytes(),
+            &self.neighbour.as_bytes()[..self.internal * 4],
+        )
+    }
+
     pub fn label_framing(&self) -> [[&[u8]; 2]; 2] {
         [&self.owner, &self.neighbour].map(|words| {
             [

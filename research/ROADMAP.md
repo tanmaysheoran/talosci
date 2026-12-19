@@ -64,9 +64,18 @@ the fixed coarse pair. Report misses rather than weakening verification.
 
 ### DrivAer topology experiments
 
-Priorities from the [local full-mesh profile](results/polymesh-profile.json)
-and [T4 run](results/polymesh-t4.json). These are proposed experiments, not
-measured GPU speedups. Keep the existing format for all three.
+The [first integrated T4 run](results/polymesh-topology-t4.json) reduced
+add time by 26.3% and checkout by 14.4% on one coarse revision pair. The
+implementation uses an exact on-device hash table rather than the proposed
+sort below, four replay streams, and predictor IDs plus tie flags. Returning
+fewer bytes did not win the standalone point encode comparison. All seven
+layouts matched the [earlier point-only run](results/polymesh-t4.json).
+
+Next, alternate backend order on repeated trials, measure device memory and
+test a second mesh family. Investigate the 87.68 s spent rebuilding streams on
+checkout and 117.83 s in independent CPU topology verification on add. Keep
+the verification gate. The original proposals from the
+[local full-mesh profile](results/polymesh-profile.json) follow for comparison.
 
 1. **Match quadrilaterals without scratch buckets.** The compact face offsets
    show 198,800,122 of 204,385,222 base faces and 202,292,603 of 207,956,264

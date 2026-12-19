@@ -12,6 +12,11 @@
 //! or `talos-polymesh-cuda: decode` when its result is used, and
 //! `talos-polymesh-cuda: fallback` when the CPU does that work instead.
 //!
+//! The forward search returns only labels and tie flags, 5 bytes per point, and the host
+//! writes both residual planes. To compare transfer costs, `TALOS_POLYMESH_GPU_RESIDUALS=1`
+//! also downloads the plugin's planes, 53 bytes per point, which the host then requires to
+//! equal its own byte for byte.
+//!
 //! # ABI
 //!
 //! Every pointer but `ctx` is to host memory. Points are records of three little-endian
@@ -35,7 +40,8 @@
 //!   Non-null lane pointers each receive `24 * n` bytes, the XOR and ordered-zigzag
 //!   residual planes of `block::encode` for prediction from `ids[i]` (zero for
 //!   `UINT32_MAX`): byte `j` of axis `a` of query `i` at `(8 * a + j) * n + i`. Both are
-//!   null for the reverse search, which needs only `ids` and `ties`.
+//!   null for the reverse search, and for the forward search unless
+//!   `TALOS_POLYMESH_GPU_RESIDUALS=1`.
 //! - `int talos_points_decode_v1(void* ctx, const uint32_t* ids, const uint8_t* residual,
 //!   uint32_t n, uint32_t mode, uint8_t* xyz)` inverts those planes, `mode` 0 for XOR and
 //!   1 for ordered zigzag, given absolute predictor labels, each `UINT32_MAX` (predict
@@ -83,16 +89,23 @@ struct Plugin {
     /// `None` if the library could not be used.
     api: Option<Api>,
     trace: bool,
+    /// Whether forward searches also download both residual planes.
+    residuals: bool,
 }
 
 static PLUGIN: OnceLock<Plugin> = OnceLock::new();
+
+fn flag(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|flag| flag == "1")
+}
 
 /// The plugin, if the environment requests one. The environment is read once.
 fn plugin(preference: Option<bool>) -> Option<&'static Plugin> {
     let path = crate::cuda::library(preference, "TALOS_POLYMESH_CUDA")?;
     Some(PLUGIN.get_or_init(|| Plugin {
         api: load(path),
-        trace: std::env::var_os("TALOS_POLYMESH_CUDA_TRACE").is_some_and(|flag| flag == "1"),
+        trace: flag("TALOS_POLYMESH_CUDA_TRACE"),
+        residuals: flag("TALOS_POLYMESH_GPU_RESIDUALS"),
     }))
 }
 
@@ -202,6 +215,7 @@ enum Op {
 pub(super) struct Gpu {
     context: Option<Context>,
     trace: bool,
+    residuals: bool,
 }
 
 impl Gpu {
@@ -224,17 +238,22 @@ impl Gpu {
         Some(Self {
             context,
             trace: plugin.trace,
+            residuals: plugin.residuals,
         })
     }
 
-    /// Nearest labels, tie flags and both residual planes for one block of targets,
-    /// kept only if `accept` approves them. `None` means the caller must use the CPU.
+    /// Nearest labels and tie flags for one block of targets, with both residual planes
+    /// only under `TALOS_POLYMESH_GPU_RESIDUALS=1`, kept only if `accept` approves them.
+    /// `accept` is told whether the planes were requested, so empty planes are never
+    /// taken for checked ones. `None` means the caller must use the CPU.
     pub(super) fn forward<T>(
         &self,
         queries: Points<'_>,
-        accept: impl FnOnce(Found) -> Option<T>,
+        accept: impl FnOnce(Found, bool) -> Option<T>,
     ) -> Option<T> {
-        let result = self.find(queries, true).and_then(accept);
+        let result = self
+            .find(queries, self.residuals)
+            .and_then(|found| accept(found, self.residuals));
         self.report(Op::Forward, result.is_some());
         result
     }

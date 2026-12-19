@@ -55,6 +55,11 @@ def benchmark(work: Path) -> dict:
             "-Xcompiler",
             "-fPIC",
             f"crates/talos-core/cuda/{codec}.cu",
+            *(
+                ["crates/talos-core/cuda/quads.cu", "crates/talos-core/cuda/replay.cu"]
+                if polymesh
+                else []
+            ),
             "-o",
             library,
         )

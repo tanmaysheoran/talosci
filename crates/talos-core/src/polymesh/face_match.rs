@@ -295,6 +295,7 @@ impl Run {
         faces: Range<usize>,
         with_classes: bool,
         with_stats: bool,
+        skip_quads: bool,
     ) -> Result<()> {
         self.start = faces.start;
         self.records.clear();
@@ -302,6 +303,11 @@ impl Run {
         self.classes.clear();
         for face in faces {
             let raw = mesh.faces.at(face)?;
+            // Complete cycles of different arity can never be equal. The GPU
+            // validated all four-label records, including unpaired ones.
+            if skip_quads && raw.len() == 16 {
+                continue;
+            }
             let class = polygon(raw, mesh.n_points, map, &mut self.ring, &mut self.scratch)
                 .map_err(|error| bad(format!("face {face}: {error}")))?;
             if with_classes {
@@ -345,6 +351,7 @@ fn partition(
     mut face_classes: Option<&mut [u8]>,
     writers: &mut [BufWriter<File>],
     stats: Option<&mut Stats>,
+    skip_quads: bool,
 ) -> Result<()> {
     let n = mesh.faces.len();
     let workers = rayon::current_num_threads();
@@ -356,14 +363,18 @@ fn partition(
     let run = PARTITION_BATCH.div_ceil(tasks);
     let mut runs: Vec<Run> = (0..tasks).map(|_| Run::default()).collect();
     let (with_classes, with_stats) = (face_classes.is_some(), stats.is_some());
-    mesh.faces.prefetch(0, run * tasks);
+    if !skip_quads {
+        mesh.faces.prefetch(0, run * tasks);
+    }
     for batch in (0..n).step_by(run * tasks) {
         let mut timing = super::profile::Timer::start();
-        mesh.faces.prefetch(batch + run * tasks, run * tasks);
+        if !skip_quads {
+            mesh.faces.prefetch(batch + run * tasks, run * tasks);
+        }
         let encode = |(index, out): (usize, &mut Run)| {
             let start = (batch + index * run).min(n);
             let faces = start..(start + run).min(n);
-            let result = out.encode(mesh, map, faces, with_classes, with_stats);
+            let result = out.encode(mesh, map, faces, with_classes, with_stats, skip_quads);
             out.error = result.err();
         };
         if tasks == 1 {
@@ -584,6 +595,7 @@ pub fn match_faces(
         Some(vertex_classes),
         tmp,
         Some(report),
+        None,
     )
 }
 
@@ -593,8 +605,20 @@ pub(super) fn match_face_ids(
     vertex_map: &[u8],
     tmp: &Path,
     report: Option<&dyn Fn(&str)>,
-) -> Result<Vec<u32>> {
-    Ok(match_impl(base, target, vertex_map, None, tmp, report)?.0)
+    preference: Option<bool>,
+) -> Result<(Vec<u32>, Option<Vec<u8>>)> {
+    // Detailed reports also need ambiguity, class and winding statistics for
+    // every face. Keep that diagnostic path on the reference matcher.
+    let mut timing = super::profile::Timer::start();
+    let quads = if report.is_none() {
+        super::cuda::match_quads(base, target, vertex_map, preference)
+    } else {
+        None
+    };
+    timing.lap("faces.gpu_quads");
+    let (initial, codes) = quads.unzip();
+    let (ids, _) = match_impl(base, target, vertex_map, None, tmp, report, initial)?;
+    Ok((ids, codes))
 }
 
 fn match_impl(
@@ -604,7 +628,10 @@ fn match_impl(
     vertex_classes: Option<Vec<u8>>,
     tmp: &Path,
     report: Option<&dyn Fn(&str)>,
+    initial: Option<Vec<u32>>,
 ) -> Result<(Vec<u32>, Vec<u8>)> {
+    let skip_quads = initial.is_some();
+    debug_assert!(!skip_quads || (vertex_classes.is_none() && report.is_none()));
     let scratch = tempfile::Builder::new()
         .prefix("polymesh-connectivity-")
         .tempdir_in(tmp)?;
@@ -618,7 +645,7 @@ fn match_impl(
     let mut timing = super::profile::Timer::start();
     let mut stats = report.map(|_| Stats::default());
     let start = Instant::now();
-    partition(base, None, None, &mut writers, None)
+    partition(base, None, None, &mut writers, None, skip_quads)
         .map_err(|error| bad(format!("base: {error}")))?;
     timing.lap("faces.base_partition");
     progress!(
@@ -639,6 +666,7 @@ fn match_impl(
         with_precision.then_some(face_classes.as_mut_slice()),
         &mut writers,
         stats.as_mut(),
+        skip_quads,
     )
     .map_err(|error| bad(format!("target: {error}")))?;
     drop(vertex_classes);
@@ -654,7 +682,7 @@ fn match_impl(
     );
 
     let start = Instant::now();
-    let mut face_map = vec![NONE; target.faces.len()];
+    let mut face_map = initial.unwrap_or_else(|| vec![NONE; target.faces.len()]);
     let census = Census {
         base,
         target,
