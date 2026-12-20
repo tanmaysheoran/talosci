@@ -38,6 +38,7 @@ export default defineConfig({
 				Head: './src/components/Head.astro',
 				Footer: './src/components/Footer.astro',
 				Hero: './src/components/Hero.astro',
+				ThemeSelect: './src/components/ThemeSelect.astro',
 			},
 			sidebar: [
 				{
@@ -68,7 +69,7 @@ export default defineConfig({
 				},
 				{
 					tag: 'meta',
-					attrs: { name: 'theme-color', content: '#10151e' },
+					attrs: { name: 'theme-color', content: '#07080b' },
 				},
 			],
 		}),

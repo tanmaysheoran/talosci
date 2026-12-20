@@ -23,17 +23,18 @@
 	--sl-color-text-invert: #08101f;
 	--sl-color-bg-accent: var(--sl-color-accent);
 
-	--sl-color-bg: #10151e;
-	--sl-color-bg-nav: #10151e;
-	--sl-color-bg-sidebar: #131a25;
-	--sl-color-bg-inline-code: #202b3a;
-	--sl-color-hairline: #253245;
-	--sl-color-hairline-light: #2c3a50;
-	--sl-color-hairline-shade: #1b2535;
+	/* Match the dark surfaces and dividers in site/styles/base.css. */
+	--sl-color-black: #07080b;
+	--sl-color-gray-7: #0c0e14;
+	--sl-color-gray-6: #11141c;
+	--sl-color-bg: var(--sl-color-black);
+	--sl-color-bg-nav: var(--sl-color-bg);
+	--sl-color-bg-sidebar: var(--sl-color-gray-7);
+	--sl-color-bg-inline-code: #171b26;
+	--sl-color-hairline: rgb(255 255 255 / 8%);
+	--sl-color-hairline-light: rgb(255 255 255 / 15%);
+	--sl-color-hairline-shade: var(--sl-color-hairline);
 	--sl-color-text: #ccd6e7;
-	--sl-color-gray-6: #151d29;
-	--sl-color-gray-7: #131a25;
-	--sl-color-black: #10151e;
 
 	--sl-content-width: 52rem;
 	--sl-sidebar-width: 19rem;
@@ -87,6 +88,61 @@ header.header {
 
 site-search button[data-open-modal] {
 	border-radius: 8px;
+}
+
+/* Keep the mesh separate from the circular reveal so it spans both palettes. */
+.theme-mesh {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	view-transition-name: theme-mesh;
+}
+
+html.remeshing::view-transition {
+	pointer-events: none;
+}
+
+html.remeshing::view-transition-group(*),
+html.remeshing::view-transition-old(root),
+html.remeshing::view-transition-new(*) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+html.remeshing::view-transition-group(theme-mesh) {
+	z-index: 1;
+}
+
+/* Splash pages have no mobile navigation menu to hold the theme buttons. */
+@media (width < 50rem) {
+	html:not([data-has-sidebar]) header.header {
+		--sl-nav-gap: 0.5rem;
+	}
+
+	html:not([data-has-sidebar]) .right-group {
+		display: flex;
+	}
+
+	html:not([data-has-sidebar]) .right-group .social-icons {
+		display: none;
+	}
+
+	html:not([data-has-sidebar]) .title-wrapper {
+		margin-inline-end: auto;
+	}
+}
+
+@media (width < 23rem) {
+	html:not([data-has-sidebar]) header.header {
+		--sl-nav-pad-x: 0.5rem;
+		--sl-nav-gap: 0.375rem;
+	}
+
+	html:not([data-has-sidebar]) .site-title {
+		font-size: 1rem;
+	}
 }
 
 .sl-markdown-content :is(h1, h2, h3, h4) {
