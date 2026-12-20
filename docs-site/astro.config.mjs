@@ -5,6 +5,14 @@ import starlight from '@astrojs/starlight';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://docs.talosci.com',
+	vite: {
+		server: {
+			allowedHosts: ['debian'],
+		},
+		preview: {
+			allowedHosts: ['debian'],
+		},
+	},
 	integrations: [
 		starlight({
 			title: 'TalosCI Docs',
