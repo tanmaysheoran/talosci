@@ -302,7 +302,7 @@ talos worker start \
 
 ## Connecting AI Agents (`talos mcp`)
 
-Connect **Claude Code**, **Cursor**, or **Codex** over MCP `stdio`:
+Connect any MCP-compatible client, such as **Cursor** or **Codex**, over MCP `stdio`:
 
 ```json
 {
