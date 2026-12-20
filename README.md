@@ -435,4 +435,4 @@ STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
 - **Spatial Mesh Codec Specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)
 - **Architecture Plans &amp; Plugin Example:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
 - **Track Attributions (MIT):** [`crates/talos-lapsim/tracks/ATTRIBUTION.md`](./crates/talos-lapsim/tracks/ATTRIBUTION.md)
-- **License:** [Apache License 2.0](./LICENSE)
+- **License:** [Apache License 2.0 with an Anthropic/Claude exception](./LICENSE)
