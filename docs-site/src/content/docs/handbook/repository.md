@@ -9,7 +9,7 @@ Start with `talos init`. It creates a hidden `.talos/` directory next to the fil
 
 ## Follow one path through history
 
-<div class="tree">
+<div class="tree not-content">
   <div><b>HEAD → main</b><span>Which revision am I on?</span></div>
   <div><b>Snapshot</b><span>Parents, tree, author, message, derivations and gates</span></div>
   <div><b>Tree</b><span>Maps case/constant/polyMesh/points to an artifact</span></div>

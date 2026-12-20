@@ -14,6 +14,8 @@ Content lives in `src/content/docs/`:
 
 Interactive handbook demos are Astro components in `src/components/`; their styles are in `src/styles/custom.css`.
 
+The landing page pairs Starlight’s hero with a procedural rear wing. `src/components/Hero.astro` contains the controls and layout. `HeroWing.ts` projects the 3D mesh onto a canvas and handles camera movement and the DRS flap. The heatmap uses illustrative values generated in the browser. It does not display solver results.
+
 ## Local development
 
 Requires Node.js 22.23.4 or later.

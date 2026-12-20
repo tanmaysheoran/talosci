@@ -35,9 +35,17 @@
 	--sl-color-gray-7: #131a25;
 	--sl-color-black: #10151e;
 
-	--sl-content-width: 50rem;
+	--sl-content-width: 52rem;
 	--sl-sidebar-width: 19rem;
 	--sl-line-height: 1.7;
+}
+
+/* Starlight reads the same token for both sidebars. Keep the navigation
+   width on the root and narrow only the TOC and its share of the header. */
+@media screen and (min-width: 72rem) {
+	[data-has-toc] :is(.main-frame, header.header) {
+		--sl-sidebar-width: 15rem;
+	}
 }
 
 /* Light theme. */
@@ -86,11 +94,7 @@ site-search button[data-open-modal] {
 	text-wrap: balance;
 }
 
-.sl-markdown-content h2 {
-	margin-top: 2.75rem;
-}
-
-.sl-markdown-content :is(p, li) {
+.sl-markdown-content :is(p, li):not(:where(.not-content *)) {
 	text-wrap: pretty;
 }
 
@@ -111,6 +115,12 @@ site-search button[data-open-modal] {
 
 .sl-markdown-content th {
 	white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+	.sl-markdown-content :is(th, td) {
+		padding-inline: 0.5rem;
+	}
 }
 
 .sl-markdown-content code:not(:where(.not-content *)) {
@@ -143,13 +153,14 @@ site-search button[data-open-modal] {
 
 .doc-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 	gap: 1rem;
 	margin: 1.75rem 0 2.25rem;
 }
 
 .doc-card {
-	display: block;
+	display: flex;
+	flex-direction: column;
 	padding: 1.15rem 1.2rem 1.2rem;
 	border: 1px solid var(--sl-color-hairline);
 	border-radius: 12px;
@@ -158,13 +169,25 @@ site-search button[data-open-modal] {
 	transition:
 		border-color 0.16s ease,
 		transform 0.16s ease,
-		background 0.16s ease;
+		background-color 0.16s ease;
 }
 
-.doc-card:hover {
+.doc-card:focus-visible {
+	outline: 2px solid var(--sl-color-accent);
+	outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.doc-card:hover {
+		border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--sl-color-hairline));
+		background-color: var(--sl-color-bg-sidebar);
+		transform: translateY(-1px);
+	}
+}
+
+.doc-card:active {
 	border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--sl-color-hairline));
-	background: var(--sl-color-bg-sidebar);
-	transform: translateY(-1px);
+	transform: scale(0.99);
 }
 
 .doc-card strong {
@@ -183,8 +206,8 @@ site-search button[data-open-modal] {
 }
 
 .doc-card em {
-	display: inline-block;
-	margin-top: 0.75rem;
+	margin-top: auto;
+	padding-top: 0.75rem;
 	font-style: normal;
 	font-family: var(--sl-font-mono);
 	font-size: 0.78rem;
@@ -220,7 +243,7 @@ site-search button[data-open-modal] {
 }
 
 .demo {
-	padding: 1.15rem 1.25rem 1.25rem;
+	padding: clamp(0.85rem, 3vw, 1.25rem);
 }
 
 .demo p {
@@ -246,12 +269,14 @@ site-search button[data-open-modal] {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.55rem;
+	flex-wrap: wrap;
 	font-size: 0.86rem;
 	color: var(--sl-color-gray-3);
 }
 
 .demo__action,
 .demo select {
+	max-width: 100%;
 	min-height: 2.2rem;
 	padding: 0.3rem 0.7rem;
 	border: 1px solid var(--sl-color-hairline-light);
@@ -322,8 +347,10 @@ site-search button[data-open-modal] {
 	border: 1px solid var(--sl-color-hairline);
 	border-radius: 4px;
 	font-size: 0.82rem;
+	font-family: var(--sl-font-mono);
 	line-height: 1.7;
 	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 .demo__numbers > span {
@@ -334,14 +361,23 @@ site-search button[data-open-modal] {
 	letter-spacing: 0.08em;
 }
 
+.demo[data-pipeline-demo] {
+	container: pipeline-demo / inline-size;
+}
+
 .pipeline {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0.55rem;
 }
 
+@container pipeline-demo (min-width: 30rem) {
+	.pipeline {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
 .pipeline > span {
-	flex: 1 0 7rem;
 	padding: 0.62rem 0.72rem;
 	border-radius: 6px;
 	background: var(--sl-color-accent-low);
@@ -370,13 +406,14 @@ site-search button[data-open-modal] {
 
 .walk__steps {
 	display: grid;
-	grid-template-columns: repeat(4, 1fr);
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	background: var(--sl-color-bg);
 	border-bottom: 1px solid var(--sl-color-hairline);
 }
 
 .walk__steps button {
 	height: 3rem;
+	padding-inline: 0.2rem;
 	border: 0;
 	background: none;
 	color: var(--sl-color-text);
@@ -386,6 +423,10 @@ site-search button[data-open-modal] {
 
 .walk__steps button:hover {
 	background: var(--sl-color-bg-inline-code);
+}
+
+.walk__steps button:focus-visible {
+	outline-offset: -3px;
 }
 
 .walk__steps button[aria-selected='true'] {
@@ -408,7 +449,7 @@ site-search button[data-open-modal] {
 }
 
 .bench {
-	padding: 1.2rem 1.3rem 1.35rem;
+	padding: clamp(0.85rem, 3vw, 1.3rem);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -453,10 +494,10 @@ site-search button[data-open-modal] {
 .bench__label {
 	display: flex;
 	justify-content: space-between;
-	gap: 0.5rem;
+	gap: 0 0.5rem;
 	flex-wrap: wrap;
-	margin: 1rem 0 0.45rem !important;
-	font-size: 0.88rem !important;
+	margin: 1rem 0 0.45rem;
+	font-size: 0.88rem;
 	font-weight: 550;
 }
 
@@ -465,11 +506,10 @@ site-search button[data-open-modal] {
 }
 
 .bench__bar {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 9ch;
 	align-items: center;
 	gap: 0.5rem;
-	width: calc(100% - 6.5rem);
-	min-width: min(100%, 18rem);
 	margin: 0.32rem 0;
 	font: 0.78rem var(--sl-font-mono);
 	color: var(--sl-color-gray-3);
@@ -480,7 +520,6 @@ site-search button[data-open-modal] {
 	height: 1rem;
 	border-radius: 3px;
 	background: #8196b6;
-	flex: none;
 }
 
 .bench__bar--gpu i {
@@ -488,6 +527,7 @@ site-search button[data-open-modal] {
 }
 
 .bench__bar span {
+	text-align: end;
 	white-space: nowrap;
 }
 
@@ -496,7 +536,7 @@ site-search button[data-open-modal] {
 	position: relative;
 	isolation: isolate;
 	margin: 1.75rem 0 2.25rem;
-	padding: 3.4rem 0 3rem;
+	padding-block: 0.9rem 0.7rem;
 	border: 1px solid color-mix(in srgb, var(--sl-color-accent) 22%, var(--sl-color-hairline));
 	border-radius: 14px;
 	overflow: hidden;
@@ -510,22 +550,20 @@ site-search button[data-open-modal] {
 
 .drivaer__bar,
 .drivaer__foot {
-	position: absolute;
-	left: 1.25rem;
-	right: 1.1rem;
+	position: relative;
 	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
+	margin-inline: clamp(0.75rem, 3vw, 1.25rem);
 }
 
 .drivaer__bar {
-	top: 0.9rem;
+	flex-wrap: wrap;
 }
 
 .drivaer__foot {
-	bottom: 0.7rem;
 	align-items: end;
 	color: var(--sl-color-text-accent);
 	font: 0.72rem var(--sl-font-mono);
@@ -602,7 +640,6 @@ site-search button[data-open-modal] {
 
 .tree {
 	display: grid;
-	gap: 0.15rem;
 	margin: 1.5rem 0 2rem;
 	padding: 1.1rem 1.2rem;
 	border: 1px solid var(--sl-color-hairline);
@@ -642,8 +679,9 @@ site-search button[data-open-modal] {
 .tree > div::after {
 	content: '';
 	position: absolute;
-	left: 0;
-	top: calc(50% - 4px);
+	left: 0.3rem;
+	top: 50%;
+	transform: translate(-50%, -50%);
 	width: 7px;
 	height: 7px;
 	border: 2px solid var(--sl-color-accent);
@@ -658,6 +696,7 @@ site-search button[data-open-modal] {
 
 .tree span {
 	color: var(--sl-color-text);
+	overflow-wrap: anywhere;
 }
 
 @media (max-width: 50rem) {
@@ -674,10 +713,6 @@ site-search button[data-open-modal] {
 
 	.walk__steps button {
 		font-size: 0.82rem;
-	}
-
-	.drivaer {
-		padding-top: 4.2rem;
 	}
 
 	.drivaer__render {
@@ -697,13 +732,8 @@ site-search button[data-open-modal] {
 		gap: 0.3rem;
 	}
 
-	.drivaer__bar {
-		left: 0.75rem;
-		right: 0.75rem;
-	}
-
-	.drivaer__model span {
-		display: none;
+	.demo__numbers code:not(:last-child) {
+		margin-bottom: 0.3rem;
 	}
 
 	.drivaer__modes button {

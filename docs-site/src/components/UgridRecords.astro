@@ -1,14 +1,14 @@
 ---
 ---
 
-<div class="demo" data-ugrid-demo data-md-ignore>
+<div class="demo not-content" data-ugrid-demo data-md-ignore>
 	<div class="demo__bar">
 		<strong>One connectivity column</strong>
 		<button type="button" class="demo__action" data-ugrid-toggle aria-pressed="false">Shuffle records</button>
 	</div>
 	<div class="demo__numbers">
 		<span>Node IDs</span><code data-ugrid-ids>100   104   108   112</code>
-		<span>Differences</span><code data-ugrid-deltas>100   4   4   4</code>
+		<span>Differences</span><code data-ugrid-deltas>100     4     4     4</code>
 		<span>Decoded</span><code data-ugrid-inverse>100   104   108   112</code>
 	</div>
 	<p>Small, repeated differences compress well. Try changing record order. Differences are shown as signed values for readability.</p>
@@ -22,6 +22,8 @@
 		const inverseEl = root.querySelector<HTMLElement>('[data-ugrid-inverse]');
 		if (!button || !idsEl || !deltasEl || !inverseEl) return;
 
+		// Align units down each column, including negative differences after shuffling.
+		const row = (values: number[]) => values.map((n) => String(n).padStart(3)).join('   ');
 		let shuffled = false;
 		const render = () => {
 			const ids = shuffled ? [108, 100, 112, 104] : [100, 104, 108, 112];
@@ -36,9 +38,9 @@
 				running += delta;
 				return running;
 			});
-			idsEl.textContent = ids.join('   ');
-			deltasEl.textContent = deltas.join('   ');
-			inverseEl.textContent = inverse.join('   ');
+			idsEl.textContent = row(ids);
+			deltasEl.textContent = row(deltas);
+			inverseEl.textContent = row(inverse);
 		};
 
 		render();
