@@ -1,0 +1,53 @@
+---
+---
+
+<div class="demo" data-float-demo data-md-ignore>
+	<div class="demo__bar">
+		<strong>One coordinate, 64 bits</strong>
+		<label>
+			Target
+			<select data-float-select>
+				<option value="1.0000000000000002">1.0000000000000002</option>
+				<option value="1.125">1.125</option>
+				<option value="1">1</option>
+				<option value="-0">-0</option>
+			</select>
+		</label>
+	</div>
+	<div class="demo__numbers demo__bits">
+		<span>Base (1.0)</span><code>3ff0000000000000</code>
+		<span>Target</span><code data-float-bits></code>
+		<span>XOR patch</span><code data-float-xor></code>
+		<span>Recovered</span><code data-float-recovered></code>
+	</div>
+	<p>XOR the patch with the base again and you recover the exact target bits. Even negative zero keeps its sign.</p>
+</div>
+
+<script>
+	const toBits = (value: number) => {
+		const view = new DataView(new ArrayBuffer(8));
+		view.setFloat64(0, value);
+		return view.getBigUint64(0);
+	};
+	const toHex = (value: bigint) => value.toString(16).padStart(16, '0');
+
+	document.querySelectorAll<HTMLElement>('[data-float-demo]').forEach((root) => {
+		const select = root.querySelector<HTMLSelectElement>('[data-float-select]');
+		const bitsEl = root.querySelector<HTMLElement>('[data-float-bits]');
+		const xorEl = root.querySelector<HTMLElement>('[data-float-xor]');
+		const recoveredEl = root.querySelector<HTMLElement>('[data-float-recovered]');
+		if (!select || !bitsEl || !xorEl || !recoveredEl) return;
+
+		const base = toBits(1);
+		const render = () => {
+			const target = toBits(Number(select.value));
+			const patch = target ^ base;
+			bitsEl.textContent = toHex(target);
+			xorEl.textContent = toHex(patch);
+			recoveredEl.textContent = toHex(base ^ patch);
+		};
+
+		render();
+		select.addEventListener('change', render);
+	});
+</script>

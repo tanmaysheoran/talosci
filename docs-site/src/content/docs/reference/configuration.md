@@ -1,0 +1,79 @@
+---
+title: Configuration
+description: Global and repository settings for identity, GPU acceleration, mesh codecs, lazy checkout and remotes.
+sidebar:
+  order: 3
+---
+
+Talos uses a global config in `~/.config/talos/config.toml` for machine-wide defaults and a repository config in `.talos/config.toml` for per-project settings. Use `talos config --help` to see the keys accepted by your installed version.
+
+## Inspect and set values
+
+```bash
+talos config --list
+talos config user.name "A. Engineer"
+talos config user.email "engineer@example.com"
+
+# Machine-wide default:
+talos config --global compute.gpu true
+
+# Repository codec switches:
+talos config codec.ugrid true
+talos config codec.polymesh_delta true
+
+# Remove a key (fall back to the inherited value):
+talos config --unset compute.gpu
+```
+
+Repository settings override the global default where both exist. For `compute.gpu`, a command-line `--gpu` or `--no-gpu` flag takes priority over both.
+
+## Keys
+
+| Key | Where to set it | Scope | Purpose |
+| --- | --- | --- | --- |
+| `user.name` | `talos config` | Global or repository | Author name recorded in commits |
+| `user.email` | `talos config` | Global or repository | Author email recorded in commits |
+| `compute.gpu` | `talos config` | Global or repository | Prefer CUDA for eligible operations when available |
+| `codec.ugrid` | `talos config` | Repository | Opt in to `ugrid-v1` for eligible AFLR3 volume meshes |
+| `codec.polymesh_delta` | `talos config` | Repository | Opt in to `polymesh-delta-v1` for eligible OpenFOAM meshes |
+| `codec.mesh.enabled` | `.talos/config.toml` | Repository | Enable or disable STL `mesh-cells-v1` storage (enabled by default) |
+| `codec.mesh.max_bytes` | `.talos/config.toml` | Repository | Size ceiling for mesh codec processing in bytes |
+
+The two `codec.mesh` settings live in the `[codec.mesh]` TOML table rather than `talos config` keys:
+
+```toml
+[codec.mesh]
+enabled = true
+max_bytes = 2147483648
+```
+
+The normal mesh size window is above 64 KiB and up to 2 GiB by default. Files outside the window, unsupported headers, or transforms that do not save space take the raw path. Setting a lower `max_bytes` bounds memory for large STL or UGRID files without preventing them from being stored.
+
+## GPU preference and codec switches are separate
+
+`compute.gpu` only controls whether eligible operations may use CUDA when it is available. It does not enable a codec. To use OpenFOAM deltas or UGRID transforms on a repository, enable `codec.polymesh_delta` or `codec.ugrid` as well. If CUDA is unavailable or a stage fails on the device, Talos can fall back to the CPU path, and the same committed data remains readable on CPU-only machines.
+
+```bash
+talos config --global compute.gpu true
+talos config codec.polymesh_delta true
+RAYON_NUM_THREADS=4 talos add --gpu case/constant/polyMesh
+talos checkout --no-gpu main
+```
+
+`RAYON_NUM_THREADS` controls the CPU worker pool. Raw and UGRID batch sizes are capped separately.
+
+## Repository files
+
+| File | Role |
+| --- | --- |
+| `.talos/config.toml` | Repository preferences, codec switches and remotes |
+| `.talos/index.sqlite` | Refs, staging, locks and lookup tables |
+| `.talos/store/objects/` | Content-addressed JSON objects (snapshots, trees, artifacts, layouts, derivations) |
+| `.talos/store/chunks/` | Framed chunk payloads |
+| `.talos/audit/ledger.sqlite` | Hash-chained audit events |
+
+:::caution
+Do not edit files inside `.talos/store/` directly. Use Talos commands for history, remotes and garbage collection so references and integrity checks stay consistent.
+:::
+
+For how the storage layer is organized, see [Content store](/handbook/store/) and [Restore & sync](/handbook/restore/).

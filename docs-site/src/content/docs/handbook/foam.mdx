@@ -1,0 +1,57 @@
+---
+title: OpenFOAM · polyMesh
+description: How polymesh-delta-v1 uses a previous mesh as a prediction and stores exact corrections for points, faces and cells.
+sidebar:
+  order: 8
+---
+
+import FloatBits from '../../../components/FloatBits.astro';
+
+`polymesh-delta-v1` uses a previous mesh as a prediction for the new one. A prediction can be wrong without losing data: the patch carries the exact correction. This is why a freshly numbered revision can still benefit.
+
+## What the seven files mean
+
+| DrivAer 2b | What it describes | Storage used |
+| --- | --- | --- |
+| points | 73,330,446 XYZ triples | Point patch |
+| faces | 207,956,264 ordered vertex loops | Topology patch |
+| owner | One cell for every face | Topology patch |
+| neighbour | Second cell for internal faces | Topology patch |
+| boundary | Named patches and face ranges | Raw CDC |
+| cellZones | Named cell groups | Raw CDC |
+| faceZones | Named face groups | Raw CDC |
+
+Stage the first five files together. Talos requires compatible raw layouts at the same paths in HEAD. This implementation handles binary little-endian points with 64-bit scalars, compact faces and 32-bit labels. Boundary metadata helps interpret the mesh but stays an ordinary file.
+
+## 1. Predict coordinates without rounding
+
+A spatial tree finds a nearby base point for each target. In blocks of 262,144 points, the encoder saves differences between predictor IDs. It tries two ways to store the remaining coordinate bits: XOR against the predictor, or a reversible ordered-integer difference with a zigzag mapping. Zigzag turns small positive and negative changes into small unsigned numbers. The smaller compressed residual wins per block.
+
+<FloatBits />
+
+## 2. Decide which vertices really correspond
+
+A useful coordinate predictor can be shared by several targets. Reusing connectivity requires a stricter test. The forward match must be unambiguous, and searching back from the base point must return that same target uniquely. The temporary reciprocal map feeds the topology encoder. The point decoder never has to repeat the search.
+
+## 3. Match faces and infer cells
+
+Translate the target’s vertex IDs into base IDs. For a loop such as `[8, 2, 5, 6]`, starting at 5 or walking in reverse still describes the same edges. Talos checks complete cycles, records the starting offset and direction, and rejects duplicate claims. A hash only suggests candidates. An unmatched polygon is stored explicitly.
+
+Matched faces narrow down which base cell could correspond to each target cell. The CPU intersects candidate endpoints, checks incident face counts and discards ambiguous or reused candidates. The resulting maps predict owner and neighbour. Where a predictor is missing, earlier values in the block can help. Exact residuals finish the job.
+
+## 4. Prove the patch before storing it
+
+Talos uses an independent CPU trial decode. It prices the point and topology patches separately against raw storage. Each chosen layout references raw base chunks and the patch directly. The three topology outputs can share a single patch. There is no recursive chain of deltas.
+
+That design has a trade-off. If the next edit sees a delta rather than a raw base in HEAD, it can’t extend the chain. The ordinary raw path remains available. A points-only revision can avoid building a new topology patch when connectivity is unchanged.
+
+```bash
+talos config codec.polymesh_delta true
+talos add --encoding raw-cdc case/constant/polyMesh
+talos commit -m "Store baseline mesh"
+# Replace the files with the revised mesh at the same paths.
+talos add case/constant/polyMesh
+talos commit -m "Add front wheel deflectors"
+```
+
+<span class="source-note">crates/talos-core/src/repo/polymesh_delta.rs · src/polymesh/&#123;points,face_match,cell_match,payload,topology&#125;.rs</span>

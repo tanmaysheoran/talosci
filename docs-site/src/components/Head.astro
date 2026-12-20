@@ -1,0 +1,17 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+
+const pathname = Astro.url.pathname.replace(/\/+$/, '');
+const markdownHref = pathname === '' ? '/index.md' : `${pathname}.md`;
+const isNotFound = Astro.url.pathname === '/404.html' || Astro.url.pathname === '/404/';
+---
+
+<Default />
+{
+	!isNotFound && (
+		<>
+			<link rel="alternate" type="text/markdown" href={markdownHref} title="Markdown" />
+			<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+		</>
+	)
+}

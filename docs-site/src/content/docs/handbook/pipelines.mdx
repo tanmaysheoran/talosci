@@ -1,0 +1,22 @@
+---
+title: Pipelines & caching
+description: How derivations connect stages, how Talos decides what must rerun, and how regression gates and lineage work.
+sidebar:
+  order: 12
+---
+
+import PipelineExample from '../../../components/PipelineExample.astro';
+
+A snapshot answers “Which files did we commit?” A derivation answers “Which computation made this output?” In `talos.yaml`, stages name inputs, parameters, a solver and outputs. An input like `geometry.mesh` connects two stages. The runner follows these dependencies in order.
+
+## What has to run again?
+
+<PipelineExample />
+
+Talos calculates a BLAKE3 key from the stage name, named input identities, canonical parameters and solver digest. Folder inputs use a manifest. A selector like `params/vehicle.yaml#chassis_aero` hashes just the selected section for cache lookup while retaining the full input artifact for provenance.
+
+A hit can restore missing or modified output files from the existing result. On a miss the runner checks the compute budget, calls the worker, ingests its outputs and records a derivation with metrics, actor and compute cost. Correct reuse depends on declaring every input that affects the answer.
+
+Regression gates compare metrics with the configured expressions and baseline. A gate can pass, warn, fail or be skipped. Snapshots can reference the derivations and summarize their gates. `talos lineage` follows the connections from a result back to inputs or forward to dependent results.
+
+<span class="source-note">python/talos_ci/pipeline/&#123;schema,runner,gates&#125;.py · crates/talos-core/src/objects/mod.rs</span>

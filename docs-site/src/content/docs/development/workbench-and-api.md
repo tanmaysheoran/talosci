@@ -1,0 +1,117 @@
+---
+title: Workbench and API
+description: Work on the FastAPI server and the React Workbench, covering server modes, routers, auth and roles, live run events, builds and tests.
+sidebar:
+  order: 6
+---
+
+The server in `python/talos_ci/server/` provides the HTTP and WebSocket API. The React app in `web/` is one client of that API. Remote workers, the hosted MCP mode and the CLI's HTTP remote use the same endpoints, so design an endpoint for every caller, not only for the browser. For the user-facing tour, see the [Workbench handbook chapter](/handbook/workbench/).
+
+## Server layout
+
+| Module | Responsibility |
+| --- | --- |
+| `app.py` | `create_app(ServerSettings)`: state, auth middleware, rate limiting, router registration, single-page app hosting |
+| `settings.py` | Frozen `ServerSettings` dataclass, including OIDC and GitHub settings read from `TALOS_*` variables |
+| `auth.py`, `accounts.py`, `sso.py`, `admin.py` | Sessions, personal tokens, repository roles, OIDC and GitHub login, admin users and quotas |
+| `projects.py`, `repos.py`, `files.py`, `writes.py`, `uploads.py` | Project registry, read endpoints, commits, branches, locks, uploads |
+| `runs.py`, `run_store.py` | `JobManager`, persistent run history and events, WebSocket streaming |
+| `workers_api.py` | Remote worker pool and leases |
+| `pulls.py`, `collab_store.py`, `webhooks.py` | Pull requests, reviews, comments, webhook delivery |
+| `models.py`, `studies.py`, `lapsim_api.py` | CAD model analysis, CFD studies, lap simulation preview |
+| `sync.py` | `/v1/repos/{repo}` CAS sync protocol (accounts mode only) |
+| `workspaces.py` | Scratch workspaces, repository locks, branch protection helpers |
+| `security.py` | Sliding-window rate limiter and security headers |
+
+## Modes
+
+`ServerSettings.mode` depends on two settings:
+
+- With no `data_dir` (`talos ui`), the mode is `local`. Projects open by path, the implicit user `local` is an admin, and requests must use a local `Host` header.
+- With a `data_dir` but no accounts (`talos serve --data DIR`), the mode is `standalone`. Projects live under `DIR/repos/`.
+- With a `data_dir` and accounts (`talos serve --data DIR --accounts`), the mode is `server`. The app loads an auth provider from the `talos_ci.auth_providers` entry-point group (`password` by default, backed by `DIR/server.sqlite`) and adds the account, admin and sync routers.
+
+Check `settings.mode != "local"` when behavior must differ for hosted projects. For example, hosted writes run in scratch workspaces rather than the user's working tree.
+
+## Request handling
+
+Every `/api` and `/v1` request except `/api/health` passes through the `authorize` middleware in `app.py`:
+
+- **Authentication.** `auth.authenticate` accepts a session cookie (`talos_session`) or `Authorization: Bearer <token>`. Personal access tokens start with `talos_`. Workers may instead send `X-Talos-Worker-Secret` on `/api/workers` routes.
+- **Write protection.** Non-GET requests must send `X-Talos-Request: 1` unless they authenticate with a bearer token in accounts mode. If an `Origin` header is present, it must match `Host`.
+- **Rate limits.** Per IP, login and `/api/auth/` requests are limited to 30 per minute. `POST` requests to `.../uploads` and `.../studies` are limited to 120 per minute.
+- **Headers.** API responses get `Cache-Control: no-store`. All responses get `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, and HSTS over HTTPS.
+
+### Adding an endpoint
+
+1. Add the handler to the router that owns the resource. Repository routes use `APIRouter(prefix="/api/repos/{repo}")`. For a new area, create a module and register its router in `create_app`.
+2. Take `user: CurrentUser` and call `require_repo_role(request, user, repo, "read" | "write" | "admin")`. Roles are ordered by `ROLE_LEVELS`. Outside accounts mode every user is `admin`.
+3. Route branch updates through `protection.check_branch_update` or `workspaces.protect_branch`. Only project admins can update `main` or `master`, and agents never can.
+4. For hosted writes, use `workspaces.workspace(...)` and hold `repo_lock(repo)` while publishing results back to the shared store.
+5. Run heavy work in a thread or the job manager, never in the event loop.
+6. Add the method to the `ApiClient` interface in `web/src/core/api.ts` and implement it in both `HttpApiClient` and `StaticBundleClient`. The static client may throw for write operations.
+
+## Auth, roles and SSO
+
+Password accounts, sessions, tokens, repository membership and quotas are stored in `server.sqlite` through `accounts.py`. `sso.py` adds generic OIDC (discovery, PKCE, JWKS verification, domain allowlist) and GitHub OAuth2 (organization allowlist). It is configured with the `TALOS_OIDC_*` and `TALOS_GITHUB_*` variables in `ServerSettings`, and OIDC token checks need the `sso` extra. `docs/DEPLOYMENT.md` lists the callback URLs. Webhook targets go through `webhooks.validate_webhook_url` before delivery.
+
+## Runs and live events
+
+`POST /api/repos/{repo}/runs` creates a job in `runs.JobManager`. Events (`queued`, stage events, `log`, `output`, `telemetry`, `gate_result`, `done`, `error`) are stored by `RunStore`, which persists history, events and capped log files in SQLite per repository. The job manager then notifies subscribers.
+
+Clients follow a run over `/ws/repos/{repo}/runs/{run_id}`. The socket rejects other origins (close code 4403) and unauthenticated users (4401), and requires `read` access. The `after` query parameter resumes from a sequence number, and the browser removes duplicate events with `createEventDeduper`. Solver telemetry such as residuals and force coefficients is throttled to about two updates per second before it is stored.
+
+## The React app
+
+The Workbench uses Vite, React 19, `react-router` 8, three.js and CodeMirror.
+
+| Path | Contents |
+| --- | --- |
+| `src/main.tsx` | Bootstraps the client and router. Uses a hash router for the static demo |
+| `src/core/api.ts` | `ApiClient` interface, `HttpApiClient`, `StaticBundleClient`, `connectClient()` |
+| `src/core/registry.ts` | Viewer registry and `canWrite` |
+| `src/app/routes.tsx` | Route table (`/:repo/tree`, `blob`, `commits`, `compare`, `pulls`, `actions`, `branches`, `audit`, `settings`) |
+| `src/pages/` | One component per route |
+| `src/shell/` | Layouts, login, empty states |
+| `src/components/` | CAD viewports, charts, diff tables, dialogs |
+| `src/viewers/` | File, replay and review viewers |
+| `src/plugins/index.ts` | Registers the built-in file viewers |
+
+Where to add UI features:
+
+- A **page** goes in `src/pages/` with an entry in `routes.tsx`.
+- A **file viewer** is registered in `src/plugins/index.ts` with `registerViewer({ id, title, match, component })`. A viewer receives `{ client, repo, resource, theme }` and touches no global state.
+- **Shared widgets** go in `src/components/`.
+- **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works against both a server and the static demo.
+
+`connectClient()` tries `/api/health` first. If no server answers, it loads `demo-data.json` and returns a read-only `StaticBundleClient`. `talos export-demo BASE HEAD` regenerates `web/public/demo-data.json` and needs the `server` extra.
+
+## Build and serve
+
+```bash
+npm --prefix web ci
+npm --prefix web run build
+```
+
+`build` runs `tsc` and then `vite build` into `web/dist`. The server serves `web/dist` from the checkout, or the directory in `TALOS_WEB_DIST`. The Docker image builds the web app in a Node 22 stage and sets `TALOS_WEB_DIST=/opt/talos/web`.
+
+## Tests
+
+- **Python API tests** build the app with `create_app(ServerSettings(...))` and use FastAPI's `TestClient`. Examples include `tests/integration/test_server_api.py`, `test_workbench_hosted.py`, `test_pulls_and_webhooks.py`, `test_run_history.py` and `test_remote_worker.py`.
+- **Unit tests** are Vitest files (`*.test.ts`) next to the code under `web/src`. Run them with `npm --prefix web test`.
+- **Browser tests** live in `web/e2e/`. `demo.spec.ts`, `geometry.spec.ts` and `models.spec.ts` run against `vite preview` on port 4173, which Playwright starts. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
+
+```bash
+cd web
+npx playwright install --with-deps chromium
+npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts
+```
+
+The `workbench-server` CI job shows the full hosted flow: it builds the container, creates an admin user, runs `tests/workbench_smoke.py`, and then runs the hosted and standalone specs.
+
+## Related
+
+- [Handbook: Workbench](/handbook/workbench/)
+- [Architecture](/development/architecture/#server-and-workbench)
+- [Plugins and MCP](/development/plugins-and-mcp/)
+- [Configuration reference](/reference/configuration/)

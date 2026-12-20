@@ -1,0 +1,52 @@
+---
+---
+
+<div class="demo" data-ugrid-demo data-md-ignore>
+	<div class="demo__bar">
+		<strong>One connectivity column</strong>
+		<button type="button" class="demo__action" data-ugrid-toggle aria-pressed="false">Shuffle records</button>
+	</div>
+	<div class="demo__numbers">
+		<span>Node IDs</span><code data-ugrid-ids>100   104   108   112</code>
+		<span>Differences</span><code data-ugrid-deltas>100   4   4   4</code>
+		<span>Decoded</span><code data-ugrid-inverse>100   104   108   112</code>
+	</div>
+	<p>Small, repeated differences compress well. Try changing record order. Differences are shown as signed values for readability.</p>
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-ugrid-demo]').forEach((root) => {
+		const button = root.querySelector<HTMLButtonElement>('[data-ugrid-toggle]');
+		const idsEl = root.querySelector<HTMLElement>('[data-ugrid-ids]');
+		const deltasEl = root.querySelector<HTMLElement>('[data-ugrid-deltas]');
+		const inverseEl = root.querySelector<HTMLElement>('[data-ugrid-inverse]');
+		if (!button || !idsEl || !deltasEl || !inverseEl) return;
+
+		let shuffled = false;
+		const render = () => {
+			const ids = shuffled ? [108, 100, 112, 104] : [100, 104, 108, 112];
+			let previous = 0;
+			let running = 0;
+			const deltas = ids.map((value) => {
+				const delta = value - previous;
+				previous = value;
+				return delta;
+			});
+			const inverse = deltas.map((delta) => {
+				running += delta;
+				return running;
+			});
+			idsEl.textContent = ids.join('   ');
+			deltasEl.textContent = deltas.join('   ');
+			inverseEl.textContent = inverse.join('   ');
+		};
+
+		render();
+		button.addEventListener('click', () => {
+			shuffled = !shuffled;
+			render();
+			button.textContent = shuffled ? 'Restore order' : 'Shuffle records';
+			button.setAttribute('aria-pressed', String(shuffled));
+		});
+	});
+</script>

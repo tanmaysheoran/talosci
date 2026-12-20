@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: talosci-docs
+    runtime: static
+    rootDir: docs-site
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    domains:
+      - docs.talosci.com
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.4

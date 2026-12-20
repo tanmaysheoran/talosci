@@ -1,0 +1,99 @@
+---
+const views = [
+	{
+		id: 'surface',
+		label: 'Surface',
+		alt: 'DrivAer 2b boundary displayed as a shaded surface',
+		readout: 'OpenFOAM · 2b',
+	},
+	{
+		id: 'mesh',
+		label: 'Mesh',
+		alt: 'DrivAer 2b boundary displayed as OpenFOAM mesh faces',
+		readout: '207,956,264 faces',
+	},
+	{
+		id: 'points',
+		label: 'Points',
+		alt: 'DrivAer 2b boundary displayed as vertices',
+		readout: '73,330,446 points',
+	},
+];
+---
+
+<div class="drivaer" data-drivaer>
+	<div class="drivaer__bar">
+		<span class="drivaer__model">DrivAer <span>2b</span></span>
+		<div class="drivaer__modes" role="group" aria-label="View the DrivAer boundary">
+			{
+				views.map((view, index) => (
+					<button
+						type="button"
+						data-view={view.id}
+						aria-pressed={index === 1 ? 'true' : 'false'}
+					>
+						{view.label}
+					</button>
+				))
+			}
+		</div>
+	</div>
+	<div class="drivaer__render">
+		<img
+			data-drivaer-img
+			src="/media/mesh.webp"
+			width="1600"
+			height="694"
+			alt="DrivAer 2b boundary displayed as OpenFOAM mesh faces"
+			decoding="async"
+		/>
+	</div>
+	<div class="drivaer__foot">
+		<svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true">
+			<path d="M21 10V33L42 27M21 33L8 39" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+			<circle cx="21" cy="33" r="2.6" fill="currentColor"></circle>
+			<text x="18" y="8">Z</text>
+			<text x="45" y="29">X</text>
+			<text x="0" y="45">Y</text>
+		</svg>
+		<span data-drivaer-readout aria-live="polite">207,956,264 faces</span>
+	</div>
+</div>
+
+<script>
+	const views = {
+		surface: {
+			src: '/media/surface.webp',
+			alt: 'DrivAer 2b boundary displayed as a shaded surface',
+			readout: 'OpenFOAM · 2b',
+		},
+		mesh: {
+			src: '/media/mesh.webp',
+			alt: 'DrivAer 2b boundary displayed as OpenFOAM mesh faces',
+			readout: '207,956,264 faces',
+		},
+		points: {
+			src: '/media/points.webp',
+			alt: 'DrivAer 2b boundary displayed as vertices',
+			readout: '73,330,446 points',
+		},
+	};
+
+	document.querySelectorAll<HTMLElement>('[data-drivaer]').forEach((root) => {
+		const image = root.querySelector<HTMLImageElement>('[data-drivaer-img]');
+		const readout = root.querySelector<HTMLElement>('[data-drivaer-readout]');
+		const buttons = root.querySelectorAll<HTMLButtonElement>('[data-view]');
+		if (!image || !readout) return;
+
+		buttons.forEach((button) => {
+			button.addEventListener('click', () => {
+				const view = views[button.dataset.view as keyof typeof views];
+				if (!view) return;
+				image.src = view.src;
+				image.alt = view.alt;
+				readout.textContent = view.readout;
+				buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+			});
+		});
+	});
+</script>

@@ -1,0 +1,93 @@
+---
+const steps = [
+	{
+		id: 'add',
+		label: 'Add',
+		body: 'Read the original files.',
+		detail:
+			'The CLI passes the selected paths to the Rust repository. Talos checks ignore rules and locks, then looks for a compatible base at the same paths in the current snapshot.',
+	},
+	{
+		id: 'encode',
+		label: 'Encode',
+		body: 'Choose a reversible representation.',
+		detail:
+			'Talos compares the cost of a mesh patch with ordinary chunk storage. For this revision, four files use deltas and three use raw chunks. A CPU trial decode checks the patches.',
+	},
+	{
+		id: 'commit',
+		label: 'Commit',
+		body: 'Record the staged tree.',
+		detail:
+			'The heavy work happened during add. Committing records a snapshot, links its parents and advances the branch. The GPU trial spent 653.811 seconds adding the revision and just 0.015 seconds committing it.',
+	},
+	{
+		id: 'restore',
+		label: 'Restore',
+		body: 'Replay the recipe.',
+		detail:
+			'The checkout reads the referenced base chunks and patches, reconstructs the original file order, checks the resulting bytes and publishes the files. The benchmark then compares all seven against the source independently.',
+	},
+];
+---
+
+<div class="walk" data-walkthrough>
+	<div class="walk__steps" role="tablist" aria-label="Follow a revision">
+		{
+			steps.map((step, index) => (
+				<button
+					type="button"
+					role="tab"
+					id={`walk-tab-${step.id}`}
+					aria-controls={`walk-panel-${step.id}`}
+					aria-selected={index === 0 ? 'true' : 'false'}
+					tabindex={index === 0 ? 0 : -1}
+				>
+					{step.label}
+				</button>
+			))
+		}
+	</div>
+	{
+		steps.map((step, index) => (
+			<div
+				class="walk__panel"
+				role="tabpanel"
+				id={`walk-panel-${step.id}`}
+				aria-labelledby={`walk-tab-${step.id}`}
+				hidden={index !== 0}
+			>
+				<p>
+					<strong>{step.body}</strong> {step.detail}
+				</p>
+			</div>
+		))
+	}
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-walkthrough]').forEach((root) => {
+		const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+		const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+
+		const activate = (index: number, focus = false) => {
+			tabs.forEach((tab, tabIndex) => {
+				const selected = tabIndex === index;
+				tab.setAttribute('aria-selected', String(selected));
+				tab.tabIndex = selected ? 0 : -1;
+				panels[tabIndex]?.toggleAttribute('hidden', !selected);
+			});
+			if (focus) tabs[index]?.focus();
+		};
+
+		tabs.forEach((tab, index) => {
+			tab.addEventListener('click', () => activate(index));
+			tab.addEventListener('keydown', (event) => {
+				if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+				event.preventDefault();
+				const offset = event.key === 'ArrowRight' ? 1 : -1;
+				activate((index + offset + tabs.length) % tabs.length, true);
+			});
+		});
+	});
+</script>

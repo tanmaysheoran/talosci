@@ -1,0 +1,20 @@
+---
+title: Raw files · FastCDC
+description: The universal content-defined chunking path for files with no specialized codec.
+sidebar:
+  order: 5
+---
+
+import ChunkBoundaries from '../../../components/ChunkBoundaries.astro';
+
+`raw-cdc` treats the file as an uninterrupted byte stream. It needs no knowledge of CAD, text or mesh formats. “Raw” means the codec didn’t rearrange the bytes. The chunk store can still compress them.
+
+## Why split on content?
+
+Insert a line near the beginning of a large file. With fixed offsets, every later block can shift. FastCDC searches for cut points using the local byte pattern. Once it finds the same pattern again, later chunks can line up with the old ones.
+
+<ChunkBoundaries />
+
+An empty file needs no chunks. Up to 64 KiB fits in one. Above that, the FastCDC settings are 256 KiB minimum, 1 MiB target and 4 MiB maximum, with a potentially shorter tail. Boundary recovery depends on the data. A compressed archive that changes throughout can defeat reuse.
+
+<span class="source-note">crates/talos-core/src/cas/chunker.rs · fastcdc::v2020</span>

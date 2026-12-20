@@ -1,0 +1,39 @@
+---
+---
+
+<div class="demo" data-chunk-demo data-md-ignore>
+	<div class="demo__bar">
+		<strong>Illustrative chunk boundaries</strong>
+		<button type="button" class="demo__action" data-chunk-toggle aria-pressed="false">Insert bytes</button>
+	</div>
+	<div class="demo__stripe">
+		<span>Original</span>
+		<div><i>A</i><i>B</i><i>C</i><i>D</i></div>
+	</div>
+	<div class="demo__stripe">
+		<span>Revision</span>
+		<div><i data-chunk-first>A</i><i>B</i><i>C</i><i>D</i></div>
+	</div>
+	<p data-chunk-message aria-live="polite">Both layouts reference the same four chunks.</p>
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-chunk-demo]').forEach((root) => {
+		const button = root.querySelector<HTMLButtonElement>('[data-chunk-toggle]');
+		const first = root.querySelector<HTMLElement>('[data-chunk-first]');
+		const message = root.querySelector<HTMLElement>('[data-chunk-message]');
+		if (!button || !first || !message) return;
+
+		let inserted = false;
+		button.addEventListener('click', () => {
+			inserted = !inserted;
+			first.classList.toggle('is-new', inserted);
+			first.textContent = inserted ? 'A′' : 'A';
+			message.textContent = inserted
+				? 'In this example the first boundary resynchronizes. Only A′ is new. B, C and D are reused.'
+				: 'Both layouts reference the same four chunks.';
+			button.textContent = inserted ? 'Undo insertion' : 'Insert bytes';
+			button.setAttribute('aria-pressed', String(inserted));
+		});
+	});
+</script>

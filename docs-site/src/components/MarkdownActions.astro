@@ -1,0 +1,82 @@
+---
+const pathname = Astro.url.pathname.replace(/\/+$/, '');
+const markdownHref = pathname === '' ? '/index.md' : `${pathname}.md`;
+---
+
+<div class="md-actions not-content">
+	<a href={markdownHref}>
+		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M5 3h9l5 5v13H5z"></path>
+			<path d="M14 3v6h5M8 14h8M8 17h5"></path>
+		</svg>
+		Markdown
+	</a>
+	<button type="button" data-copy-markdown data-md-url={markdownHref}>
+		<span data-copy-label>Copy page</span>
+	</button>
+	<span class="sr-only" data-copy-status aria-live="polite"></span>
+</div>
+
+<script>
+	const buttons = document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]');
+	buttons.forEach((button) => {
+		button.addEventListener('click', async () => {
+			const url = button.dataset.mdUrl;
+			const label = button.querySelector<HTMLElement>('[data-copy-label]');
+			const status = button.parentElement?.querySelector<HTMLElement>('[data-copy-status]');
+			if (!url || !label) return;
+			try {
+				const response = await fetch(url);
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				await navigator.clipboard.writeText(await response.text());
+				label.textContent = 'Copied';
+				if (status) status.textContent = 'Markdown copied to clipboard';
+				window.setTimeout(() => {
+					label.textContent = 'Copy page';
+				}, 2000);
+			} catch {
+				window.open(url, '_blank', 'noopener');
+			}
+		});
+	});
+</script>
+
+<style>
+	.md-actions {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem 0.75rem;
+		font-size: var(--sl-text-sm);
+	}
+
+	.md-actions a,
+	.md-actions button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.32rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--sl-color-gray-3);
+		font: inherit;
+		line-height: inherit;
+		text-decoration: underline;
+		text-decoration-color: transparent;
+		text-underline-offset: 0.18em;
+		cursor: pointer;
+	}
+
+	.md-actions a:hover,
+	.md-actions button:hover {
+		color: var(--sl-color-text-accent);
+		text-decoration-color: currentColor;
+	}
+
+	.md-actions a:focus-visible,
+	.md-actions button:focus-visible {
+		outline: 2px solid var(--sl-color-accent);
+		outline-offset: 3px;
+		border-radius: 2px;
+	}
+</style>

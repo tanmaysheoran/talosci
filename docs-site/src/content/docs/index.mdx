@@ -1,0 +1,68 @@
+---
+title: TalosCI Documentation
+description: Guides, reference and the engineering handbook for TalosCI — version control, review and simulation workflows for engineering models.
+template: splash
+hero:
+  tagline: Version control, review and simulation workflows for CAD, CFD and race-car engineering models.
+  image:
+    file: '../../assets/hero.webp'
+    alt: OpenFOAM boundary faces on the DrivAer notchback
+  actions:
+    - text: Start here
+      link: /start/
+      icon: right-arrow
+      variant: primary
+    - text: Engineering handbook
+      link: /handbook/
+      icon: open-book
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/tanmaysheoran/talosci
+      icon: external
+      variant: minimal
+---
+
+<p class="lead">TalosCI stores engineering models losslessly, compares geometry across branches, runs solver pipelines with content-addressed caching, and keeps every result traceable to the design that produced it.</p>
+
+## Choose a path
+
+<div class="doc-grid">
+  <a class="doc-card" href="/start/">
+    <strong>Start here</strong>
+    <span>Install TalosCI, create a repository, record your first snapshot and run the rear-wing example.</span>
+    <em>Installation and first project →</em>
+  </a>
+  <a class="doc-card" href="/modelling/">
+    <strong>CFD &amp; 3D modelling</strong>
+    <span>Work with STL, STEP, UGRID and OpenFOAM meshes, review shape changes and go from aero results to lap time.</span>
+    <em>Engineer workflows →</em>
+  </a>
+  <a class="doc-card" href="/development/">
+    <strong>Software development</strong>
+    <span>Set up a source checkout, learn the Rust/Python/React architecture and find where to extend codecs, workers and the Workbench.</span>
+    <em>Contributor guides →</em>
+  </a>
+  <a class="doc-card" href="/handbook/">
+    <strong>Engineering handbook</strong>
+    <span>Go inside the repository model, lossless codecs, CUDA paths, pipelines, audit ledger and measured benchmarks.</span>
+    <em>Inside TalosCI →</em>
+  </a>
+  <a class="doc-card" href="/reference/">
+    <strong>Reference</strong>
+    <span>Look up CLI commands, configuration keys, the talos.yaml pipeline format and storage compatibility limits.</span>
+    <em>CLI, config and formats →</em>
+  </a>
+</div>
+
+## Built for engineers and their agents
+
+Every page has a Markdown mirror. Strip the trailing slash from a page URL and append `.md`, or use the **Markdown** and **Copy page** links at the bottom of any page.
+
+- [llms.txt](/llms.txt) — an index of every page with its Markdown link and description
+- [llms-full.txt](/llms-full.txt) — the complete documentation in one file
+- [index.md](/index.md) — this page as Markdown
+
+```bash
+# Example: read the OpenFOAM mesh codec chapter as Markdown
+curl -fsSL https://docs.talosci.com/handbook/foam.md
+```

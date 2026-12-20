@@ -13,6 +13,7 @@
   </p>
   <p>
     <a href="https://talosci.com">talosci.com</a> ·
+    <a href="https://docs.talosci.com">docs.talosci.com</a> ·
     <a href="#workbench-walkthrough">UI Walkthrough</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#architecture">Architecture</a> ·

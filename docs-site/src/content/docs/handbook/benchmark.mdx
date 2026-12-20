@@ -1,0 +1,51 @@
+---
+title: DrivAer benchmark
+description: Measured wall times and stage timings for adding and restoring the 7.60 GB AutoCFD5 DrivAer 2b polyMesh with CPU and CUDA.
+sidebar:
+  order: 10
+---
+
+import BenchChart from '../../../components/BenchChart.astro';
+
+We added the AutoCFD5 coarse 2b mesh over 2a in fresh repositories on the same Colab T4. Each run committed the result, collected garbage, checked out into a clean workspace and independently compared all seven files. CUDA ran first, then CPU. These are single observations, not averages.
+
+<BenchChart />
+
+The GPU saved **3 minutes 53 seconds on add** and **42 seconds on checkout**. Those timings include transfers and Talos’s own verification. They exclude setup, the initial base add, commits, GC and the final independent comparison. The benchmark also ran three separate point trials.
+
+## Where did the time go?
+
+| Selected stage | CPU | CPU + T4 |
+| --- | --- | --- |
+| Add · point patch | 180.18 s | 131.12 s |
+| Add · face matching | 202.58 s | 71.58 s |
+| Add · encode topology payload | 119.77 s | 76.99 s |
+| Add · CPU topology verification | 118.50 s | 117.83 s |
+| Checkout · build base and patch streams | 86.29 s | 87.68 s |
+| Checkout · prepare replay | ~0 s | 16.85 s |
+| Checkout · replay inside payload decode | 74.37 s | 3.71 s |
+| Peak process memory | 6.16 GiB | 6.38 GiB |
+| Peak extra disk, sampled | 21.18 GiB | 18.04 GiB |
+
+About 97.3% of target faces have four vertices. Moving that case out of CPU scratch buckets cut face matching by 131 seconds. Replay itself became about 20 times as fast, but rebuilding base and patch streams still took 88 seconds. The CPU trial and stream reconstruction are important remaining costs.
+
+## What stayed identical?
+
+Both modes restored **7,598,894,369 bytes**. They produced the same seven layout hashes, 1,344,648,290 new framed bytes and 2,285,564 layout bytes. The GPU executed one quad match and all 3,174 replay blocks with no unexpected CPU fallback.
+
+<details>
+<summary>Point transfers, negative results and earlier trials</summary>
+
+The old forward search returned 53 bytes per point: a 4-byte ID, a tie flag and two sets of three 8-byte residuals. Returning only the ID and flag cuts about 3.52 GB of transfers. The CPU constructs both residuals while packing.
+
+Standalone encode took 157.877 s on CPU, 120.375 s with IDs only and 110.115 s with full residuals. Decode took 14.448, 15.626 and 23.141 s respectively. All three produced the same 896,982,270-byte patch and pairing. Fewer transfers did not win on elapsed time here.
+
+On an earlier T4 VM, accelerating points alone cut full add from 833.800 to 806.861 s and checkout from 287.699 to 287.126 s. On the local eight-worker CPU, experimental Rustix read-ahead reduced major page faults during canonicalization by 76% but add went from 751.612 to 753.504 s. These runs used different hosts or builds.
+
+For the 13.8 MB NASA fine UGRID, median warm add fell from 139.7 to 120.7 ms. The first GPU add took 419.0 ms against 149.9 ms on CPU. Startup can cost more than the work it saves.
+
+</details>
+
+[Download the full T4 result (JSON)](/media/benchmark.json)
+
+<span class="source-note">research/benchmarks/polymesh_gpu.py · research/results/polymesh-topology-t4.json</span>

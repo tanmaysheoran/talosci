@@ -1,0 +1,32 @@
+---
+title: Inside TalosCI
+description: How Talos stores engineering models, restores every byte and traces a simulation result back to the design that produced it.
+sidebar:
+  label: Overview
+  order: 1
+---
+
+import DrivAerViewer from '../../../components/DrivAerViewer.astro';
+import Walkthrough from '../../../components/Walkthrough.astro';
+
+<p class="lead">How Talos stores engineering models, restores every byte and traces a simulation result back to the design that produced it.</p>
+
+<DrivAerViewer />
+
+## What happens when you add a model?
+
+Take the car above. An engineer adds front wheel deflectors and generates a new flow mesh. Even where the shape barely changes, the mesher can renumber millions of vertices. A byte comparison sees a different file. Talos can still reuse the old mesh.
+
+<Walkthrough />
+
+On this run, the **7.60 GB** revision added **1.345 GB** of framed chunks, plus 2.29 MB of layout data. That figure assumes the baseline already exists. [See the measurements](/handbook/benchmark/).
+
+### Where the work happens
+
+**Rust core** — Owns repository state, the four storage formats, compression, geometry comparisons, integrity checks and local CUDA dispatch. Talos has its own history and object store.
+
+**Python layer** — The CLI calls the Rust core through PyO3 bindings. Optional packages add the pipeline runner, solver workers, reports, remote services and agent tools.
+
+**Workbench** — The React interface uses the server API to inspect models, compare branches and review runs. You can use the VCS on its own. LapSim also has a standalone package.
+
+<span class="source-note">Engineering handbook · Updated for the current TalosCI main branch.</span>

@@ -1,0 +1,29 @@
+---
+title: AFLR3 · UGRID
+description: How ugrid-v1 exploits coordinate and connectivity structure in binary AFLR3 volume meshes without an earlier revision.
+sidebar:
+  order: 7
+---
+
+import UgridRecords from '../../../components/UgridRecords.astro';
+
+`ugrid-v1` exploits the regular structure of a binary volume grid. It needs no earlier version. Seven 32-bit counts describe points, surface triangles, quads, tetrahedra, pyramids, prisms and hexahedra. Surface boundary tags get their own section.
+
+The file suffix suggests byte order and coordinate width: `.b8` and `.lb8` use 64-bit coordinates, `.b4` and `.lb4` use 32-bit. The “l” means little-endian. A plain `.ugrid` must identify a unique supported layout. Ambiguous headers, bad labels or extra sections take the raw path.
+
+## Give the compressor regular data
+
+Each section splits at whole records into blocks up to 1 MiB. For coordinates, the encoder groups matching byte positions across records. All original float bits survive. For connectivity and tags, it first subtracts the previous record column by column, wrapping in 32 bits. The predictor resets to zero at each block.
+
+<UgridRecords />
+
+Talos decodes each trial block on the CPU and compares it with the input. It prices newly required frames plus the layout against raw storage. If the transform wins, a second pass regenerates the blocks and checks their hashes. This limits memory without keeping the whole encoded grid in RAM.
+
+```bash
+talos config codec.ugrid true
+talos add case/grid.b8.ugrid
+talos mesh inspect case/grid.b8.ugrid
+talos mesh verify case/grid.b8.ugrid
+```
+
+<span class="source-note">crates/talos-core/src/mesh/ugrid.rs · crates/talos-core/src/mesh/ugrid/cuda.rs</span>

@@ -1,0 +1,47 @@
+---
+const stages = ['Geometry', 'Aero', 'Aero map', 'LapSim'];
+---
+
+<div class="demo" data-pipeline-demo data-md-ignore>
+	<label class="demo__bar">
+		<strong>Example rear-wing pipeline</strong>
+		<select data-pipeline-select>
+			<option value="0">Change flap angle</option>
+			<option value="1">Change aero solver</option>
+			<option value="3">Change track</option>
+			<option value="4">Edit project notes</option>
+		</select>
+	</label>
+	<div class="pipeline" data-pipeline-stages aria-live="polite">
+		{
+			stages.map((stage) => (
+				<span data-state="run">
+					<strong>{stage}</strong>
+					<span data-pipeline-state>Run</span>
+				</span>
+			))
+		}
+	</div>
+	<p>Assume the baseline is cached, affected outputs change, and no matching new results exist. Notes are outside these stages’ inputs.</p>
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-pipeline-demo]').forEach((root) => {
+		const select = root.querySelector<HTMLSelectElement>('[data-pipeline-select]');
+		const stages = [...root.querySelectorAll<HTMLElement>('[data-pipeline-stages] > span')];
+		if (!select) return;
+
+		const render = () => {
+			const start = Number(select.value);
+			stages.forEach((stage, index) => {
+				const reused = index < start;
+				stage.dataset.state = reused ? 'hit' : 'run';
+				const state = stage.querySelector<HTMLElement>('[data-pipeline-state]');
+				if (state) state.textContent = reused ? 'Reuse' : 'Run';
+			});
+		};
+
+		render();
+		select.addEventListener('change', render);
+	});
+</script>
