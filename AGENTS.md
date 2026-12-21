@@ -1,6 +1,14 @@
 # Working on Talos
 
-- Start with [the architecture registry](docs/ARCHITECTURE.yaml). Update subsystem responsibilities, invariants, tests and ownership notes alongside implementation changes. Use file paths and qualified symbols, never line numbers.
+## Architecture reference
+
+- Start every task with [the architecture registry](docs/ARCHITECTURE.yaml). Follow `flows` and `subsystems` to the owning `document` and `inventory`. Use those to locate entry points, routes, tests and dependencies before searching the repository. Verify the relevant code before editing it.
+- After every change, including changes to tests, configuration, tooling, documentation or plans, update the architecture YAML in the same change set. Keep `docs/ARCHITECTURE.yaml` current for navigation, flows and dependencies, and `docs/architecture/<subsystem>.yaml` current for ownership, behavior, invariants, safety and tests. Correct stale references you encounter. Use repository paths and qualified symbols, never line numbers.
+- Keep proposed work clearly separate from implemented behavior. Follow `planning_references` for [detailed enhancement plans](docs/future%20enhancement%20plans/README.md). Link to the relevant document for planning or documentation changes. Describe the current system and where to find it; avoid change logs and timestamp-only edits.
+- Before handing off, check the architecture entries against the final diff and run the registry checks below. Refreshing generated inventories alone does not update the hand-maintained reference.
+
+## Implementation
+
 - Keep each first-party source file near 350 physical lines. At 351–600 lines document the architectural reason in the subsystem's `length_exceptions`. The hard limit is 600. Apply it to tests, scripts, examples, CUDA, research, frontend styles and site components. Exclude generated outputs, dependencies, lockfiles, assets, datasets, recorded results and prose.
 - Separate cohesive responsibilities. Avoid line compression, numbered partitions, generic utility modules and abstractions introduced just to meet a length limit. Keep extraction independently reviewable.
 - Put algorithm explanations, private implementation notes, safety reasoning and FFI ownership in architecture YAML. Remove ordinary commentary, section dividers, commented-out code and internal descriptive docstrings. Preserve public API docs, runtime help, required notices, shebangs, compiler and lint directives, and literal fixture or template data.

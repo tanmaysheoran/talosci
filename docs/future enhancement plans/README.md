@@ -1,0 +1,16 @@
+# Future enhancement plans
+
+Start with the [concise backlog](../FUTURE_ENHANCEMENTS.md) for priorities and delivery status. This directory holds proposed implementation work. Its presence does not imply that a reader, codec or command ships with Talos.
+
+| Area | Start here | Find a specific task |
+|---|---|---|
+| Engineering file support | [Codec design and build order](codec/README.md) | [Extension, filename and collision index](codec/extensions.md) |
+
+## How to take a task
+
+1. Read [AGENTS.md](../../AGENTS.md) and [the architecture registry](../ARCHITECTURE.yaml). Check the relevant subsystem inventories against the current checkout.
+2. Open the area's common guide, the family guide and the individual plan. Start with the first unmet prerequisite. A proposed path names a file to create if it is still absent.
+3. Attach the format ID, evidence for supported versions, fixture provenance and acceptance results to the implementation review. A successful storage round trip alone says nothing about preview fidelity.
+4. Keep the registry accurate after every change. Record only delivered behavior as implemented. Preserve proposal dates and stable IDs when recording completion.
+
+For a new enhancement area, add a sibling directory with a `README.md` covering shared interfaces, dependencies, rollout and verification. Give each independently implementable unit a linked Markdown file with its own fixtures and failure cases. Keep common rules in one place and provide links back to them.

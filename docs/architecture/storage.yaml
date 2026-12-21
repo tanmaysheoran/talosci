@@ -37,11 +37,12 @@ modules:
   types:
   - name: Artifact
     kind: struct
-    purpose: Record immutable content identity, classification kind, layout reference, and optional geometry metadata.
+    purpose: Record content hash, byte size, kind, media type and optional semantic metadata. The index resolves
+      layouts separately by content hash.
     methods:
     - name: new
       visibility: public
-      purpose: Construct an immutable content-addressed artifact descriptor from verified content hash and layout.
+      purpose: Construct an artifact descriptor from kind, byte size, content hash and optional semantic metadata.
   functions:
   - name: ArtifactKind::classify
     visibility: public

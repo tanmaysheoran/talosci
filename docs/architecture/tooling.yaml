@@ -2,6 +2,14 @@ schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
 invariants:
+- AGENTS.md requires an architecture YAML update with every change. Use docs/ARCHITECTURE.yaml to find the
+  owning subsystem and its entry points. Review responsibilities, invariants, tests and documentation links
+  against the final diff. scripts/quality/check.py validates structure and inventories; reviewers verify
+  that the descriptions still match the implementation.
+- The registry's planning_references are relative to docs/. Keep the concise backlog in FUTURE_ENHANCEMENTS.md
+  and implementation guides in future enhancement plans/. Each area and family owns a README.md. Check that
+  every format plan appears in its family guide and the filename lookup, including competing interpretations.
+  Proposed paths and symbols stay outside the live source and symbol inventories until implemented.
 - The installer builds in a separate directory before replacing owned links. Use online SQLite backup for live
   databases. Assemble the landing page in fixed fragment order. Compare source signatures without rewriting
   the hand-maintained architectural reasoning.
