@@ -29,6 +29,56 @@ fn sqlite_index_layouts_refs_locks_roundtrip() {
 }
 
 #[test]
+fn migrate_v2_staging_with_restorable_backup() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("index.sqlite");
+    let previous = Connection::open(&path).unwrap();
+    previous
+        .execute_batch(include_str!("schema_v0.sql"))
+        .unwrap();
+    previous
+        .execute_batch(include_str!("schema_v1.sql"))
+        .unwrap();
+    previous
+        .execute_batch(include_str!("schema_v2.sql"))
+        .unwrap();
+    previous.pragma_update(None, "user_version", 2).unwrap();
+    let artifact = Hash::of_bytes(b"existing stage");
+    previous
+        .execute(
+            "INSERT INTO staging VALUES ('solver.sh', ?1, 'eager', 'add')",
+            [artifact.to_hex()],
+        )
+        .unwrap();
+    drop(previous);
+
+    let current = SqliteIndex::open(&path).unwrap();
+    let staged = current.list_staging().unwrap();
+    assert_eq!(staged[0].artifact_id, Some(artifact));
+    assert_eq!(staged[0].mode, "0644");
+    let restored_path = directory.path().join("restored.sqlite");
+    std::fs::copy(
+        directory.path().join("index.sqlite.pre-v3.bak"),
+        &restored_path,
+    )
+    .unwrap();
+    let backup = Connection::open(&restored_path).unwrap();
+    let version: i64 = backup
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 2);
+    assert!(backup.prepare("SELECT mode FROM staging").is_err());
+    drop(backup);
+    assert_eq!(
+        SqliteIndex::open(&restored_path)
+            .unwrap()
+            .list_staging()
+            .unwrap(),
+        staged
+    );
+}
+
+#[test]
 fn migrate_wal_index_with_restorable_backup() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("index.sqlite");

@@ -7,22 +7,25 @@
 //!   - `layouts/<h[0..2]>/<h>`  — canonical `Layout` JSON (including `mesh-cells-v1` cells)
 //!   - `refs/heads/<branch>`    — 64-hex snapshot hash
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
 use crate::cas::Hash;
 use crate::error::{Result, TalosError};
-use crate::objects::{Artifact, Derivation, Hydration, Snapshot, Tree};
 use crate::repo::TalosRepo;
 
+mod download;
 mod filesystem;
 mod push;
+mod ssh;
 
+pub(crate) use download::{download_revision, download_with_selection, Selection};
 pub use filesystem::LocalFsRemote;
 pub(crate) use push::{push_branch, upload_inventory};
 pub use push::{push_to_backend, push_to_backend_with_lease};
+pub use ssh::{serve_ssh, SshRemote};
 
 /// Pluggable object/chunk remote storage backend.
 pub trait RemoteBackend {
@@ -31,6 +34,16 @@ pub trait RemoteBackend {
     fn put(&self, key: &str, data: &[u8]) -> Result<()>;
     fn list_refs(&self) -> Result<BTreeMap<String, Hash>>;
     fn get_ref(&self, ref_name: &str) -> Result<Option<Hash>>;
+    fn get_tag(&self, _name: &str) -> Result<Option<crate::index::TagInfo>> {
+        Err(TalosError::InvalidOperation(
+            "remote does not support annotated tags".into(),
+        ))
+    }
+    fn put_tag(&self, _tag: &crate::index::TagInfo) -> Result<()> {
+        Err(TalosError::InvalidOperation(
+            "remote does not support annotated tags".into(),
+        ))
+    }
     fn put_ref(&self, _ref_name: &str, _target: &Hash) -> Result<()> {
         Err(TalosError::InvalidOperation(
             "unconditional ref writes are disabled".into(),
@@ -138,145 +151,6 @@ pub fn fetch_from_backend(
     Ok(report)
 }
 
-pub(crate) fn download_revision(
-    repo: &TalosRepo,
-    backend: &dyn RemoteBackend,
-    remote_name: &str,
-    name: &str,
-    tip: Hash,
-    lazy: bool,
-) -> Result<SyncReport> {
-    let mut objects_transferred = 0usize;
-    let mut objects_skipped = 0usize;
-    let mut layouts_transferred = 0usize;
-    let mut layouts_skipped = 0usize;
-    let mut chunks_transferred = 0usize;
-    let mut chunks_skipped = 0usize;
-    let mut lazy_chunks_deferred = 0usize;
-    let mut bytes_transferred = 0u64;
-    let mut bytes_deduplicated = 0u64;
-
-    let mut visited_snaps: BTreeSet<Hash> = BTreeSet::new();
-    let mut snap_queue: Vec<Hash> = vec![tip];
-    let mut fetched_snaps: Vec<Hash> = Vec::new();
-    let mut fetched_derivs: Vec<Hash> = Vec::new();
-    let mut needed_layouts: BTreeSet<(Hash, bool)> = BTreeSet::new();
-
-    let mut ensure_object = |h: &Hash| -> Result<Vec<u8>> {
-        if repo.has_raw_blob("object", h)? {
-            objects_skipped += 1;
-            let raw = repo.export_raw_blob("object", h)?;
-            bytes_deduplicated += raw.len() as u64;
-            Ok(raw)
-        } else {
-            let raw = backend.get(&object_key(h))?;
-            repo.import_raw_blob("object", h, &raw)?;
-            objects_transferred += 1;
-            bytes_transferred += raw.len() as u64;
-            Ok(raw)
-        }
-    };
-
-    while let Some(sid) = snap_queue.pop() {
-        if !visited_snaps.insert(sid) {
-            continue;
-        }
-        let raw_snap = ensure_object(&sid)?;
-        let snap: Snapshot = serde_json::from_slice(&raw_snap)?;
-        fetched_snaps.push(sid);
-        for &p in &snap.parents {
-            snap_queue.push(p);
-        }
-
-        let raw_tree = ensure_object(&snap.tree_id)?;
-        let tree: Tree = serde_json::from_slice(&raw_tree)?;
-        for entry in &tree.entries {
-            let raw_art = ensure_object(&entry.artifact_id)?;
-            let art: Artifact = serde_json::from_slice(&raw_art)?;
-            let defer = lazy && entry.hydration == Hydration::Lazy;
-            needed_layouts.insert((art.content_hash, defer));
-        }
-
-        for did in &snap.derivations {
-            let raw_d = ensure_object(did)?;
-            let d: Derivation = serde_json::from_slice(&raw_d)?;
-            fetched_derivs.push(*did);
-            for aid in d.inputs.values().chain(d.outputs.values()) {
-                let art: Artifact = serde_json::from_slice(&ensure_object(aid)?)?;
-                needed_layouts.insert((art.content_hash, false));
-            }
-        }
-    }
-
-    let mut layout_lazy_map: BTreeMap<Hash, bool> = BTreeMap::new();
-    for (ch, defer) in needed_layouts {
-        layout_lazy_map
-            .entry(ch)
-            .and_modify(|existing| *existing = *existing && defer)
-            .or_insert(defer);
-    }
-
-    let mut layouts: Vec<_> = layout_lazy_map.into_iter().collect();
-    layouts.sort_by_key(|&(_, defer)| defer);
-    let mut seen_chunks: BTreeSet<Hash> = BTreeSet::new();
-    for (content_hash, defer_chunks) in layouts {
-        let raw_layout = if repo.has_raw_blob("layout", &content_hash)? {
-            layouts_skipped += 1;
-            let raw = repo.export_raw_blob("layout", &content_hash)?;
-            bytes_deduplicated += raw.len() as u64;
-            raw
-        } else {
-            let raw = backend.get(&layout_key(&content_hash))?;
-            repo.import_raw_blob("layout", &content_hash, &raw)?;
-            layouts_transferred += 1;
-            bytes_transferred += raw.len() as u64;
-            raw
-        };
-
-        let layout: crate::cas::Layout = serde_json::from_slice(&raw_layout)?;
-        layout.validate()?;
-        for ch in layout.referenced_chunks() {
-            if !seen_chunks.insert(ch) {
-                continue;
-            }
-            if repo.has_raw_blob("chunk", &ch)? {
-                chunks_skipped += 1;
-                bytes_deduplicated += repo.export_raw_blob("chunk", &ch)?.len() as u64;
-            } else if defer_chunks {
-                lazy_chunks_deferred += 1;
-            } else {
-                let raw_chunk = backend.get(&chunk_key(&ch))?;
-                repo.import_raw_blob("chunk", &ch, &raw_chunk)?;
-                chunks_transferred += 1;
-                bytes_transferred += raw_chunk.len() as u64;
-            }
-        }
-    }
-
-    for sid in &fetched_snaps {
-        repo.index_imported_snapshot(sid)?;
-    }
-    for did in &fetched_derivs {
-        repo.index_imported_derivation(did)?;
-    }
-
-    Ok(SyncReport {
-        direction: "fetch".into(),
-        remote: remote_name.into(),
-        branch: name.into(),
-        snapshot_id: tip,
-        objects_transferred,
-        objects_skipped,
-        layouts_transferred,
-        layouts_skipped,
-        chunks_transferred,
-        chunks_skipped,
-        lazy_chunks_deferred,
-        bytes_transferred,
-        bytes_deduplicated,
-    })
-}
-
 /// Fetch and safely integrate a branch using fast-forward semantics.
 pub fn pull_from_backend(
     repo: &TalosRepo,
@@ -312,7 +186,7 @@ pub(super) fn valid_key(key: &str) -> bool {
     })
 }
 
-fn validate_ref(name: &str) -> Result<()> {
+pub(crate) fn validate_ref(name: &str) -> Result<()> {
     if valid_key(name)
         && ["refs/heads/", "refs/tags/"].into_iter().any(|prefix| {
             name.strip_prefix(prefix)

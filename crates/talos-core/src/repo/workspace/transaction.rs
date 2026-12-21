@@ -1,8 +1,18 @@
+use super::file_mode;
 use super::*;
 use rusqlite::TransactionBehavior;
 use std::io::ErrorKind;
 
-const STATE: &[&str] = &[HEAD_FILE, MERGE_HEAD_FILE, "MERGE_STATE", "SEQUENCER"];
+const STATE: &[&str] = &[
+    HEAD_FILE,
+    MERGE_HEAD_FILE,
+    "MERGE_STATE",
+    "SEQUENCER",
+    "SPARSE",
+    "REBASE_BRANCH",
+    "GRAPH_REBASE",
+    "BISECT",
+];
 
 #[derive(Serialize, Deserialize)]
 struct Change {
@@ -63,7 +73,13 @@ fn read_if_file(root: &Path, rel: &str, path: &Path) -> Result<Option<Hash>> {
         return Ok(None);
     }
     match fs::symlink_metadata(path) {
-        Ok(m) if m.is_file() => Ok(Some(hash_file(path)?)),
+        Ok(m) if m.is_file() || m.is_symlink() => {
+            let mode = file_mode::mode(&m)?;
+            Ok(Some(file_mode::fingerprint(
+                file_mode::content_hash(path, mode)?,
+                mode,
+            )))
+        }
         Ok(_) => Err(TalosError::InvalidOperation(format!(
             "unsafe workspace path {}",
             path.display()
@@ -75,6 +91,14 @@ fn read_if_file(root: &Path, rel: &str, path: &Path) -> Result<Option<Hash>> {
 
 impl TalosRepo {
     pub(in crate::repo) fn checked_file(&self, rel: &str) -> Result<PathBuf> {
+        self.checked_path(rel, false)
+    }
+
+    pub(in crate::repo) fn checked_leaf(&self, rel: &str) -> Result<PathBuf> {
+        self.checked_path(rel, true)
+    }
+
+    fn checked_path(&self, rel: &str, link_leaf: bool) -> Result<PathBuf> {
         if self.normalize_rel_path(rel)? != rel
             || rel
                 .split('/')
@@ -86,13 +110,14 @@ impl TalosRepo {
         }
         let mut path = self.root.clone();
         let mut check = true;
-        for component in rel.split('/') {
+        let mut components = rel.split('/').peekable();
+        while let Some(component) = components.next() {
             path.push(component);
             if !check {
                 continue;
             }
             match fs::symlink_metadata(&path) {
-                Ok(meta) if meta.is_symlink() => {
+                Ok(meta) if meta.is_symlink() && !(link_leaf && components.peek().is_none()) => {
                     return Err(TalosError::InvalidOperation(format!(
                         "symbolic link in {rel}"
                     )))
@@ -112,8 +137,19 @@ impl TalosRepo {
             .write(true)
             .create(true)
             .truncate(false)
-            .open(self.talos_dir.join("write.lock"))?;
+            .open(self.common_dir.join("write.lock"))?;
         fs2::FileExt::lock_exclusive(&file)?;
+        if self.index.workspace_id() != 0
+            && !self
+                .index
+                .worktree_rows()?
+                .iter()
+                .any(|(id, _)| *id == self.index.workspace_id())
+        {
+            return Err(TalosError::InvalidOperation(
+                "unregistered linked worktree".into(),
+            ));
+        }
         self.recover_workspace()?;
         Ok(file)
     }
@@ -126,7 +162,9 @@ impl TalosRepo {
         let manifest = dir.join("journal.json");
         if manifest.try_exists()? {
             let committed: bool = self.index.connection().query_row(
-                "SELECT EXISTS(SELECT 1 FROM workspace_commit)",
+                &self
+                    .index
+                    .local_sql("SELECT EXISTS(SELECT 1 FROM {workspace_commit})"),
                 [],
                 |row| row.get(0),
             )?;
@@ -136,18 +174,18 @@ impl TalosRepo {
                 for (i, change) in journal.changes.iter().enumerate().rev() {
                     let backup = dir.join(format!("old-{i}"));
                     if change.after.is_none()
-                        || (change.before.is_some() && !backup.try_exists()?)
+                        || (change.before.is_some() && !file_mode::present(&backup)?)
                     {
                         continue;
                     }
-                    let path = self.checked_file(&change.path)?;
+                    let path = self.checked_leaf(&change.path)?;
                     let current = read_if_file(&self.root, &change.path, &path)
                         .map_err(|_| external_edit(&change.path, &dir))?;
                     let prepared = dir.join(format!("new-{i}"));
                     if current.is_some()
                         && (current != change.after
-                            || !prepared.try_exists()?
-                            || !same_file::is_same_file(&path, prepared)?)
+                            || !file_mode::present(&prepared)?
+                            || !file_mode::same_node(&path, &prepared)?)
                     {
                         return Err(external_edit(&change.path, &dir));
                     }
@@ -163,10 +201,10 @@ impl TalosRepo {
                 }
                 for (i, change) in journal.changes.iter().enumerate().rev() {
                     let backup = dir.join(format!("old-{i}"));
-                    if !backup.try_exists()? {
+                    if !file_mode::present(&backup)? {
                         continue;
                     }
-                    let path = self.checked_file(&change.path)?;
+                    let path = self.checked_leaf(&change.path)?;
                     if fs::symlink_metadata(&path).is_ok() {
                         return Err(external_edit(&change.path, &dir));
                     }
@@ -177,10 +215,10 @@ impl TalosRepo {
                 }
                 for name in STATE {
                     let path = self.talos_dir.join(name);
-                    match &journal.state[*name] {
-                        Some(data) => atomic_write(&path, data.as_bytes())?,
-                        None if path.try_exists()? => fs::remove_file(path)?,
-                        None => {}
+                    match journal.state.get(*name) {
+                        Some(Some(data)) => atomic_write(&path, data.as_bytes())?,
+                        Some(None) if path.try_exists()? => fs::remove_file(path)?,
+                        _ => {}
                     }
                 }
             }
@@ -198,7 +236,7 @@ impl TalosRepo {
     ) -> Result<T> {
         let _guard = self.write_lock()?;
         let db = self.index.connection();
-        db.execute_batch("DELETE FROM workspace_commit;")?;
+        db.execute_batch(&self.index.local_sql("DELETE FROM {workspace_commit};"))?;
         let tx = rusqlite::Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
         let dir = self.talos_dir.join("transition");
         fs::create_dir(&dir)?;
@@ -226,7 +264,12 @@ impl TalosRepo {
         let result = (|| {
             let output = run(&mut work)?;
             sync_dir(&self.talos_dir)?;
-            tx.execute("INSERT INTO workspace_commit VALUES(1)", [])?;
+            tx.execute(
+                &self
+                    .index
+                    .local_sql("INSERT INTO {workspace_commit} VALUES(1)"),
+                [],
+            )?;
             tx.commit()?;
             Ok(output)
         })();
@@ -256,16 +299,17 @@ impl Workspace<'_> {
             )));
         }
         match fs::symlink_metadata(path) {
-            Ok(meta) if meta.is_file() => Ok(Some(hash_file(path)?)),
+            Ok(meta) if meta.is_file() || meta.is_symlink() => {
+                let mode = file_mode::mode(&meta)?;
+                Ok(Some(file_mode::fingerprint(
+                    file_mode::content_hash(path, mode)?,
+                    mode,
+                )))
+            }
             Ok(meta) if meta.is_dir() && has_target => {
                 for entry in walkdir::WalkDir::new(path) {
                     let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
-                    if entry.file_type().is_symlink() {
-                        return Err(TalosError::InvalidOperation(format!(
-                            "symbolic link in {rel}"
-                        )));
-                    }
-                    if entry.file_type().is_file() {
+                    if entry.file_type().is_file() || entry.file_type().is_symlink() {
                         let sub = self
                             .repo
                             .normalize_rel_path(&entry.path().to_string_lossy())?;
@@ -296,7 +340,7 @@ impl Workspace<'_> {
         write_prepared: impl FnOnce(&Path, &mut PolyMeshDecoder) -> Result<()>,
     ) -> Result<()> {
         let repo = self.repo;
-        let path = repo.checked_file(rel)?;
+        let path = repo.checked_leaf(rel)?;
         let before = self.inspect_target(rel, &path, after.is_some())?;
         if before.is_some() && !tracked {
             return Err(TalosError::InvalidOperation(format!(
@@ -316,11 +360,12 @@ impl Workspace<'_> {
             }
         }
         if !discard && before.is_some() {
+            let mode = file_mode::mode(&fs::symlink_metadata(&path)?)?;
             let expected = repo
                 .index
                 .get_working_stat(rel)?
                 .filter(|w| w.hydrated)
-                .map(|w| w.content_hash);
+                .map(|w| file_mode::fingerprint(w.content_hash, mode));
             if expected != before {
                 return Err(TalosError::InvalidOperation(format!(
                     "local edits at {rel}"
@@ -330,7 +375,9 @@ impl Workspace<'_> {
         if after.is_some() {
             let next = self.dir.join(format!("new-{}", self.journal.changes.len()));
             write_prepared(&next, &mut self.decoder)?;
-            File::open(&next)?.sync_all()?;
+            if !fs::symlink_metadata(&next)?.is_symlink() {
+                File::open(&next)?.sync_all()?;
+            }
         } else if before.is_some() {
             self.planned_removals.insert(rel.into());
         }
@@ -345,17 +392,44 @@ impl Workspace<'_> {
     pub(in crate::repo) fn prepare(
         &mut self,
         rel: &str,
-        target: Option<Hash>,
+        target: Option<&TreeEntry>,
         tracked: bool,
         discard: bool,
     ) -> Result<()> {
         let repo = self.repo;
-        let after = target
-            .map(|id| repo.get_artifact(&id).map(|a| a.content_hash))
+        let hash = target
+            .map(|entry| {
+                repo.get_artifact(&entry.artifact_id)
+                    .map(|a| a.content_hash)
+            })
             .transpose()?;
+        let mode = target.map_or(file_mode::REGULAR, |entry| entry.mode.as_str());
+        if !matches!(
+            mode,
+            file_mode::REGULAR | file_mode::EXECUTABLE | file_mode::LINK
+        ) {
+            return Err(TalosError::InvalidOperation(format!(
+                "unsupported tree mode {mode} at {rel}"
+            )));
+        }
+        let link = target
+            .filter(|_| mode == file_mode::LINK)
+            .map(|entry| repo.read_artifact_bytes(&entry.artifact_id))
+            .transpose()?;
+        if let Some(bytes) = &link {
+            repo.validate_link(rel, bytes)?;
+        }
+        let after = hash.map(|hash| file_mode::fingerprint(hash, mode));
         self.stage_change(rel, after, tracked, discard, |next, decoder| {
-            let layout = repo.load_layout(&after.unwrap())?;
-            decode_layout_to_file_with_cache(&layout, &repo.chunks, next, decoder)
+            if let Some(bytes) = &link {
+                return file_mode::create_link(next, bytes);
+            }
+            let layout = repo.load_layout(&hash.unwrap())?;
+            decode_layout_to_file_with_cache(&layout, &repo.chunks, next, decoder)?;
+            if mode == file_mode::EXECUTABLE {
+                file_mode::set_executable(next)?;
+            }
+            Ok(())
         })
     }
 
@@ -366,9 +440,23 @@ impl Workspace<'_> {
         tracked: bool,
         discard: bool,
     ) -> Result<()> {
-        let after = Some(Hash::of_bytes(bytes));
+        self.prepare_mode_bytes(rel, bytes, file_mode::REGULAR, tracked, discard)
+    }
+
+    pub(in crate::repo) fn prepare_mode_bytes(
+        &mut self,
+        rel: &str,
+        bytes: &[u8],
+        mode: &str,
+        tracked: bool,
+        discard: bool,
+    ) -> Result<()> {
+        let after = Some(file_mode::fingerprint(Hash::of_bytes(bytes), mode));
         self.stage_change(rel, after, tracked, discard, |next, _| {
             fs::write(next, bytes)?;
+            if mode == file_mode::EXECUTABLE {
+                file_mode::set_executable(next)?;
+            }
             Ok(())
         })
     }
@@ -380,7 +468,7 @@ impl Workspace<'_> {
                 if change.after.is_some() != phase {
                     continue;
                 }
-                let path = self.repo.checked_file(&change.path)?;
+                let path = self.repo.checked_leaf(&change.path)?;
                 if read_if_file(&self.repo.root, &change.path, &path)? != change.before {
                     return Err(TalosError::InvalidOperation(format!(
                         "workspace changed at {}",
@@ -399,6 +487,13 @@ impl Workspace<'_> {
                 } else {
                     prune_empty_parents(&path, &self.repo.root);
                 }
+            }
+        }
+        for change in self.journal.changes.iter().filter(|c| c.after.is_some()) {
+            let path = self.repo.checked_leaf(&change.path)?;
+            if fs::symlink_metadata(&path)?.is_symlink() {
+                self.repo
+                    .validate_link(&change.path, &file_mode::link_bytes(&path)?)?;
             }
         }
         Ok(())

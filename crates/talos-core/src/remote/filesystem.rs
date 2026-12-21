@@ -174,6 +174,14 @@ impl Drop for RefLock {
 }
 
 impl RemoteBackend for LocalFsRemote {
+    fn get_tag(&self, name: &str) -> Result<Option<TagInfo>> {
+        self.get_tag(name)
+    }
+
+    fn put_tag(&self, tag: &TagInfo) -> Result<()> {
+        self.put_tag(tag)
+    }
+
     fn exists(&self, key: &str) -> Result<bool> {
         let path = self.checked_path(key, false)?;
         Ok(path.try_exists()?)

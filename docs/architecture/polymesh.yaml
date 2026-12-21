@@ -74,9 +74,11 @@ sources:
   crates/talos-core/src/polymesh/profile.rs: Phase counters for the single-job polyMesh benchmark.
   crates/talos-core/src/polymesh/tests.rs: Verify end-to-end polyMesh topology delta round-trips, staging safety, and error cases.
   crates/talos-core/src/polymesh/topology.rs: Byte-exact OpenFOAM topology delta (faces, owner, neighbour).
-  crates/talos-core/src/repo/polymesh_delta.rs: Opt-in directory prepass for `TalosRepo::add`.
+  crates/talos-core/src/repo/polymesh_delta.rs: Opt-in directory prepass for `TalosRepo::add` over eligible
+    staging targets, including tracked members matched by workspace ignore rules.
   crates/talos-core/tests/polymesh_vcs.rs: Verify polyMesh delta codec selection, storage savings, and byte-exact checkout in TalosRepo.
-  crates/talos-core/tests/polymesh_vcs/fallback.rs: Verify fallback to raw CDC when polyMesh inputs are unsupported, locked, or ungainful.
+  crates/talos-core/tests/polymesh_vcs/fallback.rs: Verify that tracked ignored mesh files remain eligible
+    for deltas and that unsupported, locked or ungainful inputs fall back to raw CDC.
   scripts/compare-polymesh-points.py: Compare the point sets of two OpenFOAM binary polyMesh `points` files.
   scripts/fetch-corpus.py: Download and verify the mesh sample corpus listed in corpus/manifest.json.
   scripts/pair-polymesh-points.py: Pair reciprocal unique nearest points in two binary OpenFOAM points files.

@@ -1,3 +1,4 @@
+use super::file_mode;
 use super::*;
 
 impl TalosRepo {
@@ -34,7 +35,7 @@ impl TalosRepo {
                     )));
                 }
                 if staged {
-                    if target.map(|e| e.artifact_id) == head.get(path).map(|e| e.artifact_id) {
+                    if target == head.get(path) {
                         self.index.delete_staging(path)?;
                     } else {
                         self.stage_entry(path, target)?;
@@ -42,7 +43,7 @@ impl TalosRepo {
                 } else {
                     work.prepare(
                         path,
-                        target.map(|e| e.artifact_id),
+                        target,
                         current.contains_key(path) || head.contains_key(path),
                         true,
                     )?;
@@ -119,14 +120,17 @@ impl TalosRepo {
                         "destination already tracked".into(),
                     ));
                 }
-                work.prepare(name, Some(entry.artifact_id), false, false)?;
+                work.prepare(name, Some(entry), false, false)?;
             }
             let changed = head.get(&path) != Some(entry);
-            let abs = self.checked_file(&path)?;
-            let matches = abs.is_file()
-                && hash_file(&abs)? == self.get_artifact(&entry.artifact_id)?.content_hash;
+            let abs = self.checked_leaf(&path)?;
+            let present = file_mode::present(&abs)?;
+            let matches = present
+                && file_mode::mode(&fs::symlink_metadata(&abs)?)? == entry.mode
+                && file_mode::content_hash(&abs, &entry.mode)?
+                    == self.get_artifact(&entry.artifact_id)?.content_hash;
             if (changed && dest.is_none() && (!cached || !matches))
-                || (!cached && abs.try_exists()? && !matches)
+                || (!cached && present && !matches)
             {
                 return Err(TalosError::InvalidOperation(
                     "file has staged or local changes".into(),

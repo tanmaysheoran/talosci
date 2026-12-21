@@ -10,6 +10,7 @@ mod branches;
 mod conflicts;
 mod derivations;
 mod layouts;
+mod linked_workspace;
 mod locks;
 mod reflog;
 mod refs;
@@ -35,6 +36,7 @@ pub use working_stat::WorkingStatRow;
 
 pub struct SqliteIndex {
     conn: Connection,
+    worktree_id: i64,
 }
 
 impl SqliteIndex {
@@ -45,12 +47,25 @@ impl SqliteIndex {
     pub fn open(path: &Path) -> Result<Self> {
         Ok(Self {
             conn: schema::open(path)?,
+            worktree_id: 0,
+        })
+    }
+
+    pub(crate) fn open_read_only(path: &Path) -> Result<Self> {
+        Ok(Self {
+            conn: Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?,
+            worktree_id: 0,
         })
     }
 
     pub fn backup_for_workspace(&self, path: &Path) -> Result<()> {
         self.conn.backup(DatabaseName::Main, path, None)?;
-        let workspace = Self::open(path)?;
+        let mut workspace = Self::open(path)?;
+        for (id, _) in workspace.worktree_rows()? {
+            workspace.use_worktree(id);
+            workspace.unregister_worktree()?;
+        }
+        workspace.use_worktree(0);
         workspace.conn.execute_batch(
             "BEGIN;
              DELETE FROM staging;

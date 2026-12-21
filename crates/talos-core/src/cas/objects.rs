@@ -23,6 +23,10 @@ pub struct FsObjectStore {
 }
 
 impl FsObjectStore {
+    pub(crate) fn at(root: PathBuf) -> Self {
+        Self { root }
+    }
+
     pub fn new(objects_root: impl Into<PathBuf>) -> Result<Self> {
         let root = objects_root.into();
         fs::create_dir_all(&root)?;

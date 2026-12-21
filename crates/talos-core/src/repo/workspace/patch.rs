@@ -1,3 +1,4 @@
+use super::file_mode;
 use super::*;
 use diffy::{DiffOptions, Line};
 use serde_json::{json, Value};
@@ -21,6 +22,7 @@ struct PatchInput {
     after: String,
     version: Hash,
     hydration: Hydration,
+    mode: String,
 }
 
 impl PatchInput {
@@ -78,6 +80,15 @@ impl TalosRepo {
         let file = self.checked_file(&path)?;
         let entries = self.staged_entries()?;
         let entry = entries.get(&path);
+        if entry.is_some_and(|e| e.mode == file_mode::LINK) {
+            return Err(TalosError::InvalidOperation(
+                "stage symbolic links whole".into(),
+            ));
+        }
+        let mode = match entry {
+            Some(e) => e.mode.clone(),
+            None => file_mode::mode(&fs::symlink_metadata(&file)?)?.into(),
+        };
         let art = entry
             .map(|e| self.get_artifact(&e.artifact_id))
             .transpose()?;
@@ -100,7 +111,7 @@ impl TalosRepo {
             .unwrap_or_default();
         let version = Hash::of_bytes(
             format!(
-                "{path}:{}:{}",
+                "{path}:{mode}:{}:{}",
                 Hash::of_bytes(&before),
                 Hash::of_bytes(&bytes)
             )
@@ -112,6 +123,7 @@ impl TalosRepo {
             after: text(bytes)?,
             version,
             hydration: entry.map_or(Hydration::Eager, |e| e.hydration),
+            mode,
         })
     }
 
@@ -144,7 +156,10 @@ impl TalosRepo {
             }
             let head_entries = self.entries(self.read_head()?.1)?;
             if let Some(he) = head_entries.get(&input.path) {
-                if he.artifact_id == report.artifact_id && he.hydration == input.hydration {
+                if he.artifact_id == report.artifact_id
+                    && he.hydration == input.hydration
+                    && he.mode == input.mode
+                {
                     self.index.delete_staging(&input.path)?;
                     return Ok(());
                 }
@@ -154,7 +169,7 @@ impl TalosRepo {
                 Some(&TreeEntry {
                     path: input.path.clone(),
                     artifact_id: report.artifact_id,
-                    mode: "0644".into(),
+                    mode: input.mode,
                     hydration: input.hydration,
                 }),
                 head_entries.contains_key(&input.path),
@@ -225,12 +240,16 @@ impl TalosRepo {
                 new.map(|e| self.get_artifact(&e.artifact_id)).transpose()?
             };
             let mut disk = None;
+            let old_mode = old.map(|e| e.mode.as_str());
+            let mut new_mode = new.map(|e| e.mode.as_str());
             if workspace && new.is_some() {
-                let file = self.checked_file(path)?;
-                if file.try_exists()? {
+                let file = self.checked_leaf(path)?;
+                if file_mode::present(&file)? {
+                    let meta = fs::symlink_metadata(&file)?;
+                    new_mode = Some(file_mode::mode(&meta)?);
                     let art = current.as_mut().unwrap();
-                    art.content_hash = hash_file(&file)?;
-                    art.size_bytes = fs::metadata(&file)?.len();
+                    art.content_hash = file_mode::content_hash(&file, new_mode.unwrap())?;
+                    art.size_bytes = meta.len();
                     disk = Some(file);
                 } else if !self
                     .index
@@ -238,11 +257,12 @@ impl TalosRepo {
                     .is_some_and(|s| !s.hydrated)
                 {
                     current = None;
+                    new_mode = None;
                 }
             }
             let x = prior.as_ref().map(|a| a.content_hash);
             let y = current.as_ref().map(|a| a.content_hash);
-            if x == y {
+            if x == y && old_mode == new_mode {
                 continue;
             }
             let status = match (x, y) {
@@ -263,8 +283,10 @@ impl TalosRepo {
                 "new_artifact_id": new.filter(|_| !workspace && current.is_some()).map(|e| e.artifact_id),
                 "old_size_bytes": prior.as_ref().map(|a| a.size_bytes),
                 "new_size_bytes": current.as_ref().map(|a| a.size_bytes),
+                "old_mode": old_mode,
+                "new_mode": new_mode,
             });
-            if let Some(old) = &prior {
+            if let Some(old) = prior.as_ref().filter(|_| new_mode != Some(file_mode::LINK)) {
                 let geometry = match (&current, &disk) {
                     (Some(_), Some(disk_path)) => {
                         self.geometry_diff_workspace(path, old, disk_path, heatmap)?
@@ -287,6 +309,9 @@ impl TalosRepo {
                     .transpose()?
                     .unwrap_or_default();
                 let after = match (disk, new, current) {
+                    (Some(p), _, _) if new_mode == Some(file_mode::LINK) => {
+                        file_mode::link_bytes(&p)?
+                    }
                     (Some(p), _, _) => fs::read(p)?,
                     (_, Some(e), Some(_)) => self.read_artifact_bytes(&e.artifact_id)?,
                     _ => vec![],

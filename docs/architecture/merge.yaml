@@ -5,6 +5,11 @@ invariants:
 - Combine only eligible text or structured data. Store unresolved base, ours and theirs identities in the index.
   Persist branch, expected tip and step cursor after each transition. A changed replacement tree loses gates
   and derivations, and the rewrite map identifies the operator without charging compute twice.
+- Graph rebase walks original parents in dependency order. For an existing merge, apply each parent's
+  old-to-rewritten delta to the original merge result to retain authored resolutions and incorporate newly
+  resolved side edits. Remap the ordered parent list. The selected branch remains at its old tip while
+  intermediate HEADs are detached. Publish once at completion, or restore the original HEAD on abort.
+  Continuation verifies that conflicts are resolved and tracked edits staged or restored before rewriting.
 modules:
 - path: crates/talos-core/src/repo/merge/engine.rs
   responsibility: Execute automatic, ff-only, no-ff, and squash merges, emit conflict markers for text overlap, and abort or continue merges.
@@ -41,14 +46,20 @@ modules:
     purpose: Return a typed RepoDiffReport between two revisions by delegating to the unified compare engine.
 tests:
 - path: tests/test_workspace_history.py
+- path: tests/test_cli_worktree_history.py
+- path: tests/test_cli_workspace_regressions.py
 sources:
   crates/talos-core/src/diff/mod.rs: Structured YAML/JSON numeric diff (% delta) and deterministic 3-way structured
     merge (PLAN.md §1.5).
   crates/talos-core/src/repo/diff.rs: Compute committed and read-only workspace STL geometry diffs and delegate typed revision diffs to compare.
   crates/talos-core/src/repo/merge/conflicts.rs: Guard binary conflict paths and resolve outstanding conflicts with ours, theirs, or edited text.
   crates/talos-core/src/repo/merge/engine.rs: Compute three-way text and structured merges, emit text conflict markers, and persist cancellation state.
+  crates/talos-core/src/repo/merge/graph_rebase.rs: Persist a merge-preserving replay plan, parent mapping and per-step recovery state.
   crates/talos-core/src/repo/merge/mod.rs: Connect conflict resolution and the replay sequencer to the three-way
     merge engine.
   crates/talos-core/src/repo/merge/rewrite.rs: Preserve authorship, propagate validation invalidation, and record rewrite provenance for replacement snapshots.
   crates/talos-core/src/repo/merge/sequencer.rs: Validate ordered replay instructions and persist progress
     across restarts, edit pauses, and conflicts.
+length_exceptions:
+  crates/talos-core/src/repo/merge/engine.rs: Non-fast-forward merges, replay deltas and merge abort share
+    the workspace transaction and conflict representation.

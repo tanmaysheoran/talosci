@@ -39,14 +39,23 @@ impl TalosRepo {
                     ))
                 }
             };
-            work.prepare(&rel, chosen, true, true)?;
+            let entry = match self.index.conflict_entries(&rel)? {
+                Some((ours, theirs)) => {
+                    if side == "ours" {
+                        ours
+                    } else {
+                        theirs
+                    }
+                }
+                None => chosen.map(|artifact_id| TreeEntry {
+                    path: rel.clone(),
+                    artifact_id,
+                    mode: "0644".into(),
+                    hydration: Hydration::Eager,
+                }),
+            };
+            work.prepare(&rel, entry.as_ref(), true, true)?;
             work.apply()?;
-            let entry = chosen.map(|artifact_id| TreeEntry {
-                path: rel.clone(),
-                artifact_id,
-                mode: "0644".into(),
-                hydration: Hydration::Eager,
-            });
             self.stage_entry(&rel, entry.as_ref())?;
             if let Some(e) = entry {
                 self.refresh_stat(&e, true)?;

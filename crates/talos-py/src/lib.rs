@@ -234,11 +234,13 @@ impl NativeRepo {
 }
 
 mod history;
+mod interchange;
 mod recovery;
 mod storage;
 mod sync;
 mod transport;
 mod workspace;
+mod workspace_history;
 
 fn parse_hash(s: &str) -> PyResult<Hash> {
     Hash::from_hex(s).map_err(to_py_err)
@@ -305,6 +307,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;
     m.add_class::<NativeRepo>()?;
+    m.add_function(wrap_pyfunction!(interchange::serve_ssh, m)?)?;
     Ok(())
 }
 mod changes;

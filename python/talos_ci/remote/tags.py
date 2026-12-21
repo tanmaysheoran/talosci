@@ -29,6 +29,7 @@ def push_tags(repo, remote, *, client=None) -> dict:
             target = tag["target"]
             report = transfer_report("push", remote, tag["name"], target)
             with transfer_pin(repo, target):
+                repo._native.validate_snapshot(target, "push-tag")
                 inventory = repo.collect_sync_inventory(target)
                 upload_inventory(repo, backend, inventory, report)
                 backend.publish_tag(tag)

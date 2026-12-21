@@ -12,6 +12,11 @@ impl TalosRepo {
     ) -> Result<Hash> {
         self.transition(|_| {
             if self.talos_dir.join("SEQUENCER").try_exists()? {
+                if self.graph_pending()? {
+                    return Err(TalosError::InvalidOperation(
+                        "continue or abort the pending merge-preserving rebase".into(),
+                    ));
+                }
                 let mut state = self.read_sequence()?;
                 if state.phase != "edit" {
                     return Err(TalosError::InvalidOperation(
@@ -125,6 +130,7 @@ impl TalosRepo {
 
     pub(in crate::repo) fn write_snapshot(&self, snap: &Snapshot, operation: &str) -> Result<Hash> {
         let snap_id = self.objects.put(snap)?;
+        self.run_validators(&snap_id, snap, operation)?;
         self.index.insert_snapshot(&snap_id, snap)?;
 
         let gate_json = serde_json::to_string(&snap.gate_summary).unwrap_or_else(|_| "{}".into());

@@ -11,6 +11,8 @@ struct MergeState {
     incoming: Hash,
     paths: Vec<String>,
     lazy: Vec<String>,
+    #[serde(default)]
+    sparse: Vec<String>,
     squash: bool,
 }
 
@@ -27,7 +29,8 @@ impl TalosRepo {
     ) -> Result<MergeReport> {
         self.transition(|work| {
             self.require_idle()?;
-            let lazy = self.require_clean()?.lazy_unhydrated;
+            let status = self.require_clean()?;
+            let lazy = status.lazy_unhydrated;
             if !matches!(strategy, "default" | "ff-only" | "no-ff" | "squash") {
                 return Err(TalosError::InvalidOperation(
                     "unknown merge strategy".into(),
@@ -40,6 +43,7 @@ impl TalosRepo {
                 return Ok(MergeReport::done("already_up_to_date", Some(ours), vec![]));
             }
             if lca == Some(ours) && matches!(strategy, "default" | "ff-only") {
+                self.validate_snapshot(&theirs.to_hex(), "merge-fast-forward")?;
                 self.replace_tree(work, &self.entries(Some(theirs))?, !lazy.is_empty(), false)?;
                 self.publish_head(self.read_head()?.0.as_deref(), theirs, "merge")?;
                 return Ok(MergeReport::done("fast_forward", Some(theirs), vec![]));
@@ -68,6 +72,7 @@ impl TalosRepo {
                     incoming: theirs,
                     paths,
                     lazy,
+                    sparse: status.sparse_excluded,
                     squash,
                 };
                 atomic_write(
@@ -107,52 +112,117 @@ impl TalosRepo {
         let theirs = self.entries(incoming)?;
         let mut changes = BTreeMap::new();
         let mut conflicts = Vec::new();
+        let sparse = self.sparse_rules()?;
+        let promises = self.promises()?;
         for path in base.keys().chain(theirs.keys()).collect::<BTreeSet<_>>() {
-            let b = base.get(path).map(|e| e.artifact_id);
-            let o = ours.get(path).map(|e| e.artifact_id);
-            let t = theirs.get(path).map(|e| e.artifact_id);
+            let b = base.get(path);
+            let o = ours.get(path);
+            let t = theirs.get(path);
             if o == t || b == t {
                 continue;
             }
             let entry = if b == o {
                 theirs.get(path).cloned()
             } else {
-                match self.combine(path, b, o, t)? {
+                match self.combine_entries(path, b, o, t)? {
                     CombineOutcome::Merged(entry) => Some(entry),
                     CombineOutcome::Conflict(kind, marked) => {
-                        if let Some(bytes) = marked {
-                            work.prepare_bytes(path, &bytes, o.is_some(), false)?;
+                        if let Some(bytes) = marked.filter(|_| sparse.includes(path)) {
+                            let mode = o.map_or("0644", |e| e.mode.as_str());
+                            work.prepare_mode_bytes(path, &bytes, mode, o.is_some(), false)?;
                         }
                         let conflict = ConflictRecord {
                             path: path.clone(),
-                            base_artifact_id: b,
-                            ours_artifact_id: o,
-                            theirs_artifact_id: t,
+                            base_artifact_id: b.map(|e| e.artifact_id),
+                            ours_artifact_id: o.map(|e| e.artifact_id),
+                            theirs_artifact_id: t.map(|e| e.artifact_id),
                             kind,
                         };
                         self.index.upsert_conflict(&conflict)?;
+                        self.index.set_conflict_entries(path, o, t)?;
                         conflicts.push(conflict);
                         continue;
                     }
                 }
             };
-            work.prepare(
-                path,
-                entry.as_ref().map(|e| e.artifact_id),
-                o.is_some(),
-                false,
-            )?;
-            changes.insert(path.clone(), entry);
+            let materialize = if let Some(entry) = &entry {
+                let previously_deferred = entry.hydration == Hydration::Lazy
+                    && self
+                        .index
+                        .get_working_stat(path)?
+                        .is_some_and(|stat| !stat.hydrated);
+                sparse.includes(path)
+                    && !previously_deferred
+                    && !self.is_filtered(entry, &promises)?
+            } else {
+                false
+            };
+            if materialize || o.is_some() {
+                work.prepare(
+                    path,
+                    entry.as_ref().filter(|_| materialize),
+                    o.is_some(),
+                    false,
+                )?;
+            }
+            changes.insert(path.clone(), (entry, materialize));
         }
         work.apply()?;
-        for (path, entry) in &changes {
+        for (path, (entry, materialize)) in &changes {
             self.stage_entry(path, entry.as_ref())?;
             match entry {
-                Some(e) => self.refresh_stat(e, true)?,
+                Some(e) => self.refresh_stat(e, *materialize)?,
                 None => self.index.delete_working_stat(path)?,
             }
         }
         Ok((changes.into_keys().collect(), conflicts))
+    }
+
+    pub(in crate::repo) fn combine_entries(
+        &self,
+        path: &str,
+        base: Option<&TreeEntry>,
+        ours: Option<&TreeEntry>,
+        theirs: Option<&TreeEntry>,
+    ) -> Result<CombineOutcome> {
+        let (Some(ours), Some(theirs)) = (ours, theirs) else {
+            return Ok(CombineOutcome::Conflict("delete/modify".into(), None));
+        };
+        let base_mode = base.map(|e| e.mode.as_str());
+        let mode = if ours.mode == theirs.mode || base_mode == Some(&theirs.mode) {
+            &ours.mode
+        } else if base_mode == Some(&ours.mode) {
+            &theirs.mode
+        } else {
+            return Ok(CombineOutcome::Conflict("binary:mode".into(), None));
+        };
+        let base_id = base.map(|e| e.artifact_id);
+        let mut result =
+            if ours.artifact_id == theirs.artifact_id || base_id == Some(theirs.artifact_id) {
+                CombineOutcome::Merged(ours.clone())
+            } else if base_id == Some(ours.artifact_id) {
+                CombineOutcome::Merged(theirs.clone())
+            } else if [base_mode, Some(&ours.mode), Some(&theirs.mode)]
+                .contains(&Some(workspace::file_mode::LINK))
+            {
+                CombineOutcome::Conflict("binary:symlink".into(), None)
+            } else {
+                self.combine(
+                    path,
+                    base_id,
+                    Some(ours.artifact_id),
+                    Some(theirs.artifact_id),
+                )?
+            };
+        if let CombineOutcome::Merged(entry) = &mut result {
+            entry.mode = mode.clone();
+            entry.hydration = if base.is_some_and(|e| e.hydration == ours.hydration) {
+                theirs.hydration
+            } else {
+                ours.hydration
+            };
+        }
+        Ok(result)
     }
 
     pub(in crate::repo) fn combine(
@@ -175,7 +245,10 @@ impl TalosRepo {
         let a = self.read_artifact_bytes(&o)?;
         let b = self.read_artifact_bytes(&t)?;
         let original = base.map(|id| self.read_artifact_bytes(&id)).transpose()?;
-        let bytes = if kind.is_structured_config()
+        let custom = self.custom_merge(path, original.as_deref(), &a, &b)?;
+        let bytes = if let Some(bytes) = custom {
+            bytes
+        } else if kind.is_structured_config()
             || [".yaml", ".yml", ".json"]
                 .iter()
                 .any(|ext| path.ends_with(ext))
@@ -251,6 +324,7 @@ impl TalosRepo {
                     incoming: Hash::from_hex(fs::read_to_string(&pending)?.trim())?,
                     paths,
                     lazy: vec![],
+                    sparse: vec![],
                     squash: false,
                 }
             } else {
@@ -267,11 +341,10 @@ impl TalosRepo {
             if abort {
                 let old = self.entries(Some(head))?;
                 for path in &state.paths {
-                    let id = old
+                    let entry = old
                         .get(path)
-                        .filter(|_| !state.lazy.contains(path))
-                        .map(|e| e.artifact_id);
-                    work.prepare(path, id, true, true)?;
+                        .filter(|_| !state.lazy.contains(path) && !state.sparse.contains(path));
+                    work.prepare(path, entry, true, true)?;
                 }
                 work.apply()?;
                 for path in &state.paths {
@@ -279,7 +352,10 @@ impl TalosRepo {
                     self.index.delete_conflict(path)?;
                     self.index.delete_working_stat(path)?;
                     if let Some(e) = old.get(path) {
-                        self.refresh_stat(e, !state.lazy.contains(path))?;
+                        self.refresh_stat(
+                            e,
+                            !state.lazy.contains(path) && !state.sparse.contains(path),
+                        )?;
                     }
                 }
                 if pending.try_exists()? {

@@ -92,7 +92,7 @@ audit_app = typer.Typer(
 )
 remote_app = typer.Typer(
     name="remote",
-    help="Manage CAS remotes (local filesystem / NFS / S3 / Cloudflare R2 / MinIO).",
+    help="Manage CAS remotes (filesystem, SSH, hosted HTTP, or S3-compatible storage).",
     no_args_is_help=True,
 )
 app.add_typer(mesh_app, name="mesh")

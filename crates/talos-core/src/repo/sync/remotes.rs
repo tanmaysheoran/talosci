@@ -18,25 +18,29 @@ impl TalosRepo {
             endpoint,
             region,
         };
+        let _guard = self.write_lock()?;
+        self.config = self.live_config();
         self.config.remotes.insert(name.to_string(), spec.clone());
-        self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+        self.config.save(&self.common_dir.join(CONFIG_FILE))?;
         Ok(spec)
     }
 
     pub fn remote_remove(&mut self, name: &str) -> Result<bool> {
+        let _guard = self.write_lock()?;
+        self.config = self.live_config();
         let removed = self.config.remotes.remove(name).is_some();
         if removed {
-            self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+            self.config.save(&self.common_dir.join(CONFIG_FILE))?;
         }
         Ok(removed)
     }
 
     pub fn remote_list(&self) -> BTreeMap<String, RemoteSpec> {
-        self.config.remotes.clone()
+        self.live_config().remotes
     }
 
     pub fn get_remote(&self, name: &str) -> Result<RemoteSpec> {
-        self.config
+        self.live_config()
             .remotes
             .get(name)
             .cloned()
@@ -44,7 +48,7 @@ impl TalosRepo {
     }
 
     pub fn check_remote_allowed(&self, url: &str) -> Result<()> {
-        if self.config.repo.offline && is_network_url(url) {
+        if self.live_config().repo.offline && is_network_url(url) {
             return Err(TalosError::OfflineMode(format!(
                 "refusing network remote '{url}' while repo.offline = true"
             )));

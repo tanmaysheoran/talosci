@@ -2,7 +2,7 @@ use super::*;
 
 impl TalosRepo {
     pub(in crate::repo) fn live_config(&self) -> RepoConfig {
-        RepoConfig::load(&self.talos_dir.join(CONFIG_FILE)).unwrap_or_else(|_| self.config.clone())
+        RepoConfig::load(&self.common_dir.join(CONFIG_FILE)).unwrap_or_else(|_| self.config.clone())
     }
 
     fn identity_context(&self) -> (RepoConfig, GlobalConfig, Option<String>, Option<String>) {
@@ -57,11 +57,12 @@ impl TalosRepo {
 
     /// Save the project's mesh settings together using the normal atomic config write.
     pub fn configure_mesh(&mut self, gpu: Option<bool>, ugrid: bool, polymesh: bool) -> Result<()> {
+        let _guard = self.write_lock()?;
         let mut config = self.live_config();
         config.compute.gpu = gpu;
         config.codec.ugrid = ugrid;
         config.codec.polymesh_delta = polymesh;
-        config.save(&self.talos_dir.join(CONFIG_FILE))?;
+        config.save(&self.common_dir.join(CONFIG_FILE))?;
         self.chunks.gpu = config.gpu_preference();
         self.config = config;
         Ok(())
@@ -80,9 +81,10 @@ impl TalosRepo {
             g.save()?;
             out
         } else {
+            let _guard = self.write_lock()?;
             self.config = self.live_config();
             let out = edit_local(&mut self.config)?;
-            self.config.save(&self.talos_dir.join(CONFIG_FILE))?;
+            self.config.save(&self.common_dir.join(CONFIG_FILE))?;
             out
         };
         if key == "compute.gpu" {

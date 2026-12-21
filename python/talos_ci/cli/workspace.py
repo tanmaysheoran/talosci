@@ -42,7 +42,7 @@ def init(
 def status(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Show fast-path workspace status, active CAD locks, and lazy artifacts."""
+    """Show workspace status, active CAD locks, and deferred materialization."""
     repo = _open_repo()
     rep = repo.status()
     if as_json:
@@ -80,6 +80,10 @@ def status(
         console.print("\n[bold blue]Lazy unhydrated artifacts:[/bold blue]")
         for p in rep["lazy_unhydrated"]:
             console.print(f"  [blue][lazy]  [/blue]  {p}")
+    if rep["sparse_excluded"]:
+        console.print("\n[bold blue]Sparse excluded artifacts:[/bold blue]")
+        for p in rep["sparse_excluded"]:
+            typer.echo(f"  [sparse] {p}")
     if rep["untracked"]:
         console.print("\n[dim]Untracked files:[/dim]")
         for p in rep["untracked"]:
@@ -109,7 +113,7 @@ def add(
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Chunk, classify, encode, and stage workspace artifacts."""
+    """Stage workspace artifacts. Ignore rules apply only to untracked paths."""
     if encoding not in ("auto", "raw-cdc", "mesh-cells-v1"):
         err_console.print(f"[red]error:[/red] unsupported encoding '{encoding}'")
         raise typer.Exit(2)

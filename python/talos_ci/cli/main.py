@@ -8,13 +8,16 @@ from talos_ci.cli import (  # noqa: F401
     history,
     identity,
     install,
+    interchange,
     mesh,
     references,
     remotes,
     replay,
     server,
     simulation,
+    simulation_bisect,
     workspace,
+    workspace_history,
 )
 from talos_ci.cli.application import _show_update_notice, app
 

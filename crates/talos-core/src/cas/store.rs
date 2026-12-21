@@ -195,6 +195,13 @@ pub struct FsChunkStore {
 }
 
 impl FsChunkStore {
+    pub(crate) fn at(root: PathBuf) -> Self {
+        Self {
+            root,
+            gpu: Some(false),
+        }
+    }
+
     pub fn new(chunks_root: impl Into<PathBuf>) -> Result<Self> {
         let root = chunks_root.into();
         fs::create_dir_all(&root)?;
@@ -331,7 +338,7 @@ fn encode_chunk_frame(raw: &[u8]) -> Vec<u8> {
 }
 
 /// Decode a framed chunk payload back to raw bytes.
-fn decode_chunk_frame(framed: &[u8], expected_hash: &Hash) -> Result<Vec<u8>> {
+pub(crate) fn decode_chunk_frame(framed: &[u8], expected_hash: &Hash) -> Result<Vec<u8>> {
     if framed.is_empty() {
         return Err(TalosError::ChunkCorrupted {
             expected: expected_hash.to_hex(),

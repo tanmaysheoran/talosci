@@ -49,7 +49,7 @@ def open_backend(spec, client):
         backend = S3SigV4Backend(url, **options)
     elif scheme in {"http", "https"}:
         backend = HttpRemoteBackend(url, client=client)
-    elif scheme == "file":
+    elif scheme in {"file", "ssh"}:
         backend = None
     else:
         raise ValueError(f"No remote backend for '{scheme}'.")
@@ -142,6 +142,7 @@ def push_remote(
         if tip is None:
             raise ValueError(f"Local branch not found: {source}")
         with transfer_pin(repo, tip):
+            repo._native.validate_snapshot(tip, "push")
             inventory = repo.collect_sync_inventory(tip)
             if observed.tip and lease is None and observed.tip not in inventory["snapshots"]:
                 raise RuntimeError(

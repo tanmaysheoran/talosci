@@ -35,7 +35,7 @@ impl TalosRepo {
                     TreeEntry {
                         path: row.path,
                         artifact_id,
-                        mode: "0644".into(),
+                        mode: row.mode,
                         hydration: row.hydration,
                     },
                 );
@@ -55,7 +55,7 @@ impl TalosRepo {
             content_hash: art.content_hash,
             size_bytes: art.size_bytes,
             mtime_ns: if hydrated {
-                file_mtime_ns(&fs::metadata(self.checked_file(&entry.path)?)?)
+                file_mtime_ns(&fs::symlink_metadata(self.checked_leaf(&entry.path)?)?)
             } else {
                 0
             },
@@ -77,6 +77,7 @@ impl TalosRepo {
             path: path.into(),
             artifact_id: entry.map(|e| e.artifact_id),
             hydration: entry.map_or(Hydration::Eager, |e| e.hydration),
+            mode: entry.map_or("0644", |e| e.mode.as_str()).into(),
             op: match entry {
                 Some(_) if in_head => "modify",
                 Some(_) => "add",

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use memmap2::Mmap;
 
-use super::{hash_file, matches_working_stat, AddOptions, IgnoreMatcher, TalosRepo, TreeEntry};
+use super::{hash_file, matches_working_stat, AddOptions, TalosRepo, TreeEntry};
 use crate::cas::layout::validate_polymesh_chunks;
 use crate::cas::polymesh_delta::write_stream;
 use crate::cas::store::{compressed_frame_len, raw_frame_len};
@@ -41,7 +41,6 @@ impl TalosRepo {
     pub(super) fn prepare_polymesh_layouts(
         &self,
         targets: &BTreeSet<String>,
-        ignore: &IgnoreMatcher,
         head: &BTreeMap<String, TreeEntry>,
         branch: &str,
         opts: &AddOptions,
@@ -58,10 +57,7 @@ impl TalosRepo {
                 continue;
             }
             let members = PolyMeshRole::BASE_NAMES.map(|name| format!("{dir}/{name}"));
-            if !members
-                .iter()
-                .all(|rel| targets.contains(rel) && !ignore.is_ignored(rel))
-            {
+            if !members.iter().all(|rel| targets.contains(rel)) {
                 continue;
             }
             match self.prepare_polymesh_dir(dir, members, head, branch) {
@@ -93,7 +89,8 @@ impl TalosRepo {
                     return Ok(Vec::new());
                 }
             }
-            let meta = fs::symlink_metadata(self.abs_path(&rel))?;
+            let path = self.checked_file(&rel)?;
+            let meta = fs::symlink_metadata(&path)?;
             if !meta.is_file() || meta.len() == 0 {
                 return Ok(Vec::new());
             }
@@ -108,9 +105,7 @@ impl TalosRepo {
             validate_polymesh_chunks(base.size_bytes, &chunks)?;
             if all_unchanged {
                 all_unchanged = match self.index.get_working_stat(&rel)? {
-                    Some(stat) => {
-                        matches_working_stat(&stat, entry.artifact_id, &self.abs_path(&rel), &meta)?
-                    }
+                    Some(stat) => matches_working_stat(&stat, entry.artifact_id, &path, &meta)?,
                     None => false,
                 };
             }

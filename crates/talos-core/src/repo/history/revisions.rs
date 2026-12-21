@@ -3,7 +3,14 @@ use super::*;
 impl TalosRepo {
     /// Return `(optional_branch_name, optional_target_snapshot_id)`.
     pub fn read_head(&self) -> Result<(Option<String>, Option<Hash>)> {
-        let raw = fs::read_to_string(self.talos_dir.join(HEAD_FILE))?;
+        self.read_head_at(&self.talos_dir)
+    }
+
+    pub(in crate::repo) fn read_head_at(
+        &self,
+        control: &Path,
+    ) -> Result<(Option<String>, Option<Hash>)> {
+        let raw = fs::read_to_string(control.join(HEAD_FILE))?;
         let trimmed = raw.trim();
         if let Some(ref_name) = trimmed.strip_prefix("ref:") {
             let ref_name = ref_name.trim();
@@ -61,6 +68,11 @@ impl TalosRepo {
             .get(index)
             .copied()
             .ok_or_else(|| TalosError::RefNotFound(revision.to_string()))?;
+        if self.promises()?.parent(&snapshot, &parent) && !self.objects.exists(&parent) {
+            return Err(TalosError::InvalidOperation(format!(
+                "revision '{revision}' crosses a shallow boundary; fetch --deepen or --unshallow"
+            )));
+        }
         self.objects.get::<Snapshot>(&parent)?;
         Ok(parent)
     }

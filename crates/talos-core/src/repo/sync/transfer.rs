@@ -4,6 +4,7 @@ impl TalosRepo {
     /// Collect all deduplicated snapshots, objects, layouts, and chunks reachable from `rev`.
     pub fn collect_sync_inventory(&self, rev: &str) -> Result<SyncInventory> {
         let tip = self.resolve_rev(rev)?;
+        let promises = self.promises()?;
         let mut visited_snaps: BTreeSet<Hash> = BTreeSet::new();
         let mut snap_queue: Vec<Hash> = vec![tip];
         let mut objects_set: BTreeSet<Hash> = BTreeSet::new();
@@ -18,6 +19,11 @@ impl TalosRepo {
             objects_set.insert(sid);
             let snap: Snapshot = self.objects.get(&sid)?;
             for &p in &snap.parents {
+                if promises.parent(&sid, &p) && !self.objects.exists(&p) {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "complete the shallow history for {sid} before exporting or pushing (fetch --unshallow)"
+                    )));
+                }
                 snap_queue.push(p);
             }
 
@@ -39,15 +45,13 @@ impl TalosRepo {
 
             for did in &snap.derivations {
                 objects_set.insert(*did);
-                if let Ok(d) = self.objects.get::<Derivation>(did) {
-                    for aid in d.inputs.values().chain(d.outputs.values()) {
-                        objects_set.insert(*aid);
-                        if let Ok(art) = self.objects.get::<Artifact>(aid) {
-                            layouts_set.insert(art.content_hash);
-                            let layout = self.load_layout(&art.content_hash)?;
-                            eager_chunks.extend(layout.referenced_chunks());
-                        }
-                    }
+                let d: Derivation = self.objects.get(did)?;
+                for aid in d.inputs.values().chain(d.outputs.values()) {
+                    objects_set.insert(*aid);
+                    let art: Artifact = self.objects.get(aid)?;
+                    layouts_set.insert(art.content_hash);
+                    let layout = self.load_layout(&art.content_hash)?;
+                    eager_chunks.extend(layout.referenced_chunks());
                 }
             }
         }

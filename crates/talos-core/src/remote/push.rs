@@ -53,6 +53,7 @@ pub(crate) fn push_branch(
     }
 
     let inventory = repo.collect_sync_inventory(&local)?;
+    repo.validate_snapshot(&inventory.snapshot_id.to_hex(), "push")?;
     if lease.is_none() && expected.is_some_and(|tip| !inventory.snapshots.contains(&tip)) {
         return Err(TalosError::InvalidOperation(format!(
             "remote branch '{branch}' has history absent from the push; fetch and integrate it first"

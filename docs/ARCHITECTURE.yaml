@@ -145,6 +145,12 @@ flows:
   - bindings
   - history
   - storage
+  interchange:
+  - cli
+  - bindings
+  - remotes
+  - repository
+  - storage
   review:
   - workbench
   - server

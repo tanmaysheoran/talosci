@@ -1,6 +1,23 @@
 use super::*;
+use workspace::file_mode;
 
 impl TalosRepo {
+    pub(in crate::repo) fn ingest_link(
+        &self,
+        rel: &str,
+        target: &[u8],
+    ) -> Result<(Hash, Artifact, String, Option<String>)> {
+        self.validate_link(rel, target)?;
+        let kind = ArtifactKind::GenericText;
+        let result = encode_file(
+            "link.txt",
+            kind,
+            target,
+            &self.config.mesh_codec_config(),
+            &self.chunks,
+        )?;
+        self.store_ingested_layout(kind, result.layout, None, None)
+    }
     /// Ingest raw bytes directly into CAS + Artifact objects without writing to the workspace.
     pub fn ingest_bytes(&self, rel_path: &str, bytes: &[u8]) -> Result<AddedFileReport> {
         let codec_cfg = self.config.mesh_codec_config();
@@ -62,14 +79,17 @@ impl TalosRepo {
     /// Ingest a workspace file into CAS + Layout + Artifact without modifying staging.
     pub fn ingest_workspace_file(&self, raw_path: &str) -> Result<AddedFileReport> {
         let rel = self.normalize_rel_path(raw_path)?;
-        let abs = self.abs_path(&rel);
-        let meta = fs::metadata(&abs)?;
+        let abs = self.checked_leaf(&rel)?;
+        let meta = fs::symlink_metadata(&abs)?;
+        let mode = file_mode::mode(&meta)?;
         let size_bytes = meta.len();
-        let mapped = mapped_file(&abs, size_bytes)?;
-        let bytes = mapped.as_deref().unwrap_or_default();
-        let cfg = self.config.mesh_codec_config();
-        let (artifact_id, artifact, encoding, fallback_reason) =
-            self.ingest_bytes_with_config(&rel, bytes, &cfg)?;
+        let (artifact_id, artifact, encoding, fallback_reason) = if mode == file_mode::LINK {
+            self.ingest_link(&rel, &file_mode::link_bytes(&abs)?)?
+        } else {
+            let mapped = mapped_file(&abs, size_bytes)?;
+            let bytes = mapped.as_deref().unwrap_or_default();
+            self.ingest_bytes_with_config(&rel, bytes, &self.config.mesh_codec_config())?
+        };
         Ok(AddedFileReport {
             path: rel,
             artifact_id,
@@ -77,7 +97,9 @@ impl TalosRepo {
             size_bytes,
             kind: artifact.kind,
             encoding,
-            hydration: if size_bytes >= self.config.repo.lazy_threshold_bytes {
+            hydration: if mode != file_mode::LINK
+                && size_bytes >= self.config.repo.lazy_threshold_bytes
+            {
                 Hydration::Lazy
             } else {
                 Hydration::Eager
@@ -91,7 +113,7 @@ impl TalosRepo {
         let rel = self.normalize_rel_path(raw_path)?;
         let art: Artifact = self.objects.get(artifact_id)?;
         let layout = self.load_layout(&art.content_hash)?;
-        let abs = self.abs_path(&rel);
+        let abs = self.checked_file(&rel)?;
         let already = abs.exists()
             && fs::metadata(&abs)
                 .map(|m| m.len() == art.size_bytes)

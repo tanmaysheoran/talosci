@@ -36,10 +36,21 @@ impl TalosRepo {
             ));
         }
         let _guard = self.write_lock()?;
+        if self
+            .promises()?
+            .parents
+            .values()
+            .flatten()
+            .any(|id| !self.objects.exists(id))
+        {
+            return Err(TalosError::InvalidOperation(
+                "complete shallow history before collecting storage (fetch --unshallow)".into(),
+            ));
+        }
         self.ensure_private_cas()?;
         let tx =
             Transaction::new_unchecked(self.index.connection(), TransactionBehavior::Immediate)?;
-        let config = RepoConfig::load(&self.talos_dir.join(CONFIG_FILE))?;
+        let config = RepoConfig::load(&self.common_dir.join(CONFIG_FILE))?;
         let cutoff = if prune_now || config.gc.retention_days == 0 {
             None
         } else {
@@ -137,7 +148,6 @@ impl TalosRepo {
     ) -> Result<Reachability> {
         let mut live = Reachability::default();
         let mut snapshots: Vec<_> = additional.into_iter().collect();
-        snapshots.extend(self.read_head()?.1);
         snapshots.extend(self.hosted_gc_roots()?);
         snapshots.extend(
             self.index
@@ -148,45 +158,19 @@ impl TalosRepo {
         if let Some(cutoff) = cutoff {
             snapshots.extend(self.index.retained_snapshots(cutoff)?);
         }
-        match fs::read_to_string(self.talos_dir.join(MERGE_HEAD_FILE)) {
-            Ok(raw) => snapshots.push(Hash::from_hex(raw.trim())?),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
-            Err(error) => return Err(error.into()),
-        }
-        match fs::read(self.talos_dir.join("MERGE_STATE")) {
-            Ok(raw) => {
-                let state: serde_json::Value = serde_json::from_slice(&raw)?;
-                for key in ["head", "incoming"] {
-                    let hex = state[key].as_str().ok_or_else(|| {
-                        TalosError::InvalidOperation("corrupt merge state".into())
-                    })?;
-                    snapshots.push(Hash::from_hex(hex)?);
-                }
+        let mut artifacts = HashSet::new();
+        for (id, root) in self.registered_worktrees()? {
+            let control = root.join(TALOS_DIR);
+            if control.join("transition").try_exists()? || control.join("SEQUENCER").try_exists()? {
+                return Err(TalosError::InvalidOperation(format!(
+                    "recover or finish the pending workspace operation at {}",
+                    root.display()
+                )));
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
-            Err(error) => return Err(error.into()),
-        }
-        if self.talos_dir.join("SEQUENCER").try_exists()? {
-            return Err(TalosError::InvalidOperation(
-                "finish the pending history operation before collecting storage".into(),
-            ));
-        }
-        let mut artifacts: HashSet<_> = self
-            .index
-            .list_staging()?
-            .into_iter()
-            .filter_map(|row| row.artifact_id)
-            .collect();
-        for conflict in self.index.list_conflicts()? {
-            artifacts.extend(
-                [
-                    conflict.base_artifact_id,
-                    conflict.ours_artifact_id,
-                    conflict.theirs_artifact_id,
-                ]
-                .into_iter()
-                .flatten(),
-            );
+            snapshots.extend(self.read_head_at(&control)?.1);
+            let mut view = SqliteIndex::open_read_only(&self.common_dir.join(INDEX_FILE))?;
+            view.use_worktree(id);
+            self.gc_workspace_roots(&control, &view, &mut snapshots, &mut artifacts)?;
         }
         let mut derivations = Vec::new();
         for (kind, hash) in self.index.gc_pins()? {
@@ -200,6 +184,61 @@ impl TalosRepo {
                 )),
             }
         }
+        self.gc_expand(live, snapshots, artifacts, derivations)
+    }
+
+    fn gc_workspace_roots(
+        &self,
+        control: &Path,
+        index: &SqliteIndex,
+        snapshots: &mut Vec<Hash>,
+        artifacts: &mut HashSet<Hash>,
+    ) -> Result<()> {
+        match fs::read_to_string(control.join(MERGE_HEAD_FILE)) {
+            Ok(raw) => snapshots.push(Hash::from_hex(raw.trim())?),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+        match fs::read(control.join("MERGE_STATE")) {
+            Ok(raw) => {
+                let state: serde_json::Value = serde_json::from_slice(&raw)?;
+                for key in ["head", "incoming"] {
+                    let hex = state[key].as_str().ok_or_else(|| {
+                        TalosError::InvalidOperation("corrupt merge state".into())
+                    })?;
+                    snapshots.push(Hash::from_hex(hex)?);
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+        artifacts.extend(
+            index
+                .list_staging()?
+                .into_iter()
+                .filter_map(|row| row.artifact_id),
+        );
+        for conflict in index.list_conflicts()? {
+            artifacts.extend(
+                [
+                    conflict.base_artifact_id,
+                    conflict.ours_artifact_id,
+                    conflict.theirs_artifact_id,
+                ]
+                .into_iter()
+                .flatten(),
+            );
+        }
+        Ok(())
+    }
+
+    fn gc_expand(
+        &self,
+        mut live: Reachability,
+        mut snapshots: Vec<Hash>,
+        mut artifacts: HashSet<Hash>,
+        mut derivations: Vec<Hash>,
+    ) -> Result<Reachability> {
         while let Some(id) = snapshots.pop() {
             if !live.snapshots.insert(id) {
                 continue;
@@ -251,7 +290,7 @@ impl TalosRepo {
     }
 
     fn hosted_gc_roots(&self) -> Result<Vec<Hash>> {
-        let workbench = self.talos_dir.join("workbench");
+        let workbench = self.common_dir.join("workbench");
         let mut roots = Vec::new();
         for (database, query) in [
             ("collab.sqlite", "SELECT head_snapshot FROM pull_requests WHERE state = 'open' UNION SELECT base_snapshot FROM pull_requests WHERE state = 'open'"),
@@ -270,7 +309,7 @@ impl TalosRepo {
                 }
             }
         }
-        match fs::read_dir(self.talos_dir.join("workbench-merges")) {
+        match fs::read_dir(self.common_dir.join("workbench-merges")) {
             Ok(mut entries) => {
                 if entries.next().transpose()?.is_some() {
                     return Err(TalosError::InvalidOperation(
@@ -285,7 +324,7 @@ impl TalosRepo {
     }
 
     fn ensure_private_cas(&self) -> Result<()> {
-        let store = self.talos_dir.canonicalize()?.join("store");
+        let store = self.common_dir.canonicalize()?.join("store");
         if self.chunks.root().canonicalize()? != store.join("chunks")
             || self.objects.root().canonicalize()? != store.join("objects")
         {

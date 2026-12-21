@@ -30,7 +30,15 @@ impl SqliteIndex {
             return Ok(());
         }
         self.atomic_ref_change(|conn| {
-            insert_reflog(conn, "HEAD", old, new, actor, operation, reason)
+            insert_reflog(
+                conn,
+                &self.head_reflog_reference(),
+                old,
+                new,
+                actor,
+                operation,
+                reason,
+            )
         })
     }
 

@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: pipelines
 purpose: Validate pipeline graphs, reuse derivations, evaluate gates and produce reports.
 invariants:
+- Pipeline provenance ingests actual resolved input bytes, so a safe workspace link to a file cannot
+  hide changes to that file from the derivation key.
 - Resolve declared inputs to immutable identities before cache lookup. Include the solver and configuration
   in the computation key. Keep the execution receipt distinct from cache reuse. Reports compare aligned outputs
   from explicit snapshots.

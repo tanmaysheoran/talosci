@@ -6,6 +6,13 @@ invariants:
   into transition/new-*, persist journal.json and rename affected originals to old-*. Link prepared files without
   replacement. The SQLite workspace_commit marker decides whether reopening retires the journal or rolls back.
   Leave independently changed paths and backups intact on conflict.
+- Store sparse inclusion rules per workspace. An excluded tracked path stays in the staged tree and is
+  recorded as unmaterialized, distinct from deletion. Explicit restore can materialize it until the next checkout.
+- Store regular, executable and link modes in existing tree entries. Link content is its UTF-8 relative
+  target, never the target's bytes. Do not traverse a link ancestor when accessing the workspace. Reject
+  links that escape, enter metadata, or traverse an existing symbolic link.
+- Ignore rules only filter untracked add candidates. Committed paths and existing staged additions
+  remain eligible for updates and deletions. Reserved metadata is excluded regardless of negation.
 modules:
 - path: crates/talos-core/src/repo/workspace/transaction.rs
   responsibility: Coordinate repository write locking, two-phase filesystem replacement, path collision checks, and crash recovery.
@@ -49,20 +56,26 @@ modules:
     purpose: Reapply saved workspace and optional staged changes, preserving the stash if pop encounters conflicts.
 tests:
 - path: tests/test_workspace_history.py
+- path: tests/test_cli_worktree_history.py
+- path: tests/test_cli_workspace_regressions.py
 sources:
-  crates/talos-core/src/repo/ignore.rs: '`.talosignore` matcher (git-style globs; always ignores `.talos/`
-    and `.git/` by default).'
+  crates/talos-core/src/repo/ignore.rs: Match ordered `.talosignore` glob and negation rules by directory scope,
+    always excluding `.talos` and `.git` metadata; retain traversal for reinclusions.
   crates/talos-core/src/repo/paths.rs: Normalize repository-relative paths and enumerate eligible files within
     the workspace.
   crates/talos-core/src/repo/workspace/checkout.rs: Preflight workspace changes, publish HEAD and integrate
     fast-forward pulls.
+  crates/talos-core/src/repo/workspace/file_mode.rs: Validate link targets and provide type-aware identity,
+    executable permissions and recovery inode comparisons without following links.
   crates/talos-core/src/repo/workspace/hydrate.rs: Resolve lazy dependencies and materialize only absent lazy
     or unchanged tracked files.
   crates/talos-core/src/repo/workspace/mod.rs: Share the private transition and tree types across workspace
     operations.
   crates/talos-core/src/repo/workspace/patch.rs: Compute read-only workspace/index/revision diffs with rename detection and stage selected text hunks.
   crates/talos-core/src/repo/workspace/restore.rs: Apply selective restore, index reset with recovery backup, and safe move or removal operations.
-  crates/talos-core/src/repo/workspace/staging.rs: Expand tracked paths and directory deletions, guard binary conflicts, and ingest staged bytes.
+  crates/talos-core/src/repo/workspace/staging.rs: Expand tracked paths and directory deletions, filter untracked
+    candidates before prepasses, guard binary conflicts, and ingest staged bytes.
+  crates/talos-core/src/repo/workspace/sparse.rs: Compile and transactionally update per-worktree sparse inclusion rules.
   crates/talos-core/src/repo/workspace/stash.rs: Capture private staged and working snapshots and reapply changes with 3-way merge fallback.
   crates/talos-core/src/repo/workspace/status.rs: Compare the overlay with disk and distinguish deferred hydration
     from deletion.
@@ -73,3 +86,5 @@ sources:
   tests/test_workspace_history.py: Verify checkout, merge, hunk staging, reset, restore, stash, replay, and crash recovery.
 length_exceptions:
   crates/talos-core/src/repo/workspace/transaction.rs: Write locking, two-phase file/directory replacement, collision checks, and crash recovery must uphold one atomic journal contract.
+  crates/talos-core/src/repo/workspace/patch.rs: Hunk selection and the unified comparison share workspace identity,
+    text limits and historical materialization rules.

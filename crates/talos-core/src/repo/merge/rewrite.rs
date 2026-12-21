@@ -6,6 +6,11 @@ impl TalosRepo {
     pub fn amend(&self, message: Option<&str>) -> Result<Hash> {
         self.transition(|_| {
             if self.talos_dir.join("SEQUENCER").try_exists()? {
+                if self.graph_pending()? {
+                    return Err(TalosError::InvalidOperation(
+                        "cannot amend during a merge-preserving rebase".into(),
+                    ));
+                }
                 let mut state = self.read_sequence()?;
                 if state.phase != "edit" {
                     return Err(TalosError::InvalidOperation(

@@ -55,19 +55,11 @@ impl TalosRepo {
                 if e.depth() == 0 {
                     return true;
                 }
-                let name = e.file_name().to_string_lossy();
-                if name == ".talos" || name == ".git" {
-                    return false;
-                }
-                if let Ok(rel) = e.path().strip_prefix(&self.root) {
-                    let posix = rel.to_string_lossy().replace('\\', "/");
-                    return !ignore.is_ignored(&posix);
-                }
-                true
+                !ignore::reserved(&e.file_name().to_string_lossy())
             })
         {
             let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
-            if entry.file_type().is_file() {
+            if entry.file_type().is_file() || entry.file_type().is_symlink() {
                 if let Ok(rel) = entry.path().strip_prefix(&self.root) {
                     let posix = rel.to_string_lossy().replace('\\', "/");
                     if !ignore.is_ignored(&posix) {

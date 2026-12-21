@@ -1,3 +1,4 @@
+use super::file_mode;
 use super::*;
 use rusqlite::params;
 
@@ -54,14 +55,14 @@ impl TalosRepo {
         }
         let extra = st.untracked.into_iter().filter(|_| untracked);
         for path in st.modified.into_iter().chain(extra) {
-            self.checked_file(&path)?;
+            let mode = file_mode::mode(&fs::symlink_metadata(self.checked_leaf(&path)?)?)?;
             let report = self.ingest_workspace_file(&path)?;
             files.insert(
                 path.clone(),
                 TreeEntry {
                     path,
                     artifact_id: report.artifact_id,
-                    mode: "0644".into(),
+                    mode: mode.into(),
                     hydration: report.hydration,
                 },
             );
@@ -123,9 +124,11 @@ impl TalosRepo {
             let mut removed = Vec::new();
             for (path, entry) in &saved {
                 if !head.contains_key(path) {
-                    let abs = self.checked_file(path)?;
-                    if abs.try_exists()?
-                        && hash_file(&abs)? != self.get_artifact(&entry.artifact_id)?.content_hash
+                    let abs = self.checked_leaf(path)?;
+                    if file_mode::present(&abs)?
+                        && (file_mode::mode(&fs::symlink_metadata(&abs)?)? != entry.mode
+                            || file_mode::content_hash(&abs, &entry.mode)?
+                                != self.get_artifact(&entry.artifact_id)?.content_hash)
                     {
                         return Err(TalosError::InvalidOperation(format!(
                             "concurrent edit at {path}"
@@ -140,15 +143,12 @@ impl TalosRepo {
                 if before == Some(entry) {
                     continue;
                 }
-                let abs = self.checked_file(path)?;
-                let matches_head = abs.is_file()
-                    && hash_file(&abs)? == self.get_artifact(&entry.artifact_id)?.content_hash;
-                work.prepare(
-                    path,
-                    Some(entry.artifact_id),
-                    before.is_some() || matches_head,
-                    true,
-                )?;
+                let abs = self.checked_leaf(path)?;
+                let matches_head = file_mode::present(&abs)?
+                    && file_mode::mode(&fs::symlink_metadata(&abs)?)? == entry.mode
+                    && file_mode::content_hash(&abs, &entry.mode)?
+                        == self.get_artifact(&entry.artifact_id)?.content_hash;
+                work.prepare(path, Some(entry), before.is_some() || matches_head, true)?;
             }
             work.apply()?;
             self.index.clear_staging()?;
@@ -156,7 +156,7 @@ impl TalosRepo {
                 self.index.delete_working_stat(&path)?;
             }
             for (path, entry) in head {
-                if self.checked_file(&path)?.try_exists()? {
+                if file_mode::present(&self.checked_leaf(&path)?)? {
                     self.refresh_stat(&entry, true)?;
                 }
             }
@@ -215,23 +215,23 @@ impl TalosRepo {
                 {
                     continue;
                 }
-                let target_id =
+                let target =
                     if head.get(path) != base.get(path) && head.get(path) != saved.get(path) {
-                        match self.combine(
+                        match self.combine_entries(
                             path,
-                            base.get(path).map(|e| e.artifact_id),
-                            head.get(path).map(|e| e.artifact_id),
-                            saved.get(path).map(|e| e.artifact_id),
+                            base.get(path),
+                            head.get(path),
+                            saved.get(path),
                         )? {
-                            merge::CombineOutcome::Merged(merged) => Some(merged.artifact_id),
+                            merge::CombineOutcome::Merged(merged) => Some(merged),
                             merge::CombineOutcome::Conflict(_, _) => {
                                 return Err(TalosError::MergeConflict(path.clone()))
                             }
                         }
                     } else {
-                        saved.get(path).map(|e| e.artifact_id)
+                        saved.get(path).cloned()
                     };
-                work.prepare(path, target_id, head.contains_key(path), false)?;
+                work.prepare(path, target.as_ref(), head.contains_key(path), false)?;
                 if index {
                     if let Some(entry) = staged.get(path) {
                         next.insert(path.clone(), entry.clone());

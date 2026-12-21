@@ -333,9 +333,18 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos merge [--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path>` | 3-way text/YAML merge and explicit binary or manual conflict resolution |
 | `talos restore [--source\|--staged]` / `talos reset [--soft\|--mixed\|--hard]` / `talos rm` / `talos mv` | Restore files, move HEAD with recovery backups, and stage removals or moves |
 | `talos stash [push\|list\|show\|apply\|pop\|drop\|clear]` / `talos show <rev>[:<path>]` | Save private unfinished work and inspect historical snapshots or artifacts |
-| `talos cherry-pick` / `talos revert` / `talos rebase [-i\|--onto]` | Replay, invert, and interactively reorganize linear branch history with provenance |
+| `talos cherry-pick` / `talos revert` / `talos rebase [-i\|--onto\|--rebase-merges]` | Replay, invert, and reorganize branch history with provenance and optional merge preservation |
+| `talos worktree add\|list\|remove` / `talos sparse-checkout set\|list\|disable` | Use independent checkouts that share storage, and materialize selected assemblies or studies |
+| `talos blame PATH --rev REV` / `talos parameter-history PATH KEY --rev A..B` / `talos grep TEXT [REV]` | Attribute artifact revisions, trace parameter values, and search stored snapshots |
+| `talos bisect start\|run\|status\|reset` | Find a regression using a bounded, resumable simulation or command probe |
 | `talos reflog [ref] [--all]` / `talos tag [-a -m\|-d\|--list]` | Recover moved or deleted references and manage immutable release tags |
-| `talos remote` / `talos fetch [--all\|--prune\|--tags]` / `talos pull [--merge\|--lazy]` / `talos push [-u\|--force-with-lease\|--tags]` / `talos clone` | Safe conditional CAS sync to local/NFS, S3/R2, or a hosted Talos HTTP server |
+| `talos remote` / `talos fetch [--all\|--prune\|--tags]` / `talos pull [--merge\|--lazy]` / `talos push [-u\|--force-with-lease\|--tags]` / `talos clone` | Safe conditional CAS sync to local/NFS, OpenSSH, S3/R2, or a hosted Talos HTTP server |
+| `talos clone --depth N --filter blob:none` / `talos fetch --deepen N` / `talos fetch --unshallow` | Fetch selected history and defer payloads without changing snapshot IDs |
+| `talos fsck [--json]` | Check object, layout, and chunk connectivity and integrity without writing to the repository |
+| `talos git import <source> <dest>` / `talos git export <dest>` | Convert local Git histories with commit/ref maps and a loss report |
+| `talos archive <rev> <tar>` / `talos bundle [create\|verify\|restore]` | Export workspace bytes or carry a verified release and its history offline |
+| `talos signature [sign\|verify\|trust\|untrust]` / `talos extension [approve\|revoke]` | Sign releases with OpenSSH keys and configure local validators and merge drivers |
+| `talos submodule [pin\|list\|restore]` / `talos patch [export\|apply]` | Restore pinned assemblies and exchange byte-exact text changes |
 | `talos lock` / `talos unlock` / `talos gc [--dry-run\|--prune=now]` | Explicit binary CAD locking and retention-aware, open-PR-safe CAS garbage collection |
 | `talos run [--profile fast\|cfd] [--commit "..."]` / `talos lineage <hash>` | Execute the `talos.yaml` DAG with Derivation memoization, gates, and provenance |
 | `talos audit verify` / `talos audit summary` / `talos report <base> <head>` | Verify BLAKE3 hash-chain integrity, ATR usage, and FSAE HTML/PDF design packs |

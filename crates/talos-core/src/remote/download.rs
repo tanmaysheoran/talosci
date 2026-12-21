@@ -1,0 +1,205 @@
+use super::*;
+use crate::cas::Layout;
+use crate::objects::{Artifact, Derivation, Hydration, Snapshot, Tree};
+use crate::repo::Promises;
+use std::collections::{BTreeSet, VecDeque};
+
+pub(crate) struct Selection<'a> {
+    pub depth: Option<usize>,
+    pub blobless: bool,
+    pub promises: &'a mut Promises,
+}
+
+pub(crate) fn download_revision(
+    repo: &TalosRepo,
+    backend: &dyn RemoteBackend,
+    remote_name: &str,
+    name: &str,
+    tip: Hash,
+    lazy: bool,
+) -> Result<SyncReport> {
+    download_with_selection(repo, backend, remote_name, name, tip, lazy, None)
+}
+
+pub(crate) fn download_with_selection(
+    repo: &TalosRepo,
+    backend: &dyn RemoteBackend,
+    remote_name: &str,
+    name: &str,
+    tip: Hash,
+    lazy: bool,
+    mut selection: Option<Selection<'_>>,
+) -> Result<SyncReport> {
+    let mut transfer = Download {
+        repo,
+        backend,
+        report: SyncReport {
+            direction: "fetch".into(),
+            remote: remote_name.into(),
+            branch: name.into(),
+            snapshot_id: tip,
+            objects_transferred: 0,
+            objects_skipped: 0,
+            layouts_transferred: 0,
+            layouts_skipped: 0,
+            chunks_transferred: 0,
+            chunks_skipped: 0,
+            lazy_chunks_deferred: 0,
+            bytes_transferred: 0,
+            bytes_deduplicated: 0,
+        },
+    };
+    let mut snapshots = BTreeSet::new();
+    let mut derivations = BTreeSet::new();
+    let mut pending = VecDeque::from([(tip, 1)]);
+    let mut layouts = BTreeMap::<Hash, (u64, bool)>::new();
+    let blobless = selection.as_ref().is_some_and(|mode| mode.blobless);
+
+    while let Some((id, level)) = pending.pop_front() {
+        if !snapshots.insert(id) {
+            continue;
+        }
+        let snapshot: Snapshot = transfer.object(&id, "snapshot")?;
+        for parent in snapshot.parents {
+            if let Some(mode) = &mut selection {
+                if mode.depth.is_some_and(|depth| level >= depth) {
+                    mode.promises.parents.entry(id).or_default().insert(parent);
+                    continue;
+                }
+            }
+            pending.push_back((parent, level + 1));
+        }
+        let tree: Tree = transfer.object(&snapshot.tree_id, "tree")?;
+        for entry in tree.entries {
+            let artifact = transfer.object(&entry.artifact_id, "artifact")?;
+            let defer = blobless || (lazy && entry.hydration == Hydration::Lazy);
+            add_layout(&mut layouts, artifact, defer)?;
+        }
+        for id in snapshot.derivations {
+            if derivations.insert(id) {
+                let record: Derivation = transfer.object(&id, "derivation")?;
+                for id in record.inputs.values().chain(record.outputs.values()) {
+                    add_layout(&mut layouts, transfer.object(id, "artifact")?, blobless)?;
+                }
+            }
+        }
+    }
+
+    let mut layouts: Vec<_> = layouts.into_iter().collect();
+    layouts.sort_by_key(|&(_, (_, defer))| defer);
+    let mut seen_chunks = BTreeSet::new();
+    for (content, (size, defer)) in layouts {
+        let layout = transfer.layout(&content)?;
+        if layout.size_bytes != size {
+            return Err(TalosError::InvalidOperation(format!(
+                "layout size does not match artifact {content}"
+            )));
+        }
+        for chunk in layout.referenced_chunks() {
+            if !seen_chunks.insert(chunk) {
+                continue;
+            }
+            if transfer.chunk(&chunk, defer)? {
+                if let Some(mode) = &mut selection {
+                    mode.promises.chunks.insert(chunk);
+                }
+            }
+        }
+    }
+    for id in snapshots {
+        repo.index_imported_snapshot(&id)?;
+    }
+    for id in derivations {
+        repo.index_imported_derivation(&id)?;
+    }
+    Ok(transfer.report)
+}
+
+fn add_layout(
+    layouts: &mut BTreeMap<Hash, (u64, bool)>,
+    artifact: Artifact,
+    defer: bool,
+) -> Result<()> {
+    let prior = layouts
+        .entry(artifact.content_hash)
+        .or_insert((artifact.size_bytes, defer));
+    if prior.0 != artifact.size_bytes {
+        return Err(TalosError::InvalidOperation(format!(
+            "inconsistent artifact size for {}",
+            artifact.content_hash
+        )));
+    }
+    prior.1 &= defer;
+    Ok(())
+}
+
+struct Download<'a> {
+    repo: &'a TalosRepo,
+    backend: &'a dyn RemoteBackend,
+    report: SyncReport,
+}
+
+impl Download<'_> {
+    fn object<T: serde::de::DeserializeOwned>(&mut self, id: &Hash, kind: &str) -> Result<T> {
+        let raw = if self.repo.has_raw_blob("object", id)? {
+            let raw = self.repo.export_raw_blob("object", id)?;
+            let actual = Hash::of_bytes(&raw);
+            if actual != *id {
+                return Err(TalosError::ChunkCorrupted {
+                    expected: id.to_hex(),
+                    actual: actual.to_hex(),
+                });
+            }
+            self.report.objects_skipped += 1;
+            self.report.bytes_deduplicated += raw.len() as u64;
+            raw
+        } else {
+            let raw = self.backend.get(&object_key(id))?;
+            self.repo.import_raw_blob("object", id, &raw)?;
+            self.report.objects_transferred += 1;
+            self.report.bytes_transferred += raw.len() as u64;
+            raw
+        };
+        #[derive(Deserialize)]
+        struct Header<'a> {
+            #[serde(rename = "type")]
+            kind: &'a str,
+        }
+        if serde_json::from_slice::<Header<'_>>(&raw)?.kind != kind {
+            return Err(TalosError::InvalidOperation(format!(
+                "expected {kind} object {id}"
+            )));
+        }
+        Ok(serde_json::from_slice(&raw)?)
+    }
+
+    fn layout(&mut self, id: &Hash) -> Result<Layout> {
+        if self.repo.has_raw_blob("layout", id)? {
+            self.report.layouts_skipped += 1;
+            self.report.bytes_deduplicated += self.repo.export_raw_blob("layout", id)?.len() as u64;
+        } else {
+            let raw = self.backend.get(&layout_key(id))?;
+            self.repo.import_raw_blob("layout", id, &raw)?;
+            self.report.layouts_transferred += 1;
+            self.report.bytes_transferred += raw.len() as u64;
+        }
+        self.repo.load_layout(id)
+    }
+
+    fn chunk(&mut self, id: &Hash, defer: bool) -> Result<bool> {
+        if self.repo.has_raw_blob("chunk", id)? {
+            self.report.chunks_skipped += 1;
+            let raw = self.repo.export_raw_blob("chunk", id)?;
+            self.report.bytes_deduplicated += raw.len() as u64;
+        } else if defer {
+            self.report.lazy_chunks_deferred += 1;
+            return Ok(true);
+        } else {
+            let raw = self.backend.get(&chunk_key(id))?;
+            self.repo.import_raw_blob("chunk", id, &raw)?;
+            self.report.chunks_transferred += 1;
+            self.report.bytes_transferred += raw.len() as u64;
+        }
+        Ok(false)
+    }
+}

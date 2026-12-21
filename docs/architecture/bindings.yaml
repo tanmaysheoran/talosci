@@ -53,6 +53,7 @@ modules:
 tests:
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/interchange.rs: Expose native integrity, transfer and release interchange reports and own the SSH byte buffers passed across the PyO3 boundary.
   crates/talos-py/src/changes.rs: Bind reset, restore, rm, mv, compare, hunk staging, stash, and sequencer operations to PyO3.
   crates/talos-py/src/history.rs: Bind commit, branch, log, snapshot, derivation, and lineage queries to PyO3.
   crates/talos-py/src/lib.rs: Define NativeRepo mutex helpers, error mapping, global config, and top-level PyO3 exports.
@@ -61,12 +62,16 @@ sources:
   crates/talos-py/src/sync.rs: Bind remotes, raw blob transfer, inventory collection, and CAS branch updates to PyO3.
   crates/talos-py/src/transport.rs: Bind fetch, tag sync, fast-forward integration, force-with-lease, and GC pins to PyO3.
   crates/talos-py/src/workspace.rs: Bind init, open, status, add, checkout, hydrate, locks, and artifact reads to PyO3.
+  crates/talos-py/src/workspace_history.rs: Bind linked checkout, historical queries, sparse rules, graph
+    rebase, and resumable bisect; the owned probe lease releases its operating-system lock when dropped.
   python/talos_ci/__init__.py: TalosCI version control and optional simulation tooling for engineering models.
   python/talos_ci/_optional.py: Check optional feature requirements without importing their libraries.
   python/talos_ci/changes.py: Wrap workspace diff, patch staging, reset, restore, rm, mv, and stash native bindings.
   python/talos_ci/references.py: Branch, release, recovery and remote operations on a native repository.
   python/talos_ci/replay.py: Expose ordered replay plans, history replacement and restart controls to Python.
   python/talos_ci/vcs.py: Own NativeRepo and expose typed Python repository operations.
+  python/talos_ci/workspace_history.py: Expose the workspace and historical queries plus durable probe
+    operations on the Python repository facade.
   tests/test_optional_components.py: Verify base CLI and local sync operate cleanly when optional extras are absent.
 length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership

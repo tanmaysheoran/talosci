@@ -30,6 +30,8 @@ pub struct StatusReport {
     pub deleted: Vec<String>,
     pub untracked: Vec<String>,
     pub lazy_unhydrated: Vec<String>,
+    #[serde(default)]
+    pub sparse_excluded: Vec<String>,
     pub locks: Vec<LockRecord>,
     pub conflicts: Vec<ConflictRecord>,
 }

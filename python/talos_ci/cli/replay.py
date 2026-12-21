@@ -36,6 +36,8 @@ def run(kind, rev, resume, skip, abort, as_json, **options):
         result = repo.resume(kind, "abort" if abort else "skip" if skip else "continue")
     elif kind == "rebase":
         if options.pop("interactive"):
+            if options.get("preserve_merges"):
+                raise typer.BadParameter("--interactive is incompatible with --rebase-merges")
             options["steps"] = edit_plan(repo, rev, options.get("branch"))
         result = repo.rebase(rev, **options)
     else:
@@ -52,12 +54,15 @@ def rebase(
     branch: str | None = typer.Argument(None),
     onto: str | None = typer.Option(None, "--onto"),
     interactive: bool = typer.Option(False, "-i", "--interactive"),
+    preserve_merges: bool = typer.Option(
+        False, "--rebase-merges", "-r", help="Replay the graph and retain merge parents."
+    ),
     resume: bool = typer.Option(False, "--continue"),
     skip: bool = typer.Option(False, "--skip"),
     abort: bool = typer.Option(False, "--abort"),
     as_json: bool = typer.Option(False, "--json"),
 ):
-    """Replay linear history onto a new base, optionally editing the instruction list."""
+    """Replay history onto a new base; use --rebase-merges to retain merge parents."""
     run(
         "rebase",
         upstream,
@@ -67,6 +72,7 @@ def rebase(
         as_json,
         onto=onto,
         interactive=interactive,
+        preserve_merges=preserve_merges,
         branch=branch,
     )
 

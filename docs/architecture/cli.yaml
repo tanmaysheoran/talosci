@@ -66,10 +66,17 @@ modules:
     purpose: Fetch branches, tags, and pruned tracking refs from the default upstream or specified remote.
   - name: push
     visibility: public
-    purpose: Publish branches, force-with-lease updates, and release tags to local or hosted HTTP remotes.
+    purpose: Publish branches, force-with-lease updates, and release tags through configured backends.
+- path: python/talos_ci/cli/interchange.py
+  responsibility: Register filesystem integrity, Git, release, signature, extension, assembly and text patch commands.
+  functions:
+  - name: fsck
+    visibility: public
+    purpose: Print accumulated native integrity errors and return a failure status without opening a writable repository.
 tests:
 - path: tests/test_workspace_history.py
 sources:
+  python/talos_ci/cli/interchange.py: Register and render portable repository operations and the OpenSSH helper entry point.
   python/talos_ci/cli/__init__.py: Re-export the Typer application and console entry point for package consumers.
   python/talos_ci/cli/application.py: Parse shared options and map repository exceptions to CLI exit codes.
   python/talos_ci/cli/audit.py: Register audit verification, ATR usage, and garbage-collection CLI commands.
@@ -85,7 +92,16 @@ sources:
   python/talos_ci/cli/replay.py: Collect interactive instructions and drive persistent replay commands.
   python/talos_ci/cli/server.py: Register login, logout, ui workbench, hosted server, and MCP server commands.
   python/talos_ci/cli/simulation.py: Register pipeline run, report, worker daemon, and standalone lap simulation commands.
+  python/talos_ci/cli/simulation_bisect.py: Render durable bisect progress and run bounded, shell-free
+    simulation or command probes in private offline checkouts.
   python/talos_ci/cli/workspace.py: Register init, status, add, checkout, hydrate, lock, and unlock CLI commands.
+  python/talos_ci/cli/workspace_history.py: Expose linked checkout, sparse checkout, artifact blame,
+    parameter history and historical text search.
   python/talos_ci/updates.py: Find and install updates for a copy of TalosCI made by site/install.sh.
   tests/test_smoke.py: Verify basic PyO3 repository round-trip, CLI invocation, and version reporting.
   tests/test_updates.py: Verify daily update checks, version comparisons, and safe installer handoff behavior.
+  tests/test_cli_worktree_history.py: Exercise concurrent worktree staging, historical queries, sparse
+    exclusions, file modes, ordered ignore rules, bounded bisect and diamond graph replay through the console entry point.
+  tests/test_cli_workspace_regressions.py: Exercise tracked ignore precedence, refusal to register an occupied
+    branch, and merge-preserving rebase recovery from unresolved or unstaged conflict edits.
+  tests/test_cli_simulation_bisect.py: Bisect a geometry gate with the real simulation CLI in isolated probe repositories.

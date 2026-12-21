@@ -52,7 +52,12 @@ class Replay:
         onto: str | None = None,
         branch: str | None = None,
         steps: list[dict] | None = None,
+        preserve_merges: bool = False,
     ) -> dict:
+        if preserve_merges:
+            if steps is not None:
+                raise ValueError("merge-preserving rebase does not accept interactive steps")
+            return json.loads(self._native.graph_rebase_json(upstream, onto, branch))
         if steps is None:
             steps = self.rebase_plan(upstream, branch or "HEAD")
         return self._play("rebase", steps, onto=onto or upstream, revision_range=(upstream, branch))

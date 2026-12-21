@@ -29,7 +29,7 @@ talos gpu
 | Command | Purpose |
 | --- | --- |
 | `talos init [path] [--example fsae-rear-wing\|f1-rear-wing] [--offline]` | Initialize a `.talos/` repository |
-| `talos status [--json]` | Show workspace state, active CAD locks and lazy artifacts |
+| `talos status [--json]` | Show workspace state, active CAD locks and lazy or sparse-excluded artifacts |
 | `talos add <paths...>` | Chunk, classify, encode and stage workspace files |
 | `talos commit -m "message"` | Record staged changes as an immutable snapshot |
 | `talos log` | Display snapshot history |
@@ -71,6 +71,10 @@ talos gc --dry-run
 | `talos rm PATH` / `talos mv OLD NEW` | Stage removal or movement. Add `--cached` to rm to keep the local file. |
 | `talos show REV` / `talos show REV:PATH --out NEWFILE` | Inspect metadata or export exact historical bytes to a new file |
 | `talos log A..B --author NAME --since 2026-12-01 --grep flap -- PATH` | Combine optional reachability, author, time, message and file filters |
+| `talos blame PATH [--rev REV]` | Find who introduced an artifact revision, following exact renames |
+| `talos parameter-history PATH KEY [--rev A..B]` | Show who changed a JSON/YAML value and what it changed from and to |
+| `talos grep TEXT [REV\|A..B] [--path PATH]` | Search literal historical text without checking it out |
+| `talos worktree add\|list\|remove` / `talos sparse-checkout set\|list\|disable` | Manage linked checkouts and choose which tracked paths to materialize |
 
 References include branch names, tags, unique snapshot prefixes, `HEAD~2` for two first-parent steps, `HEAD^2` for the second parent and `HEAD@{2}` for a reflog entry.
 
@@ -81,7 +85,7 @@ References include branch names, tags, unique snapshot prefixes, `HEAD~2` for tw
 - Merge with `talos merge experiment`. Choose `--ff-only`, `--no-ff` or `--squash`. Squash stages a single-parent result for a later commit. Resolve with `talos resolve PATH --ours`, `--theirs` or `--manual` after editing text, then use `talos merge --continue` or `talos merge --abort`.
 - Use `talos revert REV` to apply the inverse change or `talos cherry-pick REV` to replay it. Cherry-pick accepts a linear `A..B` range. Add `--no-commit` to leave changes staged. Select a merge parent with `-m 1` or `-m 2`.
 - Use `talos commit --amend` to edit the message in `core.editor`, `--no-edit` to keep it, or `-m "new message"`. Earlier revisions remain immutable. Revalidate changed engineering inputs.
-- Use `talos rebase main`, `talos rebase --onto main old-base experiment` or `talos rebase -i HEAD~5`. Reorder the lines and use each revision once. Choose pick, reword, edit, squash, fixup or drop. For reword, edit the message on that line. For edit, amend or record additional commits before continuing. Linear ranges only.
+- Use `talos rebase main`, `talos rebase --onto main old-base experiment` or `talos rebase -i HEAD~5` for linear ranges. Reorder the lines and use each revision once. Choose pick, reword, edit, squash, fixup or drop. For reword, edit the message on that line. For edit, amend or record additional commits before continuing. Use `talos rebase --rebase-merges main` to preserve merges in the checked-out branch.
 - Resume replay with the original command and `--continue`, use `--skip` for a conflicted commit, or restore the starting history with `--abort`.
 
 ### Branches and releases
@@ -103,6 +107,22 @@ Use `talos fetch [REMOTE] [BRANCH]`, `fetch --all` or `fetch --prune` to update 
 
 List live tags with `talos tag --list`, create a lightweight tag with `talos tag v1.0.0 [REV]`, and remove a local name with `talos tag -d NAME`. Fetch tags with `talos fetch origin --tags`. Publication refuses replacement of a different existing tag.
 
+## Repository integrity and interchange
+
+| Command | Purpose |
+| --- | --- |
+| `talos fsck [--repo PATH] [--json]` | Check refs, objects, layouts and chunks without modifying the repository |
+| `talos git import SOURCE DEST` / `talos git export DEST` | Convert complete local Git history, preserve safe symlinks and report mappings and losses |
+| `talos clone SOURCE DEST --depth N --filter blob:none` | Limit ancestry or omit chunk bodies on filesystem and SSH remotes |
+| `talos fetch --deepen N` / `talos fetch --unshallow` | Extend or complete the recorded history without changing snapshot IDs |
+| `talos archive REV OUTPUT` / `talos bundle create\|verify\|restore` | Export historical files or move a verifiable release offline |
+| `talos signature sign\|verify\|trust\|untrust` | Sign snapshot or tag IDs and verify them against local trust |
+| `talos extension approve\|revoke` | Manage local validators and merge drivers |
+| `talos submodule pin\|list\|restore` | Record and materialize exact nested component versions |
+| `talos patch export BASE TARGET OUTPUT` / `talos patch apply PATCH` | Exchange and apply text changes with exact preimage checks |
+
+See [Moving and verifying releases](/handbook/interchange/) for examples, compatibility limits, and SSH setup.
+
 ## Mesh inspection
 
 | Command | Purpose |
@@ -120,6 +140,7 @@ List live tags with `talos tag --list`, create a lightweight tag with `talos tag
 | Command | Purpose |
 | --- | --- |
 | `talos run [--profile fast\|cfd] [--commit "message"]` | Execute the `talos.yaml` pipeline |
+| `talos bisect start\|run\|status\|reset` | Find a first failing snapshot with a bounded simulation or command probe; see the [Workspace and history guide](/handbook/workspace-history/) |
 | `talos lineage <artifact_or_hash>` | Trace provenance backward and forward through derivations |
 | `talos circuits` | List built-in F1 and Formula Student circuits |
 | `talos report <base> <head>` | Generate a Markdown or HTML engineering report |
@@ -139,7 +160,7 @@ talos audit verify
 
 | Command | Purpose |
 | --- | --- |
-| `talos remote add\|list\|remove` | Manage local/NFS, S3/R2/MinIO or Talos HTTP remotes |
+| `talos remote add\|list\|remove\|refs` | Manage filesystem, OpenSSH, S3-compatible or Talos HTTP remotes; `refs` lists filesystem and SSH refs |
 | `talos push` / `talos pull` / `talos clone` | Exchange reachable objects, chunks and refs |
 | `talos login` / `talos logout` / `talos whoami` | Manage saved server tokens and commit identity |
 | `talos ui [--open]` | Launch the local Workbench |

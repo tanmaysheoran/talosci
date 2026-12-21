@@ -1,9 +1,10 @@
-//! `.talosignore` matcher (git-style globs; always ignores `.talos/` and `.git/` by default).
+//! Ordered, scoped `.talosignore` rules.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use globset::{Glob, GlobSet, GlobSetBuilder};
+use globset::{GlobBuilder, GlobMatcher};
 
 use crate::error::Result;
 
@@ -16,64 +17,97 @@ __pycache__/
 .DS_Store
 ";
 
+struct Rule {
+    matcher: GlobMatcher,
+    basename: bool,
+    directory: bool,
+    ignored: bool,
+}
+
 pub struct IgnoreMatcher {
-    set: GlobSet,
+    rules: BTreeMap<String, Vec<Rule>>,
+}
+
+pub(in crate::repo) fn reserved(name: &str) -> bool {
+    name.eq_ignore_ascii_case(".talos") || name.eq_ignore_ascii_case(".git")
 }
 
 impl IgnoreMatcher {
     pub fn load(repo_root: &Path) -> Result<Self> {
-        let mut builder = GlobSetBuilder::new();
-        for builtin in [".talos", ".talos/**", ".git", ".git/**"] {
-            if let Ok(g) = Glob::new(builtin) {
-                builder.add(g);
+        let mut rules = BTreeMap::new();
+        let entries = walkdir::WalkDir::new(repo_root)
+            .into_iter()
+            .filter_entry(|entry| !reserved(&entry.file_name().to_string_lossy()));
+        for entry in entries {
+            let entry = entry.map_err(std::io::Error::other)?;
+            if entry.file_name() == ".talosignore" && entry.file_type().is_file() {
+                let scope = entry
+                    .path()
+                    .parent()
+                    .unwrap()
+                    .strip_prefix(repo_root)
+                    .unwrap();
+                let content = fs::read_to_string(entry.path())?;
+                rules.insert(
+                    scope.to_string_lossy().replace('\\', "/"),
+                    content.lines().filter_map(Rule::parse).collect(),
+                );
             }
         }
-
-        let ignore_path = repo_root.join(".talosignore");
-        if ignore_path.exists() {
-            let content = fs::read_to_string(&ignore_path)?;
-            for raw_line in content.lines() {
-                let line = raw_line.trim();
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let trimmed = line.trim_end_matches('/');
-                if line.ends_with('/') {
-                    if let Ok(g) = Glob::new(trimmed) {
-                        builder.add(g);
-                    }
-                    if let Ok(g) = Glob::new(&format!("{trimmed}/**")) {
-                        builder.add(g);
-                    }
-                    if !trimmed.contains('/') {
-                        if let Ok(g) = Glob::new(&format!("**/{trimmed}/**")) {
-                            builder.add(g);
-                        }
-                    }
-                } else {
-                    if let Ok(g) = Glob::new(line) {
-                        builder.add(g);
-                    }
-                    if !line.contains('/') {
-                        if let Ok(g) = Glob::new(&format!("**/{line}")) {
-                            builder.add(g);
-                        }
-                    }
-                }
-            }
-        }
-
-        let set = builder
-            .build()
-            .map_err(|e| std::io::Error::other(format!("invalid .talosignore glob: {e}")))?;
-        Ok(Self { set })
+        Ok(Self { rules })
     }
 
     pub fn is_ignored(&self, rel_posix_path: &str) -> bool {
-        let normalized = rel_posix_path.trim_start_matches("./");
-        if normalized.is_empty() {
-            return false;
+        let path = rel_posix_path.trim_start_matches("./");
+        if path.split('/').any(reserved) {
+            return true;
         }
-        self.set.is_match(normalized)
+        let mut ignored = false;
+        for end in std::iter::once(0).chain(path.match_indices('/').map(|(i, _)| i)) {
+            let scope = &path[..end];
+            let local = path[end..].trim_start_matches('/');
+            for rule in self.rules.get(scope).into_iter().flatten() {
+                if rule.matches(local) {
+                    ignored = rule.ignored;
+                }
+            }
+        }
+        ignored
+    }
+}
+
+impl Rule {
+    fn parse(line: &str) -> Option<Self> {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return None;
+        }
+        let (pattern, ignored) = line.strip_prefix('!').map_or((line, true), |p| (p, false));
+        let directory = pattern.ends_with('/');
+        let pattern = pattern.trim_end_matches('/');
+        let basename = !pattern.contains('/');
+        let matcher = GlobBuilder::new(pattern.trim_start_matches('/'))
+            .literal_separator(true)
+            .build()
+            .ok()?
+            .compile_matcher();
+        Some(Self {
+            matcher,
+            basename,
+            directory,
+            ignored,
+        })
+    }
+
+    fn matches(&self, local: &str) -> bool {
+        let dirs = local.match_indices('/').map(|(index, _)| &local[..index]);
+        dirs.chain((!self.directory).then_some(local)).any(|path| {
+            let target = if self.basename {
+                path.rsplit('/').next().unwrap()
+            } else {
+                path
+            };
+            self.matcher.is_match(target)
+        })
     }
 }

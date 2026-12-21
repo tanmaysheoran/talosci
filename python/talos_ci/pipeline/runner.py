@@ -180,7 +180,7 @@ def _resolve_input_ref(
             members=members,
         )
 
-    ingested = repo.ingest_file(rel_clean)
+    ingested = repo.ingest_file(abs_path.relative_to(repo.root.resolve()).as_posix())
     artifact_id = ingested["artifact_id"]
 
     if section_path:

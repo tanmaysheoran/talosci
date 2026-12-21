@@ -12,7 +12,10 @@ impl TalosRepo {
     }
 
     pub(super) fn reflog_reference(&self, name: &str) -> Result<String> {
-        if name == "HEAD" || name.starts_with("refs/") {
+        if name == "HEAD" {
+            return Ok(self.index.head_reflog_reference());
+        }
+        if name.starts_with("refs/") {
             return Ok(name.to_string());
         }
         for category in ["heads", "tags", "remotes"] {

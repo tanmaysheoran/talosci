@@ -11,7 +11,7 @@ from .application import _emit_json, _open_repo, app, console, err_console, remo
 def remote_add(
     name: str = typer.Argument(..., help="Remote alias (e.g. origin)."),
     url: str = typer.Argument(
-        ..., help="Remote URL (`file:///path`, `/path`, or `s3://bucket/prefix`)."
+        ..., help="Remote URL (`file:///path`, `ssh://host/path`, or `s3://bucket/prefix`)."
     ),
     endpoint: str | None = typer.Option(
         None, "--endpoint", help="Custom S3 endpoint URL (for MinIO or Cloudflare R2)."
@@ -144,7 +144,8 @@ def pull(
 
     repo = _open_repo(repo_path)
     rep = _run_remote(
-        branch, lambda: pull_remote(repo, remote, branch=branch, lazy=lazy, force=force, merge=merge)
+        branch,
+        lambda: pull_remote(repo, remote, branch=branch, lazy=lazy, force=force, merge=merge),
     )
     if as_json:
         _emit_json(rep)
@@ -159,7 +160,7 @@ def pull(
 
 @app.command()
 def clone(
-    source_url: str = typer.Argument(..., help="Remote URL (filesystem, S3, or Talos HTTP)."),
+    source_url: str = typer.Argument(..., help="Remote URL (filesystem, SSH, S3, or Talos HTTP)."),
     dest: Path | None = typer.Argument(
         None, help="Destination directory (defaults to repository name)."
     ),
@@ -172,24 +173,53 @@ def clone(
     lazy: bool = typer.Option(
         False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."
     ),
+    depth: int | None = typer.Option(
+        None, "--depth", min=1, help="Limit parent history (filesystem or SSH)."
+    ),
+    filter_spec: str | None = typer.Option(
+        None, "--filter", help="Use blob:none to omit all chunk payloads (filesystem or SSH)."
+    ),
     endpoint: str | None = typer.Option(None, "--endpoint", help="Custom S3 endpoint URL."),
     region: str | None = typer.Option(None, "--region", help="S3 region."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Clone a Talos repository from a local/NFS, S3/R2/MinIO, or Talos HTTP remote."""
+    """Clone a Talos repository from a local/NFS, SSH, S3/R2/MinIO, or Talos HTTP remote."""
     from talos_ci.remote import clone_remote
+    from talos_ci.remote.sync import default_clone_dest
 
-    cloned_repo, rep = _run_remote(
-        branch,
-        lambda: clone_remote(
-            source_url, dest, branch=branch, lazy=lazy, endpoint=endpoint, region=region
-        ),
-    )
+    if filter_spec not in {None, "blob:none"}:
+        raise typer.BadParameter("the supported filter is blob:none")
+    if depth is not None or filter_spec:
+        import json
+
+        from talos_ci._native import NativeRepo
+
+        if lazy or endpoint or region:
+            raise typer.BadParameter(
+                "--depth and --filter cannot be combined with --lazy or S3 options"
+            )
+        root = dest or default_clone_dest(source_url)
+        rep = _run_remote(
+            branch,
+            lambda: json.loads(
+                NativeRepo.clone_subset_json(
+                    source_url, str(root), branch or "main", depth, bool(filter_spec)
+                )
+            ),
+        )
+    else:
+        cloned_repo, rep = _run_remote(
+            branch,
+            lambda: clone_remote(
+                source_url, dest, branch=branch, lazy=lazy, endpoint=endpoint, region=region
+            ),
+        )
+        root = cloned_repo.root
     if as_json:
         _emit_json(rep)
         return
     console.print(
-        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{cloned_repo.root}[/bold]"
+        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{root}[/bold]"
     )
 
 
@@ -201,23 +231,45 @@ def fetch(
     prune: bool = typer.Option(False, "--prune"),
     lazy: bool = typer.Option(False, "--lazy"),
     tags: bool = typer.Option(False, "--tags"),
+    deepen: int | None = typer.Option(
+        None, "--deepen", min=1, help="Extend previously fetched history by N generations."
+    ),
+    unshallow: bool = typer.Option(
+        False, "--unshallow", help="Fetch complete ancestry of the recorded remote tip."
+    ),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
     """Download remote history without changing the current workspace."""
     from talos_ci.remote import fetch_remote
 
-    report = _run_remote(
-        branch,
-        lambda: fetch_remote(
-            _open_repo(),
-            remote,
-            branch=branch,
-            lazy=lazy,
-            prune=prune,
-            all_remotes=all_remotes,
-            tags=tags,
-        ),
-    )
+    repo = _open_repo()
+    if deepen is not None or unshallow:
+        import json
+
+        if (deepen is not None and unshallow) or any([lazy, prune, all_remotes, tags]):
+            raise typer.BadParameter("choose --deepen or --unshallow without other fetch modes")
+        current = repo.current_branch() or "main"
+        upstream = repo.branch_upstream(current) if remote is None and branch is None else None
+        name = remote or (upstream["remote"] if upstream else "origin")
+        ref = branch or (upstream["branch"] if upstream else current)
+        ref = ref.removeprefix("refs/heads/")
+        item = _run_remote(
+            ref, lambda: json.loads(repo._native.fetch_subset_json(name, ref, deepen, False, True))
+        )
+        report = {"direction": "fetch", "reports": [item], "pruned": [], "tags": []}
+    else:
+        report = _run_remote(
+            branch,
+            lambda: fetch_remote(
+                repo,
+                remote,
+                branch=branch,
+                lazy=lazy,
+                prune=prune,
+                all_remotes=all_remotes,
+                tags=tags,
+            ),
+        )
     if as_json:
         _emit_json(report)
         return

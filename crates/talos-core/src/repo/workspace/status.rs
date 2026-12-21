@@ -1,3 +1,4 @@
+use super::file_mode;
 use super::*;
 
 impl TalosRepo {
@@ -21,33 +22,44 @@ impl TalosRepo {
         let mut deleted = Vec::new();
         let mut untracked = Vec::new();
         let mut lazy_unhydrated = Vec::new();
+        let mut sparse_excluded = Vec::new();
+        let sparse = self.sparse_rules()?;
 
         for (path, entry) in &expected_map {
             let exp_aid = &entry.artifact_id;
-            let abs = self.checked_file(path)?;
-            if !abs.try_exists()? {
+            let abs = self.checked_leaf(path)?;
+            if !file_mode::present(&abs)? {
                 let is_lazy = working_stats
                     .get(path)
                     .map(|ws| !ws.hydrated && ws.artifact_id == *exp_aid)
                     .unwrap_or(false);
                 if is_lazy {
-                    lazy_unhydrated.push(path.clone());
+                    if sparse.includes(path) {
+                        lazy_unhydrated.push(path.clone());
+                    } else {
+                        sparse_excluded.push(path.clone());
+                    }
                 } else {
                     deleted.push(path.clone());
                 }
                 continue;
             }
-            let meta = fs::metadata(&abs)?;
+            let meta = fs::symlink_metadata(&abs)?;
+            if meta.is_dir() || file_mode::mode(&meta)? != entry.mode {
+                modified.push(path.clone());
+                continue;
+            }
             let mtime = file_mtime_ns(&meta);
             let size = meta.len();
 
             if let Some(ws) = working_stats.get(path) {
-                if matches_working_stat(ws, *exp_aid, &abs, &meta)? {
+                if entry.mode != file_mode::LINK && matches_working_stat(ws, *exp_aid, &abs, &meta)?
+                {
                     continue;
                 }
             }
             let art: Artifact = self.objects.get(exp_aid)?;
-            let cur_hash = hash_file(&abs)?;
+            let cur_hash = file_mode::content_hash(&abs, &entry.mode)?;
             if cur_hash != art.content_hash {
                 modified.push(path.clone());
             } else {
@@ -82,6 +94,7 @@ impl TalosRepo {
             deleted,
             untracked,
             lazy_unhydrated,
+            sparse_excluded,
             locks,
             conflicts,
         })

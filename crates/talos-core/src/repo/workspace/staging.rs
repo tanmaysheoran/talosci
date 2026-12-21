@@ -1,3 +1,4 @@
+use super::file_mode;
 use super::*;
 
 impl TalosRepo {
@@ -28,63 +29,35 @@ impl TalosRepo {
             let trimmed = raw.trim();
             if trimmed == "." || trimmed == "./" || trimmed.is_empty() {
                 targets.extend(self.walk_workspace(&ignore)?);
-                for tracked in head_tree_entries.keys().chain(&staged_additions) {
-                    if !self.abs_path(tracked).exists() {
-                        let is_lazy_unhydrated = self
-                            .index
-                            .get_working_stat(tracked)?
-                            .map(|ws| !ws.hydrated)
-                            .unwrap_or(false);
-                        if !is_lazy_unhydrated {
-                            targets.insert(tracked.clone());
-                        }
-                    }
-                }
+                targets.extend(head_tree_entries.keys().chain(&staged_additions).cloned());
                 continue;
             }
             let rel = self.normalize_rel_path(trimmed)?;
-            let abs = self.checked_file(&rel)?;
+            let abs = self.checked_leaf(&rel)?;
             let prefix = format!("{rel}/");
-            if abs.is_dir() {
-                for entry in walkdir::WalkDir::new(&abs) {
-                    let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
-                    if entry.file_type().is_file() {
-                        let r = self.normalize_rel_path(&entry.path().to_string_lossy())?;
-                        if !ignore.is_ignored(&r) {
-                            targets.insert(r);
-                        }
-                    }
-                }
-                for tracked in head_tree_entries.keys().chain(&staged_additions) {
-                    if tracked.starts_with(&prefix) && !self.abs_path(tracked).exists() {
-                        let is_lazy = self
-                            .index
-                            .get_working_stat(tracked)?
-                            .is_some_and(|ws| !ws.hydrated);
-                        if !is_lazy {
-                            targets.insert(tracked.clone());
-                        }
-                    }
-                }
+            let tracked = head_tree_entries
+                .keys()
+                .chain(&staged_additions)
+                .filter(|path| path.starts_with(&prefix));
+            if fs::symlink_metadata(&abs).is_ok_and(|meta| meta.is_dir()) {
+                targets.extend(
+                    self.walk_workspace(&ignore)?
+                        .into_iter()
+                        .filter(|r| r.starts_with(&prefix)),
+                );
+                targets.extend(tracked.cloned());
+            } else if !file_mode::present(&abs)? && tracked.clone().next().is_some() {
+                targets.extend(tracked.cloned());
             } else {
-                let mut matched_dir = false;
-                for tracked in head_tree_entries.keys().chain(&staged_additions) {
-                    if tracked.starts_with(&prefix) && !self.abs_path(tracked).exists() {
-                        let is_lazy = self
-                            .index
-                            .get_working_stat(tracked)?
-                            .is_some_and(|ws| !ws.hydrated);
-                        if !is_lazy {
-                            targets.insert(tracked.clone());
-                            matched_dir = true;
-                        }
-                    }
-                }
-                if !matched_dir {
-                    targets.insert(rel);
-                }
+                targets.insert(rel);
             }
         }
+        targets.retain(|rel| {
+            !rel.split('/').any(ignore::reserved)
+                && (head_tree_entries.contains_key(rel)
+                    || staged_additions.contains(rel)
+                    || !ignore.is_ignored(rel))
+        });
 
         let conflicts = self.index.list_conflicts()?;
         for conflict in &conflicts {
@@ -96,12 +69,9 @@ impl TalosRepo {
             }
         }
         let mut mesh_layouts =
-            self.prepare_polymesh_layouts(&targets, &ignore, &head_tree_entries, &cur_branch, opts);
+            self.prepare_polymesh_layouts(&targets, &head_tree_entries, &cur_branch, opts);
         let mut reports = Vec::new();
         for rel in targets {
-            if ignore.is_ignored(&rel) {
-                continue;
-            }
             if let Some(lock) = self.index.get_lock(&rel)? {
                 if lock.branch != cur_branch || !self.owns_lock(&lock.owner) {
                     return Err(TalosError::PathLocked {
@@ -112,8 +82,15 @@ impl TalosRepo {
                 }
             }
 
-            let abs = self.checked_file(&rel)?;
-            if !abs.exists() {
+            let abs = self.checked_leaf(&rel)?;
+            if !file_mode::present(&abs)? || fs::symlink_metadata(&abs)?.is_dir() {
+                if self
+                    .index
+                    .get_working_stat(&rel)?
+                    .is_some_and(|s| !s.hydrated)
+                {
+                    continue;
+                }
                 if head_tree_entries.contains_key(&rel) {
                     self.stage_entry(&rel, None)?;
                     self.index.delete_working_stat(&rel)?;
@@ -152,12 +129,15 @@ impl TalosRepo {
         opts: &AddOptions,
         prepared_layout: Option<Layout>,
     ) -> Result<Option<AddedFileReport>> {
-        let meta = fs::metadata(abs_path)?;
+        let meta = fs::symlink_metadata(abs_path)?;
+        let mode = file_mode::mode(&meta)?;
         let size_bytes = meta.len();
         let mtime_ns = file_mtime_ns(&meta);
 
         let existing_head = head_entries.get(rel_path);
-        let hydration = if opts.lazy || size_bytes >= self.config.repo.lazy_threshold_bytes {
+        let hydration = if mode == file_mode::LINK {
+            Hydration::Eager
+        } else if opts.lazy || size_bytes >= self.config.repo.lazy_threshold_bytes {
             Hydration::Lazy
         } else if let Some(he) = existing_head {
             he.hydration
@@ -167,7 +147,9 @@ impl TalosRepo {
 
         if !opts.force_raw_cdc && opts.codec_override.is_none() && prepared_layout.is_none() {
             if let (Some(he), Some(ws)) = (existing_head, self.index.get_working_stat(rel_path)?) {
-                if he.hydration == hydration
+                if mode != file_mode::LINK
+                    && he.mode == mode
+                    && he.hydration == hydration
                     && matches_working_stat(&ws, he.artifact_id, abs_path, &meta)?
                 {
                     self.index.delete_staging(rel_path)?;
@@ -176,8 +158,15 @@ impl TalosRepo {
             }
         }
 
-        let mapped = mapped_file(abs_path, size_bytes)?;
-        let bytes = mapped.as_deref().unwrap_or_default();
+        let link = (mode == file_mode::LINK)
+            .then(|| file_mode::link_bytes(abs_path))
+            .transpose()?;
+        let mapped = if link.is_none() {
+            mapped_file(abs_path, size_bytes)?
+        } else {
+            None
+        };
+        let bytes = link.as_deref().or(mapped.as_deref()).unwrap_or_default();
 
         let mut codec_cfg = opts
             .codec_override
@@ -187,19 +176,23 @@ impl TalosRepo {
             codec_cfg.enabled = false;
         }
 
-        let (artifact_id, artifact, encoding, fallback_reason) = match prepared_layout {
-            Some(layout)
-                if layout.size_bytes == bytes.len() as u64
-                    && layout.content_hash == Hash::of_bytes(bytes) =>
-            {
-                self.store_ingested_layout(
-                    ArtifactKind::classify(rel_path, bytes),
-                    layout,
-                    None,
-                    None,
-                )?
+        let (artifact_id, artifact, encoding, fallback_reason) = if let Some(target) = &link {
+            self.ingest_link(rel_path, target)?
+        } else {
+            match prepared_layout {
+                Some(layout)
+                    if layout.size_bytes == bytes.len() as u64
+                        && layout.content_hash == Hash::of_bytes(bytes) =>
+                {
+                    self.store_ingested_layout(
+                        ArtifactKind::classify(rel_path, bytes),
+                        layout,
+                        None,
+                        None,
+                    )?
+                }
+                _ => self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?,
             }
-            _ => self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?,
         };
 
         self.index.upsert_working_stat(&WorkingStatRow {
@@ -212,7 +205,7 @@ impl TalosRepo {
         })?;
 
         if let Some(he) = existing_head {
-            if he.artifact_id == artifact_id && he.hydration == hydration {
+            if he.artifact_id == artifact_id && he.hydration == hydration && he.mode == mode {
                 self.index.delete_staging(rel_path)?;
                 return Ok(None);
             }
@@ -229,6 +222,7 @@ impl TalosRepo {
             artifact_id: Some(artifact_id),
             hydration,
             op: op.to_string(),
+            mode: mode.into(),
         })?;
 
         Ok(Some(AddedFileReport {

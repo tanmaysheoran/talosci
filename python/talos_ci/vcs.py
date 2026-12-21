@@ -24,6 +24,7 @@ from talos_ci._optional import install_hint
 from talos_ci.changes import WorkspaceChanges
 from talos_ci.references import References
 from talos_ci.replay import Replay
+from talos_ci.workspace_history import WorkspaceHistory
 
 
 def global_config_list() -> dict[str, str]:
@@ -92,7 +93,7 @@ def simulate_custom_track(
     return _lapsim().simulate_custom_track(track_spec, vehicle, aero_map)
 
 
-class TalosRepository(References, WorkspaceChanges, Replay):
+class TalosRepository(References, WorkspaceChanges, Replay, WorkspaceHistory):
     """High-level interface to a `.talos/` engineering version control repository."""
 
     def __init__(self, native: NativeRepo) -> None:

@@ -5,16 +5,19 @@ invariants:
 - Acquire an immediate transaction and reread user_version before migration. Back up an existing v0 database
   and seed only observed refs. Reject unknown versions. A ref mutation, reflog row, retention update and pending
   receipt must commit together.
+- Schema v3 backs up v1/v2 indexes before adding staged modes, full conflict sides and linked-worktree
+  registration. Per-worktree tables share one SQLite transaction with refs, layouts and recovery receipts.
 modules:
 - path: crates/talos-core/src/index/schema.rs
   responsibility: Back up legacy databases and run versioned SQLite migrations inside an immediate transaction.
   functions:
   - name: open
     visibility: public
-    purpose: Configure WAL mode and migrate legacy v0 and v1 index databases to the current schema version.
+    purpose: Configure WAL mode and migrate legacy v0, v1 and v2 index databases to the current schema version.
     invariants:
     - Legacy v0 databases are backed up to .pre-v1.bak before any DDL executes.
     - Unknown future schema versions fail closed without modifying data.
+    - Existing v1/v2 databases receive a restorable .pre-v3.bak before worktree and mode migration.
 - path: crates/talos-core/src/index/refs.rs
   responsibility: Execute atomic compare-and-swap reference updates coupled with reflog, retention, and pending audit rows.
   functions:
@@ -52,6 +55,8 @@ sources:
     provenance queries.
   crates/talos-core/src/index/layouts.rs: Map original content identity to the selected encoded layout and
     storage metadata.
+  crates/talos-core/src/index/linked_workspace.rs: Route workspace table names by validated numeric IDs and allocate
+    isolated staging, stat, conflict and replay tables in the shared index.
   crates/talos-core/src/index/locks.rs: Record exclusive path ownership with branch, reason and acquisition
     time.
   crates/talos-core/src/index/mod.rs: WAL-mode SQLite metadata index stored at `.talos/index.sqlite`.
@@ -66,6 +71,7 @@ sources:
     stashes.
   crates/talos-core/src/index/schema_v2.sql: Persist workspace markers, replay progress and replacement snapshot
     relationships.
+  crates/talos-core/src/index/schema_v3.sql: Preserve staged tree modes and conflict-side metadata, and register linked worktrees.
   crates/talos-core/src/index/snapshots.rs: Store snapshot metadata and directed parent edges for identity
     lookups.
   crates/talos-core/src/index/staging.rs: Maintain per-path additions, replacements and deletions over the

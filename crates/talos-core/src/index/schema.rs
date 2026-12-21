@@ -12,7 +12,7 @@ use crate::error::{Result, TalosError};
 
 const LEGACY_SCHEMA: &str = include_str!("schema_v0.sql");
 const RECOVERY_SCHEMA: &str = include_str!("schema_v1.sql");
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 
 pub(super) fn open(path: &Path) -> Result<Connection> {
     let parent = path
@@ -51,6 +51,12 @@ pub(super) fn open(path: &Path) -> Result<Connection> {
         }
         if version < 2 {
             tx.execute_batch(include_str!("schema_v2.sql"))?;
+        }
+        if version < 3 {
+            if version != 0 {
+                backup_index(path, parent, ".pre-v3.bak")?;
+            }
+            tx.execute_batch(include_str!("schema_v3.sql"))?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         tx.commit()?;
@@ -105,13 +111,17 @@ fn validate_legacy(conn: &Connection) -> Result<()> {
 }
 
 fn backup_legacy(path: &Path, parent: &Path) -> Result<()> {
+    backup_index(path, parent, ".pre-v1.bak")
+}
+
+fn backup_index(path: &Path, parent: &Path, suffix: &str) -> Result<()> {
     let source = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     source.busy_timeout(Duration::from_secs(5))?;
     let temporary = tempfile::NamedTempFile::new_in(parent)?;
     source.backup(DatabaseName::Main, temporary.path(), None)?;
     temporary.as_file().sync_all()?;
     let mut backup_name = path.as_os_str().to_owned();
-    backup_name.push(".pre-v1.bak");
+    backup_name.push(suffix);
     temporary
         .persist(Path::new(&backup_name))
         .map_err(|err| err.error)?;

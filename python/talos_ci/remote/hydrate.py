@@ -22,7 +22,7 @@ def fetch_hydration_chunks(repo, paths) -> None:
     remotes = [
         spec
         for spec in repo.remote_list().values()
-        if "://" in spec["url"] and not spec["url"].startswith("file://")
+        if "://" in spec["url"] and not spec["url"].startswith(("file://", "ssh://"))
     ]
     if not remotes:
         return

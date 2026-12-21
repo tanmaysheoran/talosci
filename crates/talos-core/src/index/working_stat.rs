@@ -16,14 +16,14 @@ pub struct WorkingStatRow {
 impl SqliteIndex {
     pub fn upsert_working_stat(&self, row: &WorkingStatRow) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO working_stat (path, mtime_ns, size_bytes, artifact_id, content_hash, hydrated)
+            &self.local_sql("INSERT INTO {working_stat} (path, mtime_ns, size_bytes, artifact_id, content_hash, hydrated)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(path) DO UPDATE SET
                mtime_ns = excluded.mtime_ns,
                size_bytes = excluded.size_bytes,
                artifact_id = excluded.artifact_id,
                content_hash = excluded.content_hash,
-               hydrated = excluded.hydrated",
+               hydrated = excluded.hydrated"),
             params![
                 row.path,
                 row.mtime_ns,
@@ -40,8 +40,10 @@ impl SqliteIndex {
         let row = self
             .conn
             .query_row(
-                "SELECT path, mtime_ns, size_bytes, artifact_id, content_hash, hydrated
-                 FROM working_stat WHERE path = ?1",
+                &self.local_sql(
+                    "SELECT path, mtime_ns, size_bytes, artifact_id, content_hash, hydrated
+                 FROM {working_stat} WHERE path = ?1",
+                ),
                 params![path],
                 |r| {
                     Ok((
@@ -69,10 +71,10 @@ impl SqliteIndex {
     }
 
     pub fn list_working_stats(&self) -> Result<Vec<WorkingStatRow>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare(&self.local_sql(
             "SELECT path, mtime_ns, size_bytes, artifact_id, content_hash, hydrated
-             FROM working_stat ORDER BY path",
-        )?;
+             FROM {working_stat} ORDER BY path",
+        ))?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -99,13 +101,16 @@ impl SqliteIndex {
     }
 
     pub fn clear_working_stat(&self) -> Result<()> {
-        self.conn.execute("DELETE FROM working_stat", [])?;
+        self.conn
+            .execute(&self.local_sql("DELETE FROM {working_stat}"), [])?;
         Ok(())
     }
 
     pub fn delete_working_stat(&self, path: &str) -> Result<()> {
-        self.conn
-            .execute("DELETE FROM working_stat WHERE path = ?1", params![path])?;
+        self.conn.execute(
+            &self.local_sql("DELETE FROM {working_stat} WHERE path = ?1"),
+            params![path],
+        )?;
         Ok(())
     }
 }

@@ -33,16 +33,37 @@ impl TalosRepo {
         lazy: bool,
         force: bool,
     ) -> Result<()> {
+        let sparse = self.sparse_rules()?;
+        self.replace_tree_selected(work, target, force, |entry| {
+            sparse.includes(&entry.path) && (!lazy || entry.hydration != Hydration::Lazy)
+        })
+    }
+
+    pub(in crate::repo) fn replace_tree_selected(
+        &self,
+        work: &mut Workspace,
+        target: &Entries,
+        force: bool,
+        wanted: impl Fn(&TreeEntry) -> bool,
+    ) -> Result<()> {
         let head = self.entries(self.read_head()?.1)?;
         let current = self.staged_entries()?;
+        let promises = self.promises()?;
+        let mut deferred = BTreeSet::new();
         for path in current.keys().filter(|p| !target.contains_key(*p)) {
             work.prepare(path, None, true, force)?;
         }
         for (path, e) in target {
-            let materialize = !lazy || e.hydration != Hydration::Lazy;
+            let materialize = wanted(e) && !self.is_filtered(e, &promises)?;
+            if !materialize {
+                deferred.insert(path);
+            }
+            if !materialize && !current.contains_key(path) && !head.contains_key(path) {
+                continue;
+            }
             work.prepare(
                 path,
-                materialize.then_some(e.artifact_id),
+                materialize.then_some(e),
                 current.contains_key(path) || head.contains_key(path),
                 force,
             )?;
@@ -52,7 +73,13 @@ impl TalosRepo {
         self.index.clear_staging()?;
         self.index.clear_conflicts()?;
         for e in target.values() {
-            self.refresh_stat(e, !lazy || e.hydration != Hydration::Lazy)?;
+            if e.mode == workspace::file_mode::LINK && !deferred.contains(&e.path) {
+                self.validate_link(
+                    &e.path,
+                    &workspace::file_mode::link_bytes(&self.checked_leaf(&e.path)?)?,
+                )?;
+            }
+            self.refresh_stat(e, !deferred.contains(&e.path))?;
         }
         Ok(())
     }
@@ -63,6 +90,9 @@ impl TalosRepo {
         target: Hash,
         operation: &str,
     ) -> Result<Hash> {
+        if let Some(branch) = branch {
+            self.ensure_branch_available(branch)?;
+        }
         let old = self.read_head()?.1;
         let actor = self.effective_author();
         let reason = match branch {
@@ -99,6 +129,9 @@ impl TalosRepo {
                 .get_ref(&format!("refs/heads/{name}"))?
                 .filter(|h| *h == id)
                 .map(|_| name);
+            if let Some(branch) = branch {
+                self.ensure_branch_available(branch)?;
+            }
             self.replace_tree(work, &self.entries(Some(id))?, lazy, force)?;
             self.publish_head(branch, id, "checkout")
         })
@@ -121,6 +154,7 @@ impl TalosRepo {
                 self.require_clean()?;
             }
             let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+            self.ensure_branch_available(branch)?;
             if let Some(old) = self.index.get_ref(&format!("refs/heads/{branch}"))? {
                 if !self.is_ancestor(&old, &target)? {
                     return Err(TalosError::InvalidOperation(

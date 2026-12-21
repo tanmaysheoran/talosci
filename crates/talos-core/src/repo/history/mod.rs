@@ -29,3 +29,5 @@ pub(in crate::repo) fn validate_ref_name(name: &str) -> Result<()> {
     }
     Ok(())
 }
+mod archaeology;
+mod simulation_bisect;

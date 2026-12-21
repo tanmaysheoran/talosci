@@ -35,7 +35,9 @@ impl TalosRepo {
             return Err(invalid("no pending operation"));
         }
         let data: String = self.index.connection().query_row(
-            "SELECT state FROM operations WHERE id=1",
+            &self
+                .index
+                .local_sql("SELECT state FROM {operations} WHERE id=1"),
             [],
             |row| row.get(0),
         )?;
@@ -48,16 +50,20 @@ impl TalosRepo {
 
     pub(in crate::repo) fn save_sequence(&self, state: &Sequence) -> Result<()> {
         self.index.connection().execute(
-            "INSERT OR REPLACE INTO operations VALUES(1,?,?)",
+            &self
+                .index
+                .local_sql("INSERT OR REPLACE INTO {operations} VALUES(1,?,?)"),
             [&state.kind, &serde_json::to_string(state)?],
         )?;
         atomic_write(&self.talos_dir.join("SEQUENCER"), state.kind.as_bytes())
     }
 
     fn clear_sequence(&self) -> Result<()> {
-        self.index
-            .connection()
-            .execute_batch("DELETE FROM operations; DELETE FROM operation_steps;")?;
+        self.index.connection().execute_batch(
+            &self
+                .index
+                .local_sql("DELETE FROM {operations}; DELETE FROM {operation_steps};"),
+        )?;
         fs::remove_file(self.talos_dir.join("SEQUENCER"))?;
         Ok(())
     }
@@ -126,7 +132,9 @@ impl TalosRepo {
                     _ => return Err(invalid("invalid action or missing previous pick")),
                 }
                 self.index.connection().execute(
-                    "INSERT INTO operation_steps VALUES(?,?)",
+                    &self
+                        .index
+                        .local_sql("INSERT INTO {operation_steps} VALUES(?,?)"),
                     rusqlite::params![i, serde_json::to_string(step)?],
                 )?;
             }
@@ -154,6 +162,12 @@ impl TalosRepo {
     }
 
     pub fn resume_sequence(&self, kind: &str, command: &str) -> Result<Value> {
+        if self.graph_pending()? {
+            if kind != "rebase" {
+                return Err(invalid("another operation is pending"));
+            }
+            return self.resume_graph(command);
+        }
         let mut action = command;
         loop {
             let report = self.transition(|work| self.advance(work, kind, action))?;
@@ -185,7 +199,9 @@ impl TalosRepo {
             .index
             .connection()
             .query_row(
-                "SELECT instruction FROM operation_steps WHERE position=?",
+                &self
+                    .index
+                    .local_sql("SELECT instruction FROM {operation_steps} WHERE position=?"),
                 [state.position],
                 |r| r.get(0),
             )

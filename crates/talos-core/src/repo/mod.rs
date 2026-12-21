@@ -8,10 +8,17 @@ mod polymesh_delta;
 
 mod audit;
 mod diff;
+mod integrity;
+mod interchange;
+pub use integrity::IntegrityReport;
+pub(crate) use interchange::Promises;
+pub use interchange::{ComponentPin, GitReport, SignatureRecord};
 mod gc;
 mod history;
 mod lifecycle;
 mod lineage;
+mod linked_trees;
+pub use linked_trees::WorktreeInfo;
 mod locks;
 mod paths;
 mod settings;
@@ -73,6 +80,7 @@ const AUDIT_FILE: &str = "audit/ledger.sqlite";
 pub struct TalosRepo {
     root: PathBuf,
     talos_dir: PathBuf,
+    common_dir: PathBuf,
     chunks: FsChunkStore,
     objects: FsObjectStore,
     index: SqliteIndex,

@@ -60,6 +60,7 @@ impl TalosRepo {
     pub fn branch_delete_with_force(&self, name: &str, force: bool) -> Result<()> {
         let _guard = self.write_lock()?;
         self.require_idle()?;
+        self.ensure_branch_available(name)?;
         let (current, head) = self.read_head()?;
         if current.as_deref() == Some(name) {
             return Err(TalosError::InvalidOperation(format!(
@@ -109,6 +110,7 @@ impl TalosRepo {
         validate_ref_name(new)?;
         self.transition(|_work| {
             self.require_idle()?;
+            self.ensure_branch_available(old)?;
             let from = format!("refs/heads/{old}");
             let to = format!("refs/heads/{new}");
             let actor = self.effective_author();

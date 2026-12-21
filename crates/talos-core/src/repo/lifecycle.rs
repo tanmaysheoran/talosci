@@ -3,8 +3,8 @@ use super::*;
 impl TalosRepo {
     /// Initialize a new standalone `.talos/` repository at `root`.
     pub fn init(root: impl AsRef<Path>, offline: bool) -> Result<Self> {
-        let root = root.as_ref().to_path_buf();
-        fs::create_dir_all(&root)?;
+        fs::create_dir_all(root.as_ref())?;
+        let root = root.as_ref().canonicalize()?;
         let talos_dir = root.join(TALOS_DIR);
         if talos_dir.is_symlink() || talos_dir.exists() {
             return Err(TalosError::RepoAlreadyExists(root));
@@ -32,6 +32,7 @@ impl TalosRepo {
 
         Ok(Self {
             root,
+            common_dir: talos_dir.clone(),
             talos_dir,
             chunks,
             objects,
@@ -58,21 +59,7 @@ impl TalosRepo {
                 ));
             }
             if candidate.is_dir() {
-                let mut chunks = FsChunkStore::new(candidate.join("store/chunks"))?;
-                let objects = FsObjectStore::new(candidate.join("store/objects"))?;
-                let index = SqliteIndex::open(&candidate.join(INDEX_FILE))?;
-                let audit = AuditLedger::open(&candidate.join(AUDIT_FILE))?;
-                let config = RepoConfig::load(&candidate.join(CONFIG_FILE))?;
-                chunks.gpu = config.gpu_preference();
-                let repo = Self {
-                    root: cur,
-                    talos_dir: candidate,
-                    chunks,
-                    objects,
-                    index,
-                    audit,
-                    config,
-                };
+                let repo = Self::open_at(cur, candidate)?;
                 let _guard = repo.write_lock()?;
                 repo.flush_pending_ref_audit()?;
                 return Ok(repo);
@@ -81,6 +68,36 @@ impl TalosRepo {
                 return Err(TalosError::RepoNotFound(start_path.as_ref().to_path_buf()));
             }
         }
+    }
+
+    pub(super) fn open_at(root: PathBuf, talos_dir: PathBuf) -> Result<Self> {
+        let common_dir = Self::worktree_common_dir(&talos_dir)?;
+        let mut index = SqliteIndex::open(&common_dir.join(INDEX_FILE))?;
+        if common_dir != talos_dir {
+            let id = index
+                .worktree_rows()?
+                .into_iter()
+                .find_map(|(id, path)| (Path::new(&path) == root).then_some(id))
+                .ok_or_else(|| {
+                    TalosError::InvalidOperation("unregistered linked worktree".into())
+                })?;
+            index.use_worktree(id);
+        }
+        let audit = AuditLedger::open(&common_dir.join(AUDIT_FILE))?;
+        let config = RepoConfig::load(&common_dir.join(CONFIG_FILE))?;
+        let mut chunks = FsChunkStore::new(common_dir.join("store/chunks"))?;
+        chunks.gpu = config.gpu_preference();
+        let objects = FsObjectStore::new(common_dir.join("store/objects"))?;
+        Ok(Self {
+            root,
+            talos_dir,
+            common_dir,
+            chunks,
+            objects,
+            index,
+            audit,
+            config,
+        })
     }
 
     pub fn root(&self) -> &Path {

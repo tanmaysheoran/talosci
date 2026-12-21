@@ -81,6 +81,9 @@ length_exceptions:
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
+  crates/talos-core/src/cas/objects.rs:
+  - FsObjectStore::at binds the integrity checker to an existing object path without creating missing directories.
   crates/talos-core/src/cas/store.rs:
+  - FsChunkStore::at binds the integrity checker to an existing chunk path without creating directories and selects CPU verification.
   - Limit both outstanding filesystem operations and the number of decoded buffers waiting for the ordered
     consumer. Four FastCDC chunks are at most 16 MiB raw.

@@ -28,7 +28,7 @@ fn same_tick_zone_rewrite_is_not_skipped_on_raw_fallback() {
 }
 
 #[test]
-fn full_selection_with_only_point_motion_emits_one_delta() {
+fn tracked_ignored_members_still_allow_a_points_delta() {
     let temp = tempfile::tempdir().unwrap();
     TalosRepo::init(temp.path(), true).unwrap();
     let repo = configure(temp.path(), None);
@@ -36,6 +36,11 @@ fn full_selection_with_only_point_motion_emits_one_delta() {
     write_mesh(&repo, &mesh);
     assert_raw(&add_mesh(&repo));
     commit(&repo, "Raw base");
+    fs::write(
+        temp.path().join(".talosignore"),
+        format!("{MESH}/points\n{MESH}/boundary\n"),
+    )
+    .unwrap();
 
     let points = mesh.get_mut("points").unwrap();
     let start = points.windows(2).position(|bytes| bytes == b"\n(").unwrap() + 2;
@@ -53,11 +58,10 @@ fn full_selection_with_only_point_motion_emits_one_delta() {
 }
 
 #[test]
-fn partial_ignored_locked_malformed_disabled_forced_and_no_gain_add_fall_back() {
+fn partial_locked_malformed_disabled_forced_and_no_gain_add_fall_back() {
     for case in [
         "partial",
         "missing",
-        "ignored",
         "locked",
         "malformed",
         "unsupported",
@@ -88,13 +92,6 @@ fn partial_ignored_locked_malformed_disabled_forced_and_no_gain_add_fall_back() 
                 b"FoamFile { format ascii; class vectorField; object points; }\n2((0 0 0)(1 0 0))"
                     .to_vec(),
             );
-        }
-        if case == "ignored" {
-            fs::write(
-                temp.path().join(".talosignore"),
-                format!("{MESH}/boundary\n"),
-            )
-            .unwrap();
         }
         if case == "missing" {
             target.remove("boundary");
@@ -140,7 +137,7 @@ fn partial_ignored_locked_malformed_disabled_forced_and_no_gain_add_fall_back() 
                 added.len(),
                 match case {
                     "partial" => 1,
-                    "ignored" | "missing" => 5,
+                    "missing" => 5,
                     _ => 6,
                 },
                 "{case}"

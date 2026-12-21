@@ -1,6 +1,6 @@
 schema_version: 1
 subsystem: remotes
-purpose: Synchronize verified snapshot histories and immutable release tags across remote repositories.
+purpose: Synchronize verified histories and tags, convert Git history, and exchange portable Talos releases and changes.
 dependencies:
 - storage
 - history
@@ -52,6 +52,91 @@ modules:
     invariants:
     - A required blob missing from both stores prevents publication.
     - The protected main and master branches disallow history replacement.
+- path: crates/talos-core/src/remote/download.rs
+  responsibility: Walk selected history and validate imported object, layout, and chunk identities before advancing tracking refs.
+  functions:
+  - name: download_with_selection
+    visibility: crate
+    purpose: Import a complete or generation-bounded DAG without rewriting parent lists or artifact hydration flags.
+    invariants:
+    - Breadth-first traversal visits merge ancestors by shortest depth; transfer records only the intentionally omitted edges and chunks.
+    - Eager layouts take precedence when their chunks overlap lazy layouts.
+- path: crates/talos-core/src/remote/ssh.rs
+  responsibility: Use OpenSSH host authentication and encrypted streams for versioned native CAS requests.
+  types:
+  - name: SshRemote
+    kind: struct
+    purpose: Transfer objects and observe refs through the account's installed Talos helper.
+  functions:
+  - name: serve_ssh
+    visibility: public
+    purpose: Verify CAS keys and the published dependency graph, then use the filesystem backend's conditional ref lock.
+    invariants:
+    - An explicit prior tip is compared again at publication, including when a writer races the graph check.
+    - Forced replacement retains displaced history and is disabled on protected branches.
+    - The client requires a known SSH host key and never uses remote shell text from a ref or blob key.
+- path: crates/talos-core/src/repo/interchange/git.rs
+  responsibility: Map Git commits, trees, branches, and tags through local Git plumbing and report conversion losses.
+  functions:
+  - name: TalosRepo::import_git
+    visibility: public
+    purpose: Materialize a new offline Talos repository after converting parent-first Git history.
+    invariants:
+    - Byte-exact regular files and safe symbolic links use native ingestion and workspace materialization; supported file modes and Git blob bytes are preserved on export.
+    - Git import, export and archive output share tree-level link checks, rejecting nonrelative, escaping, reserved or link-traversing targets before destination publication.
+    - Conversion reports record source/destination commit and ref mappings; unsupported Git metadata is reported.
+    - A shallow Git source is rejected before destination creation. Ordered commit and ref resolution returns a diagnostic for any unmapped dependency.
+- path: crates/talos-core/src/repo/interchange/shallow.rs
+  responsibility: Persist missing-parent and missing-chunk promises outside unchanged canonical objects.
+  functions:
+  - name: TalosRepo::fetch_subset
+    visibility: public
+    purpose: Transfer bounded history and deepen a recorded tracking tip under the repository write lock.
+    invariants:
+    - Shared repository promises are atomically replaced only after the selected data arrives.
+    - Only explicitly promised missing data is treated as an intentional boundary by history and checkout.
+- path: crates/talos-core/src/repo/interchange/bundle.rs
+  responsibility: Stream closure manifests and verified native CAS bytes into portable offline release bundles and export trees to tar.
+  functions:
+  - name: TalosRepo::restore_bundle
+    visibility: public
+    purpose: Restore an offline repository with the selected release, annotation and detached signatures.
+    invariants:
+    - A versioned bundle validates identifiers, closure and a full-stream checksum in temporary storage before destination publication.
+    - Bundle imports preserve legacy blob identities and do not copy trust, approval, audit or remote settings.
+- path: crates/talos-core/src/repo/interchange/signing.rs
+  responsibility: Sign and verify detached snapshot and tag statements with the OpenSSH signature format and a local allowed-signers file.
+  functions:
+  - name: TalosRepo::verify_release
+    visibility: public
+    purpose: Check subject identity, cryptographic integrity and independently approved principal keys.
+    invariants:
+    - The canonical statement binds the signer principal and the complete release subject; no existing artifact, tag or snapshot serialization changes.
+- path: crates/talos-core/src/repo/interchange/extensions.rs
+  responsibility: Hash locally approved extension programs and execute checked copies in scratch directories.
+  functions:
+  - name: TalosRepo::run_validators
+    visibility: crate
+    purpose: Validate snapshot metadata before publishing a new snapshot or remote update.
+    invariants:
+    - Approvals belong to the local repository and are never loaded from tracked data.
+    - Driver failure, ambiguous selection, or changed executable bytes are errors; no mutable workspace is passed to the extension.
+- path: crates/talos-core/src/repo/interchange/submodules.rs
+  responsibility: Stage portable component pins and recursively materialize them with explicit local source mappings.
+  functions:
+  - name: TalosRepo::restore_submodules
+    visibility: public
+    purpose: Materialize a complete pinned component assembly into a new destination.
+    invariants:
+    - Mounts cannot overlap tracked paths or each other; sources are matched by exact snapshot and canonical repository reentry is rejected.
+- path: crates/talos-core/src/repo/interchange/patch.rs
+  responsibility: Exchange unified text diffs with exact preimage and postimage identities.
+  functions:
+  - name: TalosRepo::apply_patch
+    visibility: public
+    purpose: Verify patch context and stage all changes with the guarded workspace transition.
+    invariants:
+    - Byte hashes, not fuzzy hunk offsets, authorize changes; stale paths and unsupported file types are rejected.
 - path: crates/talos-core/src/remote/filesystem.rs
   responsibility: Coordinate filesystem writers and enforce the physical remote namespace.
   types:
@@ -170,7 +255,30 @@ tests:
   - S3 endpoint without conditional enforcement
   - Hosted branch policy and lease recovery
   - Annotated tag synchronization
+- path: tests/integration/test_interchange_cli.py
+  scenarios:
+  - Git merge, tag, executable and binary round-trip
+  - Git and tar preserve a nested relative link to an executable; unsafe Git and Talos inputs leave the destination absent
+  - Shallow Git import is refused without creating a destination and succeeds after unshallowing
+  - Authenticated loopback OpenSSH discovery, fetch, push and stale lease rejection
+  - Explicit approvals, validator rollback and failed or modified merge drivers
+  - Detached release signatures, independent trust and checksum-verified offline restore
+  - Exact recursive component pins and historical repository cycles
+  - Bounded filtered clone, hydration and unchanged IDs across deepen
+  - CRLF and missing-final-newline exchange with byte-exact stale-context detection
 sources:
+  crates/talos-core/src/remote/download.rs: Select history and transfer verified dependencies without rewriting snapshots.
+  crates/talos-core/src/remote/ssh.rs: Map the native backend contract to OpenSSH and validate server-side publication requests.
+  crates/talos-core/src/repo/interchange/mod.rs: Compose portable operations and share path, symbolic link and destination publication checks.
+  crates/talos-core/src/repo/interchange/git.rs: Convert regular Git content and translate commit and release identities.
+  crates/talos-core/src/repo/interchange/git/metadata.rs: Translate Git author timestamps, identities, and annotated release metadata.
+  crates/talos-core/src/repo/interchange/git/trees.rs: Translate Git tree modes and lossless blobs and validate relative link targets against the historical tree.
+  crates/talos-core/src/repo/interchange/shallow.rs: Coordinate bounded transfer, omitted-object promises and identity-preserving deepen.
+  crates/talos-core/src/repo/interchange/bundle.rs: Package and restore native dependency closures and archive historical trees.
+  crates/talos-core/src/repo/interchange/signing.rs: Manage local OpenSSH signer trust and detached release attestations.
+  crates/talos-core/src/repo/interchange/extensions.rs: Run digest-approved repository validators and merge drivers.
+  crates/talos-core/src/repo/interchange/submodules.rs: Stage component pins and restore exact nested assemblies offline.
+  crates/talos-core/src/repo/interchange/patch.rs: Export portable text hunks and guard exact transactional application.
   crates/talos-core/src/remote/filesystem.rs: Coordinate filesystem writers and enforce the physical remote
     namespace.
   crates/talos-core/src/remote/mod.rs: Define backend capabilities and import reachable snapshot data before
@@ -200,4 +308,9 @@ sources:
   python/talos_ci/server/sync.py: Authorize and validate hosted HTTP sync and enforce database-level reference
     compare-and-swap.
   tests/integration/test_identity_and_sync.py: Verify clone default-branch tracking refs, pull safety, push error mapping, and author attribution.
+  tests/integration/conftest.py: Invoke the real CLI in each isolated repository and assert exit status and diagnostics in interchange and integrity tests.
   tests/integration/test_safe_remotes.py: Verify fetch isolation, force-with-lease policy, S3 preconditions, and annotated tag transport.
+  tests/integration/test_interchange_cli.py: Cover Git, SSH, hooks, signing, assemblies, bundles, shallow clones and patch exchange through the CLI.
+length_exceptions:
+  crates/talos-core/src/remote/ssh.rs: Keep the client codec, server decoder, and conditional publication policy for one SSH protocol together.
+  tests/integration/test_interchange_cli.py: Keep conversion, signed offline releases and authenticated SSH transfer together as CLI interchange acceptance tests.
