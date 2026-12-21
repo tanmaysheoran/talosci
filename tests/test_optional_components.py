@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 optional = (
-    "yaml", "numpy", "pyarrow", "scipy", "neuralfoil", "talos_lapsim",
+    "click", "yaml", "numpy", "pyarrow", "scipy", "neuralfoil", "talos_lapsim",
     "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh",
 )
 sys.modules.update(dict.fromkeys(optional))
@@ -34,11 +34,14 @@ def run(*args):
     assert result.exit_code == 0, (args, result.output, result.exception)
 
 run("--help")
+run("branch", "--help")
 run("init", "repo")
 os.chdir("repo")
 Path("mesh-notes.txt").write_text("v1")
 run("add", "mesh-notes.txt")
 run("commit", "-m", "initial")
+run("config", "core.editor", f"{sys.executable} -c pass")
+run("commit", "--amend")
 run("diff", "HEAD", "HEAD", "--json")
 run("checkout", "main")
 run("remote", "add", "origin", Path("../remote").resolve().as_uri())

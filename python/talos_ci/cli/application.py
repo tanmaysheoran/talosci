@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import typer
@@ -36,15 +39,34 @@ class TalosGroup(typer.core.TyperGroup):
         return super().parse_args(ctx, args)
 
     def invoke(self, ctx):
-        import click
-
         try:
             return super().invoke(ctx)
-        except (click.exceptions.Exit, typer.Exit, click.ClickException, click.Abort):
+        except (typer.Exit, typer.Abort):
             raise
         except (RuntimeError, ValueError, OSError) as exc:
             typer.echo(f"error: {exc}", err=True)
             raise typer.Exit(1) from exc
+
+
+def edit_text(text: str, *, repo=None, editor: str | None = None) -> str | None:
+    cmd_str = (
+        editor
+        or (repo.config_get("core.editor") if repo is not None else None)
+        or os.getenv("VISUAL")
+        or os.getenv("EDITOR")
+        or ("notepad" if os.name == "nt" else "vi")
+    )
+    with tempfile.NamedTemporaryFile(mode="w+", encoding="utf-8", suffix=".txt", delete=False) as tmp:
+        tmp.write(text)
+        tmp_path = Path(tmp.name)
+    try:
+        cmd = [*shlex.split(cmd_str, posix=(os.name != "nt")), str(tmp_path)]
+        res = subprocess.run(cmd, check=False)
+        if res.returncode != 0:
+            return None
+        return tmp_path.read_text(encoding="utf-8")
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 app = typer.Typer(

@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import os
-
 import typer
 
-from .application import _emit_json, _open_repo, app, console
+from .application import _emit_json, _open_repo, app, console, edit_text
 
 
 def edit_plan(repo, upstream: str, branch: str | None) -> list[dict]:
-    import click
-
     plan = repo.rebase_plan(upstream, branch or "HEAD")
     lines = []
     for step in plan:
@@ -17,8 +13,7 @@ def edit_plan(repo, upstream: str, branch: str | None) -> list[dict]:
         message = repo.get_snapshot(rev)["snapshot"]["message"].partition("\n")[0]
         lines.append(f"pick {rev} {message}")
     lines.append("# pick, reword, edit, squash, fixup, drop. Keep each revision once.")
-    editor = repo.config_get("core.editor") or os.getenv("VISUAL") or os.getenv("EDITOR")
-    edited = click.edit("\n".join(lines) + "\n", editor=editor, require_save=False)
+    edited = edit_text("\n".join(lines) + "\n", repo=repo)
     if edited is None:
         raise typer.Abort()
     result = []

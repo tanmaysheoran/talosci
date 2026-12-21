@@ -2,7 +2,7 @@ schema_version: 1
 subsystem: cli
 modules:
   python/talos_ci/cli/__init__.py: {"symbols": []}
-  python/talos_ci/cli/application.py: {"symbols": ["TalosGroup", "TalosGroup.invoke", "TalosGroup.parse_args", "_emit_json", "_mesh_repo", "_mesh_repo.report", "_open_repo", "_require_cli_extra", "_show_update_notice", "gpu_status", "main", "version"]}
+  python/talos_ci/cli/application.py: {"symbols": ["TalosGroup", "TalosGroup.invoke", "TalosGroup.parse_args", "_emit_json", "_mesh_repo", "_mesh_repo.report", "_open_repo", "_require_cli_extra", "_show_update_notice", "edit_text", "gpu_status", "main", "version"]}
   python/talos_ci/cli/audit.py: {"symbols": ["audit_summary", "audit_verify", "gc", "lineage"]}
   python/talos_ci/cli/changes.py: {"symbols": ["mv", "reset", "restore", "rm", "select_hunks", "show", "stash", "unstage"]}
   python/talos_ci/cli/history.py: {"symbols": ["commit", "diff", "log", "merge", "resolve"]}

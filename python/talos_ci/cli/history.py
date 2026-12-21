@@ -3,7 +3,7 @@ from __future__ import annotations
 import typer
 from rich.table import Table
 
-from .application import _emit_json, _open_repo, app, console, err_console
+from .application import _emit_json, _open_repo, app, console, edit_text, err_console
 
 
 @app.command()
@@ -28,12 +28,7 @@ def commit(
             raise typer.BadParameter("Amend preserves authorship. Use -m or --no-edit.")
         existing = repo.get_snapshot("HEAD")["snapshot"]["message"]
         if message is None and not no_edit:
-            import os
-
-            import click
-
-            editor = repo.config_get("core.editor") or os.getenv("VISUAL") or os.getenv("EDITOR")
-            edited = click.edit(existing + "\n", editor=editor, require_save=False)
+            edited = edit_text(existing + "\n", repo=repo)
             if edited is None or not edited.strip():
                 raise typer.Abort()
             message = edited.strip()
