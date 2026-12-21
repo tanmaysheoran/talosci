@@ -32,6 +32,33 @@ modules:
   - name: TalosRepo::resolve_rev
     visibility: public
     purpose: Resolve revision expressions including ref@{n}, ~n, ^n, and unique hash prefixes.
+- path: crates/talos-core/src/repo/history/archaeology.rs
+  responsibility: Attribute historical artifacts through exact renames, compare structured parameter values and search stored text.
+  functions:
+  - name: TalosRepo::artifact_blame
+    visibility: public
+    purpose: Walk first-parent history and trace unambiguous renames to the snapshot that introduced the artifact content.
+  - name: TalosRepo::parameter_history
+    visibility: public
+    purpose: Report old and new JSON/YAML values plus actors for a selected key across a first-parent revision range.
+  - name: TalosRepo::historical_search
+    visibility: public
+    purpose: Search stored UTF-8 historical blobs for literal text without materializing a workspace.
+- path: crates/talos-core/src/repo/history/simulation_bisect.rs
+  responsibility: Persist a bounded first-parent bisect search and materialize candidates into private offline repositories.
+  functions:
+  - name: TalosRepo::bisect_start
+    visibility: public
+    purpose: Validate good and bad endpoints and persist a first-parent candidate chain with a run budget.
+  - name: TalosRepo::bisect_next
+    visibility: public
+    purpose: Return the next pending candidate and debit its probe before materialization.
+  - name: TalosRepo::bisect_result
+    visibility: public
+    purpose: Record a probe outcome, tighten the interval or exhaust the budget without advancing on invalid results.
+  - name: TalosRepo::bisect_materialize
+    visibility: public
+    purpose: Build a private offline checkout of the candidate from verified CAS inputs.
 - path: crates/talos-core/src/repo/gc.rs
   responsibility: Collect unreachable chunks, objects, layouts, snapshots, and derivations outside the retention window.
   functions:
@@ -53,6 +80,7 @@ modules:
 tests:
 - path: crates/talos-core/tests/recovery.rs
 - path: tests/test_cli_worktree_history.py
+- path: tests/test_cli_simulation_bisect.py
 sources:
   crates/talos-core/src/audit/append.rs: Serialize ledger writes and replay pending reference receipts idempotently
     by event key.

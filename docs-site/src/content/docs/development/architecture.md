@@ -12,19 +12,19 @@ This page follows a request through the codebase. The machine-checked subsystem 
 | Component | Path | Role |
 | --- | --- | --- |
 | Architecture registry | `docs/ARCHITECTURE.yaml`, `docs/architecture/*.yaml` | Machine-checked map of all 20 subsystems, dependency graph, key flows, invariants, module responsibilities, unsafe proofs, and derived `*.symbols.yaml` inventories |
-| `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (modular SQLite schema, refs, reflog, tags, retention, locks, staging), `repo/` (`workspace/`, `merge/`, `history/`, `storage/`, `sync/`, `config/`, `gc.rs`, `diff.rs`), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
-| `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, and `transport.rs` |
+| `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (modular SQLite schema, refs, reflog, tags, retention, locks, staging, linked-workspace tables), `repo/` (`workspace/` with sparse rules and file modes, `merge/` including graph rebase, `history/` with archaeology and bounded bisect, `storage/`, `sync/`, `config/`, `gc.rs`, `diff.rs`, `linked_trees.rs`, `integrity.rs`, `interchange/` for Git, patches, bundles, signing, submodules, hooks, shallow and filtered fetch, `remote/ssh.rs`), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
+| `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `workspace_history.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, `interchange.rs`, and `transport.rs` |
 | `talos-lapsim` | `crates/talos-lapsim/src/` | Lap-time solver, track and vehicle models |
 | `talos-lapsim-py` | `crates/talos-lapsim-py/` | `talosci-lapsim` package, `talos_lapsim` module, `talos-lapsim` command |
-| CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) split by command family (`workspace.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
-| Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, composing `References` (`references.py`), `WorkspaceChanges` (`changes.py`), and `Replay` (`replay.py`) over `NativeRepo` |
+| CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) split by command family (`workspace.py`, `workspace_history.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `interchange.py`, `simulation_bisect.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
+| Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, composing `References` (`references.py`), `WorkspaceChanges` (`changes.py`), `WorkspaceHistory` (`workspace_history.py`), and `Replay` (`replay.py`) over `NativeRepo` |
 | Pipeline | `python/talos_ci/pipeline/` | `schema.py` (`talos.yaml`), `runner.py` (DAG and caching), `gates.py` |
 | Workers | `python/talos_ci/workers/` | Stage workers plus `docker_runner.py` and `slurm_runner.py` |
 | Remote worker | `python/talos_ci/worker_agent.py` | `talos worker start` daemon |
 | Server | `python/talos_ci/server/` | FastAPI app for `talos ui` and `talos serve`, backed by shared WAL SQLite stores (`sqlite_store.py`) |
 | Reports | `python/talos_ci/report/` | Enriched diffs, gate explanations, Markdown and HTML packs |
 | MCP | `python/talos_ci/mcp_server/` | `talos mcp serve` |
-| Remotes | `python/talos_ci/remote/` | `file`, `s3`, `http(s)` sync backends, tag sync, transfer pinning, and lazy hydration |
+| Remotes | `python/talos_ci/remote/` | `file`, `s3`, `http(s)` and OpenSSH-native sync backends, tag sync, transfer pinning, and lazy hydration |
 | Workbench | `web/src/` | React app, which calls the server API |
 | Showcase and installer | `site/`, `site-src/` | Static site assembled by `scripts/quality/assemble.py` and `site/install.sh` |
 | Docs | `docs-site/` | This site |
@@ -87,7 +87,7 @@ The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (
 | Change | Location |
 | --- | --- |
 | New storage encoding, chunking or restore behavior | `crates/talos-core/src/` (see [Extending storage](/development/extending-storage/)) |
-| New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py/src/`, then `vcs.py` / `references.py` / `changes.py` / `replay.py` |
+| New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py/src/`, then `vcs.py` / `references.py` / `changes.py` / `workspace_history.py` / `replay.py` |
 | New CLI command | The matching command module in `python/talos_ci/cli/` (registered in `cli/main.py`), calling `TalosRepository`, never `_native` directly |
 | New `talos.yaml` field or gate behavior | `pipeline/schema.py`, `pipeline/runner.py`, `pipeline/gates.py` |
 | New solver or analysis stage | A worker module plus a `talos_ci.workers` entry point, or a separate package |
@@ -98,6 +98,8 @@ The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (
 
 ## Related
 
+- [Handbook: workspace and history](/handbook/workspace-history/)
+- [Handbook: moving and verifying releases](/handbook/interchange/)
 - [Handbook overview](/handbook/)
 - [Handbook: repository](/handbook/repository/)
 - [Handbook: Workbench](/handbook/workbench/)

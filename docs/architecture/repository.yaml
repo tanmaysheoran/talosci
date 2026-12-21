@@ -37,6 +37,22 @@ modules:
   - name: TalosRepo::unlock
     visibility: public
     purpose: Release an existing path lock after checking lock ownership unless forced.
+- path: crates/talos-core/src/repo/linked_trees.rs
+  responsibility: Register linked worktree workspaces, locate shared metadata and enforce single-workspace branch occupancy.
+  types:
+  - name: WorktreeInfo
+    kind: struct
+    purpose: Describe a registered worktree by root path, primary flag, checked-out branch and snapshot identity.
+  functions:
+  - name: TalosRepo::worktree_list
+    visibility: public
+    purpose: List the primary and registered linked worktrees with their HEAD branch and snapshot.
+  - name: TalosRepo::worktree_add
+    visibility: public
+    purpose: Register and materialize a linked worktree after validating destination, branch and nested-path rules.
+  - name: TalosRepo::worktree_remove
+    visibility: public
+    purpose: Unregister a clean linked worktree while leaving its checked-out files in place.
 - path: crates/talos-core/src/repo/integrity.rs
   responsibility: Check immutable object identities, graph dependencies, layout reconstruction and stored chunk integrity.
   functions:

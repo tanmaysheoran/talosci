@@ -45,6 +45,37 @@ modules:
   - name: TalosRepo::stage_hunks
     visibility: public
     purpose: Re-verify concurrent edits and stage selected content-addressed text hunks while preserving unstaged edits on disk.
+- path: crates/talos-core/src/repo/workspace/sparse.rs
+  responsibility: Compile, validate and transactionally persist per-worktree sparse inclusion globs.
+  functions:
+  - name: TalosRepo::sparse_patterns
+    visibility: public
+    purpose: Read the workspace inclusion patterns, treating a missing file as a fully materialized tree.
+  - name: TalosRepo::set_sparse_patterns
+    visibility: public
+    purpose: Replace inclusion patterns and rewrite tracked files while keeping excluded entries unmaterialized.
+- path: crates/talos-core/src/repo/workspace/file_mode.rs
+  responsibility: Classify regular, executable and symbolic-link entries and validate relative link targets.
+  functions:
+  - name: TalosRepo::validate_link
+    visibility: crate
+    purpose: Reject absolute, escaping, metadata-reserved or link-traversing symbolic link targets.
+  - name: content_hash
+    visibility: crate
+    purpose: Hash symbolic link content as its UTF-8 relative target and files as their regular bytes.
+- path: crates/talos-core/src/repo/ignore.rs
+  responsibility: Evaluate ordered nested ignore files with directory-scoped overrides and negated reinclusions.
+  types:
+  - name: IgnoreMatcher
+    kind: struct
+    purpose: Match workspace-relative paths against ordered ignore rules while always excluding VCS metadata.
+    methods:
+    - name: load
+      visibility: public
+      purpose: Read applicable ignore files for a workspace directory and compile their ordered rules.
+    - name: is_ignored
+      visibility: public
+      purpose: Decide whether an untracked candidate path is excluded by the latest matching rule.
 - path: crates/talos-core/src/repo/workspace/stash.rs
   responsibility: Persist private staged and workspace snapshots, reapply them with 3-way text merge, and protect dropped entries under GC retention.
   functions:

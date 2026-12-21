@@ -44,6 +44,65 @@ modules:
   - name: WorkspaceChanges
     kind: class
     purpose: Group workspace staging, patch, restore, and private stash methods mixed into TalosRepository.
+- path: crates/talos-py/src/workspace_history.rs
+  responsibility: Bind linked checkouts, historical queries, sparse rules, graph rebase and resumable bisect probes across PyO3.
+  types:
+  - name: BisectLease
+    kind: struct
+    purpose: Own the operating-system bisect lock and release it when the Python probe lease is dropped.
+  functions:
+  - name: NativeRepo::worktree_add_json
+    visibility: public
+    purpose: Register a linked worktree through the native handle and return its JSON descriptor.
+  - name: NativeRepo::artifact_blame_json
+    visibility: public
+    purpose: Return the introducing snapshot and author for a historical path.
+  - name: NativeRepo::parameter_history_json
+    visibility: public
+    purpose: Return structured value changes for a selected key across a revision range.
+  - name: NativeRepo::graph_rebase_json
+    visibility: public
+    purpose: Start a merge-preserving graph rebase through the native handle.
+  - name: NativeRepo::bisect_next_json
+    visibility: public
+    purpose: Return the next pending bisect candidate and debit a probe against the run budget.
+- path: crates/talos-py/src/interchange.rs
+  responsibility: Bind native integrity, transfer and release interchange reports across PyO3.
+  functions:
+  - name: NativeRepo::fsck_json
+    visibility: public
+    purpose: Run the read-only repository checker and return its structured error report.
+  - name: NativeRepo::git_import_json
+    visibility: public
+    purpose: Convert a Git source into a new repository and return its mapping report.
+  - name: NativeRepo::restore_bundle
+    visibility: public
+    purpose: Validate and restore an offline release bundle into a new destination.
+  - name: NativeRepo::apply_patch
+    visibility: public
+    purpose: Verify and transactionally apply a text exchange patch.
+  - name: serve_ssh
+    visibility: public
+    purpose: Run the OpenSSH-native server helper over authenticated standard streams.
+- path: python/talos_ci/workspace_history.py
+  responsibility: Compose workspace-history and durable bisect methods onto the Python repository facade.
+  types:
+  - name: WorkspaceHistory
+    kind: class
+    purpose: Group linked-worktree, sparse, historical-query, graph-rebase and resumable-bisect wrappers.
+    methods:
+    - name: worktree_add
+      visibility: public
+      purpose: Create a linked checkout and decode its JSON descriptor.
+    - name: artifact_blame
+      visibility: public
+      purpose: Return the introducing snapshot and author for a path.
+    - name: parameter_history
+      visibility: public
+      purpose: Return structured value changes for a selected key.
+    - name: bisect_next
+      visibility: public
+      purpose: Materialize and return the next probe candidate under the bisect lease.
 - path: python/talos_ci/replay.py
   responsibility: Expose amend, cherry-pick, revert, rebase planning, resume controls, and rewrite provenance lookup.
   types:

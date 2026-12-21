@@ -29,6 +29,18 @@ modules:
   - name: TalosRepo::resume_sequence
     visibility: public
     purpose: Continue, skip, or abort a persisted sequencer operation while preserving lazy materialization state.
+- path: crates/talos-core/src/repo/merge/graph_rebase.rs
+  responsibility: Persist a merge-preserving replay plan, remap parents and restore the original graph on abort.
+  functions:
+  - name: TalosRepo::start_graph_rebase
+    visibility: public
+    purpose: Validate the requested range, compute original parent order and begin replaying commits onto the upstream tip.
+  - name: TalosRepo::resume_graph
+    visibility: crate
+    purpose: Continue, skip or abort a paused graph rebase after verifying resolved and staged content.
+  - name: TalosRepo::graph_pending
+    visibility: crate
+    purpose: Report whether a graph rebase recovery state is active for the workspace.
 - path: crates/talos-core/src/repo/merge/rewrite.rs
   responsibility: Record provenance-preserving replacement snapshots for amend, cherry-pick, and rebase without duplicating compute expenditure.
   functions:

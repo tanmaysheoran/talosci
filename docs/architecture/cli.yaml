@@ -68,13 +68,89 @@ modules:
     visibility: public
     purpose: Publish branches, force-with-lease updates, and release tags through configured backends.
 - path: python/talos_ci/cli/interchange.py
-  responsibility: Register filesystem integrity, Git, release, signature, extension, assembly and text patch commands.
+  responsibility: Register filesystem integrity, Git, release, signature, extension, assembly, patch and OpenSSH helper CLI commands.
   functions:
   - name: fsck
     visibility: public
     purpose: Print accumulated native integrity errors and return a failure status without opening a writable repository.
+  - name: git_import
+    visibility: public
+    purpose: Convert a Git repository into a new offline Talos repository with a mapping report.
+  - name: git_export
+    visibility: public
+    purpose: Export Talos history to a new Git repository while reporting conversion losses.
+  - name: bundle_create
+    visibility: public
+    purpose: Package a verified release closure and detached signatures into a portable bundle.
+  - name: bundle_verify
+    visibility: public
+    purpose: Check bundle identifiers, closure and full-stream checksum without publishing a destination.
+  - name: bundle_restore
+    visibility: public
+    purpose: Validate and restore a bundle into a new offline repository.
+  - name: patch_export
+    visibility: public
+    purpose: Export a versioned unified text patch between two revisions.
+  - name: patch_apply
+    visibility: public
+    purpose: Apply and stage a patch after verifying exact base bytes.
+  - name: signature_sign
+    visibility: public
+    purpose: Sign a snapshot or tag with a local key principal and emit a detached record.
+  - name: signature_verify
+    visibility: public
+    purpose: Verify a release against locally approved signer keys.
+  - name: submodule_pin
+    visibility: public
+    purpose: Record and stage an exact component snapshot ID at a mount path.
+  - name: submodule_restore
+    visibility: public
+    purpose: Materialize a snapshot and its pinned components using explicit local source mappings.
+- path: python/talos_ci/cli/workspace_history.py
+  responsibility: Register linked-worktree, sparse-checkout, blame, parameter-history and historical-search CLI commands.
+  functions:
+  - name: worktree_add
+    visibility: public
+    purpose: Register a linked checkout in an empty directory with branch, detached and lazy options.
+  - name: worktree_list
+    visibility: public
+    purpose: Show registered worktree roots, branches and snapshot IDs.
+  - name: worktree_remove
+    visibility: public
+    purpose: Unregister a clean linked worktree without deleting its files.
+  - name: sparse_set
+    visibility: public
+    purpose: Replace sparse inclusion patterns and update the clean current worktree.
+  - name: blame
+    visibility: public
+    purpose: Print the snapshot and author that introduced a path, following exact renames.
+  - name: parameter_history
+    visibility: public
+    purpose: Show old and new values and actors for a structured key across a revision range.
+  - name: historical_search
+    visibility: public
+    purpose: Search literal text in stored historical snapshots.
+- path: python/talos_ci/cli/simulation_bisect.py
+  responsibility: Register durable simulation bisect start, run, status and reset commands and execute shell-free probes in private checkouts.
+  functions:
+  - name: start
+    visibility: public
+    purpose: Persist a bounded first-parent bisect between good and bad revisions.
+  - name: run
+    visibility: public
+    purpose: Materialize candidates, execute the probe runner and record outcomes until the search completes or exhausts its budget.
+  - name: status
+    visibility: public
+    purpose: Print the persisted bisect interval, candidate, run count and results.
+  - name: reset
+    visibility: public
+    purpose: Clear an active bisect state and release its probe lock.
 tests:
 - path: tests/test_workspace_history.py
+- path: tests/test_cli_worktree_history.py
+- path: tests/test_cli_workspace_regressions.py
+- path: tests/test_cli_simulation_bisect.py
+- path: tests/integration/test_interchange_cli.py
 sources:
   python/talos_ci/cli/interchange.py: Register and render portable repository operations and the OpenSSH helper entry point.
   python/talos_ci/cli/__init__.py: Re-export the Typer application and console entry point for package consumers.
