@@ -1,4 +1,3 @@
-// All combinations below are measured. The static table stays available in print.
 (() => {
   const bytes = value => `${value.toLocaleString('en-US')} B`;
   const meter = (name, amount, max, color, label) => `

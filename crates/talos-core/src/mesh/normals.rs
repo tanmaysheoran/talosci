@@ -160,7 +160,6 @@ mod tests {
             [0.0f32.to_bits(), 0.0f32.to_bits(), 1.0f32.to_bits()]
         );
 
-        // Degenerate collinear triangle -> (+0.0, +0.0, +0.0)
         let degen = [
             [0.0f32.to_bits(), 0.0f32.to_bits(), 0.0f32.to_bits()],
             [1.0f32.to_bits(), 0.0f32.to_bits(), 0.0f32.to_bits()],

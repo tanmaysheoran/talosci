@@ -40,8 +40,6 @@ mod tests {
 
     #[test]
     fn analytical_skidpad_closed_form_parity_within_0_1_pct() {
-        // Zero aero, zero load sensitivity -> exact analytical circle speed:
-        // v = sqrt(mu * g * R), T = 2 * pi * R / v
         let track = builtin_track("fsae_skidpad").unwrap();
         let mut veh = VehicleParams::fsae_default();
         veh.tire_load_sensitivity = 0.0;
@@ -68,15 +66,13 @@ mod tests {
 
     #[test]
     fn analytical_accel_75m_closed_form_parity_within_0_1_pct() {
-        // Pure constant acceleration (traction-limited, zero aero/rolling drag):
-        // a = mu * g * driven_frac, t = sqrt(2 * 75 / a)
         let track = builtin_track("fsae_accel_75m").unwrap();
         let mut veh = VehicleParams::fsae_default();
         veh.tire_load_sensitivity = 0.0;
         veh.tire_mu0 = 1.40;
         veh.driven_weight_fraction = 1.0;
         veh.rolling_resistance_crr = 0.0;
-        veh.power_kw = 5000.0; // non-power-limited so pure constant traction accel
+        veh.power_kw = 5000.0;
         veh.max_wheel_force_n = 100_000.0;
         veh.v_max_gear_ms = 100.0;
         let aero = AeroMap {
@@ -101,7 +97,6 @@ mod tests {
     #[test]
     fn monza_vs_monaco_aero_tradeoff_is_physically_accurate() {
         let f1 = VehicleParams::f1_default();
-        // Low-drag Monza trim vs High-downforce Monaco trim
         let low_drag = AeroMap {
             reference_area_m2: 1.4,
             cl: -3.2,
@@ -125,7 +120,6 @@ mod tests {
         let monaco_low = simulate_lap(&monaco, &f1, &low_drag).unwrap();
         let monaco_high = simulate_lap(&monaco, &f1, &high_df).unwrap();
 
-        // Low drag MUST beat high drag at Monza (higher top speed & faster lap)
         assert!(
             monza_low.top_speed_ms > monza_high.top_speed_ms + 3.0,
             "expected low-drag higher Monza v_max: {:.1} vs {:.1}",
@@ -139,7 +133,6 @@ mod tests {
             monza_high.lap_time_s
         );
 
-        // High downforce MUST beat low drag at Monaco!
         assert!(
             monaco_high.lap_time_s < monaco_low.lap_time_s,
             "expected high-df faster at Monaco: {:.2}s vs {:.2}s",

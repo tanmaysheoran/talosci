@@ -105,7 +105,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Section 7: FAQ & Closing Footer */
 .faq-grid {
   display: grid;
   grid-template-columns: minmax(0, 4.5fr) minmax(0, 7.5fr);

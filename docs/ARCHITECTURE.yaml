@@ -1,0 +1,164 @@
+schema_version: 1
+migration_baseline: []
+subsystems:
+  repository:
+    document: architecture/repository.yaml
+    inventory: architecture/repository.symbols.yaml
+    dependencies:
+    - storage
+    - index
+  storage:
+    document: architecture/storage.yaml
+    inventory: architecture/storage.symbols.yaml
+    dependencies:
+    - mesh
+    - polymesh
+  index:
+    document: architecture/index.yaml
+    inventory: architecture/index.symbols.yaml
+    dependencies:
+    - storage
+  history:
+    document: architecture/history.yaml
+    inventory: architecture/history.symbols.yaml
+    dependencies:
+    - storage
+    - index
+  workspace:
+    document: architecture/workspace.yaml
+    inventory: architecture/workspace.symbols.yaml
+    dependencies:
+    - repository
+    - storage
+    - index
+    - history
+  merge:
+    document: architecture/merge.yaml
+    inventory: architecture/merge.symbols.yaml
+    dependencies:
+    - workspace
+    - history
+    - storage
+  remotes:
+    document: architecture/remotes.yaml
+    inventory: architecture/remotes.symbols.yaml
+    dependencies:
+    - storage
+    - history
+    - workspace
+    - index
+  mesh:
+    document: architecture/mesh.yaml
+    inventory: architecture/mesh.symbols.yaml
+    dependencies:
+    - cuda
+  polymesh:
+    document: architecture/polymesh.yaml
+    inventory: architecture/polymesh.symbols.yaml
+    dependencies:
+    - cuda
+  cuda:
+    document: architecture/cuda.yaml
+    inventory: architecture/cuda.symbols.yaml
+    dependencies: []
+  bindings:
+    document: architecture/bindings.yaml
+    inventory: architecture/bindings.symbols.yaml
+    dependencies:
+    - repository
+    - workspace
+    - merge
+    - history
+    - remotes
+  cli:
+    document: architecture/cli.yaml
+    inventory: architecture/cli.symbols.yaml
+    dependencies:
+    - bindings
+    - remotes
+    - pipelines
+  server:
+    document: architecture/server.yaml
+    inventory: architecture/server.symbols.yaml
+    dependencies:
+    - bindings
+    - remotes
+    - pipelines
+    - workers
+  workbench:
+    document: architecture/workbench.yaml
+    inventory: architecture/workbench.symbols.yaml
+    dependencies:
+    - server
+  pipelines:
+    document: architecture/pipelines.yaml
+    inventory: architecture/pipelines.symbols.yaml
+    dependencies:
+    - bindings
+    - workers
+  workers:
+    document: architecture/workers.yaml
+    inventory: architecture/workers.symbols.yaml
+    dependencies:
+    - lapsim
+  lapsim:
+    document: architecture/lapsim.yaml
+    inventory: architecture/lapsim.symbols.yaml
+    dependencies: []
+  agents:
+    document: architecture/agents.yaml
+    inventory: architecture/agents.symbols.yaml
+    dependencies:
+    - bindings
+    - pipelines
+    - server
+  research:
+    document: architecture/research.yaml
+    inventory: architecture/research.symbols.yaml
+    dependencies:
+    - mesh
+    - polymesh
+  tooling:
+    document: architecture/tooling.yaml
+    inventory: architecture/tooling.symbols.yaml
+    dependencies: []
+flows:
+  checkout:
+  - cli
+  - bindings
+  - workspace
+  - history
+  - index
+  - storage
+  - mesh
+  replay:
+  - cli
+  - bindings
+  - merge
+  - workspace
+  - history
+  - index
+  publication:
+  - cli
+  - remotes
+  - server
+  - bindings
+  - history
+  - storage
+  review:
+  - workbench
+  - server
+  - bindings
+  - merge
+  - history
+  simulation:
+  - agents
+  - pipelines
+  - workers
+  - lapsim
+  - bindings
+  - history
+  accelerated_reconstruction:
+  - storage
+  - polymesh
+  - cuda

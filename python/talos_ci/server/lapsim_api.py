@@ -150,7 +150,6 @@ def import_track(
             name=body.name,
             closed_loop=body.closed_loop,
         )
-        # Validate immediately through Rust talos-lapsim!
         sim = simulate_custom_track(spec, vehicle_yaml_to_lapsim_params({}), DEFAULT_AERO_MAP)
     except (RuntimeError, ValueError, yaml.YAMLError) as exc:
         raise HTTPException(422, str(exc)) from exc

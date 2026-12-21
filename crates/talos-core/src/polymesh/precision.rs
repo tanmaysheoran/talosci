@@ -37,7 +37,6 @@ fn separation_class(base: [f64; 3], target: [f64; 3]) -> Option<u8> {
         return Some(0);
     }
     let distance = (x * x + y * y + z * z).sqrt();
-    // Numeric equality is checked above; rounding of tiny squared terms cannot give class zero.
     Some(1 + LIMITS[1..].partition_point(|&limit| limit < distance) as u8)
 }
 

@@ -261,3 +261,9 @@ export function largestPctDiff(diffs: ParamDiff[]): ParamDiff | null {
   }
   return best;
 }
+
+export function tintClass(bucket: number): string {
+  if (bucket > 0) return `tint-pos-${bucket}`;
+  if (bucket < 0) return `tint-neg-${Math.abs(bucket)}`;
+  return "tint-zero";
+}

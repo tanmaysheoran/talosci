@@ -249,7 +249,6 @@ class Accounts:
                     existing = db.execute("SELECT * FROM users WHERE username = ?", (existing["username"],)).fetchone()
                 return _user_from_row(existing)  # type: ignore[arg-type]
 
-            # Generate a valid, collision-free username
             base = re.sub(r"[^a-zA-Z0-9_.-]+", "-", preferred_username.strip()).strip(".-_")[:48]
             if not base or not base[0].isalnum():
                 base = f"user-{secrets.token_hex(4)}"
@@ -259,10 +258,8 @@ class Accounts:
                 suffix += 1
                 candidate = f"{base[:54]}-{suffix}"
 
-            # First provisioned user on a brand-new server becomes admin; subsequent users are standard members
             user_count = int(db.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"])
             is_admin = 1 if user_count == 0 else 0
-            # Unusable random password for SSO-only accounts
             pw_hash = self.passwords.hash(secrets.token_urlsafe(48))
             db.execute(
                 "INSERT INTO users(username, password, admin, display_name, email) VALUES (?, ?, ?, ?, ?)",

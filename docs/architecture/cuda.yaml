@@ -1,0 +1,182 @@
+schema_version: 1
+subsystem: cuda
+purpose: Accelerate eligible reversible transforms through an optional native library.
+invariants:
+- The embedded sources participate in build cache identity. Only use a trusted library. Each call leases private
+  buffers, drains outstanding work before returning and releases the slot. CPU fallback must preserve encoded
+  identities and discard partial GPU outputs.
+modules:
+- path: crates/talos-core/src/cuda.rs
+  responsibility: Hash embedded CUDA sources into a cache key, compile the optional native plugin, and track GPU usage.
+  functions:
+  - name: build
+    visibility: public
+    purpose: Compile embedded CUDA kernels into the versioned cache path using nvcc when requested.
+  - name: cache_path
+    visibility: public
+    purpose: Derive the deterministic shared-library path from embedded CUDA kernel source digests.
+- path: crates/talos-core/src/mesh/ugrid/cuda.rs
+  responsibility: Load and invoke the optional CUDA shared library for fixed-width UGRID block shuffle and delta transforms.
+  types:
+  - name: Plugin
+    kind: struct
+    purpose: Retain the loaded CUDA library handle and typed v1 block-transform entry point safely.
+    methods:
+    - name: call
+      visibility: crate
+      purpose: Validate equal buffer lengths and element widths before running the synchronous GPU transform.
+- path: crates/talos-core/src/polymesh/cuda.rs
+  responsibility: Accelerate canonical quad matching and own concurrent GPU replay contexts for OpenFOAM topology decoding.
+  types:
+  - name: Replay
+    kind: struct
+    purpose: Own a device topology replay context with leased per-call scratch buffers and deterministic drop cleanup.
+    methods:
+    - name: open
+      visibility: crate
+      purpose: Copy validated host topology streams into a uniquely owned device replay context.
+    - name: block
+      visibility: crate
+      purpose: Decode one connectivity block synchronously into exclusive caller-provided output slices.
+- path: crates/talos-core/src/polymesh/points/cuda.rs
+  responsibility: Load the optional CUDA points library for nearest-neighbor pairing and bit-plane residual decoding.
+  types:
+  - name: Gpu
+    kind: struct
+    purpose: Wrap an opened device point-search context and enforce output range checks before returning results.
+    methods:
+    - name: find
+      visibility: crate
+      purpose: Run nearest-point queries on the GPU while holding caller buffers live until stream completion.
+    - name: restore
+      visibility: crate
+      purpose: Decode residual coordinate planes into exclusive output slices after validating predictor bounds.
+tests:
+- path: tests/test_gpu_preferences.py
+sources:
+  crates/talos-core/cuda/polymesh.cu: Find nearest point predictors and encode or restore the exact residual
+    bit planes.
+  crates/talos-core/cuda/quads.cu: Match canonical quadrilateral cycles with collision and ambiguity detection
+    on the GPU.
+  crates/talos-core/cuda/replay.cu: Reconstruct face and cell incidence streams with per-slot temporary buffers.
+  crates/talos-core/cuda/ugrid.cu: Shuffle and delta-code fixed-width UGRID blocks without interpreting floating
+    point values.
+  crates/talos-core/src/cuda.rs: Derive the native library cache key from embedded sources and invoke the optional
+    compiler.
+  crates/talos-core/src/mesh/ugrid/cuda.rs: Optional GPU plugin for the `ugrid-v1` block transforms.
+  crates/talos-core/src/polymesh/cuda.rs: Load topology entry points and own concurrent replay contexts for
+    connectivity decoding.
+  crates/talos-core/src/polymesh/points/cuda.rs: Optional GPU plugin for OpenFOAM point matching and decoding.
+  tests/test_gpu_preferences.py: Check cli fallback and per command override and related cuda behavior.
+safety:
+  crates/talos-core/src/mesh/ugrid/cuda.rs:
+    Entry:
+    - The v1 transform borrows separate input and output arrays for one complete block.
+    load:
+    - Only trusted shared objects may run initializers during eager Unix loading.
+    - The alternative platform loader also requires a trusted build and persistent handle.
+    - Resolve the exact v1 symbol and retain its library with the copied pointer.
+    Plugin::call:
+    - Validate equal buffer sizes, whole records and width before entering the synchronous block transform.
+  crates/talos-core/src/polymesh/cuda.rs:
+    Match:
+    - Face offsets have one more element than faces. Output arrays cover every target face.
+    Open:
+    - The replay constructor copies validated host streams into a uniquely owned device context.
+    Close:
+    - Transfer a single live replay context back to its creating library once.
+    Block:
+    - The caller retains input slices and exclusive output buffers until synchronous return.
+    api:
+    - Resolve the typed v1 exports only from trusted builds and keep the library loaded for every call.
+    match_quads:
+    - Validated offset and label counts bound all reads. Ignore partial output on failure.
+    Replay as Sync:
+    - Concurrent block calls lease separate scratch buffers and streams under the device pool lock.
+    Replay::drop:
+    - Exclusive destruction prevents outstanding calls when closing the sole context.
+    Replay::open:
+    - Pass validated stream lengths and adopt only a successful non-null allocation.
+    Replay::block:
+    - Bound reads by validated lengths and writes by exclusive slice capacities, then wait for completion.
+  crates/talos-core/src/polymesh/points/cuda.rs:
+    Open:
+    - Coordinates occupy 24 bytes per point. Optional tree arrays have validated label and split counts.
+    Close:
+    - Release a successfully opened opaque pointer exactly once after its last borrow.
+    Find:
+    - Each query has one output label and tie byte and optional complete residual planes.
+    Decode:
+    - Each predictor consumes a validated label and 24 residual bytes to produce one point.
+    load:
+    - Unix loading may run initializers, so require trusted builds and resolve relocations immediately.
+    - Other platform loaders require the same trust in library initialization.
+    - Keep the library alive after copying the typed points_open_v1 pointer.
+    - Use the matching points_close_v1 from the same persistent library.
+    - Resolve points_find_v1 with the exact Find signature and retained handle.
+    - Resolve points_decode_v1 with the exact Decode signature and retained handle.
+    Context as Send:
+    - The ABI permits closing this owned context from a different host thread.
+    Context as Sync:
+    - Calls use distinct leased slots and a shared immutable prediction tree.
+    Context::open:
+    - Base points and optional tree slices stay live while copied synchronously to the device.
+    Context::drop:
+    - Close once after every borrowed GPU operation has completed.
+    Gpu::find:
+    - Check output lengths against query count and hold all backing storage until the stream drains.
+    Gpu::restore:
+    - Verify predictor count and residual plane sizes against exclusive output space before decoding.
+length_exceptions:
+  crates/talos-core/cuda/polymesh.cu: The embedded points ABI, kernels and private slot pool must compile as
+    a single CUDA translation unit.
+  crates/talos-core/cuda/quads.cu: Canonical key generation, insertion and matching share one device allocation
+    and kernel launch contract.
+  crates/talos-core/cuda/ugrid.cu: The CUDA plugin builds both block directions with shared device constants
+    and pooled buffers.
+  crates/talos-core/src/polymesh/points/cuda.rs: FFI declarations and ownership wrappers must remain auditable
+    alongside their associated unsafe calls.
+design_notes:
+  crates/talos-core/cuda/polymesh.cu:
+  - Tree::walk with Nearest, iteratively. Each pending far child keeps its squared gap and is tested against
+    the bound only once its near sibling is exhausted, as Rust's `||`. Returns false only for a tree without
+    Tree::new's shape, which open rules out.
+  - 'Tree::new''s shape, which keeps every device read in bounds: labels permute 0..n, each split names an
+    axis, and there are exactly as many splits as Tree::new allocates.'
+  - Queues work on the slot's stream and waits for all of it, even when queuing failed, so nothing still uses
+    the slot or a caller buffer once this returns.
+  crates/talos-core/cuda/quads.cu:
+  - payload::face_code against a base quad with the same canonical cycle, so the winding check that can fail
+    on the CPU always passes here.
+  - 'Validates every base face and inserts each base quad. Lock-free: a slot changes only from kNone to a face
+    id (by atomicCAS), then possibly gains kDuplicate. Equal keys follow the same probe sequence, so the first
+    to claim an empty slot stores the key and every other one compares equal there.'
+  - Concurrent insertions and duplicate flags must only access the slot atomically. A failed CAS returns the
+    occupied face in the same lookup.
+  - Byte offsets into the single device allocation, each kAlign-aligned. The table comes last, so every other
+    offset, and `table` itself, is independent of its capacity.
+  - Every device resource of one call. The destructor drains both streams before freeing, so no queued work
+    can touch a caller buffer or freed memory after the call returns.
+  - 'The build stream uploads the base and builds the table. The query stream uploads the target meanwhile:
+    pageable copies block this thread, not the kernel already queued.'
+  crates/talos-core/cuda/replay.cu:
+  - 'Each incident cell is either absolute or relative to the previous face. Compose two runs in order: the
+    right run inherits the left endpoint only if it has not seen an absolute predictor. Bits 0 and 1 track
+    the two lists.'
+  - Saturating lengths retain overflow evidence on corrupt blocks. In contrast, cell arithmetic must wrap exactly
+    as Rust wrapping_add.
+  - Each stream owns its buffers. The emit kernel reuses codes and residuals for output after the scan has
+    consumed them. No allocation per block.
+  - On an enqueue failure still drain every pending copy before the host slices, stack variables or device
+    slot can be reused.
+  crates/talos-core/cuda/ugrid.cu:
+  - Encode, one thread per 32-bit word. Threads run down a column so plane writes coalesce. Without `delta`
+    the raw bytes are only shuffled (points); floats are never interpreted.
+  - 'Delta decode, pass 2: each column''s tile sums become exclusive prefixes, in place. One CTA per column.'
+  - 'Delta decode, pass 3: inclusive scan within the tile plus the tile''s prefix, written row-major in the
+    original byte order. `prefix` is null when there is a single tile.'
+  - Buffers and a stream for one call at a time, kept for the process lifetime so no teardown runs against
+    an unloading CUDA runtime.
+  - Allocates on the caller's current device. On failure frees what it got and can be retried by a later call.
+  - 'Queues the whole call on the slot''s stream: staging -> device, kernels, device -> staging. Returns at
+    the first failure; the caller drains the stream either way.'

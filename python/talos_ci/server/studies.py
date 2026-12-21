@@ -7,7 +7,6 @@ from pathlib import PurePosixPath
 from typing import Any, Literal
 from uuid import uuid4
 
-import yaml
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -66,14 +65,14 @@ def _safe_stem(path: str) -> str:
 
 
 def _load_project_defaults(repo: TalosRepository, snapshot_id: str) -> tuple[ProjectConfig, BudgetsConfig]:
-    try:
-        raw = repo.read_snapshot_file(snapshot_id, "talos.yaml")
-        cfg = PipelineConfig.model_validate(yaml.safe_load(raw.decode("utf-8")) or {})
+    from talos_ci.pipeline.schema import load_snapshot_pipeline_config
+
+    cfg = load_snapshot_pipeline_config(repo, snapshot_id)
+    if cfg is not None:
         return cfg.project, cfg.budgets
-    except (RuntimeError, ValueError, OSError, UnicodeDecodeError):
-        meta = read_project_meta(repo.root)
-        reg = str(meta.get("regulation_profile") or "fsae-2026")
-        return ProjectConfig(name=repo.root.name, regulation_profile=reg), BudgetsConfig()
+    meta = read_project_meta(repo.root)
+    reg = str(meta.get("regulation_profile") or "fsae-2026")
+    return ProjectConfig(name=repo.root.name, regulation_profile=reg), BudgetsConfig()
 
 
 def build_study_config(
@@ -130,7 +129,6 @@ def build_study_config(
             gates=gates,
         )
 
-    # kind == "openfoam_case"
     case_rel = spec.path.strip("/")
     out_dir = f"results/openfoam/{stem}"
     stage = StageConfig(

@@ -55,7 +55,6 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     project = client.get("/api/projects").json()["default"]
     prefix = f"/api/repos/{project}"
 
-    # 1. Health & Status
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.json()["ok"] is True
@@ -68,13 +67,11 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert st["pipeline"]["project"]["regulation_profile"] == "fsae-2026"
     assert len(st["branches"]) == 2
 
-    # 2. Snapshots
     r_snaps = client.get(f"{prefix}/snapshots?limit=20")
     assert r_snaps.status_code == 200
     snaps = r_snaps.json()["snapshots"]
     assert len(snaps) >= 2
 
-    # 3. Enriched Diff (YAML % + 3D Hausdorff heatmap + aero + circuits + aligned traces + gates)
     r_diff = client.get(f"{prefix}/diff?base=main&head=feat/flap-up&heatmap=true&traces=true")
     assert r_diff.status_code == 200
     diff = r_diff.json()
@@ -90,7 +87,6 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert mesh_diffs[0]["max_dev_mm"] > 5.0
     assert len(mesh_diffs[0]["heatmap_samples"]) > 100
 
-    # 4. Interactive 3D WebGL Mesh Preview directly from mesh-cells-v1 GEOM cells
     r_mesh = client.get(
         f"{prefix}/mesh/preview?rev=feat/flap-up&path=build/rear_wing.stl&max_triangles=4000"
     )
@@ -102,14 +98,12 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert len(pm["normals"]) == pm["vertex_count"] * 3
     assert len(pm["indices"]) == pm["preview_triangle_count"] * 3
 
-    # 5. DAG View
     r_dag = client.get(f"{prefix}/dag?rev=feat/flap-up")
     assert r_dag.status_code == 200
     dag = r_dag.json()
     assert [n["id"] for n in dag["nodes"]] == ["geometry", "aero", "aero_map", "lap_sim"]
     assert len(dag["edges"]) >= 3
 
-    # 6. Audit Ledger
     r_audit = client.get(f"{prefix}/audit")
     assert r_audit.status_code == 200
     audit = r_audit.json()
@@ -117,7 +111,6 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert audit["by_actor"]["human"]["count"] >= 8
     assert audit["total_atr_units"] > 0.0
 
-    # 7. Markdown & FSAE Design Reports
     r_rep_md = client.get(f"{prefix}/report?base=main&head=feat/flap-up&format=markdown")
     assert r_rep_md.status_code == 200
     assert "# TalosCI Engineering Review:" in r_rep_md.text
@@ -127,7 +120,6 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
     assert r_rep_fsae.status_code == 200
     assert "Design Judge Verification Checklist" in r_rep_fsae.text
 
-    # 8. Live Pipeline Trigger + WebSocket Log Stream
     with client:
         r_run = client.post(f"{prefix}/runs", json={"profile": "fast"}, headers={"X-Talos-Request": "1"})
         assert r_run.status_code == 202
@@ -149,7 +141,6 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(tmp_path: Path) -> No
         (repo.root / "params" / "wing.yaml").read_bytes()
     )["flap"]["aoa_deg"]
 
-    # 9. Static Read-Only Demo Exporter (with real interactive 3D meshes!)
     demo_out = tmp_path / "demo-bundle.json"
     export_static_demo_json(repo, "main", "feat/flap-up", demo_out, max_preview_triangles=4000)
     bundle = json.loads(demo_out.read_text())

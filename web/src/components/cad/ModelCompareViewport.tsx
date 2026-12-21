@@ -1,17 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useComparisonScene } from "./useComparisonScene";
+import { useComparisonGeometry } from "./useComparisonGeometry";
+import React,{ useCallback,useEffect,useRef,useState } from "react";
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ThemeSpec } from "../../themes";
-import type { MeshGeomDiff, PreviewMeshData } from "../../types";
-import { buildBufferGeometry } from "./three/meshGeometry";
+import type { MeshGeomDiff,PreviewMeshData } from "../../types";
 import {
-  addStudioLights,
+  animateCameraTo,
   createStudioGrid,
-  disposeGroup,
+  handleViewportKey,
   presetPosition,
   updateStudioLights,
   type CameraPreset,
-  type StudioLights,
 } from "./three/studio";
 import "./ModelCompareViewport.css";
 
@@ -30,47 +29,7 @@ export interface ModelCompareViewportProps {
   theme: ThemeSpec;
 }
 
-interface ProbeInfo {
-  x: number;
-  y: number;
-  z: number;
-  devMm: number | null;
-}
-
-interface AnimTarget {
-  startPos: THREE.Vector3;
-  endPos: THREE.Vector3;
-  startTarget: THREE.Vector3;
-  endTarget: THREE.Vector3;
-  startTime: number;
-  duration: number;
-}
-
-interface CompareSceneCtx {
-  renderer: THREE.WebGLRenderer;
-  camera: THREE.PerspectiveCamera;
-  controls: OrbitControls;
-  baseScene: THREE.Scene;
-  headScene: THREE.Scene;
-  baseLights: StudioLights;
-  headLights: StudioLights;
-  baseGroup: THREE.Group;
-  headGroup: THREE.Group;
-  baseSolid: THREE.Mesh | null;
-  baseWire: THREE.Mesh | null;
-  baseGrid: THREE.GridHelper | null;
-  headSolid: THREE.Mesh | null;
-  headWire: THREE.Mesh | null;
-  baseGhostWire: THREE.Mesh | null;
-  headGrid: THREE.GridHelper | null;
-  probeMarker: THREE.Mesh;
-  headVertexDevs: Float32Array | null;
-  center: THREE.Vector3;
-  radius: number;
-  minZ: number;
-  animTarget: AnimTarget | null;
-}
-
+import type { ProbeInfo,CompareSceneCtx } from "./three/comparison";
 const PRESETS: Array<{ id: CameraPreset; label: string; keyHint: string }> = [
   { id: "iso", label: "Iso", keyHint: "1" },
   { id: "front", label: "Front", keyHint: "2" },
@@ -132,7 +91,6 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
       meshDiff.change_bbox_max,
   );
 
-  // Refs read by the rAF render loop
   const modeRef = useRef<ModelCompareMode>(effectiveMode);
   const hasBothRef = useRef(hasBoth);
   const hasHeadRef = useRef(hasHead);
@@ -151,22 +109,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
 
   const animateCamera = useCallback((endPos: THREE.Vector3, endTarget: THREE.Vector3) => {
     const ctx = ctxRef.current;
-    if (!ctx) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      ctx.animTarget = null;
-      ctx.camera.position.copy(endPos);
-      ctx.controls.target.copy(endTarget);
-      ctx.controls.update();
-      return;
-    }
-    ctx.animTarget = {
-      startPos: ctx.camera.position.clone(),
-      endPos,
-      startTarget: ctx.controls.target.clone(),
-      endTarget,
-      startTime: performance.now(),
-      duration: 280,
-    };
+    if (ctx) animateCameraTo(ctx, endPos, endTarget);
   }, []);
 
   const moveCameraToPreset = useCallback(
@@ -174,8 +117,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
       const ctx = ctxRef.current;
       if (!ctx) return;
       setActivePreset(preset);
-      const endPos = presetPosition(preset, ctx.center, ctx.radius);
-      animateCamera(endPos, ctx.center.clone());
+      animateCamera(presetPosition(preset, ctx.center, ctx.radius), ctx.center.clone());
     },
     [animateCamera],
   );
@@ -198,397 +140,37 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
   }, [activePreset, animateCamera, meshDiff]);
 
   function onViewportKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const key = event.key.toLowerCase();
-    if (key === "1" || key === "r") moveCameraToPreset("iso");
-    else if (key === "2") moveCameraToPreset("front");
-    else if (key === "3") moveCameraToPreset("side");
-    else if (key === "4") moveCameraToPreset("top");
-    else if (key === "5") moveCameraToPreset("rear");
-    else if (key === "w") setShowWire((v) => !v);
-    else if (key === "g") setShowGrid((v) => !v);
+    handleViewportKey(event, {
+      movePreset: moveCameraToPreset,
+      toggleWire: () => setShowWire((v) => !v),
+      toggleGrid: () => setShowGrid((v) => !v),
+    });
   }
 
-  // Initialize shared WebGL renderer + dual scenes
-  useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
+  useComparisonScene({
+    mountRef,
+    setWebglError,
+    theme,
+    ctxRef,
+    setProbe,
+    modeRef,
+    moveCameraToPreset,
+    hasBothRef,
+    hasHeadRef,
+    swipeRef,
+    onionRef,
+    hasAny,
+  });
 
-    setWebglError(null);
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: false,
-        powerPreference: "high-performance",
-      });
-    } catch (err) {
-      setWebglError(err instanceof Error ? err.message : "WebGL unavailable");
-      return;
-    }
+  useComparisonGeometry({
+    ctxRef,
+    baseMesh,
+    theme,
+    headMesh,
+    meshDiff,
+    setActivePreset,
+  });
 
-    renderer.autoClear = false;
-    renderer.setClearColor(theme.three.clearHex, 1);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth || 760, container.clientHeight || 560);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.domElement.style.display = "block";
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
-
-    const baseScene = new THREE.Scene();
-    const headScene = new THREE.Scene();
-    const baseLights = addStudioLights(baseScene, theme);
-    const headLights = addStudioLights(headScene, theme);
-    const baseGroup = new THREE.Group();
-    const headGroup = new THREE.Group();
-    baseScene.add(baseGroup);
-    headScene.add(headGroup);
-
-    const camera = new THREE.PerspectiveCamera(
-      36,
-      (container.clientWidth || 760) / Math.max(container.clientHeight || 560, 1),
-      1,
-      20000,
-    );
-    camera.up.set(0, 0, 1);
-    camera.position.set(600, -800, 450);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.085;
-    controls.rotateSpeed = 0.85;
-    controls.panSpeed = 0.85;
-    controls.zoomSpeed = 1.1;
-    controls.maxDistance = 8000;
-    controls.minDistance = 40;
-
-    const probeGeom = new THREE.SphereGeometry(4.5, 16, 16);
-    const probeMat = new THREE.MeshBasicMaterial({ color: theme.three.probeColor });
-    const probeMarker = new THREE.Mesh(probeGeom, probeMat);
-    probeMarker.visible = false;
-    headScene.add(probeMarker);
-
-    const ctx: CompareSceneCtx = {
-      renderer,
-      camera,
-      controls,
-      baseScene,
-      headScene,
-      baseLights,
-      headLights,
-      baseGroup,
-      headGroup,
-      baseSolid: null,
-      baseWire: null,
-      baseGrid: null,
-      headSolid: null,
-      headWire: null,
-      baseGhostWire: null,
-      headGrid: null,
-      probeMarker,
-      headVertexDevs: null,
-      center: new THREE.Vector3(200, 0, 700),
-      radius: 600,
-      minZ: 500,
-      animTarget: null,
-    };
-    ctxRef.current = ctx;
-
-    const onControlStart = () => {
-      ctx.animTarget = null;
-    };
-    controls.addEventListener("start", onControlStart);
-
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let pointerDown = false;
-
-    const onPointerDown = () => {
-      pointerDown = true;
-    };
-    const onPointerUp = () => {
-      pointerDown = false;
-    };
-    const onPointerLeave = () => {
-      pointerDown = false;
-      ctx.probeMarker.visible = false;
-      setProbe(null);
-    };
-    const onPointerMove = (ev: PointerEvent) => {
-      if (pointerDown || modeRef.current !== "diff" || !ctx.headSolid) {
-        if (ctx.probeMarker.visible) {
-          ctx.probeMarker.visible = false;
-          setProbe(null);
-        }
-        return;
-      }
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(ctx.headSolid, false);
-      if (hits.length > 0) {
-        const hit = hits[0];
-        ctx.probeMarker.position.copy(hit.point);
-        ctx.probeMarker.visible = true;
-        let devMm: number | null = null;
-        if (ctx.headVertexDevs && hit.face && ctx.headVertexDevs.length > hit.face.c) {
-          devMm =
-            (ctx.headVertexDevs[hit.face.a] +
-              ctx.headVertexDevs[hit.face.b] +
-              ctx.headVertexDevs[hit.face.c]) /
-            3;
-        }
-        setProbe({ x: hit.point.x, y: hit.point.y, z: hit.point.z, devMm });
-      } else {
-        ctx.probeMarker.visible = false;
-        setProbe(null);
-      }
-    };
-
-    const onDblClick = () => moveCameraToPreset("iso");
-
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("pointerup", onPointerUp);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
-    renderer.domElement.addEventListener("pointerleave", onPointerLeave);
-    renderer.domElement.addEventListener("dblclick", onDblClick);
-
-    const ro = new ResizeObserver(() => {
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (!w || !h) return;
-      renderer.setSize(w, h);
-    });
-    ro.observe(container);
-
-    let rafId = 0;
-    const renderLoop = (now: number) => {
-      rafId = requestAnimationFrame(renderLoop);
-      if (ctx.animTarget) {
-        const elapsed = now - ctx.animTarget.startTime;
-        const u = Math.min(1, elapsed / ctx.animTarget.duration);
-        const ease = 1 - Math.pow(1 - u, 3);
-        camera.position.lerpVectors(ctx.animTarget.startPos, ctx.animTarget.endPos, ease);
-        controls.target.lerpVectors(ctx.animTarget.startTarget, ctx.animTarget.endTarget, ease);
-        if (u >= 1) ctx.animTarget = null;
-      }
-      controls.update();
-
-      const size = new THREE.Vector2();
-      renderer.getSize(size);
-      const w = Math.max(size.x, 1);
-      const h = Math.max(size.y, 1);
-
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, w, h);
-      renderer.clear(true, true, false);
-      renderer.setScissorTest(true);
-
-      if (!hasBothRef.current) {
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setViewport(0, 0, w, h);
-        renderer.setScissor(0, 0, w, h);
-        renderer.render(hasHeadRef.current ? headScene : baseScene, camera);
-        return;
-      }
-
-      const curMode = modeRef.current;
-      if (curMode === "side") {
-        const half = Math.floor(w / 2);
-        const rightW = Math.max(w - half, 1);
-        camera.aspect = Math.max(half, 1) / h;
-        camera.updateProjectionMatrix();
-        renderer.setViewport(0, 0, half, h);
-        renderer.setScissor(0, 0, half, h);
-        renderer.render(baseScene, camera);
-
-        renderer.setViewport(half, 0, rightW, h);
-        renderer.setScissor(half, 0, rightW, h);
-        renderer.render(headScene, camera);
-      } else if (curMode === "swipe") {
-        const x = Math.round(swipeRef.current * w);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setViewport(0, 0, w, h);
-        if (x > 0) {
-          renderer.setScissor(0, 0, x, h);
-          renderer.render(baseScene, camera);
-        }
-        if (w - x > 0) {
-          renderer.setScissor(x, 0, w - x, h);
-          renderer.render(headScene, camera);
-        }
-      } else if (curMode === "onion") {
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setViewport(0, 0, w, h);
-        renderer.setScissor(0, 0, w, h);
-        const t = onionRef.current;
-        if (1 - t > 0.01) {
-          renderer.render(baseScene, camera);
-        }
-        renderer.clearDepth();
-        if (t > 0.01) {
-          renderer.render(headScene, camera);
-        }
-      } else {
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setViewport(0, 0, w, h);
-        renderer.setScissor(0, 0, w, h);
-        renderer.render(headScene, camera);
-      }
-    };
-
-    const visibility = new IntersectionObserver(([entry]) => {
-      cancelAnimationFrame(rafId);
-      if (entry.isIntersecting) rafId = requestAnimationFrame(renderLoop);
-    });
-    visibility.observe(container);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      visibility.disconnect();
-      ro.disconnect();
-      controls.removeEventListener("start", onControlStart);
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("pointerup", onPointerUp);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
-      renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
-      renderer.domElement.removeEventListener("dblclick", onDblClick);
-      disposeGroup(baseGroup);
-      disposeGroup(headGroup);
-      controls.dispose();
-      probeGeom.dispose();
-      probeMat.dispose();
-      renderer.dispose();
-      ctxRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moveCameraToPreset, hasAny]);
-
-  // Upload base & head geometries
-  useEffect(() => {
-    const ctx = ctxRef.current;
-    if (!ctx) return;
-
-    disposeGroup(ctx.baseGroup);
-    disposeGroup(ctx.headGroup);
-    ctx.baseSolid = null;
-    ctx.baseWire = null;
-    ctx.baseGrid = null;
-    ctx.headSolid = null;
-    ctx.headWire = null;
-    ctx.baseGhostWire = null;
-    ctx.headGrid = null;
-    ctx.headVertexDevs = null;
-
-    const unionBox = new THREE.Box3();
-
-    if (baseMesh && baseMesh.positions.length > 0) {
-      const { geometry } = buildBufferGeometry(
-        baseMesh,
-        null,
-        null,
-        false,
-        theme.three.unchangedRgb,
-      );
-      if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
-
-      const baseMat = new THREE.MeshStandardMaterial({
-        color: theme.three.headNeutral,
-        metalness: 0.14,
-        roughness: 0.42,
-        side: THREE.DoubleSide,
-      });
-      const baseSolid = new THREE.Mesh(geometry, baseMat);
-      ctx.baseGroup.add(baseSolid);
-      ctx.baseSolid = baseSolid;
-
-      const baseWireMat = new THREE.MeshBasicMaterial({
-        color: theme.three.headWire,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.24,
-      });
-      const baseWire = new THREE.Mesh(geometry.clone(), baseWireMat);
-      ctx.baseGroup.add(baseWire);
-      ctx.baseWire = baseWire;
-
-      const ghostMat = new THREE.MeshBasicMaterial({
-        color: theme.three.baseWire,
-        wireframe: true,
-        transparent: true,
-        opacity: theme.three.baseWireOpacity,
-      });
-      const baseGhostWire = new THREE.Mesh(geometry.clone(), ghostMat);
-      ctx.headGroup.add(baseGhostWire);
-      ctx.baseGhostWire = baseGhostWire;
-    }
-
-    if (headMesh && headMesh.positions.length > 0) {
-      const { geometry, vertexDevs } = buildBufferGeometry(
-        headMesh,
-        baseMesh,
-        meshDiff,
-        true,
-        theme.three.unchangedRgb,
-      );
-      ctx.headVertexDevs = vertexDevs;
-      if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
-
-      const headMat = new THREE.MeshStandardMaterial({
-        color: theme.three.headNeutral,
-        metalness: 0.14,
-        roughness: 0.42,
-        side: THREE.DoubleSide,
-      });
-      const headSolid = new THREE.Mesh(geometry, headMat);
-      ctx.headGroup.add(headSolid);
-      ctx.headSolid = headSolid;
-
-      const headWireMat = new THREE.MeshBasicMaterial({
-        color: theme.three.headWire,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.24,
-      });
-      const headWire = new THREE.Mesh(geometry.clone(), headWireMat);
-      ctx.headGroup.add(headWire);
-      ctx.headWire = headWire;
-    }
-
-    if (!unionBox.isEmpty()) {
-      const center = new THREE.Vector3();
-      const size = new THREE.Vector3();
-      unionBox.getCenter(center);
-      unionBox.getSize(size);
-      const radius = Math.max(size.length() * 0.5, 100);
-      ctx.center = center;
-      ctx.radius = radius;
-      ctx.minZ = unionBox.min.z;
-
-      const bGrid = createStudioGrid(center, radius, unionBox.min.z, theme);
-      const hGrid = createStudioGrid(center, radius, unionBox.min.z, theme);
-      ctx.baseGroup.add(bGrid);
-      ctx.headGroup.add(hGrid);
-      ctx.baseGrid = bGrid;
-      ctx.headGrid = hGrid;
-
-      const isoPos = presetPosition("iso", center, radius);
-      ctx.camera.position.copy(isoPos);
-      ctx.controls.target.copy(center);
-      ctx.controls.update();
-      setActivePreset("iso");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseMesh, headMesh, meshDiff]);
-
-  // Sync mode, materials, opacity, wire, grid, and theme without resetting camera
   useEffect(() => {
     const ctx = ctxRef.current;
     if (!ctx) return;

@@ -22,7 +22,6 @@ test("standalone opens without accounts, migrates legacy URL, creates file, and 
   const project = await createProject(page, "");
   await expect(page.getByText("This repository is empty")).toBeVisible();
 
-  // Create a file
   await page.getByRole("button", { name: "Create a file" }).click();
   const createDialog = page.getByRole("dialog", { name: "Create new file" });
   await createDialog.getByLabel("File path").fill("docs/notes.md");
@@ -31,11 +30,9 @@ test("standalone opens without accounts, migrates legacy URL, creates file, and 
   await createDialog.getByRole("button", { name: "Commit file" }).click();
   await expect(page.getByRole("heading", { name: "First snapshot" })).toBeVisible();
 
-  // Cold reload on nested blob URL works with <base href="/">
   await page.reload();
   await expect(page.getByRole("heading", { name: "First snapshot" })).toBeVisible();
 
-  // Upload through file input
   await page.goto(`${server}/${project}`);
   await page.getByLabel("Upload files input").setInputFiles([
     { name: "extra.txt", mimeType: "text/plain", buffer: Buffer.from("hello from input\n") },
@@ -45,7 +42,6 @@ test("standalone opens without accounts, migrates legacy URL, creates file, and 
   await uploadDialog.getByRole("button", { name: "Commit upload" }).click();
   await expect(page.getByRole("link", { name: "extra.txt" })).toBeVisible();
 
-  // Upload through synthetic drag-and-drop
   await page.evaluate(() => {
     const dt = new DataTransfer();
     dt.items.add(new File(["dropped content\n"], "dropped.txt", { type: "text/plain" }));
@@ -95,13 +91,88 @@ test("standalone starter supports branch, edit, Actions run, compare, merge, del
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText(/Merge: fast forward/)).toBeVisible();
 
-  // Delete branch via custom Confirm Dialog
   await page.getByLabel("Target branch").selectOption("angle-test");
   await page.getByRole("button", { name: "Delete branch", exact: true }).click();
   await page.getByRole("dialog", { name: "Delete branch" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Deleted angle-test.")).toBeVisible();
 
-  // Narrow viewport has zero horizontal overflow
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("release tags and recovery history reflect branch operations", async ({ page }) => {
+  await createProject(page, "fsae-rear-wing");
+  await selectRepoTab(page, "Branches");
+  await page.getByLabel("Tag name").fill("design-v1");
+  await page.getByLabel("Annotation").fill("Initial geometry");
+  await page.getByRole("button", { name: "Create tag" }).click();
+  await expect(page.getByRole("link", { name: /design-v1/ })).toBeVisible();
+  await page.getByText("Recovery history", { exact: true }).click();
+  await expect(page.getByText("refs/tags/design-v1", { exact: true })).toBeVisible();
+});
+
+test("blob history link, branch rename, safe delete rejection, and manual text conflict resolution", async ({ page }) => {
+  test.setTimeout(120_000);
+  const project = await createProject(page, "");
+
+  await page.getByRole("button", { name: "Create a file" }).click();
+  const createDialog = page.getByRole("dialog", { name: "Create new file" });
+  await createDialog.getByLabel("File path").fill("notes.txt");
+  await createDialog.getByLabel("Contents").fill("line1\nbase\nline3\n");
+  await createDialog.getByLabel("Commit message").fill("Seed notes");
+  await createDialog.getByRole("button", { name: "Commit file" }).click();
+  await expect(page.getByRole("link", { name: "History" })).toBeVisible();
+
+  await page.getByRole("link", { name: "History" }).click();
+  await expect(page).toHaveURL(/path=notes\.txt/);
+  await expect(page.getByRole("cell", { name: "Seed notes" })).toBeVisible();
+  await page.getByLabel("Search history").fill("Seed");
+  await expect(page.getByRole("cell", { name: "Seed notes" })).toBeVisible();
+
+  await selectRepoTab(page, "Branches");
+  await page.getByLabel("Branch name").fill("draft");
+  await page.getByRole("button", { name: "Create from head" }).click();
+  await expect(page.getByText("Created draft.")).toBeVisible();
+
+  await page.getByLabel("Target branch").selectOption("draft");
+  await page.getByLabel("New name for draft").fill("topic");
+  await page.getByRole("button", { name: "Rename branch" }).click();
+  await expect(page.getByLabel("Target branch")).toHaveValue("topic");
+
+  await page.goto(`${server}/${project}/blob/topic/notes.txt`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".cm-content").fill("line1\ntopic\nline3\n");
+  await page.getByLabel("Commit message", { exact: true }).fill("Topic edit");
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.getByText(/Committed as/)).toBeVisible();
+
+  await page.goto(`${server}/${project}/blob/main/notes.txt`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".cm-content").fill("line1\nmain\nline3\n");
+  await page.getByLabel("Commit message", { exact: true }).fill("Main edit");
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.getByText(/Committed as/)).toBeVisible();
+
+  await page.goto(`${server}/${project}/compare/main...topic`);
+  await expect(page.getByText("notes.txt").first()).toBeVisible();
+
+  await selectRepoTab(page, "Branches");
+  await page.getByLabel("Target branch").selectOption("topic");
+  await page.getByRole("button", { name: "Delete branch", exact: true }).click();
+  await page.getByRole("dialog", { name: "Delete branch" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alert")).toContainText(/merged|unmerged|not fully merged/i);
+
+  await page.getByLabel("Target branch").selectOption("main");
+  await page.getByLabel("Source branch").selectOption("topic");
+  await page.getByLabel("Merge strategy").selectOption("squash");
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Resolve merge conflicts" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit resolution" }).click();
+  const box = page.getByLabel("Resolved contents");
+  await expect(box).toHaveValue(/<<<<<<<|=======/);
+  await box.fill("line1\nmerged-clean\nline3\n");
+  await page.getByRole("button", { name: "Save resolution" }).click();
+  await page.getByRole("button", { name: "Finish merge" }).click();
+  await expect(page.getByText("Merged successfully.")).toBeVisible();
 });

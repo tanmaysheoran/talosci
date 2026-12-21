@@ -112,7 +112,6 @@ def blockwise_spacing(vertices: np.ndarray, reference: np.ndarray, block_size: i
         distances = positive_distances(tree, vertices[pending])
         coincident = distances == 0
         if coincident.any():
-            # The block size caps the memory needed to sort and rebuild this tree.
             del tree
             tree = cKDTree(np.unique(block, axis=0))
             pair, _ = tree.query(vertices[pending[coincident]], k=[2])
@@ -300,7 +299,6 @@ def compare_hashes(old: np.memmap, new: np.memmap, focus: cKDTree | None) -> int
             if total:
                 print(f"  {a:5g} to {b:<5g} {total:17,}   {kept / total:12.4%}")
 
-    # Coincident old points share a hash, and lookup always lands on the first of them.
     old_rest: list[np.ndarray] | None = []
     old_unmatched = 0
     for c in chunks(old):

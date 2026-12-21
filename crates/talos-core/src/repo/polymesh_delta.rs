@@ -88,8 +88,6 @@ impl TalosRepo {
             let Some(entry) = head.get(&rel) else {
                 return Ok(Vec::new());
             };
-            // The staging loop enforces locks too; never use a locked sibling
-            // to build a candidate that might be published ahead of that check.
             if let Some(lock) = self.index.get_lock(&rel)? {
                 if lock.branch != branch || !self.owns_lock(&lock.owner) {
                     return Ok(Vec::new());
@@ -132,8 +130,6 @@ impl TalosRepo {
         for (i, input) in inputs.iter_mut().enumerate() {
             input.target_hash = hash_file(&self.abs_path(&input.rel))?;
             if i < changed.len() {
-                // Leave a previously stored representation for the same content
-                // to the normal ingest path rather than creating an unneeded patch.
                 changed[i] =
                     input.changed() && self.index.get_layout(&input.target_hash)?.is_none();
             }
@@ -149,8 +145,6 @@ impl TalosRepo {
         let target_dir = self.abs_path(dir);
         let points_patch = scratch.path().join("points.patch");
         let topo_patch = scratch.path().join("topology.patch");
-        // If boundary or topology changed alongside points, validate that edit,
-        // even when those target bytes already have storage representations.
         let pairing = (topology_changed || inputs[1..].iter().any(Input::changed))
             .then(|| scratch.path().join("pairing"));
         let base_points = base_dir.path().join("points");
@@ -205,8 +199,6 @@ impl TalosRepo {
             )?;
             timing.lap("add.topology_trial");
         } else {
-            // For points-only revisions, the unchanged topology needs no patch.
-            // Still require a supported mesh directory before publishing a delta.
             crate::polymesh::foam::Mesh::open_for_decode(&target_dir)?;
         }
         base_dir.close()?;
@@ -254,7 +246,6 @@ impl TalosRepo {
         }
         chunks.extend_from_slice(&patch_refs);
 
-        // Finish the exact delta cost first; it bounds how much raw pricing is needed.
         let mut layouts = Vec::with_capacity(outputs.len());
         for &(role, input) in outputs {
             let layout = Layout::polymesh_delta_v1(
@@ -274,7 +265,6 @@ impl TalosRepo {
         let mut raw_cost = CdcCost::default();
         let mut gainful = false;
         for &(_, input) in outputs {
-            // Validate every target, even once the size comparison is settled.
             let raw = map_file(&self.abs_path(&input.rel))?;
             if raw.len() as u64 != input.target_size || Hash::of_bytes(&raw) != input.target_hash {
                 return Ok(Vec::new());
@@ -290,7 +280,6 @@ impl TalosRepo {
                 timing.lap("store.price_raw");
             }
         }
-        // `raw_bytes` is a lower bound when pricing stopped early.
         tracing::debug!(
             gainful,
             delta_bytes = delta_cost.bytes,
@@ -302,8 +291,6 @@ impl TalosRepo {
             return Ok(Vec::new());
         }
 
-        // Persist only a roundtrip-verified, gainful candidate. Raw estimates and
-        // rejected patches never write chunks to the real CAS.
         for chunk in patch_refs {
             let start = chunk.offset as usize;
             let end = start + chunk.size as usize;
@@ -322,7 +309,6 @@ impl TalosRepo {
 }
 
 fn map_file(path: &Path) -> Result<Mmap> {
-    // Same read-only snapshot assumption as the existing mmap-based ingest.
     Ok(unsafe { Mmap::map(&File::open(path)?)? })
 }
 
@@ -421,7 +407,6 @@ mod tests {
     fn raw_pricing_stops_early_only_when_strictly_above_the_limit() {
         let dir = tempfile::tempdir().unwrap();
         let store = FsChunkStore::new(dir.path().join("chunks")).unwrap();
-        // Expensive prefix, then a long tail that is nearly free.
         let mut bytes = noise(3 * MIB, 1);
         bytes.resize(12 * MIB, 0);
 
@@ -434,13 +419,11 @@ mod tests {
         let layout_bytes = serialize_canonical(&layout).unwrap().1.len() as u64;
         assert_eq!(exact.bytes, chunk_bytes + layout_bytes);
 
-        // Stored chunks are free, leaving only the layout.
         let mut stored = CdcCost::default();
         assert!(!exceeds(&mut stored, &store, &bytes, layout_bytes));
         assert_eq!(stored.bytes, layout_bytes);
 
         let empty = FsChunkStore::new(dir.path().join("empty")).unwrap();
-        // A tie is not a gain, and the layout alone can decide the comparison.
         for (limit, expected) in [
             (exact.bytes, false),
             (exact.bytes - 1, true),
@@ -502,9 +485,7 @@ mod tests {
         };
         let before = repo.chunks.list_all().unwrap().len();
 
-        // Larger than both targets together: no gain.
         assert!(decide(&second, &noise(3 * MIB, 30)).is_empty());
-        // The first target settles the comparison; the second must still match.
         let patch = noise(4096, 40);
         let target_hash = std::mem::replace(&mut second.target_hash, Hash::ZERO);
         assert!(decide(&second, &patch).is_empty());
@@ -515,7 +496,6 @@ mod tests {
         assert_eq!(repo.chunks.list_all().unwrap().len(), before + 1);
         let patch_hash = Hash::of_bytes(&patch);
         assert_eq!(repo.chunks.get(&patch_hash).unwrap(), patch);
-        // Same raw frame a normal `put` would have produced.
         assert_eq!(repo.chunks.get_framed(&patch_hash).unwrap()[0], 0);
     }
 }

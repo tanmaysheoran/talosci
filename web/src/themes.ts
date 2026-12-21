@@ -81,7 +81,6 @@ export function loadSavedTheme(): ThemeId {
   try {
     if (window.localStorage.getItem(STORAGE_KEY) === "daylight") return "daylight";
   } catch {
-    // ignore
   }
   return "obsidian";
 }
@@ -90,6 +89,5 @@ export function saveTheme(id: ThemeId): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, id);
   } catch {
-    // ignore
   }
 }

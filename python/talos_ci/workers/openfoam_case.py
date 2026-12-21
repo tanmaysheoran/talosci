@@ -103,7 +103,6 @@ def detect_case_steps(case_dir: Path, *, n_procs: int = 1) -> tuple[list[tuple[s
 
 
 def _normalize_crlf_scripts(case_dir: Path) -> None:
-    """Convert CRLF line endings to LF in shell scripts like Allrun/Allclean."""
     for name in ("Allrun", "Allclean", "Allrun-parallel"):
         p = case_dir / name
         if p.is_file():

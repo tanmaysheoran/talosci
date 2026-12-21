@@ -20,7 +20,6 @@ test("Models tab renders 3D diff modes, controls, camera presets, and fits narro
   await expect(viewport.locator("canvas")).toBeVisible();
   await expect(viewport).not.toContainText("WebGL error:");
 
-  // Mode buttons toggle aria-pressed and URL mode= param
   const sideBtn = viewport.getByRole("button", { name: "Side by side", exact: true });
   const swipeBtn = viewport.getByRole("button", { name: "Swipe", exact: true });
   const onionBtn = viewport.getByRole("button", { name: "Onion skin", exact: true });
@@ -58,7 +57,6 @@ test("Models tab renders 3D diff modes, controls, camera presets, and fits narro
   await frontBtn.click();
   await expect(frontBtn).toHaveAttribute("aria-pressed", "true");
 
-  // Narrow viewport has zero horizontal overflow
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

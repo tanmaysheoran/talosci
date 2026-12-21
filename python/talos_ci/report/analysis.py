@@ -6,23 +6,25 @@ Markdown/FSAE report builder (`talos report`), and static demo exporter.
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-import pyarrow as pa
-import pyarrow.parquet as pq
 import yaml
 from pydantic import ValidationError
 
 from talos_ci.pipeline.gates import evaluate_gates
-from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
+from talos_ci.pipeline.schema import (
+    PipelineConfig,
+    load_pipeline_config,
+    load_snapshot_pipeline_config,
+)
 from talos_ci.vcs import TalosRepository
 
 logger = logging.getLogger(__name__)
+
+from .traces import _align_circuit_trace_diff, _cumulative_time, _load_parquet_traces_by_circuit  # noqa: F401
 
 
 def _read_snapshot_json(repo: TalosRepository, rev: str, rel_path: str) -> dict[str, Any] | None:
@@ -37,18 +39,7 @@ def _read_snapshot_json(repo: TalosRepository, rev: str, rel_path: str) -> dict[
 
 
 def _read_snapshot_pipeline_config(repo: TalosRepository, rev: str) -> PipelineConfig | None:
-    try:
-        raw = repo.read_snapshot_file(rev, "talos.yaml")
-        data = yaml.safe_load(raw.decode("utf-8")) or {}
-        return PipelineConfig.model_validate(data)
-    except (RuntimeError, UnicodeDecodeError, yaml.YAMLError, ValidationError):
-        cfg_path = repo.root / "talos.yaml"
-        if cfg_path.is_file():
-            try:
-                return load_pipeline_config(cfg_path)
-            except (OSError, yaml.YAMLError, ValidationError):
-                return None
-        return None
+    return load_snapshot_pipeline_config(repo, rev, fallback_disk=True)
 
 
 def _derivs_by_stage(derivs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -81,130 +72,77 @@ def _metric_delta(
     return {"base": bf, "head": hf, "delta": delta, "pct": pct}
 
 
-def _load_parquet_traces_by_circuit(
-    repo: TalosRepository, rev: str, rel_path: str = "build/lap_traces.parquet"
-) -> dict[str, dict[str, np.ndarray]]:
-    try:
-        raw = repo.read_snapshot_file(rev, rel_path)
-    except RuntimeError:
-        return {}
-    try:
-        table = pq.read_table(io.BytesIO(raw))
-    except (OSError, pa.ArrowInvalid, ValueError):
-        return {}
-
-    cols = table.to_pydict()
-    circuits_col = cols.get("circuit", [])
-    if not circuits_col:
-        return {}
-
-    grouped_idx: dict[str, list[int]] = {}
-    for i, cname in enumerate(circuits_col):
-        grouped_idx.setdefault(str(cname), []).append(i)
-
-    out: dict[str, dict[str, np.ndarray]] = {}
-    numeric_cols = [
-        "distance_m",
-        "x_m",
-        "y_m",
-        "speed_ms",
-        "ax_g",
-        "ay_g",
-        "downforce_n",
-        "drag_n",
-        "throttle",
-        "brake",
+def _sector_deltas(base_circuit: dict[str, Any], head_circuit: dict[str, Any]) -> list[float]:
+    b_sec = base_circuit.get("sector_times_s", [])
+    h_sec = head_circuit.get("sector_times_s", [])
+    return [
+        round(float(h_sec[i]) - float(b_sec[i]), 4)
+        for i in range(min(len(b_sec), len(h_sec)))
     ]
-    for cname, idxs in grouped_idx.items():
-        idx_arr = np.array(idxs, dtype=np.int64)
-        entry: dict[str, np.ndarray] = {}
-        for col_name in numeric_cols:
-            if col_name in cols:
-                entry[col_name] = np.asarray(cols[col_name], dtype=np.float64)[idx_arr]
-        out[cname] = entry
-    return out
 
 
-def _cumulative_time(dist: np.ndarray, speed: np.ndarray) -> np.ndarray:
-    n = len(dist)
-    t = np.zeros(n, dtype=np.float64)
-    if n < 2:
-        return t
-    ds = np.diff(dist)
-    v_avg = np.maximum(0.5 * (speed[:-1] + speed[1:]), 0.5)
-    t[1:] = np.cumsum(np.maximum(ds, 0.0) / v_avg)
-    return t
+def _evaluate_snapshot_gates(
+    repo: TalosRepository,
+    derivs: list[dict[str, Any]],
+    by_stage: dict[str, dict[str, Any]],
+    cfg: PipelineConfig,
+    *,
+    compare_override: str | None = None,
+):
+    stage_metrics = {
+        st: item["derivation"].get("metrics", {}) for st, item in by_stage.items()
+    }
+    total_atr = sum(
+        float(item["derivation"].get("compute", {}).get("atr_units", 0.0)) for item in derivs
+    )
+    total_wall = sum(
+        float(item["derivation"].get("compute", {}).get("wall_seconds", 0.0)) for item in derivs
+    )
+    gates = (
+        [
+            g.model_copy(update={"compare_to": compare_override}) if g.compare_to is not None else g
+            for g in cfg.gates
+        ]
+        if compare_override is not None
+        else cfg.gates
+    )
+    eval_res, eval_summary = evaluate_gates(
+        repo=repo,
+        gates=gates,
+        stage_metrics=stage_metrics,
+        pipeline_compute={"atr_units": total_atr, "wall_seconds": total_wall},
+        budgets=cfg.budgets,
+    )
+    return stage_metrics, eval_res, eval_summary
 
 
-def _align_circuit_trace_diff(
-    base_tr: dict[str, np.ndarray] | None,
-    head_tr: dict[str, np.ndarray] | None,
-    max_points: int = 240,
-) -> list[dict[str, float]]:
-    ref = head_tr if head_tr is not None else base_tr
-    if ref is None or "distance_m" not in ref or len(ref["distance_m"]) == 0:
-        return []
-
-    dist_ref = ref["distance_m"]
-    n = len(dist_ref)
-    if n > max_points:
-        sample_idx = np.unique(np.linspace(0, n - 1, max_points).round().astype(np.int64))
-    else:
-        sample_idx = np.arange(n, dtype=np.int64)
-
-    s_pts = dist_ref[sample_idx]
-    x_pts = ref["x_m"][sample_idx] if "x_m" in ref else np.zeros_like(s_pts)
-    y_pts = ref["y_m"][sample_idx] if "y_m" in ref else np.zeros_like(s_pts)
-
-    def interp_trace(tr: dict[str, np.ndarray] | None) -> dict[str, np.ndarray]:
-        if tr is None or len(tr.get("distance_m", [])) == 0:
-            z = np.zeros_like(s_pts)
-            return {
-                "speed_ms": z,
-                "time_s": z,
-                "ax_g": z,
-                "ay_g": z,
-                "downforce_n": z,
-            }
-        d = tr["distance_m"]
-        spd = tr["speed_ms"]
-        t_cum = _cumulative_time(d, spd)
-        return {
-            "speed_ms": np.interp(s_pts, d, spd),
-            "time_s": np.interp(s_pts, d, t_cum),
-            "ax_g": np.interp(s_pts, d, tr["ax_g"]),
-            "ay_g": np.interp(s_pts, d, tr["ay_g"]),
-            "downforce_n": np.interp(s_pts, d, tr["downforce_n"]),
-        }
-
-    b = interp_trace(base_tr)
-    h = interp_trace(head_tr)
-
-    rows: list[dict[str, float]] = []
-    for i in range(len(s_pts)):
-        b_kmh = float(b["speed_ms"][i] * 3.6)
-        h_kmh = float(h["speed_ms"][i] * 3.6)
-        dt_s = float(h["time_s"][i] - b["time_s"][i])
-        rows.append(
-            {
-                "distance_m": round(float(s_pts[i]), 2),
-                "x_m": round(float(x_pts[i]), 2),
-                "y_m": round(float(y_pts[i]), 2),
-                "base_speed_kmh": round(b_kmh, 2),
-                "head_speed_kmh": round(h_kmh, 2),
-                "delta_speed_kmh": round(h_kmh - b_kmh, 2),
-                "base_time_s": round(float(b["time_s"][i]), 4),
-                "head_time_s": round(float(h["time_s"][i]), 4),
-                "delta_time_s": round(dt_s, 4),
-                "base_ax_g": round(float(b["ax_g"][i]), 3),
-                "base_ay_g": round(float(b["ay_g"][i]), 3),
-                "head_ax_g": round(float(h["ax_g"][i]), 3),
-                "head_ay_g": round(float(h["ay_g"][i]), 3),
-                "base_downforce_n": round(float(b["downforce_n"][i]), 1),
-                "head_downforce_n": round(float(h["downforce_n"][i]), 1),
-            }
-        )
-    return rows
+def _dag_node(
+    stage_id: str,
+    rank: int,
+    worker: str,
+    item: dict[str, Any] | None,
+    *,
+    inputs: dict[str, Any] | None = None,
+    outputs: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    deriv = item["derivation"] if item else None
+    return {
+        "id": stage_id,
+        "rank": rank,
+        "worker": worker,
+        "derivation_id": item["id"] if item else None,
+        "derivation_key": deriv.get("derivation_key") if deriv else None,
+        "profile": deriv.get("profile") if deriv else None,
+        "solver": deriv.get("solver") if deriv else None,
+        "inputs": inputs or {},
+        "input_artifacts": deriv.get("inputs", {}) if deriv else {},
+        "outputs": outputs or {},
+        "output_artifacts": deriv.get("outputs", {}) if deriv else {},
+        "metrics": deriv.get("metrics", {}) if deriv else {},
+        "compute": deriv.get("compute", {}) if deriv else {},
+        "actor": deriv.get("actor") if deriv else None,
+        "created_at": deriv.get("created_at") if deriv else None,
+    }
 
 
 def build_enriched_diff(
@@ -226,7 +164,6 @@ def build_enriched_diff(
     base_by_stage = _derivs_by_stage(base_derivs_list)
     head_by_stage = _derivs_by_stage(head_derivs_list)
 
-    # Identify STL mesh paths in base/head trees for interactive 3D viewport
     base_tree = repo.snapshot_tree(base_ref)
     head_tree = repo.snapshot_tree(head_ref)
     mesh_paths = sorted(
@@ -238,7 +175,6 @@ def build_enriched_diff(
         }
     )
 
-    # Aero deltas (component wing + full car aero_map)
     base_aero_m = base_by_stage.get("aero", {}).get("derivation", {}).get("metrics", {})
     head_aero_m = head_by_stage.get("aero", {}).get("derivation", {}).get("metrics", {})
     base_map_m = base_by_stage.get("aero_map", {}).get("derivation", {}).get("metrics", {})
@@ -259,11 +195,9 @@ def build_enriched_diff(
         },
     }
 
-    # Geometry legality check report (for 3D legality box wireframe + compliance badge)
     base_geom_check = _read_snapshot_json(repo, base_ref, "build/geometry_check.json")
     head_geom_check = _read_snapshot_json(repo, head_ref, "build/geometry_check.json")
 
-    # Multi-circuit lap time + sector deltas
     base_laps = _read_snapshot_json(repo, base_ref, "build/lap_results.json") or {}
     head_laps = _read_snapshot_json(repo, head_ref, "build/lap_results.json") or {}
     base_circuits = base_laps.get("circuits", {})
@@ -288,10 +222,7 @@ def build_enriched_diff(
         )
         b_sec = bc.get("sector_times_s", [])
         h_sec = hc.get("sector_times_s", [])
-        d_sec = [
-            round(float(h_sec[i]) - float(b_sec[i]), 4)
-            for i in range(min(len(b_sec), len(h_sec)))
-        ]
+        d_sec = _sector_deltas(bc, hc)
         b_top = bc.get("top_speed_kmh")
         h_top = hc.get("top_speed_kmh")
         d_top = round(float(h_top) - float(b_top), 2) if (b_top is not None and h_top is not None) else None
@@ -321,7 +252,6 @@ def build_enriched_diff(
         "weighted_lap_time_s",
     )
 
-    # Distance-aligned telemetry traces from Parquet
     traces_diff: dict[str, list[dict[str, float]]] = {}
     if include_traces:
         base_traces = _load_parquet_traces_by_circuit(repo, base_ref)
@@ -333,38 +263,14 @@ def build_enriched_diff(
             if aligned:
                 traces_diff[cname] = aligned
 
-    # Re-evaluate head gates against base_ref (or configured compare_to) for clear scorecard
     gates_eval: list[dict[str, Any]] = []
     gate_summary = head_snap_wrap["snapshot"].get("gate_summary", {"passed": 0, "warned": 0, "failed": 0})
     cfg = _read_snapshot_pipeline_config(repo, head_ref)
     if cfg is not None and cfg.gates:
-        head_stage_metrics = {
-            st: item["derivation"].get("metrics", {}) for st, item in head_by_stage.items()
-        }
-        total_atr = sum(
-            float(item["derivation"].get("compute", {}).get("atr_units", 0.0))
-            for item in head_derivs_list
-        )
-        total_wall = sum(
-            float(item["derivation"].get("compute", {}).get("wall_seconds", 0.0))
-            for item in head_derivs_list
-        )
-        # Override compare_to with base_ref if a gate compares to a baseline branch
-        adj_gates = []
-        for g in cfg.gates:
-            if g.compare_to is not None:
-                adj_gates.append(g.model_copy(update={"compare_to": base_ref}))
-            else:
-                adj_gates.append(g)
-        eval_res, eval_summary = evaluate_gates(
-            repo=repo,
-            gates=adj_gates,
-            stage_metrics=head_stage_metrics,
-            pipeline_compute={"atr_units": total_atr, "wall_seconds": total_wall},
-            budgets=cfg.budgets,
+        _, eval_res, gate_summary = _evaluate_snapshot_gates(
+            repo, head_derivs_list, head_by_stage, cfg, compare_override=base_ref
         )
         gates_eval = [g.to_dict() for g in eval_res]
-        gate_summary = eval_summary
 
     return {
         "base_rev": base_ref,
@@ -401,29 +307,17 @@ def build_dag_view(repo: TalosRepository, rev: str = "HEAD") -> dict[str, Any]:
     edges: list[dict[str, str]] = []
 
     if cfg is not None:
-        order = cfg.topological_order()
-        for rank, stage_name in enumerate(order):
+        for rank, stage_name in enumerate(cfg.topological_order()):
             st_cfg = cfg.stages[stage_name]
-            item = by_stage.get(stage_name)
-            deriv = item["derivation"] if item else None
             nodes.append(
-                {
-                    "id": stage_name,
-                    "rank": rank,
-                    "worker": st_cfg.worker,
-                    "derivation_id": item["id"] if item else None,
-                    "derivation_key": deriv.get("derivation_key") if deriv else None,
-                    "profile": deriv.get("profile") if deriv else None,
-                    "solver": deriv.get("solver") if deriv else None,
-                    "inputs": st_cfg.inputs,
-                    "input_artifacts": deriv.get("inputs", {}) if deriv else {},
-                    "outputs": st_cfg.outputs,
-                    "output_artifacts": deriv.get("outputs", {}) if deriv else {},
-                    "metrics": deriv.get("metrics", {}) if deriv else {},
-                    "compute": deriv.get("compute", {}) if deriv else {},
-                    "actor": deriv.get("actor") if deriv else None,
-                    "created_at": deriv.get("created_at") if deriv else None,
-                }
+                _dag_node(
+                    stage_name,
+                    rank,
+                    st_cfg.worker,
+                    by_stage.get(stage_name),
+                    inputs=st_cfg.inputs,
+                    outputs=st_cfg.outputs,
+                )
             )
             deps = set(st_cfg.depends_on)
             for in_label, src in st_cfg.inputs.items():
@@ -438,7 +332,6 @@ def build_dag_view(repo: TalosRepository, rev: str = "HEAD") -> dict[str, Any]:
                                 "label": f"{maybe_out} -> {in_label}",
                             }
                         )
-            # Explicit depends_on not already captured by an output edge
             existing_from = {e["from"] for e in edges if e["to"] == stage_name}
             for d in sorted(deps - existing_from):
                 edges.append({"from": d, "to": stage_name, "label": "depends_on"})
@@ -446,23 +339,12 @@ def build_dag_view(repo: TalosRepository, rev: str = "HEAD") -> dict[str, Any]:
         for rank, item in enumerate(derivs):
             deriv = item["derivation"]
             nodes.append(
-                {
-                    "id": deriv.get("stage", f"stage-{rank}"),
-                    "rank": rank,
-                    "worker": deriv.get("solver", {}).get("name", "unknown"),
-                    "derivation_id": item["id"],
-                    "derivation_key": deriv.get("derivation_key"),
-                    "profile": deriv.get("profile"),
-                    "solver": deriv.get("solver"),
-                    "inputs": {},
-                    "input_artifacts": deriv.get("inputs", {}),
-                    "outputs": {},
-                    "output_artifacts": deriv.get("outputs", {}),
-                    "metrics": deriv.get("metrics", {}),
-                    "compute": deriv.get("compute", {}),
-                    "actor": deriv.get("actor"),
-                    "created_at": deriv.get("created_at"),
-                }
+                _dag_node(
+                    deriv.get("stage", f"stage-{rank}"),
+                    rank,
+                    deriv.get("solver", {}).get("name", "unknown"),
+                    item,
+                )
             )
 
     return {
@@ -572,23 +454,7 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
             "warning_gates": [],
         }
 
-    stage_metrics = {
-        st: item["derivation"].get("metrics", {}) for st, item in by_stage.items()
-    }
-    total_atr = sum(
-        float(item["derivation"].get("compute", {}).get("atr_units", 0.0)) for item in derivs
-    )
-    total_wall = sum(
-        float(item["derivation"].get("compute", {}).get("wall_seconds", 0.0)) for item in derivs
-    )
-
-    gate_results, summary = evaluate_gates(
-        repo=repo,
-        gates=cfg.gates,
-        stage_metrics=stage_metrics,
-        pipeline_compute={"atr_units": total_atr, "wall_seconds": total_wall},
-        budgets=cfg.budgets,
-    )
+    stage_metrics, gate_results, summary = _evaluate_snapshot_gates(repo, derivs, by_stage, cfg)
 
     geom_check = _read_snapshot_json(repo, ref, "build/geometry_check.json") or {}
     lap_results = _read_snapshot_json(repo, ref, "build/lap_results.json") or {}
@@ -612,7 +478,6 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
         elif g.status == "warn":
             warnings.append(gd)
 
-    # Identify worst circuit regressions if any gate compares to a baseline
     circuit_regressions: list[dict[str, Any]] = []
     compare_refs = sorted({g.compare_to for g in cfg.gates if g.compare_to})
     if compare_refs:
@@ -624,18 +489,12 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
             if bc and hc.get("lap_time_s") is not None and bc.get("lap_time_s") is not None:
                 dt = round(float(hc["lap_time_s"]) - float(bc["lap_time_s"]), 4)
                 if dt > 0.0:
-                    b_sec = bc.get("sector_times_s", [])
-                    h_sec = hc.get("sector_times_s", [])
-                    sec_deltas = [
-                        round(float(h_sec[i]) - float(b_sec[i]), 4)
-                        for i in range(min(len(b_sec), len(h_sec)))
-                    ]
                     circuit_regressions.append(
                         {
                             "circuit": cname,
                             "baseline_ref": compare_refs[0],
                             "delta_lap_time_s": dt,
-                            "sector_deltas_s": sec_deltas,
+                            "sector_deltas_s": _sector_deltas(bc, hc),
                         }
                     )
 

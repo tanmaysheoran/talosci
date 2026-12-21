@@ -57,6 +57,52 @@ talos diff main feat/high-df --heatmap
 talos gc --dry-run
 ```
 
+### Staging and inspection
+
+| Command | Effect |
+| --- | --- |
+| `talos add -A` / `talos add -u` | Include new files and deletions, or update only tracked paths |
+| `talos add -p PATH` | Choose UTF-8 hunks on files up to 8 MiB. Use y/n for one, s to split, a/d for the rest or q to stop. Stage CAD and meshes whole. |
+| `talos unstage PATH` / `talos unstage --all` | Keep working files and undo selections |
+| `talos diff` / `talos diff --staged` | Compare index to disk or HEAD to index |
+| `talos diff HEAD` / `talos diff A B` | Compare against disk or another snapshot. Use `--stat`, `--name-only`, `--json` or `-- PATH`. |
+| `talos restore PATH` | Replace working bytes with staged content. Use `--source REV` to choose another snapshot or `--staged` to update only staging. |
+| `talos reset REV` | Move HEAD and reset staging. `--soft` preserves the index. `--hard` also restores tracked files and records a private recovery snapshot in `talos reflog`. |
+| `talos rm PATH` / `talos mv OLD NEW` | Stage removal or movement. Add `--cached` to rm to keep the local file. |
+| `talos show REV` / `talos show REV:PATH --out NEWFILE` | Inspect metadata or export exact historical bytes to a new file |
+| `talos log A..B --author NAME --since 2026-12-01 --grep flap -- PATH` | Combine optional reachability, author, time, message and file filters |
+
+References include branch names, tags, unique snapshot prefixes, `HEAD~2` for two first-parent steps, `HEAD^2` for the second parent and `HEAD@{2}` for a reflog entry.
+
+### Recovery and history editing
+
+- Inspect `talos reflog [REF]` or `talos reflog --all --json`. Use `talos branch rescue 'experiment@{0}'` to recover the latest tip after deleting experiment.
+- Save private changes with `talos stash push -u -m "trial"`. Use `list`, `show`, `apply`, `pop`, `drop` or `clear`. The default selector is `stash@{0}`. Add `--index` to restore the staging split. A conflicted pop retains the stash.
+- Merge with `talos merge experiment`. Choose `--ff-only`, `--no-ff` or `--squash`. Squash stages a single-parent result for a later commit. Resolve with `talos resolve PATH --ours`, `--theirs` or `--manual` after editing text, then use `talos merge --continue` or `talos merge --abort`.
+- Use `talos revert REV` to apply the inverse change or `talos cherry-pick REV` to replay it. Cherry-pick accepts a linear `A..B` range. Add `--no-commit` to leave changes staged. Select a merge parent with `-m 1` or `-m 2`.
+- Use `talos commit --amend` to edit the message in `core.editor`, `--no-edit` to keep it, or `-m "new message"`. Earlier revisions remain immutable. Revalidate changed engineering inputs.
+- Use `talos rebase main`, `talos rebase --onto main old-base experiment` or `talos rebase -i HEAD~5`. Reorder the lines and use each revision once. Choose pick, reword, edit, squash, fixup or drop. For reword, edit the message on that line. For edit, amend or record additional commits before continuing. Linear ranges only.
+- Resume replay with the original command and `--continue`, use `--skip` for a conflicted commit, or restore the starting history with `--abort`.
+
+### Branches and releases
+
+```bash
+talos switch -c experiment
+talos branch -m experiment aero-study
+talos push -u origin aero-study
+talos branch -vv
+talos fetch origin --lazy
+talos pull --merge
+talos tag -a baseline-2026 -m "Validated baseline"
+talos push origin --tags
+```
+
+List branches with `-a` or remote branches with `-r`. Set tracking with `talos branch --set-upstream-to origin/aero-study`, or remove it with `--unset-upstream`. Use `branch -d NAME` for merged branches or `-D` for intentional abandonment. The active branch cannot be deleted.
+
+Use `talos fetch [REMOTE] [BRANCH]`, `fetch --all` or `fetch --prune` to update tracking refs without checkout. For a deliberate history replacement use `talos push --force-with-lease origin experiment` or `--force-with-lease=experiment:FULL_ID`. The destination must still match. Protected branches reject rewrites.
+
+List live tags with `talos tag --list`, create a lightweight tag with `talos tag v1.0.0 [REV]`, and remove a local name with `talos tag -d NAME`. Fetch tags with `talos fetch origin --tags`. Publication refuses replacement of a different existing tag.
+
 ## Mesh inspection
 
 | Command | Purpose |

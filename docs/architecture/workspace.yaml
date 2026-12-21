@@ -1,0 +1,75 @@
+schema_version: 1
+subsystem: workspace
+purpose: Coordinate working files and staged content across repository transitions.
+invariants:
+- Hold the writer lock through preparation, publication and cleanup. Check path components and locks, decode
+  into transition/new-*, persist journal.json and rename affected originals to old-*. Link prepared files without
+  replacement. The SQLite workspace_commit marker decides whether reopening retires the journal or rolls back.
+  Leave independently changed paths and backups intact on conflict.
+modules:
+- path: crates/talos-core/src/repo/workspace/transaction.rs
+  responsibility: Coordinate repository write locking, two-phase filesystem replacement, path collision checks, and crash recovery.
+  types:
+  - name: Workspace
+    kind: struct
+    purpose: Prepare target files in a private transition directory and apply removals before creations cleanly.
+  functions:
+  - name: "Workspace<'_>::prepare"
+    visibility: crate
+    purpose: Validate path safety, untracked collisions, file/directory transitions, locks, and local edits before decoding.
+  - name: "Workspace<'_>::apply"
+    visibility: crate
+    purpose: Persist journal.json, move removed files aside with empty-parent pruning, and hard-link prepared targets.
+- path: crates/talos-core/src/repo/workspace/checkout.rs
+  responsibility: Switch branches or revisions safely and integrate fast-forward updates through transactional workspace transitions.
+  functions:
+  - name: TalosRepo::checkout
+    visibility: public
+    purpose: Materialize a target revision into the workspace and publish HEAD only after tree replacement succeeds.
+  - name: TalosRepo::integrate_fast_forward_with_force
+    visibility: public
+    purpose: Advance a local branch after verifying ancestry and protecting uncommitted or untracked workspace files.
+- path: crates/talos-core/src/repo/workspace/patch.rs
+  responsibility: Compute read-only unified text, parameter, rename, and STL comparisons and stage selected text hunks.
+  functions:
+  - name: TalosRepo::compare
+    visibility: public
+    purpose: Produce unified text patches, exact-content rename detection, YAML/JSON parameter diffs, and STL geometry diffs.
+  - name: TalosRepo::stage_hunks
+    visibility: public
+    purpose: Re-verify concurrent edits and stage selected content-addressed text hunks while preserving unstaged edits on disk.
+- path: crates/talos-core/src/repo/workspace/stash.rs
+  responsibility: Persist private staged and workspace snapshots, reapply them with 3-way text merge, and protect dropped entries under GC retention.
+  functions:
+  - name: TalosRepo::stash_push
+    visibility: public
+    purpose: Save staged, modified, deleted, and optional untracked changes and cleanly restore HEAD.
+  - name: TalosRepo::stash_apply
+    visibility: public
+    purpose: Reapply saved workspace and optional staged changes, preserving the stash if pop encounters conflicts.
+tests:
+- path: tests/test_workspace_history.py
+sources:
+  crates/talos-core/src/repo/ignore.rs: '`.talosignore` matcher (git-style globs; always ignores `.talos/`
+    and `.git/` by default).'
+  crates/talos-core/src/repo/paths.rs: Normalize repository-relative paths and enumerate eligible files within
+    the workspace.
+  crates/talos-core/src/repo/workspace/checkout.rs: Preflight workspace changes, publish HEAD and integrate
+    fast-forward pulls.
+  crates/talos-core/src/repo/workspace/hydrate.rs: Resolve lazy dependencies and materialize only absent lazy
+    or unchanged tracked files.
+  crates/talos-core/src/repo/workspace/mod.rs: Share the private transition and tree types across workspace
+    operations.
+  crates/talos-core/src/repo/workspace/patch.rs: Compute read-only workspace/index/revision diffs with rename detection and stage selected text hunks.
+  crates/talos-core/src/repo/workspace/restore.rs: Apply selective restore, index reset with recovery backup, and safe move or removal operations.
+  crates/talos-core/src/repo/workspace/staging.rs: Expand tracked paths and directory deletions, guard binary conflicts, and ingest staged bytes.
+  crates/talos-core/src/repo/workspace/stash.rs: Capture private staged and working snapshots and reapply changes with 3-way merge fallback.
+  crates/talos-core/src/repo/workspace/status.rs: Compare the overlay with disk and distinguish deferred hydration
+    from deletion.
+  crates/talos-core/src/repo/workspace/transaction.rs: Journal changed files, coordinate writers, handle file/directory replacements, and recover incomplete publications on open.
+  crates/talos-core/src/repo/workspace/tree.rs: Overlay staged entries on immutable trees and refresh working
+    file identities.
+  tests/test_vcs_regressions.py: Verify core VCS, CLI, merge, sequencer, stash, STL diff, and clone regressions.
+  tests/test_workspace_history.py: Verify checkout, merge, hunk staging, reset, restore, stash, replay, and crash recovery.
+length_exceptions:
+  crates/talos-core/src/repo/workspace/transaction.rs: Write locking, two-phase file/directory replacement, collision checks, and crash recovery must uphold one atomic journal contract.

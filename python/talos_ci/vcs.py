@@ -21,6 +21,9 @@ from talos_ci._native import (
     mesh_bench_json,
 )
 from talos_ci._optional import install_hint
+from talos_ci.changes import WorkspaceChanges
+from talos_ci.references import References
+from talos_ci.replay import Replay
 
 
 def global_config_list() -> dict[str, str]:
@@ -89,7 +92,7 @@ def simulate_custom_track(
     return _lapsim().simulate_custom_track(track_spec, vehicle, aero_map)
 
 
-class TalosRepository:
+class TalosRepository(References, WorkspaceChanges, Replay):
     """High-level interface to a `.talos/` engineering version control repository."""
 
     def __init__(self, native: NativeRepo) -> None:
@@ -154,8 +157,62 @@ class TalosRepository:
             tags or [],
         )
 
-    def log(self, rev: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
-        return json.loads(self._native.log_json(rev, limit))
+    def log(
+        self,
+        rev: str | None = None,
+        limit: int = 20,
+        *,
+        author: str | None = None,
+        since: str | None = None,
+        grep: str | None = None,
+        paths: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        excluded = set()
+        if rev and ".." in rev:
+            base, rev = rev.split("..", 1)
+            excluded = {entry["id"] for entry in self.log(base or "HEAD", limit=0)}
+            rev = rev or "HEAD"
+        filtered = bool(author or since or grep or paths or excluded)
+        entries = json.loads(self._native.log_json(rev, 0 if filtered else limit))
+        if not filtered:
+            return entries
+        clean_paths = (
+            [p.strip().removeprefix("./").rstrip("/") for p in paths if p.strip()]
+            if paths
+            else []
+        )
+        from functools import lru_cache
+
+        def matches(rel: str) -> bool:
+            return any(q in {"", "."} or rel == q or rel.startswith(q + "/") for q in clean_paths)
+
+        @lru_cache(maxsize=32)
+        def selected(snapshot):
+            return {
+                e["path"]: e["artifact_id"]
+                for e in self.snapshot_tree(snapshot)["entries"]
+                if matches(e["path"])
+            }
+
+        result = []
+        for entry in entries:
+            if entry["id"] in excluded or (since and entry["timestamp"] < since):
+                continue
+            if (author and author not in entry["author"]) or (
+                grep and grep not in entry["message"]
+            ):
+                continue
+            if clean_paths:
+                cur = selected(entry["id"])
+                prev = selected(entry["parents"][0]) if entry["parents"] else {}
+                changed = sorted(p for p in cur.keys() | prev.keys() if cur.get(p) != prev.get(p))
+                if not changed:
+                    continue
+                entry["matched_paths"] = changed
+            result.append(entry)
+            if limit and len(result) == limit:
+                break
+        return result
 
     def branches(self) -> list[dict[str, Any]]:
         return json.loads(self._native.branch_list_json())
@@ -163,8 +220,8 @@ class TalosRepository:
     def branch_create(self, name: str, start_rev: str | None = None) -> str:
         return self._native.branch_create(name, start_rev)
 
-    def branch_delete(self, name: str) -> None:
-        self._native.branch_delete(name)
+    def branch_delete(self, name: str, *, force: bool = False) -> None:
+        self._native.branch_delete(name, force)
 
     def checkout(
         self,
@@ -176,19 +233,15 @@ class TalosRepository:
         return self._native.checkout(target_ref, lazy, force)
 
     def hydrate(self, paths: list[str] | None = None) -> list[str]:
+        from talos_ci.remote import fetch_hydration_chunks
+
+        fetch_hydration_chunks(self, paths or [])
         return json.loads(self._native.hydrate_json(paths or []))
 
-    def diff(
-        self,
-        base_rev: str,
-        head_rev: str,
-        *,
-        include_heatmap: bool = False,
+    def merge(
+        self, branch_or_rev: str, *, author: str | None = None, strategy: str = "default"
     ) -> dict[str, Any]:
-        return json.loads(self._native.diff_json(base_rev, head_rev, include_heatmap))
-
-    def merge(self, branch_or_rev: str, *, author: str | None = None) -> dict[str, Any]:
-        return json.loads(self._native.merge_json(branch_or_rev, author))
+        return json.loads(self._native.merge_strategy_json(branch_or_rev, strategy, author))
 
     def resolve(self, path: str, side: str) -> None:
         self._native.resolve(path, side)
@@ -235,8 +288,15 @@ class TalosRepository:
     def lineage(self, target: str) -> dict[str, Any]:
         return json.loads(self._native.lineage_json(target))
 
-    def gc(self, *, dry_run: bool = False, extra_roots: list[str] | None = None) -> dict[str, Any]:
-        return json.loads(self._native.gc_json(dry_run, extra_roots))
+    def gc(
+        self,
+        *,
+        dry_run: bool = False,
+        extra_roots: list[str] | None = None,
+        prune_now: bool = False,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        return json.loads(self._native.gc_json(dry_run, extra_roots, prune_now, confirmed))
 
     def mesh_inspect(self, path_or_hash: str) -> dict[str, Any]:
         return json.loads(self._native.mesh_inspect_json(path_or_hash))
@@ -247,7 +307,6 @@ class TalosRepository:
     def mesh_preview(self, path_or_hash: str, *, max_triangles: int = 50_000) -> dict[str, Any]:
         return json.loads(self._native.mesh_preview_json(path_or_hash, max_triangles))
 
-    # ---- Tamper-Evident FIA ATR Audit Ledger ----
 
     def audit_verify(self) -> dict[str, Any]:
         return json.loads(self._native.audit_verify_json())
@@ -260,84 +319,6 @@ class TalosRepository:
     ) -> dict[str, Any]:
         return json.loads(self._native.audit_summary_json(actor_type, limit))
 
-    # ---- Pluggable CAS Remote Sync ----
-
-    def remote_add(
-        self,
-        name: str,
-        url: str,
-        *,
-        endpoint: str | None = None,
-        region: str | None = None,
-    ) -> dict[str, Any]:
-        return json.loads(self._native.remote_add_json(name, url, endpoint, region))
-
-    def remote_remove(self, name: str) -> bool:
-        return bool(self._native.remote_remove(name))
-
-    def remote_list(self) -> dict[str, dict[str, Any]]:
-        return json.loads(self._native.remote_list_json())
-
-    def push_local_remote(
-        self, remote_name: str, *, branch: str | None = None
-    ) -> dict[str, Any]:
-        return json.loads(self._native.push_local_remote_json(remote_name, branch))
-
-    def pull_local_remote(
-        self,
-        remote_name: str,
-        *,
-        branch: str | None = None,
-        lazy: bool = False,
-    ) -> dict[str, Any]:
-        return json.loads(self._native.pull_local_remote_json(remote_name, branch, lazy))
-
-    @classmethod
-    def clone_local_remote(
-        cls,
-        source_url: str,
-        dest: str | Path,
-        *,
-        branch: str = "main",
-        lazy: bool = False,
-    ) -> tuple[TalosRepository, dict[str, Any]]:
-        rep = json.loads(NativeRepo.clone_local_remote_json(source_url, str(dest), branch, lazy))
-        return cls.open(dest), rep
-
-    def collect_sync_inventory(self, rev: str) -> dict[str, Any]:
-        return json.loads(self._native.collect_sync_inventory_json(rev))
-
-    def has_raw_blob(self, kind: str, hash_hex: str) -> bool:
-        return bool(self._native.has_raw_blob(kind, hash_hex))
-
-    def export_raw_blob(self, kind: str, hash_hex: str) -> bytes:
-        return bytes(self._native.export_raw_blob(kind, hash_hex))
-
-    def import_raw_blob(self, kind: str, hash_hex: str, data: bytes) -> None:
-        self._native.import_raw_blob(kind, hash_hex, data)
-
-    def index_imported_snapshot(self, snap_hex: str) -> None:
-        self._native.index_imported_snapshot(snap_hex)
-
-    def index_imported_derivation(self, deriv_hex: str) -> None:
-        self._native.index_imported_derivation(deriv_hex)
-
-    def set_branch_ref(self, branch: str, snap_hex: str) -> None:
-        self._native.set_branch_ref(branch, snap_hex)
-
-    def set_remote_ref(self, remote: str, branch: str, snap_hex: str) -> None:
-        self._native.set_remote_ref(remote, branch, snap_hex)
-
-    def get_ref(self, ref_name: str) -> str | None:
-        return self._native.get_ref(ref_name)
-
-    def is_ancestor(self, ancestor_hex: str, descendant_hex: str) -> bool:
-        return bool(self._native.is_ancestor(ancestor_hex, descendant_hex))
-
-    def record_push(
-        self, actor_id: str, branch: str, old_tip: str | None, new_tip: str
-    ) -> None:
-        self._native.record_push(actor_id, branch, old_tip, new_tip)
 
     def config_get(self, key: str, *, global_only: bool = False) -> str | None:
         return self._native.config_get(key, global_only)
@@ -369,8 +350,16 @@ class TalosRepository:
     def has_explicit_identity(self) -> bool:
         return bool(self._native.has_explicit_identity())
 
-    def compare_and_swap_branch(self, branch: str, expected_old: str | None, new: str) -> bool:
-        return self._native.compare_and_swap_branch(branch, expected_old, new)
+    def compare_and_swap_branch(
+        self,
+        branch: str,
+        expected_old: str | None,
+        new: str,
+        *,
+        actor: str | None = None,
+        operation: str = "branch_update",
+    ) -> bool:
+        return self._native.compare_and_swap_branch(branch, expected_old, new, actor, operation)
 
     def record_run(self, actor_type: str, actor: str, snapshot: str | None, summary: dict) -> None:
         self._native.record_run(actor_type, actor, snapshot or "", json.dumps(summary))

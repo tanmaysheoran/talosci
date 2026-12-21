@@ -1,0 +1,156 @@
+use super::*;
+
+impl TalosRepo {
+    pub fn unstage(&self, paths: &[String]) -> Result<()> {
+        self.transition(|_| {
+            if paths.is_empty() {
+                return self.index.clear_staging();
+            }
+            for raw in paths {
+                self.index.delete_staging(&self.normalize_rel_path(raw)?)?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn restore(&self, paths: &[String], source: Option<&str>, staged: bool) -> Result<()> {
+        self.transition(|work| {
+            let head = self.entries(self.read_head()?.1)?;
+            let current = self.staged_entries()?;
+            let from = match source {
+                Some(rev) => self.entries(Some(self.resolve_rev(rev)?))?,
+                None if staged => head.clone(),
+                None => current.clone(),
+            };
+            let paths = paths
+                .iter()
+                .map(|p| self.normalize_rel_path(p))
+                .collect::<Result<BTreeSet<_>>>()?;
+            for path in &paths {
+                let target = from.get(path);
+                if target.is_none() && !current.contains_key(path) && !head.contains_key(path) {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "untracked path {path}"
+                    )));
+                }
+                if staged {
+                    if target.map(|e| e.artifact_id) == head.get(path).map(|e| e.artifact_id) {
+                        self.index.delete_staging(path)?;
+                    } else {
+                        self.stage_entry(path, target)?;
+                    }
+                } else {
+                    work.prepare(
+                        path,
+                        target.map(|e| e.artifact_id),
+                        current.contains_key(path) || head.contains_key(path),
+                        true,
+                    )?;
+                }
+            }
+            if !staged {
+                work.apply()?;
+                for path in &paths {
+                    self.index.delete_working_stat(path)?;
+                    if let Some(entry) = from.get(path) {
+                        self.refresh_stat(entry, true)?;
+                    }
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub(in crate::repo) fn stage_difference(&self, base: &Entries, next: &Entries) -> Result<()> {
+        self.index.clear_staging()?;
+        for path in base.keys().chain(next.keys()).collect::<BTreeSet<_>>() {
+            if base.get(path) != next.get(path) {
+                self.stage_entry_op(path, next.get(path), base.contains_key(path))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn reset(&self, rev: &str, mode: &str) -> Result<Hash> {
+        self.transition(|work| {
+            self.require_idle()?;
+            let id = self.resolve_rev(rev)?;
+            let target = self.entries(Some(id))?;
+            match mode {
+                "soft" => self.stage_difference(&target, &self.staged_entries()?)?,
+                "mixed" => self.index.clear_staging()?,
+                "hard" => {
+                    self.save_changes("Before hard reset", false, true)?;
+                    self.replace_tree(work, &target, false, true)?;
+                }
+                _ => {
+                    return Err(TalosError::InvalidOperation(
+                        "choose soft, mixed or hard".into(),
+                    ))
+                }
+            }
+            self.publish_head(self.read_head()?.0.as_deref(), id, "reset")
+        })
+    }
+
+    pub fn remove_file(&self, path: &str, cached: bool) -> Result<()> {
+        self.change_path(path, None, cached)
+    }
+
+    pub fn move_file(&self, path: &str, dest: &str) -> Result<()> {
+        self.change_path(path, Some(dest), false)
+    }
+
+    fn change_path(&self, path: &str, destination: Option<&str>, cached: bool) -> Result<()> {
+        self.transition(|work| {
+            self.require_idle()?;
+            let path = self.normalize_rel_path(path)?;
+            let current = self.staged_entries()?;
+            let entry = current
+                .get(&path)
+                .ok_or_else(|| TalosError::InvalidOperation(format!("untracked path {path}")))?;
+            let head = self.entries(self.read_head()?.1)?;
+            let dest = destination
+                .map(|s| self.normalize_rel_path(s))
+                .transpose()?;
+            if let Some(name) = &dest {
+                if current.contains_key(name) {
+                    return Err(TalosError::InvalidOperation(
+                        "destination already tracked".into(),
+                    ));
+                }
+                work.prepare(name, Some(entry.artifact_id), false, false)?;
+            }
+            let changed = head.get(&path) != Some(entry);
+            let abs = self.checked_file(&path)?;
+            let matches = abs.is_file()
+                && hash_file(&abs)? == self.get_artifact(&entry.artifact_id)?.content_hash;
+            if (changed && dest.is_none() && (!cached || !matches))
+                || (!cached && abs.try_exists()? && !matches)
+            {
+                return Err(TalosError::InvalidOperation(
+                    "file has staged or local changes".into(),
+                ));
+            }
+            if !cached {
+                work.prepare(&path, None, true, true)?;
+                work.apply()?;
+            }
+            self.index.delete_working_stat(&path)?;
+            if head.contains_key(&path) {
+                self.stage_entry(&path, None)?;
+            } else {
+                self.index.delete_staging(&path)?;
+            }
+            if let Some(path) = dest {
+                let moved = TreeEntry {
+                    path,
+                    ..entry.clone()
+                };
+                self.stage_entry(&moved.path, Some(&moved))?;
+                self.refresh_stat(&moved, true)?;
+            }
+            Ok(())
+        })
+    }
+}

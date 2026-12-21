@@ -17,7 +17,6 @@ fn concurrent_chunks_match_serial_layout_and_keep_existing_output_on_corruption(
     let root = tempfile::tempdir().unwrap();
     let mut bytes = vec![0; 10 << 20];
     rand_chacha::ChaCha8Rng::seed_from_u64(42).fill_bytes(&mut bytes);
-    // Exercise both raw and compressed frames, including repeated chunks.
     bytes.extend_from_within(..);
     bytes.resize(bytes.len() + (12 << 20), 0);
     let mut serial = None;
@@ -271,7 +270,6 @@ fn typed_files_survive_add_commit_and_checkout() {
         let report = &reports[&format!("models/{name}")];
         assert_eq!(report.kind, kind, "{name}");
         assert_eq!(report.content_hash, Hash::of_bytes(bytes), "{name}");
-        // UGRID has its own opt-in codec, tested separately.
         if kind != ArtifactKind::MeshUgrid {
             assert_eq!(report.encoding, "raw-cdc", "{name}");
         }
@@ -291,7 +289,6 @@ fn divergent_gltf_edits_conflict_instead_of_merging_json() {
     let path = temp.path().join("models/car.gltf");
     fs::create_dir(path.parent().unwrap()).unwrap();
 
-    // The two sides add different keys, which a structured JSON merge would accept.
     let main_edit = br#"{"asset":{"version":"2.0"},"scene":0}"#;
     let other_edit = br#"{"asset":{"version":"2.0"},"nodes":[{}]}"#;
     fs::write(&path, br#"{"asset":{"version":"2.0"}}"#).unwrap();

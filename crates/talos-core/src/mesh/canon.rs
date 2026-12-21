@@ -35,7 +35,6 @@ pub fn canonicalize_triangle(verts: [[u32; 3]; 3], file_idx: u32) -> CanonicalTr
     let r1 = (k1, k2, k0);
     let r2 = (k2, k0, k1);
 
-    // Ties go to smallest r: compare strictly `<` when moving to higher r.
     if r1 < r0 && r1 <= r2 {
         CanonicalTriangle {
             verts: [verts[1], verts[2], verts[0]],
@@ -126,19 +125,15 @@ mod tests {
         let b = [1.0f32.to_bits(), 0.0f32.to_bits(), 0.0f32.to_bits()];
         let c = [2.0f32.to_bits(), 0.0f32.to_bits(), 0.0f32.to_bits()];
 
-        // All 3 equal -> tie picks r = 0
         let t_eq = canonicalize_triangle([b, b, b], 0);
         assert_eq!(t_eq.rot, 0);
         assert_eq!(unrotate_triangle(t_eq.verts, t_eq.rot), [b, b, b]);
 
-        // Two equal minimums: (a, b, a) -> rotations:
-        // r=0: (a, b, a), r=1: (b, a, a), r=2: (a, a, b) -> r=2 is smallest!
         let t_two = canonicalize_triangle([a, b, a], 0);
         assert_eq!(t_two.rot, 2);
         assert_eq!(t_two.verts, [a, a, b]);
         assert_eq!(unrotate_triangle(t_two.verts, t_two.rot), [a, b, a]);
 
-        // Distinct vertices in all 3 rotations -> identical canonical verts
         let c0 = canonicalize_triangle([a, b, c], 0);
         let c1 = canonicalize_triangle([b, c, a], 1);
         let c2 = canonicalize_triangle([c, a, b], 2);

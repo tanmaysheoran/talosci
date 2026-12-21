@@ -32,6 +32,39 @@ class RefUpdate(BaseModel):
     branch: str
     expected_old: Hash | None
     new: Hash
+    force_with_lease: bool = False
+
+
+class TagAnnotation(BaseModel):
+    creator: str
+    created_at: str
+    message: str
+
+
+class TagUpdate(BaseModel):
+    name: str
+    target: Hash
+    annotation: TagAnnotation | None = None
+
+
+def verified_inventory(repository: Repository, target: str) -> dict:
+    inventory = repository.collect_sync_inventory(target)
+    if inventory["snapshot_id"] != target:
+        raise HTTPException(422, "Push target is not a snapshot.")
+    for kind in ("object", "layout", "chunk"):
+        if any(not repository.has_raw_blob(kind, value) for value in inventory[kind + "s"]):
+            raise HTTPException(422, f"Push is missing referenced {kind} data.")
+    for snapshot in inventory["snapshots"]:
+        for entry in repository.snapshot_tree(snapshot)["entries"]:
+            safe_path(repository.root, entry["path"])
+    return inventory
+
+
+def index_inventory(repository: Repository, inventory: dict) -> None:
+    for snapshot in inventory["snapshots"]:
+        for derivation in repository.get_snapshot(snapshot)["snapshot"]["derivations"]:
+            repository.index_imported_derivation(derivation)
+        repository.index_imported_snapshot(snapshot)
 
 
 @router.get("")
@@ -49,13 +82,19 @@ def repo_metadata(repository: Repository) -> dict:
         default_branch = status.get("branch") or "main"
     return {
         "default_branch": default_branch,
+        "capabilities": ["force-with-lease-v1", "tags-v1"],
+        "tags": repository.tag_list(),
         "branches": [{"name": b["name"], "target": b["target"]} for b in branches],
     }
 
 
 @router.post("/chunks/missing")
 def missing(body: Missing, repository: Repository) -> dict:
-    return {"missing": [hash_id for hash_id in body.hashes if not repository.has_raw_blob("chunk", hash_id)]}
+    return {
+        "missing": [
+            hash_id for hash_id in body.hashes if not repository.has_raw_blob("chunk", hash_id)
+        ]
+    }
 
 
 @router.get("/refs")
@@ -67,35 +106,63 @@ def ref(repository: Repository, branch: str) -> dict:
 
 
 @router.put("/refs")
-def update_ref(repo: str, body: RefUpdate, repository: Repository, request: Request, user: CurrentUser) -> dict:
+def update_ref(
+    repo: str, body: RefUpdate, repository: Repository, request: Request, user: CurrentUser
+) -> dict:
     role = require_repo_role(request, user, repo, "write")
     branch = branch_name(body.branch)
     protect_branch(branch, role)
+    if body.force_with_lease:
+        if branch in {"main", "master"}:
+            raise HTTPException(403, "This branch is protected from history replacement.")
+        if body.expected_old is None:
+            raise HTTPException(422, "History replacement requires an expected snapshot.")
     with repo_lock(repository):
         if branch_tip(repository, branch) != body.expected_old:
             raise HTTPException(409, "Remote ref changed during push.")
         try:
-            inventory = repository.collect_sync_inventory(body.new)
-            if body.expected_old and body.expected_old not in inventory["snapshots"]:
+            inventory = verified_inventory(repository, body.new)
+            if (
+                body.expected_old
+                and not body.force_with_lease
+                and body.expected_old not in inventory["snapshots"]
+            ):
                 raise HTTPException(409, "Remote branch has history absent from the push.")
-            for kind in ("object", "layout", "chunk"):
-                if any(not repository.has_raw_blob(kind, value) for value in inventory[kind + "s"]):
-                    raise HTTPException(422, f"Push is missing referenced {kind} data.")
-            for snapshot in inventory["snapshots"]:
-                for entry in repository.snapshot_tree(snapshot)["entries"]:
-                    safe_path(repository.root, entry["path"])
-            old = {
+            old = (
+                {
+                    entry["path"]: entry["artifact_id"]
+                    for entry in repository.snapshot_tree(body.expected_old)["entries"]
+                }
+                if body.expected_old
+                else {}
+            )
+            new = {
                 entry["path"]: entry["artifact_id"]
-                for entry in repository.snapshot_tree(body.expected_old)["entries"]
-            } if body.expected_old else {}
-            new = {entry["path"]: entry["artifact_id"] for entry in repository.snapshot_tree(body.new)["entries"]}
-            enforce_locks(repository, {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)},
-                          user.username)
-            for snapshot in inventory["snapshots"]:
-                for derivation in repository.get_snapshot(snapshot)["snapshot"]["derivations"]:
-                    repository.index_imported_derivation(derivation)
-                repository.index_imported_snapshot(snapshot)
-            if not repository.compare_and_swap_branch(branch, body.expected_old, body.new):
+                for entry in repository.snapshot_tree(body.new)["entries"]
+            }
+            enforce_locks(
+                repository,
+                {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)},
+                user.username,
+            )
+            index_inventory(repository, inventory)
+            updated = (
+                repository.compare_and_swap_branch_with_lease(
+                    branch,
+                    body.expected_old,
+                    body.new,
+                    user.username,
+                )
+                if body.force_with_lease
+                else repository.compare_and_swap_branch(
+                    branch,
+                    body.expected_old,
+                    body.new,
+                    actor=user.username,
+                    operation="remote_push",
+                )
+            )
+            if not updated:
                 raise HTTPException(409, "Remote ref changed during push.")
             repository.record_push(user.username, branch, body.expected_old, body.new)
         except (ValueError, RuntimeError) as exc:
@@ -113,6 +180,38 @@ def update_ref(repo: str, body: RefUpdate, repository: Repository, request: Requ
     return {"target": body.new}
 
 
+@router.get("/tags")
+def tag(repository: Repository, name: str) -> dict:
+    from talos_ci.remote.protocol import checked_ref
+
+    try:
+        checked_ref(f"refs/tags/{name}")
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid tag name.") from exc
+    for item in repository.tag_list():
+        if item["name"] == name:
+            return item
+    raise HTTPException(404, "Tag not found.")
+
+
+@router.put("/tags")
+def update_tag(
+    repo: str, body: TagUpdate, repository: Repository, request: Request, user: CurrentUser
+) -> dict:
+    from talos_ci.remote.protocol import checked_ref
+
+    require_repo_role(request, user, repo, "write")
+    try:
+        checked_ref(f"refs/tags/{body.name}")
+        with repo_lock(repository):
+            index_inventory(repository, verified_inventory(repository, body.target))
+            repository.import_remote_tag(body.model_dump())
+    except (ValueError, RuntimeError) as exc:
+        status = 409 if "already exists" in str(exc).lower() else 422
+        raise HTTPException(status, str(exc)) from exc
+    return body.model_dump()
+
+
 @router.api_route("/{kind}/{hash_id}", methods=["GET", "HEAD"])
 def get_blob(kind: BlobKind, hash_id: Hash, repository: Repository, request: Request) -> Response:
     blob = kind[:-1]
@@ -120,12 +219,19 @@ def get_blob(kind: BlobKind, hash_id: Hash, repository: Repository, request: Req
         raise HTTPException(404, "Blob not found.")
     if request.method == "HEAD":
         return Response()
-    return Response(repository.export_raw_blob(blob, hash_id), media_type="application/octet-stream")
+    return Response(
+        repository.export_raw_blob(blob, hash_id), media_type="application/octet-stream"
+    )
 
 
 @router.put("/{kind}/{hash_id}", status_code=204)
 async def put_blob(
-    repo: str, kind: BlobKind, hash_id: Hash, repository: Repository, request: Request, user: CurrentUser,
+    repo: str,
+    kind: BlobKind,
+    hash_id: Hash,
+    repository: Repository,
+    request: Request,
+    user: CurrentUser,
 ) -> Response:
     require_repo_role(request, user, repo, "write")
     payload = bytearray()

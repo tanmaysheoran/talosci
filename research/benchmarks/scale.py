@@ -100,7 +100,6 @@ def ugrid_points(archive, spec, output, raw):
             points.write(lane.tobytes())
             left -= len(data)
         points.write(b")\n")
-    # Verify the conversion separately by reversing each serialized word.
     reversed_payload = hashlib.sha256()
     with output.open("rb") as points:
         points.seek(len(foam_header(count)))

@@ -83,7 +83,6 @@ def repository(work, pair):
     vehicles.stage(work, target)
     write, _ = timed(repo.add, ["."], force_raw_cdc=True)
     rev = repo.commit("target", author="Storage benchmark <benchmark@example.invalid>")
-    # Unlink every staged hard link before requesting a clean checkout.
     vehicles.remove_workspace_files(work, set(target))
     restore, _ = timed(repo.checkout, rev, force=True)
     vehicles.verify_workspace(work, expected)

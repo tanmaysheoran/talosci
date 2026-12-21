@@ -1,10 +1,12 @@
 """Scratch workspaces with private staging and shared CAS and audit storage."""
 
+import os
 import re
 import shutil
 import sqlite3
 from collections.abc import Iterable
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
@@ -79,10 +81,20 @@ def clear_scratch_locks(scratch: TalosRepository) -> None:
         conn.close()
 
 
+def _scratch_owner(root: Path) -> str:
+    return f"scratch:{root.resolve()}"
+
+
+def release_workspace(source: TalosRepository, root: Path) -> None:
+    source.unpin_gc(_scratch_owner(root))
+
+
 def initialize_workspace(
     source: TalosRepository, root: Path, parent: str | None, *, branch: str | None = None,
     working: bool = False, materialize: Iterable[str] | None = None,
 ) -> TalosRepository:
+    owner = _scratch_owner(root)
+    source.pin_gc(owner, "workspace", sha256(os.fsencode(owner)).hexdigest())
     original = source.root / ".talos"
     metadata = root / ".talos"
     metadata.mkdir()
@@ -123,8 +135,14 @@ def initialize_workspace(
 def workspace(source: TalosRepository, parent: str | None, *, work_dir: Path | None = None, **options):
     if work_dir is not None:
         work_dir.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="talos-workspace-", dir=work_dir) as path:
-        yield initialize_workspace(source, Path(path), parent, **options)
+    path = None
+    try:
+        with TemporaryDirectory(prefix="talos-workspace-", dir=work_dir) as name:
+            path = Path(name).resolve()
+            yield initialize_workspace(source, path, parent, **options)
+    finally:
+        if path is not None and not path.exists():
+            release_workspace(source, path)
 
 
 def import_artifact_layout(source: TalosRepository, scratch: TalosRepository, artifact: str) -> None:
@@ -167,7 +185,9 @@ def publish_snapshot(
         for path in changes & new.keys():
             import_artifact_layout(source, scratch, new[path])
         source.index_imported_snapshot(snapshot)
-        if not source.compare_and_swap_branch(branch, expected_tip, snapshot):
+        if not source.compare_and_swap_branch(
+            branch, expected_tip, snapshot, actor=actor, operation="workbench_publish"
+        ):
             raise HTTPException(
                 409,
                 "Branch already exists." if new_branch else "Branch moved since the selected snapshot.",

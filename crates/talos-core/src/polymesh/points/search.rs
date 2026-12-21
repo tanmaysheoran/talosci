@@ -234,8 +234,6 @@ pub(super) fn squared(a: [f64; 3], b: [f64; 3]) -> f64 {
     x * x + y * y + z * z
 }
 
-// Widen pruning just enough to see distinct squared distances whose rounded
-// square roots are equal. Visits compare the distances, not this wider bound.
 #[inline]
 fn widened(distance: f64) -> f64 {
     if distance == 0.0 {
@@ -279,8 +277,6 @@ impl Search for Nearest {
                 && (distance == self.distance || distance.sqrt() == self.distance.sqrt())
             {
                 self.tied = true;
-                // The actual minimum distance stays the bound. Pick a deterministic
-                // predictor for exactly equal minima.
                 if distance == self.distance {
                     self.label = self.label.min(label);
                 }

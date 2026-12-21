@@ -22,7 +22,6 @@ WEBHOOK_EVENTS = frozenset(
     {"run.completed", "run.failed", "pr.opened", "pr.reviewed", "pr.merged", "ping"}
 )
 
-# Block cloud instance metadata / link-local endpoints to prevent SSRF
 _BLOCKED_HOSTS = frozenset({"169.254.169.254", "metadata.google.internal", "metadata"})
 
 

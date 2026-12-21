@@ -1,0 +1,59 @@
+use super::*;
+
+impl TalosRepo {
+    pub(in crate::repo) fn is_binary_conflict(&self, conflict: &ConflictRecord) -> Result<bool> {
+        if conflict.kind.starts_with("binary") {
+            return Ok(true);
+        }
+        for id in [
+            conflict.base_artifact_id,
+            conflict.ours_artifact_id,
+            conflict.theirs_artifact_id,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if self.get_artifact(&id)?.kind.is_binary_non_mergeable() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    pub fn resolve(&self, raw_path: &str, side: &str) -> Result<()> {
+        self.transition(|work| {
+            let rel = self.normalize_rel_path(raw_path)?;
+            let conflict = self.index.get_conflict(&rel)?.ok_or_else(|| {
+                TalosError::InvalidOperation(format!("no unresolved conflict at '{rel}'"))
+            })?;
+            let chosen = match side {
+                "ours" => conflict.ours_artifact_id,
+                "theirs" => conflict.theirs_artifact_id,
+                "manual" if !self.is_binary_conflict(&conflict)? => {
+                    self.stage_paths(std::slice::from_ref(&rel), &AddOptions::default())?;
+                    return self.index.delete_conflict(&rel).map(|_| ());
+                }
+                _ => {
+                    return Err(TalosError::InvalidOperation(
+                        "choose ours, theirs or manual for text".into(),
+                    ))
+                }
+            };
+            work.prepare(&rel, chosen, true, true)?;
+            work.apply()?;
+            let entry = chosen.map(|artifact_id| TreeEntry {
+                path: rel.clone(),
+                artifact_id,
+                mode: "0644".into(),
+                hydration: Hydration::Eager,
+            });
+            self.stage_entry(&rel, entry.as_ref())?;
+            if let Some(e) = entry {
+                self.refresh_stat(&e, true)?;
+            } else {
+                self.index.delete_working_stat(&rel)?;
+            }
+            self.index.delete_conflict(&rel).map(|_| ())
+        })
+    }
+}

@@ -35,13 +35,11 @@ def _run_cli(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedP
 
 
 def test_phase2_fsae_pipeline_cache_invalidation_gates_and_lineage(tmp_path: Path) -> None:
-    # 1. Seed starter FSAE repo via CLI
     _run_cli(tmp_path, "init", "--offline", "--example", "fsae-rear-wing")
     assert (tmp_path / "talos.yaml").is_file()
     assert (tmp_path / "params" / "wing.yaml").is_file()
     assert (tmp_path / "params" / "vehicle.yaml").is_file()
 
-    # 2. Run baseline fast profile and commit to `main`
     t0 = time.perf_counter()
     res1 = _run_cli(tmp_path, "run", "--profile", "fast", "--commit", "Baseline FSAE wing", "--json")
     t1 = time.perf_counter()
@@ -52,7 +50,6 @@ def test_phase2_fsae_pipeline_cache_invalidation_gates_and_lineage(tmp_path: Pat
     assert rep1["snapshot_id"] is not None
     assert (t1 - t0) < 10.0
 
-    # Verify generated STL is watertight, canonical mesh-cells-v1, and Parquet traces exist
     geom_stage = next(s for s in rep1["stages"] if s["stage"] == "geometry")
     assert geom_stage["metrics"]["watertight"] is True
     assert geom_stage["metrics"]["legality_violations"] == 0
@@ -78,11 +75,9 @@ def test_phase2_fsae_pipeline_cache_invalidation_gates_and_lineage(tmp_path: Pat
         "drag_n",
     }
 
-    # 3. PHASE 2 EXIT CRITERION #1: Change tire grip in params/vehicle.yaml ->
-    #    geometry, aero, and aero_map MUST be 100% CACHE HITS; only lap_sim runs in < 100 ms!
     veh_path = tmp_path / "params" / "vehicle.yaml"
     veh = yaml.safe_load(veh_path.read_text())
-    veh["tires"]["mu0"] = 1.65  # +0.10 higher tire grip
+    veh["tires"]["mu0"] = 1.65
     veh_path.write_text(yaml.safe_dump(veh, sort_keys=False))
 
     res2 = _run_cli(tmp_path, "run", "--profile", "fast", "--json")
@@ -99,15 +94,11 @@ def test_phase2_fsae_pipeline_cache_invalidation_gates_and_lineage(tmp_path: Pat
     assert by_stage2["lap_sim"]["wall_seconds"] < 0.10, (
         f"expected lap_sim < 100ms, got {by_stage2['lap_sim']['wall_seconds']*1000:.1f}ms"
     )
-    # Higher grip must beat `main` baseline on `weighted_lap_improvement` gate!
     lap_gate = next(g for g in rep2["gates"] if g["name"] == "weighted_lap_improvement")
     assert lap_gate["status"] == "pass"
 
-    # Restore vehicle.yaml cleanly before branching
     _run_cli(tmp_path, "checkout", "main", "--force")
 
-    # 4. PHASE 2 EXIT CRITERION #2: Branch & increase rear-wing flap AoA in params/wing.yaml ->
-    #    full 4-stage chain invalidates & re-runs in < 5 s, evaluates gates vs main, links lineage!
     _run_cli(tmp_path, "branch", "exp-flap-23")
     _run_cli(tmp_path, "checkout", "exp-flap-23")
 
@@ -132,23 +123,19 @@ def test_phase2_fsae_pipeline_cache_invalidation_gates_and_lineage(tmp_path: Pat
     assert rep3["total_wall_seconds"] < 5.0, f"full rerun took {rep3['total_wall_seconds']:.2f}s"
     assert rep3["snapshot_id"] is not None
 
-    # Verify compare_to: main gate actually evaluated (not skipped)
     lap_gate3 = next(g for g in rep3["gates"] if g["name"] == "weighted_lap_improvement")
     assert lap_gate3["status"] in ("pass", "fail")
 
-    # Verify end-to-end Derivation lineage from build/lap_results.json all the way back to geometry!
     lin = json.loads(_run_cli(tmp_path, "lineage", "build/lap_results.json", "--json").stdout)
     upstream_stages = {n["stage"] for n in lin["upstream"]}
     assert upstream_stages == {"geometry", "aero", "aero_map", "lap_sim"}
 
-    # Verify 3D + YAML semantic diff between main and exp-flap-23!
     diff = json.loads(_run_cli(tmp_path, "diff", "main", "exp-flap-23", "--json").stdout)
     stl_diff = next(f for f in diff["files"] if f["path"] == "build/rear_wing.stl")
     assert stl_diff["mesh_diff"]["max_dev_mm"] > 5.0
     assert stl_diff["mesh_diff"]["watertight_regression"] is False
 
-    # 5. Legality box violation gate must fail CI with non-zero exit code!
-    wing["span_mm"] = 1600.0  # exceeds fsae-2026 1400 mm span envelope
+    wing["span_mm"] = 1600.0
     wing_path.write_text(yaml.safe_dump(wing, sort_keys=False))
     res_bad = _run_cli(tmp_path, "run", "--profile", "fast", "--json", check=False)
     assert res_bad.returncode == 1

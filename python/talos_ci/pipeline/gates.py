@@ -21,7 +21,6 @@ from talos_ci.vcs import TalosRepository
 
 
 class _AttrDict(dict[str, Any]):
-    """Read-only attribute access view over a flat metrics/compute/budgets dict."""
 
     def __getattr__(self, item: str) -> Any:
         if item.startswith("_"):
@@ -127,7 +126,7 @@ class GateEvalResult:
     stage: str
     severity: str
     expression: str
-    status: str  # "pass" | "warn" | "fail" | "skipped"
+    status: str
     compare_to: str | None = None
     detail: str = ""
 

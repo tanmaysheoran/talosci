@@ -84,7 +84,6 @@ exit 0
     case_dir = tmp_path / "case"
     case_dir.mkdir()
 
-    # 1. Disallowed image rejected
     with pytest.raises(ValueError, match="allowlist"):
         run_container(
             case_dir=case_dir,
@@ -93,7 +92,6 @@ exit 0
             allowed_images=["opencfd/openfoam-default:2406"],
         )
 
-    # 2. Hardened flags + CPU/memory clamping
     out = run_container(
         case_dir=case_dir,
         command="echo hi",
@@ -115,7 +113,6 @@ exit 0
     assert "--memory=8g" in recorded
     assert "talos-run123456789-aero-mesh" in recorded
 
-    # 3. Missing bind-mount sentinel gives clear error
     monkeypatch.setenv("FAKE_MISSING_SENTINEL", "1")
     with pytest.raises(RuntimeError, match="Docker can't see"):
         run_container(
@@ -126,7 +123,6 @@ exit 0
         )
     monkeypatch.delenv("FAKE_MISSING_SENTINEL")
 
-    # 4. Cancellation triggers docker kill
     monkeypatch.setenv("FAKE_SLEEP", "1")
     cancel = threading.Event()
 
@@ -154,11 +150,9 @@ exit 0
 def test_openfoam_worker_scales_stl_to_meters_keeps_cl_sign_and_writes_lapsim_grid(tmp_path: Path) -> None:
     repo = TalosRepository.init(tmp_path / "repo")
     stl_mm = repo.root / "wing.stl"
-    # 500 mm x 1000 mm x 200 mm wing
     tris = [(a * [5, 10, 2], b * [5, 10, 2], c * [5, 10, 2]) for a, b, c in _cube_triangles(100.0)]
     write_binary_stl(stl_mm, tris)
 
-    # Check case generation writes wing.stl scaled to meters (0.5 m x 1.0 m x 0.2 m)
     case_dir = tmp_path / "case"
     meta = generate_openfoam_case(stl_mm, case_dir, {"velocity_ms": 28.0})
     assert meta["freestream_ms"] == 28.0
@@ -168,7 +162,6 @@ def test_openfoam_worker_scales_stl_to_meters_keeps_cl_sign_and_writes_lapsim_gr
     assert np.allclose(bmax, [0.5, 1.0, 0.2], atol=1e-4)
     assert "startFrom       startTime;" in (case_dir / "system" / "controlDict").read_text()
 
-    # Header-aware coefficient.dat with reordered columns keeps signed Cl
     coeff_file = tmp_path / "coefficient.dat"
     coeff_file.write_text(
         "# Time Cl Cd Cs CmPitch\n"
@@ -180,7 +173,6 @@ def test_openfoam_worker_scales_stl_to_meters_keeps_cl_sign_and_writes_lapsim_gr
     assert abs(fc["cd"] - 0.43) < 1e-4
     assert abs(fc["l_over_d"] - 5.0) < 1e-2
 
-    # Dry-run worker writes polar with lap-sim grid keys consumed cleanly by compile_aero_map
     polar_path = repo.root / "build" / "polar.json"
     res_path = repo.root / "build" / "residuals.json"
     ctx = WorkerContext(
@@ -219,7 +211,6 @@ def test_dry_run_study_end_to_end_creates_study_branch(tmp_path: Path) -> None:
         )
         assert up.status_code == 201
 
-        # Real CFD without --allow-docker-workers fails fast with 403
         blocked = client.post(
             "/api/repos/aero-lab/studies",
             json={"rev": "main", "study": {"kind": "stl_cfd", "path": "cad/wing.stl", "dry_run": False}},
@@ -227,7 +218,6 @@ def test_dry_run_study_end_to_end_creates_study_branch(tmp_path: Path) -> None:
         )
         assert blocked.status_code == 403
 
-        # Dry-run study succeeds and commits results to a new study/* branch
         started = client.post(
             "/api/repos/aero-lab/studies",
             json={
@@ -249,7 +239,6 @@ def test_dry_run_study_end_to_end_creates_study_branch(tmp_path: Path) -> None:
                     break
         assert ev["type"] == "done", ev
 
-        # Study branch exists and contains results/cfd/wing/polar.json
         branches = [b["name"] for b in client.get("/api/repos/aero-lab/status").json()["branches"]]
         assert study_branch in branches
         tree_paths = [e["path"] for e in client.get("/api/repos/aero-lab/tree", params={"rev": study_branch}).json()["entries"]]

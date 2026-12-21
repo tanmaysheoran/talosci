@@ -1,0 +1,86 @@
+schema_version: 1
+subsystem: storage
+purpose: Identify immutable bytes, store compressed chunks and encode typed objects.
+invariants:
+- A content hash identifies original bytes independently of encoding. A layout names every dependency needed
+  for reconstruction. Keep object serialization stable and verify framed input before storing it. A missing
+  dependency is a read failure.
+modules:
+- path: crates/talos-core/src/cas/store.rs
+  responsibility: Persist framed Zstd or raw chunks under BLAKE3 uncompressed identity and stream verified reads.
+  types:
+  - name: FsChunkStore
+    kind: struct
+    purpose: Store and verify content-addressed chunk files atomically under .talos/store/chunks.
+    methods:
+    - name: put_framed_verified
+      visibility: public
+      purpose: Decompress and verify a framed chunk against its expected BLAKE3 digest before writing to disk.
+    - name: get
+      visibility: public
+      purpose: Read, decode, and verify uncompressed chunk bytes against the requested hash.
+- path: crates/talos-core/src/cas/layout.rs
+  responsibility: Define versioned storage layout representations decoupling artifact identity from chunk encoding.
+  types:
+  - name: Layout
+    kind: struct
+    purpose: Describe how raw-cdc, mesh-cells-v1, ugrid-v1, or polymesh-delta-v1 reconstruct exact content bytes.
+    methods:
+    - name: referenced_chunks
+      visibility: public
+      purpose: Enumerate every chunk hash required to reconstruct the artifact for GC and remote synchronization.
+    - name: validate
+      visibility: public
+      purpose: Reject malformed layouts, empty chunk lists, or mismatched declared byte counts before import.
+- path: crates/talos-core/src/objects/mod.rs
+  responsibility: Define immutable Snapshot, Tree, Artifact, Derivation, Conflict, and Lock object schemas and file classification.
+  types:
+  - name: Artifact
+    kind: struct
+    purpose: Record immutable content identity, classification kind, layout reference, and optional geometry metadata.
+    methods:
+    - name: new
+      visibility: public
+      purpose: Construct an immutable content-addressed artifact descriptor from verified content hash and layout.
+  functions:
+  - name: ArtifactKind::classify
+    visibility: public
+    purpose: Identify artifact kind from normalized relative path, extension, and header sniffing without parsing full CAD files.
+- path: crates/talos-core/src/repo/storage/ingest.rs
+  responsibility: Classify bytes, run eligible mesh codecs with fallback, and persist artifact and layout objects.
+  functions:
+  - name: TalosRepo::ingest_bytes_with_config
+    visibility: public
+    purpose: Encode bytes with the selected codec policy and store the resulting layout and artifact record.
+tests:
+- path: crates/talos-core/tests/engineering_formats.rs
+sources:
+  crates/talos-core/src/cas/chunker.rs: Content-Defined Chunking (FastCDC) per PLAN.md §1.2.
+  crates/talos-core/src/cas/hash.rs: Convert exact byte identities between BLAKE3 digests and stored hexadecimal
+    keys.
+  crates/talos-core/src/cas/layout.rs: Storage `Layout` objects, independent of artifact identity.
+  crates/talos-core/src/cas/mod.rs: Export chunk, object and layout interfaces for all repository codecs.
+  crates/talos-core/src/cas/objects.rs: Content-addressed canonical JSON object store (`.talos/store/objects/<ab>/<cd>/<hash>.json`).
+  crates/talos-core/src/cas/store.rs: Content-addressed chunk storage (`ChunkSink` / `ChunkSource`, `InMemoryChunkStore`,
+    `FsChunkStore`).
+  crates/talos-core/src/objects/mod.rs: Typed Engineering Object Model per PLAN.md §1.3 & MESH_CODEC_PLAN.md
+    §3.
+  crates/talos-core/src/repo/storage/ingest.rs: Select a codec and write artifacts with content-addressed layout
+    and chunk dependencies.
+  crates/talos-core/src/repo/storage/inspection.rs: Inspect and verify stored mesh layouts and produce bounded
+    geometry previews.
+  crates/talos-core/src/repo/storage/mod.rs: Compose artifact ingestion, historical reads and layout inspection
+    on TalosRepo.
+  crates/talos-core/src/repo/storage/read.rs: Resolve snapshot paths, validate indexed layouts and reconstruct
+    historical bytes.
+length_exceptions:
+  crates/talos-core/src/cas/layout.rs: All layout variants implement one serialization and chunk reachability
+    contract.
+  crates/talos-core/src/cas/store.rs: Framing, verified chunk reads and ordered parallel reconstruction implement
+    a single storage contract.
+  crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
+    format compatibility review possible in one place.
+design_notes:
+  crates/talos-core/src/cas/store.rs:
+  - Limit both outstanding filesystem operations and the number of decoded buffers waiting for the ordered
+    consumer. Four FastCDC chunks are at most 16 MiB raw.

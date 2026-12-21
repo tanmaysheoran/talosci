@@ -1,0 +1,256 @@
+schema_version: 1
+subsystem: workbench
+purpose: Render repository history, review, comparisons, artifacts and run telemetry.
+invariants:
+- Session and repository contexts select access and revision. Route components fetch through the API client
+  and refresh after mutations. Static demo controls remain read only. Viewport effects own camera listeners,
+  buffers and disposal. Preserve CSS import order and responsive overrides.
+modules:
+- path: web/src/core/api.ts
+  responsibility: Implement typed HTTP and static demo bundle clients for repository queries, mutations, and run streaming.
+  types:
+  - name: HttpApiClient
+    kind: class
+    purpose: Issue authenticated REST requests and WebSocket run streams against the standalone or hosted server.
+    methods:
+    - name: request
+      visibility: public
+      purpose: Send JSON or binary HTTP requests with session credentials and map non-OK responses to HttpError.
+    - name: streamRun
+      visibility: public
+      purpose: Subscribe to deduplicated WebSocket run events with automatic reconnection support.
+- path: web/src/core/useAsyncAction.ts
+  responsibility: Encapsulate busy, error, and notice state transitions for asynchronous Workbench form and mutation handlers.
+  functions:
+  - name: useAsyncAction
+    visibility: public
+    purpose: Track pending state, clear stale errors, surface thrown messages, and optionally publish success notices.
+- path: web/src/components/cad/three/studio.ts
+  responsibility: Provide shared Three.js viewport rigs, studio lighting, camera easing, raycasting, box wireframes, and hotkeys.
+  functions:
+  - name: createViewportRig
+    visibility: public
+    purpose: Initialize WebGLRenderer, perspective camera, OrbitControls, and surface probe marker consistently across viewports.
+  - name: animateCameraTo
+    visibility: public
+    purpose: Ease camera position and target smoothly while honoring reduced-motion accessibility preferences.
+- path: web/src/viewers/review/BranchActions.tsx
+  responsibility: Drive branch creation, strategy merges, binary/text conflict resolution, and pending merge completion.
+  functions:
+  - name: BranchActions
+    visibility: public
+    purpose: Render branch merge controls, preloaded scratch text conflict editors, and finalize or cancel actions.
+- path: web/src/pages/CommitsPage.tsx
+  responsibility: Browse, search, and path-filter snapshot history with direct file downloads at historical revisions.
+  functions:
+  - name: CommitsPage
+    visibility: public
+    purpose: Synchronize URL query path filters with snapshot history search and commit metadata display.
+- path: web/src/pages/PullDetailPage.tsx
+  responsibility: Display pull request reviews, anchored 3D comments, rewrite warnings, validation gates, and merge controls.
+  functions:
+  - name: PullDetailPage
+    visibility: public
+    purpose: Coordinate PR review submission, history-rewrite banners, gate checks, and strategy merges against live heads.
+- path: web/src/pages/ReleaseHistory.tsx
+  responsibility: Manage release tags and display recent reflog recovery movements with branch recreation controls.
+  functions:
+  - name: ReleaseHistory
+    visibility: public
+    purpose: Create or delete lightweight and annotated tags and recover displaced snapshots onto new branches.
+- path: web/src/pages/RepoSettingsPage.tsx
+  responsibility: Configure branch policies, members, mesh codecs, outbound webhooks, and retention-safe garbage collection.
+  functions:
+  - name: RepoSettingsPage
+    visibility: public
+    purpose: Edit repository collaboration settings and trigger dry-run or immediate storage pruning with confirmation.
+tests:
+- path: web/e2e/standalone.spec.ts
+sources:
+  examples/workbench-plugin/MeshNotesViewer.tsx: Render a sample Workbench plugin tab displaying Markdown mesh notes.
+  examples/workbench-plugin/mesh_notes.py: An example worker that writes a Markdown summary from a mesh artifact.
+  tests/test_model_file_kinds.py: Verify Workbench model file kind classification across STL, STEP, OBJ, and VTK assets.
+  web/e2e/demo.spec.ts: Verify static GitHub Pages demo bundle renders read-only views without server errors.
+  web/e2e/geometry.spec.ts: Verify 3D CAD viewport, heatmap overlay, and model inspection interactions in Playwright.
+  web/e2e/hosted.spec.ts: Verify hosted authentication, pull requests, branch merges, and admin settings in Playwright.
+  web/e2e/models.spec.ts: Verify uploaded 3D model inspection, comparison modes, and legality overlays in Playwright.
+  web/e2e/standalone.spec.ts: Verify standalone Workbench navigation, diffs, history, releases, and branch workflows in Playwright.
+  web/e2e/workspace.ts: Provision temporary Talos repositories and live server helpers for Playwright E2E suites.
+  web/index.html: Provide the root HTML shell and mount point for the React Workbench application.
+  web/playwright.config.ts: Configure Playwright browser projects, timeouts, and artifact settings for Workbench E2E tests.
+  web/src/App.tsx: Compose top-level theme, session, repository, and router providers for the Workbench SPA.
+  web/src/app/RepoContext.tsx: Manage the active repository, branch/revision selection, and refresh triggers across routes.
+  web/src/app/SessionContext.tsx: Fetch authenticated user sessions, login providers, and capability flags for the UI.
+  web/src/app/ThemeContext.tsx: Persist and switch Workbench visual themes and synchronize Three.js color palettes.
+  web/src/app/legacyUrl.test.ts: Verify legacy hash and query URLs redirect cleanly to canonical Workbench routes.
+  web/src/app/legacyUrl.ts: Translate legacy pre-router Workbench URL parameters into canonical SPA route paths.
+  web/src/app/paths.test.ts: Verify repository, blob, commit, compare, and pull request URL path builders.
+  web/src/app/paths.ts: Construct and encode canonical Workbench URLs for repositories, revisions, files, and diffs.
+  web/src/app/routes.tsx: Define React Router route hierarchies for standalone, hosted, and demo Workbench modes.
+  web/src/components/cad/ModelCompareViewport.css: Style dual-pane CAD comparison canvases, wipe divider, and overlay toolbars.
+  web/src/components/cad/ModelCompareViewport.tsx: Render overlay, wipe, and side-by-side 3D model comparison viewports with synced cameras.
+  web/src/components/cad/Viewport3D.css: Style the single-model 3D CAD canvas, camera presets, probes, and legality controls.
+  web/src/components/cad/Viewport3D.tsx: Render the interactive 3D CAD mesh viewer with heatmaps, clipping planes, and 3D pins.
+  web/src/components/cad/three/comparison.ts: Compute dual-mesh comparison materials, bounding alignment, and clipping uniforms for Three.js.
+  web/src/components/cad/three/meshGeometry.ts: Convert indexed preview arrays, scalar fields, and heatmaps into Three.js BufferGeometries.
+  web/src/components/cad/three/studio.ts: Provide shared Three.js viewport rigs, studio lighting, camera animations, raycasting, and hotkeys.
+  web/src/components/cad/useCadDisplay.ts: Synchronize wireframe, shading, grid, clipping, and heatmap visibility toggles on CAD meshes.
+  web/src/components/cad/useCadGeometry.ts: Prepare geometry resources and release them when the selected model
+    changes.
+  web/src/components/cad/useCadScene.ts: Own Three.js renderer, scene initialization and event teardown for
+    a model.
+  web/src/components/cad/useComparisonGeometry.ts: Build, align, and dispose paired base and head meshes for 3D model comparison views.
+  web/src/components/cad/useComparisonScene.ts: Keep both comparison cameras and render surfaces synchronized
+    through viewport changes.
+  web/src/components/charts/ConvergenceCharts.tsx: Plot OpenFOAM solver residual histories and force coefficient convergence curves.
+  web/src/components/charts/DagGraph.tsx: Render interactive pipeline stage DAG nodes with cache status and gate badges.
+  web/src/components/charts/LapCharts.tsx: Plot synchronized track map, speed, lap delta, and G-G friction diagrams across circuits.
+  web/src/components/charts/convergence.test.ts: Verify solver residual parsing and logarithmic scaling helpers for convergence charts.
+  web/src/components/diff/GateStatus.tsx: Render pass, fail, and missing-baseline summaries for declarative regression gates.
+  web/src/components/diff/GridCharts.tsx: Plot 2D aerodynamic map heatmaps and delta grids across ride height and yaw sweeps.
+  web/src/components/diff/ParameterCharts.tsx: Render numeric parameter comparison charts and sensitivity plots for structured diffs.
+  web/src/components/diff/ParameterDiffTable.tsx: Display structured YAML and JSON parameter changes grouped by file and section.
+  web/src/components/diff/ParameterRow.tsx: Render expandable diff rows with inline editing, badges, and numeric deltas.
+  web/src/components/diff/ParameterValue.test.ts: Verify formatting and delta calculation for scalar, array, and unit parameter values.
+  web/src/components/diff/ParameterValue.tsx: Format scalar, vector, boolean, and unit-bearing engineering parameter values cleanly.
+  web/src/components/diff/ReportModal.tsx: Preview and export Markdown and FSAE HTML engineering review reports from a modal.
+  web/src/components/diff/parameterCharts.test.ts: Verify domain binning, label disambiguation, and series extraction for parameter charts.
+  web/src/components/diff/parameterDiff.test.ts: Verify nested parameter diff flattening, filtering, and numeric change detection.
+  web/src/components/diff/parameterDiff.ts: Transform raw snapshot parameter diff payloads into grouped table and chart models.
+  web/src/components/ui/Dialog.tsx: Provide accessible modal dialog framing, focus handling, and keyboard dismissal.
+  web/src/components/ui/Icon.tsx: Render crisp inline SVG icons shared across Workbench navigation and controls.
+  web/src/components/ui/MarkdownDocument.tsx: Render sanitized Markdown documentation, reports, and review comments cleanly.
+  web/src/components/ui/RefPicker.tsx: Provide searchable branch, tag, and snapshot revision selectors for views and diffs.
+  web/src/components/ui/ResizeHandle.tsx: Handle accessible pointer and keyboard resizing for split Workbench inspector panes.
+  web/src/components/ui/RunWorkflowDialog.tsx: Collect pipeline stage, solver, and executor parameters to launch a simulation run.
+  web/src/components/ui/StatusMessage.tsx: Render consistent loading, empty, error, and success banners across Workbench pages.
+  web/src/core/ApiContext.ts: Expose the active ApiClient instance to Workbench components via React context.
+  web/src/core/api.ts: Implement typed HTTP and static demo bundle clients for repository queries and mutations.
+  web/src/core/author.test.ts: Verify display name, initials, and email formatting for snapshot author strings.
+  web/src/core/author.ts: Parse and format Git-style author identities into clean labels and badges.
+  web/src/core/clipboard.ts: Copy clone URLs, revision IDs, and commands to the clipboard with fallback handling.
+  web/src/core/dropFiles.test.ts: Verify drag-and-drop directory traversal and relative path extraction for uploads.
+  web/src/core/dropFiles.ts: Traverse dropped FileSystem entries recursively into normalized upload file lists.
+  web/src/core/formatLabel.test.ts: Verify human-readable engineering metric and stage label formatting conventions.
+  web/src/core/formatLabel.ts: Format raw engineering metric keys and stage names into consistent display labels.
+  web/src/core/registry.ts: Register built-in and plugin file viewers matched by artifact kind and filename.
+  web/src/core/runEvents.test.ts: Verify sequence-number deduplication and ordering for streamed WebSocket run events.
+  web/src/core/tree.test.ts: Verify hierarchical file tree construction and directory sorting from flat snapshot paths.
+  web/src/core/tree.ts: Build navigable directory trees and breadcrumbs from flat repository snapshot entries.
+  web/src/core/upload.test.ts: Verify multipart chunking, path conflict detection, and cancellation for file uploads.
+  web/src/core/upload.ts: Execute tracked file and folder uploads with progress reporting and conflict guards.
+  web/src/core/useAsyncAction.ts: Manage busy, error, and notice states around asynchronous Workbench UI actions.
+  web/src/core/useMeshPair.ts: Fetch and align base and head 3D mesh previews and geometric diff heatmaps.
+  web/src/core/useResource.ts: Load asynchronous API resources with abort-safe dependency tracking and reload triggers.
+  web/src/core/workbench.test.ts: Verify core Workbench client helpers, formatting utilities, and state invariants.
+  web/src/inlineStyles.test.ts: Verify Workbench components avoid ad-hoc inline style regressions in favor of stylesheets.
+  web/src/main.tsx: Mount the React Workbench root into the DOM and load the ordered stylesheet bundle.
+  web/src/pages/AccountSettingsPage.tsx: Manage user profile details, personal access tokens, and active session sign-out.
+  web/src/pages/ActionsPage.tsx: List repository pipeline runs, filter status, and launch new simulation workflows.
+  web/src/pages/AuditLedgerPage.tsx: Display organization-wide ATR compute usage and tamper-evident audit ledger verification.
+  web/src/pages/BranchesPage.tsx: Summarize local and hosted branches, tracking divergence, and merge actions across projects.
+  web/src/pages/CommitsPage.tsx: Filter snapshot history and offer file downloads at matching revisions.
+  web/src/pages/ComparePage.tsx: Select base and head revisions to open engineering diffs or create pull requests.
+  web/src/pages/DashboardPage.tsx: List accessible repositories, recent runs, and project creation entry points.
+  web/src/pages/DiffReviewPage.tsx: Review geometry heatmaps, unified text patches, parameter tables, lap traces, and gates.
+  web/src/pages/ModelComparePage.tsx: Compare two 3D model revisions side by side with deviation heatmaps and section cuts.
+  web/src/pages/NewProjectPage.tsx: Create new hosted projects from engineering starter templates or empty repositories.
+  web/src/pages/PullDetailPage.tsx: Display pull request reviews, anchored comments, rewrite warnings, gates, and merges.
+  web/src/pages/PullsPage.tsx: List open and closed pull requests with status filters and creation controls.
+  web/src/pages/ReleaseHistory.tsx: Manage release tags and display recent recovery records for the selected
+    project.
+  web/src/pages/RepoAuditPage.tsx: Display per-repository audit receipt chains, verification state, and ATR budgets.
+  web/src/pages/RepoBranchesPage.tsx: Create, rename, safely delete, and merge repository branches with conflict workflows.
+  web/src/pages/RepoSettingsPage.tsx: Manage branch protection policies, members, mesh codecs, webhooks, and storage GC.
+  web/src/pages/RunPage.tsx: Inspect live pipeline DAG progress, streaming logs, telemetry charts, and stage outputs.
+  web/src/pages/code/AddFileMenu.tsx: Present file creation, upload, and ad-hoc CFD study actions in the repository browser.
+  web/src/pages/code/BlobPage.tsx: View text, config, Markdown, or binary snapshot files with download and history links.
+  web/src/pages/code/CaseSummaryCard.tsx: Summarize detected OpenFOAM case directories, solvers, and boundary patches.
+  web/src/pages/code/CfdStudyDialog.tsx: Configure and launch ad-hoc OpenFOAM CFD studies on repository STL or case assets.
+  web/src/pages/code/ClonePopover.tsx: Display authenticated HTTP and local clone commands with one-click clipboard copy.
+  web/src/pages/code/CodePage.tsx: Browse repository directories, READMEs, locks, uploads, and quick study actions.
+  web/src/pages/code/DropZone.tsx: Handle full-page drag-and-drop file and folder uploads inside the repository browser.
+  web/src/pages/code/ModelPage.tsx: Inspect single 3D CAD/STL files with legality checks, CFD fields, and unit exports.
+  web/src/pages/code/TrackVehiclePreview.tsx: Preview custom track geometries and vehicle setups with interactive lap estimates.
+  web/src/pages/code/UploadDialog.tsx: Review queued upload files, commit messages, and progress before publishing commits.
+  web/src/pages/code/modelAnalysis.ts: Format 3D mesh statistics, legality margins, and unit scaling summaries for ModelPage.
+  web/src/pages/review/CircuitsBand.tsx: Display multi-circuit lap time deltas and selector pills in the review overview.
+  web/src/pages/review/InspectorRail.tsx: Render the collapsible review sidebar for files, locks, 3D pins, and branch actions.
+  web/src/pages/review/ReviewSummary.tsx: Summarize key aerodynamic, lap-time, geometry, and gate deltas for a diff review.
+  web/src/plugins/index.ts: Register external Workbench viewer plugins into the artifact viewer registry.
+  web/src/shell/AppLayout.tsx: Render the top navigation chrome, project switcher, theme toggle, and route outlet.
+  web/src/shell/Login.tsx: Render local password, OIDC, and GitHub OAuth sign-in views for hosted deployments.
+  web/src/shell/RepoLayout.tsx: Render per-repository tabs, revision selectors, and scoped navigation chrome.
+  web/src/shell/WorkspaceEmpty.tsx: Render onboarding guidance when no repositories exist or are accessible yet.
+  web/src/styles.css: Import modular Workbench stylesheets in strict cascade and token dependency order.
+  web/src/styles/cad.css: Style 3D CAD viewer toolbars, overlays, legend scales, and legality callouts.
+  web/src/styles/charts.css: Style SVG charts, DAG nodes, tooltips, and convergence legends across views.
+  web/src/styles/chrome.css: Style top bars, repository headers, badges, tabs, and breadcrumb navigation.
+  web/src/styles/collaboration.css: Style pull request timelines, review cards, conflict editors, and rewrite warnings.
+  web/src/styles/controls.css: Style buttons, segmented toggles, dropdown menus, and keyboard focus rings.
+  web/src/styles/forms.css: Style form inputs, validation messages, settings sections, and modal dialogs.
+  web/src/styles/grid.css: Style 2D aerodynamic map heatmaps, color bars, and multi-column comparison grids.
+  web/src/styles/history.css: Style commit lists, search filters, release tags, and reflog recovery tables.
+  web/src/styles/navigation.css: Style repository file trees, ref pickers, and sidebar navigation rails.
+  web/src/styles/parameter-rows.css: Style expandable parameter diff rows, inline editors, and numeric change bars.
+  web/src/styles/parameters.css: Style parameter diff tables, section filters, and summary metric strips.
+  web/src/styles/projects.css: Style repository dashboard cards, template pickers, and project onboarding views.
+  web/src/styles/records.css: Style repository record tables, lock lists, audit receipts, and expandable details.
+  web/src/styles/responsive.css: Define responsive breakpoints and narrow-viewport overrides for all Workbench routes.
+  web/src/styles/review.css: Style split diff review panes, unified text patches, and inspector sidebars.
+  web/src/styles/shell.css: Style outer application shell layout, split panes, and login screen framing.
+  web/src/styles/studies.css: Style CFD study configuration dialogs, solver badges, and case summary cards.
+  web/src/styles/tables.css: Style general data tables, sticky headers, monospace columns, and compact cells.
+  web/src/styles/tokens.css: Define Workbench design tokens for colors, spacing, typography, radii, and elevation.
+  web/src/styles/uploads.css: Style upload drop zones, file queue rows, progress bars, and conflict banners.
+  web/src/themes.test.ts: Verify Workbench theme palettes expose consistent CSS tokens and Three.js hex colors.
+  web/src/themes.ts: Define dark and light Workbench visual themes and matching Three.js studio palettes.
+  web/src/types.ts: Declare TypeScript interfaces for Workbench API payloads, diffs, runs, and pull requests.
+  web/src/viewers/account/Account.tsx: Render the user menu popover with profile links, role badges, and sign-out action.
+  web/src/viewers/files/FileTab.tsx: Dispatch selected repository files to registered text, Markdown, or 3D viewers.
+  web/src/viewers/files/Viewers.tsx: Implement built-in syntax-highlighted code, YAML, JSON, Markdown, and image viewers.
+  web/src/viewers/files/modelGeometry.test.ts: Verify client-side OBJ surface filtering and Three.js mesh normalization helpers.
+  web/src/viewers/files/modelGeometry.ts: Parse and normalize client-side STL and OBJ surface meshes for interactive previews.
+  web/src/viewers/replay/ReplayViewer.css: Style track replay telemetry canvas, scrubber controls, and sector comparison strips.
+  web/src/viewers/replay/ReplayViewer.tsx: Animate synchronized base and head lap telemetry playback along the circuit centerline.
+  web/src/viewers/replay/trace.test.ts: Verify lap trace interpolation, sector timing deltas, and playback cursor clamping.
+  web/src/viewers/replay/trace.ts: Interpolate paired distance-based lap telemetry streams for interactive circuit replay.
+  web/src/viewers/review/BranchActions.tsx: Drive branch creation, strategy merges, text/binary conflict resolution, and completion.
+  web/vite.config.ts: Configure Vite bundling, dev API proxying, and Vitest test settings for the Workbench.
+length_exceptions:
+  web/src/components/cad/ModelCompareViewport.css: Clipping layers, divider and overlay stacking form one cascade
+    for all comparison modes.
+  web/src/components/cad/ModelCompareViewport.tsx: Comparison modes share synchronized camera state, clipping
+    controls and pointer ownership across both panes.
+  web/src/components/cad/Viewport3D.tsx: The viewport binds camera, selection, overlays and controls to one
+    canvas and one cleanup lifecycle.
+  web/src/components/charts/LapCharts.tsx: Map, lap delta and friction plots align their cursors against the
+    same trace distance.
+  web/src/components/diff/GridCharts.tsx: Grid axis transforms, color ranges and hover handling are shared
+    across both parameter surfaces.
+  web/src/components/diff/ParameterCharts.tsx: Chart variants share a common numeric domain, sampling and pointer
+    selection policy.
+  web/src/components/diff/ParameterRow.tsx: Every specialized parameter editor follows the same expansion,
+    selection and value formatting contract.
+  web/src/core/api.ts: HTTP operations and static demo dispatch implement the same typed client interface.
+  web/src/core/formatLabel.ts: The ordered vocabulary and fallback rules implement one stable display convention
+    across charts.
+  web/src/pages/PullDetailPage.tsx: Review comments, gates and merge actions must refresh together when the
+    selected head changes.
+  web/src/pages/RepoSettingsPage.tsx: Repository permissions and pending settings edits share one save and
+    refresh cycle.
+  web/src/pages/RunPage.tsx: Live event subscriptions, log navigation and output selection share one run identifier
+    and resume cursor.
+  web/src/pages/code/CodePage.tsx: Directory selection, breadcrumbs and drag targets share the current revision
+    and path state.
+  web/src/pages/code/ModelPage.tsx: The selected model, revision, analysis modes and export dialogs share a
+    single route lifecycle.
+  web/src/pages/code/UploadDialog.tsx: The upload queue, progress display and cancellation controls must share
+    request ownership.
+  web/src/styles/records.css: Repository records and their expanded states rely on ordered table and row selectors.
+  web/src/types.ts: The shared Workbench payload definitions describe interrelated API responses across route
+    boundaries.
+design_notes:
+  web/src/viewers/files/modelGeometry.ts:
+  - Keep only surface data. Groups and materials would split the mesh, and a line or point element makes OBJLoader
+    turn its whole group, faces included, into a non-mesh object.

@@ -1,6 +1,3 @@
-/* ==========================================================================
-   Section 3: Interactive Multi-Mode Workbench Tour (4 Live HTML Mockups)
-   ========================================================================== */
 
 .tour-tabs {
   display: inline-flex;
@@ -40,7 +37,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Tour 1: Interactive Lap Replay Mockup */
 .replay-controls {
   display: flex;
   align-items: center;
@@ -95,7 +91,6 @@
 .replay-cell__title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
 .replay-cell__val { font-size: 11px; color: var(--ink-2); }
 
-/* Tour 2: CFD Convergence & Interactive DAG */
 .dag-rail {
   display: flex;
   align-items: stretch;
@@ -148,7 +143,6 @@
   font-weight: 600;
 }
 
-/* Tour 3: Pull Request & 3D Pin */
 .pr-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
@@ -192,7 +186,6 @@
   font-size: 12.5px;
 }
 
-/* Tour 4: Mesh Cells & ATR Audit */
 .audit-top {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -250,7 +243,6 @@
 .audit-table th { font-size: 11px; color: var(--ink-3); font-weight: 600; background: #0d1016; }
 .audit-table .r { text-align: right; }
 
-/* The six-column ledger becomes one labeled record per pipeline stage. */
 @media (max-width: 850px) {
   .audit-table, .audit-table tbody { display: block; }
   .audit-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }

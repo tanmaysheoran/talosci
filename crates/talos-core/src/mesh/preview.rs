@@ -68,7 +68,6 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
             }
 
             if *triangle_count <= target {
-                // Full welded GEOM directly without decimation (still skips AUX/ORD/HEAD!).
                 return build_exact_geom_preview(
                     cells,
                     *triangle_count,
@@ -78,7 +77,6 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
                 );
             }
 
-            // Spatial voxel vertex clustering directly over GEOM cells.
             build_voxel_clustered_preview(
                 cells,
                 *triangle_count,
@@ -106,7 +104,6 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
         }
         LayoutBody::RawCdc { chunks } => {
             let raw = source.get_stream(chunks)?;
-            // The STL length check tolerates trailing bytes, so it can accept a UGRID.
             if ugrid::looks_like_ugrid(&raw) {
                 return Err(TalosError::MeshCodec(
                     "preview is unavailable for UGRID files stored as raw-cdc".into(),
@@ -252,8 +249,6 @@ fn cluster_triangle_soup(
     ];
     let max_extent = extents[0].max(extents[1]).max(extents[2]);
 
-    // Choose initial grid resolution along the longest axis; tighten if output exceeds target_triangles.
-    // On a 2D manifold surface, occupied voxels scale roughly as O(res^2) and triangles ~ 2 * vertices.
     let mut res = ((target_triangles as f64 / 2.0).sqrt().round() as u32).clamp(8, 512);
 
     let mut best_positions = Vec::new();
@@ -263,7 +258,6 @@ fn cluster_triangle_soup(
         let cell_size = max_extent / (res as f32);
         let inv_cell = 1.0 / cell_size;
 
-        // Accumulate centroid per occupied voxel key `(ix, iy, iz)` packed into u64 (20 bits each).
         let mut voxel_accum: HashMap<u64, ([f64; 3], u32, u32)> = HashMap::new();
         let mut next_vid: u32 = 0;
 
@@ -303,7 +297,6 @@ fn cluster_triangle_soup(
             if q0 == q1 || q1 == q2 || q2 == q0 {
                 continue;
             }
-            // Canonicalize cyclic rotation for dedup while preserving winding.
             let key = if q0 < q1 && q0 < q2 {
                 [q0, q1, q2]
             } else if q1 < q0 && q1 < q2 {
@@ -334,7 +327,6 @@ fn cluster_triangle_soup(
         if out_tris <= target_triangles || res <= 4 {
             break;
         }
-        // Coarsen voxel grid smoothly toward target_triangles
         let scale = ((target_triangles as f64) / (out_tris as f64))
             .sqrt()
             .clamp(0.4, 0.85);

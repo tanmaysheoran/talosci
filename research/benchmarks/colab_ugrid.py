@@ -21,8 +21,6 @@ def benchmark(work: Path) -> dict:
     env = os.environ | {"PYTHONPATH": str(packages), "RAYON_NUM_THREADS": "4"}
 
     def run(*args, cwd=repo):
-        # Jupyter's stderr may not have a file descriptor. Forward build logs
-        # through Python and reserve stdout for the JSON returned by `colab run`.
         with subprocess.Popen(
             args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         ) as proc:
@@ -95,7 +93,6 @@ def benchmark(work: Path) -> dict:
             "--set",
             "nasa-tmr-3d-bump-ugrid",
         )
-    # Maturin's isolated build can bootstrap Rust when the VM lacks Cargo.
     run(
         sys.executable,
         "-m",

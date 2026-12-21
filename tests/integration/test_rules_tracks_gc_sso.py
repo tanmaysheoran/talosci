@@ -43,19 +43,17 @@ def _init_project(client: TestClient, name: str) -> Path:
 def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "rules-car")
-        # Run pipeline once so cad/rear_wing.stl exists in snapshot
         repo = TalosRepository.open(repo_dir)
         cfg = load_pipeline_config(repo_dir / "talos.yaml")
         res_ok = run_pipeline(repo, profile="fast", config=cfg, commit_message="Initial baseline")
         assert res_ok.passed
 
-        # Add custom project.regulations with an intersecting keep-out zone and tight frontal area
         raw_yaml = yaml.safe_load((repo_dir / "talos.yaml").read_text(encoding="utf-8"))
         raw_yaml["project"]["regulations"] = {
             "extends": "fsae-2026",
             "box_mm": {"x": [-150.0, 750.0], "y": [-700.0, 700.0], "z": [50.0, 1200.0]},
-            "min_ground_clearance_mm": 900.0,  # Wing sits around z ~ 800 mm -> violation
-            "max_frontal_area_m2": 0.01,       # Tiny frontal area cap -> violation
+            "min_ground_clearance_mm": 900.0,
+            "max_frontal_area_m2": 0.01,
             "keepout_boxes_mm": [
                 {
                     "name": "driver_egress_zone",
@@ -69,7 +67,6 @@ def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
         repo.add(["talos.yaml"])
         repo.commit("Add strict custom regulations + keepout zone")
 
-        # 1) Verify API model analysis exposes keepout boxes & violations
         resp = client.get("/api/repos/rules-car/models/analysis", params={"rev": "HEAD", "path": "build/rear_wing.stl"})
         assert resp.status_code == 200, resp.text
         analysis = resp.json()
@@ -82,7 +79,6 @@ def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
         assert "Ground clearance" in joined
         assert "Frontal area" in joined
 
-        # 2) Verify PipelineRunner geometry stage enforces the custom regulations
         cfg_strict = load_pipeline_config(repo_dir / "talos.yaml")
         res_fail = run_pipeline(repo, profile="fast", config=cfg_strict, commit_message=None)
         assert res_fail.passed is False
@@ -93,7 +89,6 @@ def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
 def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "track-car")
-        # 1) Metric XY CSV import & commit to tracks/campus_lot.json
         main_tip = next(
             b["target"]
             for b in client.get("/api/repos/track-car/snapshots").json()["branches"]
@@ -118,7 +113,6 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert body_xy["preview"]["track_length_m"] > 200.0
         assert body_xy["preview"]["baseline_lap_time_s"] > 5.0
 
-        # 2) GPS (lat, lon) CSV import (preview only)
         gps_csv = (
             "lat,lon\n"
             "12.8230,80.0440\n"
@@ -135,7 +129,6 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert r_gps.status_code == 200, r_gps.text
         assert r_gps.json()["preview"]["track_length_m"] > 150.0
 
-        # 3) OptimumLap / MoTeC (distance_m, radius_m) CSV import
         curv_csv = (
             "distance_m,radius_m\n"
             "0,0\n"
@@ -153,7 +146,6 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert r_curv.status_code == 200, r_curv.text
         assert r_curv.json()["preview"]["baseline_lap_time_s"] > 3.0
 
-        # 4) GPX XML import
         gpx_xml = """<?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1"><trk><trkseg>
           <trkpt lat="49.3270" lon="8.5650"/>
@@ -170,7 +162,6 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert r_gpx.status_code == 200, r_gpx.text
         assert r_gpx.json()["preview"]["track_length_m"] > 200.0
 
-        # 5) Interactive Rust lap-sim preview on the committed custom track
         r_prev = client.post(
             "/api/repos/track-car/lapsim/preview",
             headers=WRITE_HEADERS,
@@ -182,9 +173,7 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert prev["results"][0]["circuit"] == "campus_lot"
         assert len(prev["results"][0]["points"]) >= 10
 
-        # 6) Mixed built-in + repo-relative custom track in lapsim worker
         repo = TalosRepository.open(repo_dir)
-        # Ensure tracks/campus_lot.json is checked out in working tree
         (repo_dir / "tracks").mkdir(exist_ok=True)
         (repo_dir / "tracks" / "campus_lot.json").write_bytes(
             repo.read_snapshot_file("main", "tracks/campus_lot.json")
@@ -240,7 +229,9 @@ def test_project_mesh_settings_persist_and_inherit(tmp_path, monkeypatch):
 def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "gc-car")
-        # Create branch A with a unique payload and open a PR for it
+        policy = client.put("/api/repos/gc-car/settings/collab", headers=WRITE_HEADERS,
+                            json={"auto_ci_on_pr": False, "auto_ci_on_push": False})
+        assert policy.status_code == 200
         r_b1 = client.post(
             "/api/repos/gc-car/branches",
             headers=WRITE_HEADERS,
@@ -273,15 +264,13 @@ def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -
         )
         assert r_pr.status_code == 201, r_pr.text
 
-        # Delete the source branch so pr_snap is ONLY pinned by the open PR!
         r_del1 = client.delete(
             "/api/repos/gc-car/branches",
-            params={"name": "pr-protected"},
+            params={"name": "pr-protected", "force": True},
             headers=WRITE_HEADERS,
         )
         assert r_del1.status_code == 200, r_del1.text
 
-        # Create branch B with a unique payload, NO PR, then delete branch B -> unreferenced garbage!
         r_b2 = client.post(
             "/api/repos/gc-car/branches",
             headers=WRITE_HEADERS,
@@ -303,12 +292,11 @@ def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -
         assert r_f2.status_code in (200, 201), r_f2.text
         r_del2 = client.delete(
             "/api/repos/gc-car/branches",
-            params={"name": "orphan-branch"},
+            params={"name": "orphan-branch", "force": True},
             headers=WRITE_HEADERS,
         )
         assert r_del2.status_code == 200, r_del2.text
 
-        # Seed 3 completed run records to test pruning
         store = client.app.state.jobs.store(repo_dir)
         for idx in range(3):
             run = store.create_run(
@@ -322,19 +310,23 @@ def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -
             )
             store.update_run(run["id"], state="succeeded", finished_at="2020-01-01T00:00:00Z")
 
-        # Inspect storage before GC
         r_stat = client.get("/api/repos/gc-car/storage")
         assert r_stat.status_code == 200, r_stat.text
         stat = r_stat.json()
         assert stat["pinned_snapshot_count"] >= 1
-        assert stat["gc_dry_run"]["chunks_removed"] >= 1
-        assert stat["gc_dry_run"]["objects_removed"] >= 1
+        assert stat["gc_dry_run"]["snapshots_removed"] == 0
 
-        # Execute live GC + run pruning
         r_gc = client.post(
             "/api/repos/gc-car/gc",
             headers=WRITE_HEADERS,
-            json={"dry_run": False, "prune_runs": True, "keep_last_runs": 1, "max_run_age_days": 0},
+            json={
+                "dry_run": False,
+                "prune_now": True,
+                "confirmed": True,
+                "prune_runs": True,
+                "keep_last_runs": 1,
+                "max_run_age_days": 0,
+            },
         )
         assert r_gc.status_code == 200, r_gc.text
         gc_body = r_gc.json()
@@ -342,7 +334,6 @@ def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -
         assert gc_body["gc"]["bytes_reclaimed"] > 0
         assert gc_body["pruned_runs"] == 2
 
-        # Crucially: the snapshot referenced by the open PR is STILL intact and readable!
         repo = TalosRepository.open(repo_dir)
         recovered = repo.read_snapshot_file(pr_snap, "notes/pr_data.txt").decode("utf-8")
         assert recovered == pr_payload
@@ -439,7 +430,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
     app = create_app(settings)
 
     with TestClient(app) as client:
-        # 1) Provider discovery + security headers
         r_prov = client.get("/api/auth/providers")
         assert r_prov.status_code == 200
         assert r_prov.headers["X-Content-Type-Options"] == "nosniff"
@@ -449,7 +439,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
         assert "oidc" in provs and provs["oidc"]["name"] == "University SSO"
         assert "github" in provs
 
-        # 2) OIDC login redirect with PKCE challenge + signed state cookie
         r_login = client.get("/api/auth/oidc/login", follow_redirects=False)
         assert r_login.status_code == 302
         qs = parse_qs(urlparse(r_login.headers["location"]).query)
@@ -457,7 +446,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
         assert "code_challenge" in qs
         expected_nonce["value"] = qs["nonce"][0]
 
-        # 3) OIDC callback verifies RS256 JWKS token, provisions first user as admin, sets session cookie
         r_cb = client.get(
             "/api/auth/oidc/callback",
             params={"code": "auth-code-1", "state": qs["state"][0]},
@@ -472,7 +460,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
         assert user_info["admin"] is True
         assert user_info["email"] == "aero.lead@team.edu"
 
-        # 4) Domain restriction blocks unauthorized email domains with 403
         next_email["value"] = "outsider@evil.org"
         r_login2 = client.get("/api/auth/oidc/login", follow_redirects=False)
         qs2 = parse_qs(urlparse(r_login2.headers["location"]).query)
@@ -484,7 +471,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
         )
         assert r_cb2.status_code == 403
 
-        # 5) GitHub OAuth2 callback provisions non-admin user
         client.cookies.clear()
         r_gh = client.get("/api/auth/github/login", follow_redirects=False)
         assert r_gh.status_code == 302
@@ -500,7 +486,6 @@ def test_oidc_pkce_jwks_github_sso_and_security_headers(tmp_path: Path, monkeypa
         assert r_gh_sess.json()["user"]["username"] == "gh-racer"
         assert r_gh_sess.json()["user"]["admin"] is False
 
-        # 6) Rate limiter returns 429 + Retry-After on excessive /api/auth/ bursts
         statuses = []
         for _ in range(35):
             r = client.get("/api/auth/providers", headers={"X-Forwarded-For": "203.0.113.99"})

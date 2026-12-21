@@ -21,7 +21,6 @@ const themes = [
 <script>
 	import { changeTheme } from './themeRemesh';
 
-	// Starlight's ThemeProvider reads this preference before the first paint.
 	const key = 'starlight-theme';
 	const system = matchMedia('(prefers-color-scheme: light)');
 	const buttons = document.querySelectorAll<HTMLButtonElement>('.theme-picker button');
@@ -33,7 +32,6 @@ const themes = [
 		const root = document.documentElement;
 		const systemTheme = system.matches ? 'light' : 'dark';
 		root.dataset.theme = preference === 'auto' ? systemTheme : preference;
-		// Article pages have a second copy of the picker in the mobile menu.
 		for (const button of buttons) {
 			button.setAttribute('aria-pressed', String(button.value === preference));
 		}
@@ -43,7 +41,6 @@ const themes = [
 	try {
 		preference = parse(localStorage.getItem(key));
 	} catch {
-		// The picker still works when the browser disables storage.
 	}
 	applyTheme();
 
@@ -52,13 +49,11 @@ const themes = [
 			const next = parse(button.value);
 			if (next === preference) return;
 			preference = next;
-			// Keyboard and assistive-technology activations should be immediate.
 			changeTheme(applyTheme, event.detail ? button : undefined);
 			try {
 				if (preference === 'auto') localStorage.removeItem(key);
 				else localStorage.setItem(key, preference);
 			} catch {
-				// Keep the selection for this page.
 			}
 		});
 	}

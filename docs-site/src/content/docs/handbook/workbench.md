@@ -19,3 +19,9 @@ The browser puts snapshots, model views, runs and review comments together. Star
 A pinned review can keep old snapshots live during GC. A generated design report brings selected metrics, changes and provenance together for review outside Workbench.
 
 <span class="source-note">python/talos_ci/server/ · python/talos_ci/report/ · web/src/</span>
+
+## Review a release
+
+Use Commits to search messages, authors, tags or IDs. Filter by a file path to inspect its history and download a version that contains it. The Branches page supports rename, safe deletion, release tags and recent reference movements according to your role. Compare text patches alongside engineering differences and select a merge strategy. Resolve overlapping text edits manually or select a complete side for binary artifacts.
+
+After a branch update, check the latest head, reviews and validation runs before merging. Rewritten inputs require fresh validation. Local staging, stash, reset, amend and rebase stay in the CLI and Python API. The static demo stays read only.

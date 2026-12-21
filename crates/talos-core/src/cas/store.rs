@@ -25,8 +25,6 @@ const ZSTD_LEVEL: i32 = 3;
 /// Minimum byte length before attempting Zstd compression.
 const MIN_COMPRESS_LEN: usize = 128;
 
-// Limit both outstanding filesystem operations and the number of decoded buffers
-// waiting for the ordered consumer. Four FastCDC chunks are at most 16 MiB raw.
 fn batch_len(count: usize) -> usize {
     if count < 2 {
         return 1;
@@ -60,7 +58,6 @@ pub trait ChunkSink: Send + Sync {
             if let [single] = batch {
                 refs.push(put(single)?);
             } else {
-                // Indexed parallel iterators collect in input order, not completion order.
                 refs.extend(batch.par_iter().map(put).collect::<Result<Vec<_>>>()?);
             }
         }
@@ -303,7 +300,6 @@ fn compress_chunk(raw: &[u8]) -> Option<Vec<u8>> {
     if raw.len() < MIN_COMPRESS_LEN {
         return None;
     }
-    // Only keep Zstd output if it saves at least 5% (automatically skips pre-compressed/random data).
     zstd::bulk::compress(raw, ZSTD_LEVEL)
         .ok()
         .filter(|compressed| compressed.len() < (raw.len() * 95) / 100)
@@ -439,7 +435,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = FsChunkStore::new(dir.path().join("chunks")).unwrap();
 
-        // Highly compressible payload
         let zeros = vec![0u8; 64 * 1024];
         let r1 = store.put(&zeros).unwrap();
         let on_disk_1 = store.disk_size(&r1.hash).unwrap();
@@ -449,7 +444,6 @@ mod tests {
         );
         assert_eq!(store.get(&r1.hash).unwrap(), zeros);
 
-        // Incompressible pseudo-random payload
         let mut rand_buf = vec![0u8; 4096];
         let mut s: u64 = 0xdead_beef_cafe_babe;
         for b in &mut rand_buf {
@@ -461,7 +455,6 @@ mod tests {
         assert_eq!(raw_file[0], FLAG_RAW);
         assert_eq!(store.get(&r2.hash).unwrap(), rand_buf);
 
-        // Pricing matches the stored frames, and the no-compression path writes the same one.
         assert_eq!(compressed_frame_len(&zeros), Some(on_disk_1));
         assert_eq!(compressed_frame_len(&rand_buf), None);
         assert_eq!(raw_frame_len(&rand_buf), raw_file.len() as u64);

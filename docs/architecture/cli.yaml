@@ -1,0 +1,91 @@
+schema_version: 1
+subsystem: cli
+purpose: Parse commands, render human and JSON results and report failures.
+invariants:
+- The console entry point registers command modules on one Typer application. TalosGroup separates paths after
+  the argument separator and handles repository errors. Replay instructions come from the configured editor
+  and are revalidated in Rust.
+modules:
+- path: python/talos_ci/cli/application.py
+  responsibility: Host the shared Typer app, TalosGroup error and separator handling, JSON output helpers, and update notices.
+  types:
+  - name: TalosGroup
+    kind: class
+    purpose: Separate trailing -- path filters and map repository runtime errors to clean exit codes without intercepting help exits.
+    methods:
+    - name: invoke
+      visibility: public
+      purpose: Propagate Click and Typer exits directly while reporting repository RuntimeError, ValueError, and OSError cleanly.
+- path: python/talos_ci/cli/workspace.py
+  responsibility: Register init, status, add, checkout, hydrate, lock, and unlock workspace CLI commands.
+  functions:
+  - name: status
+    visibility: public
+    purpose: Display branch tracking divergence, staged changes, conflicts, locks, and untracked workspace files.
+  - name: add
+    visibility: public
+    purpose: Stage explicit paths, -u updates, -A deletions, or interactive -p text hunks.
+- path: python/talos_ci/cli/history.py
+  responsibility: Register commit, log, diff, merge, and resolve CLI commands for repository history and comparisons.
+  functions:
+  - name: commit
+    visibility: public
+    purpose: Record staged snapshots or amend HEAD, launching the configured editor when amend omits a message.
+  - name: diff
+    visibility: public
+    purpose: Render human stat summaries, unified patches, parameter deltas, STL geometry metrics, or JSON reports.
+- path: python/talos_ci/cli/changes.py
+  responsibility: Register unstage, reset, restore, rm, mv, show, stash, and interactive hunk selection helpers.
+  functions:
+  - name: select_hunks
+    visibility: public
+    purpose: Prompt interactively per text hunk with split re-prompting and cross-file quit support.
+  - name: stash
+    visibility: public
+    purpose: Push, list, show unified patches, apply, pop, drop, and clear private stashes.
+- path: python/talos_ci/cli/references.py
+  responsibility: Register branch, switch, tag, and reflog CLI commands for local and upstream reference workflows.
+  functions:
+  - name: branch
+    visibility: public
+    purpose: Create, rename, safely delete, configure upstream tracking, and list branches with ahead/behind status.
+  - name: tag
+    visibility: public
+    purpose: Create lightweight or annotated release tags, list tags, and delete tags safely.
+- path: python/talos_ci/cli/replay.py
+  responsibility: Register cherry-pick, revert, and interactive rebase CLI commands backed by the Rust sequencer.
+  functions:
+  - name: rebase
+    visibility: public
+    purpose: Launch linear or interactive editor-driven rebases and drive continue, skip, or abort transitions.
+- path: python/talos_ci/cli/remotes.py
+  responsibility: Register remote, clone, fetch, push, and pull CLI commands with unified human and JSON reporting.
+  functions:
+  - name: fetch
+    visibility: public
+    purpose: Fetch branches, tags, and pruned tracking refs from the default upstream or specified remote.
+  - name: push
+    visibility: public
+    purpose: Publish branches, force-with-lease updates, and release tags to local or hosted HTTP remotes.
+tests:
+- path: tests/test_workspace_history.py
+sources:
+  python/talos_ci/cli/__init__.py: Re-export the Typer application and console entry point for package consumers.
+  python/talos_ci/cli/application.py: Parse shared options and map repository exceptions to CLI exit codes.
+  python/talos_ci/cli/audit.py: Register audit verification, ATR usage, and garbage-collection CLI commands.
+  python/talos_ci/cli/changes.py: Expose staged file operations, restore, stash and historical exports.
+  python/talos_ci/cli/history.py: Register commit, amend, log, diff, merge, and conflict-resolution CLI commands.
+  python/talos_ci/cli/identity.py: Register config, whoami, and global user identity CLI commands.
+  python/talos_ci/cli/install.py: Register self-update, CUDA plugin build, and optional component installation CLI commands.
+  python/talos_ci/cli/main.py: Register command families on the stable console script entry point.
+  python/talos_ci/cli/mesh.py: Register mesh inspection, verification, preview, benchmark, and codec configuration commands.
+  python/talos_ci/cli/references.py: Render branch tracking, tag and reflog commands through the repository
+    API.
+  python/talos_ci/cli/remotes.py: Register remote management, clone, fetch, push, and pull CLI commands.
+  python/talos_ci/cli/replay.py: Collect interactive instructions and drive persistent replay commands.
+  python/talos_ci/cli/server.py: Register login, logout, ui workbench, hosted server, and MCP server commands.
+  python/talos_ci/cli/simulation.py: Register pipeline run, report, worker daemon, and standalone lap simulation commands.
+  python/talos_ci/cli/workspace.py: Register init, status, add, checkout, hydrate, lock, and unlock CLI commands.
+  python/talos_ci/updates.py: Find and install updates for a copy of TalosCI made by site/install.sh.
+  tests/test_smoke.py: Verify basic PyO3 repository round-trip, CLI invocation, and version reporting.
+  tests/test_updates.py: Verify daily update checks, version comparisons, and safe installer handoff behavior.

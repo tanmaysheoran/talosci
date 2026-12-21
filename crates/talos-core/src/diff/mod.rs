@@ -148,7 +148,6 @@ fn merge_rec(
         return ours.cloned();
     }
 
-    // Both sides changed differently; if both are objects, recurse key-by-key!
     if let (Some(Value::Object(om)), Some(Value::Object(tm))) = (ours, theirs) {
         let bm = match base {
             Some(Value::Object(m)) => Some(m),
@@ -236,7 +235,6 @@ mod tests {
         assert_eq!(diffs[0].numeric_delta, Some(2.0));
         assert!((diffs[0].pct_delta.unwrap() - 11.111111).abs() < 1e-4);
 
-        // Non-overlapping keys merge cleanly!
         let merged = merge_structured_3way(&base, &ours, &theirs);
         match merged {
             StructuredMergeOutcome::Merged(v) => {
@@ -246,7 +244,6 @@ mod tests {
             StructuredMergeOutcome::Conflict { .. } => panic!("expected clean structured merge"),
         }
 
-        // Overlapping edits to the same key report exact conflict key
         let theirs_conflict = parse_structured_bytes(
             b"rear_wing:\n  flap_aoa_deg: 22.0\n  slot_gap_mm: 14.0\nvehicle:\n  mass_kg: 210.0\n",
         )

@@ -1,0 +1,77 @@
+schema_version: 1
+subsystem: history
+purpose: Resolve revisions and record immutable snapshots with provenance.
+invariants:
+- Apply ancestry selectors left to right. Persist new trees and snapshots before publishing HEAD. Retain displaced
+  tips from their time of movement. Collection must fail closed when live reviews, transfers, operations or
+  simulation roots cannot be determined.
+modules:
+- path: crates/talos-core/src/repo/history/commit.rs
+  responsibility: Create immutable tree and snapshot objects, append audit receipts, and advance HEAD.
+  functions:
+  - name: TalosRepo::commit
+    visibility: public
+    purpose: Commit staged changes under the workspace transaction lock, including during an interactive rebase edit pause.
+- path: crates/talos-core/src/repo/history/branches.rs
+  responsibility: Create, rename, safely delete, and compute upstream divergence for local and remote branches.
+  functions:
+  - name: TalosRepo::branch_delete_with_force
+    visibility: public
+    purpose: Refuse deleting unmerged work unless forced, checking reachability from HEAD or configured upstream.
+  - name: TalosRepo::branch_tracking
+    visibility: public
+    purpose: Calculate ahead, behind, diverged, and upstream-missing status against remote tracking refs.
+- path: crates/talos-core/src/repo/history/revisions.rs
+  responsibility: Parse HEAD, branch/tag names, reflog expressions, short hashes, and ancestry operators into snapshot IDs.
+  functions:
+  - name: TalosRepo::resolve_rev
+    visibility: public
+    purpose: Resolve revision expressions including ref@{n}, ~n, ^n, and unique hash prefixes.
+- path: crates/talos-core/src/repo/gc.rs
+  responsibility: Collect unreachable chunks, objects, layouts, snapshots, and derivations outside the retention window.
+  functions:
+  - name: TalosRepo::gc_with_options
+    visibility: public
+    purpose: Sweep unreachable storage with retention-window enforcement and explicit confirmation for immediate pruning.
+    invariants:
+    - Fail closed if MERGE_STATE, SEQUENCER, workbench-merges, pins, or hosted databases cannot be read reliably.
+- path: crates/talos-core/src/audit/mod.rs
+  responsibility: Maintain and verify the tamper-evident BLAKE3 hash-chained SQLite audit ledger.
+  types:
+  - name: AuditLedger
+    kind: struct
+    purpose: Append chained provenance receipts and verify full chain integrity and ATR compute usage.
+    methods:
+    - name: verify
+      visibility: public
+      purpose: Recompute every row hash in order and detect modified, missing, or reordered audit events.
+tests:
+- path: crates/talos-core/tests/recovery.rs
+sources:
+  crates/talos-core/src/audit/append.rs: Serialize ledger writes and replay pending reference receipts idempotently
+    by event key.
+  crates/talos-core/src/audit/mod.rs: Tamper-evident BLAKE3 hash-chained FIA ATR Compute & Provenance Audit
+    Ledger (`.talos/audit/ledger.sqlite`, PLAN.md §2.4).
+  crates/talos-core/src/repo/audit.rs: Record repository operations and simulation usage in the audit ledger.
+  crates/talos-core/src/repo/gc.rs: Trace retained and live roots before sweeping unreachable objects, layouts
+    and chunks.
+  crates/talos-core/src/repo/history/branches.rs: Check merged reachability before deletion and compute upstream
+    divergence.
+  crates/talos-core/src/repo/history/commit.rs: Build immutable trees and snapshots, attach receipts and advance
+    HEAD.
+  crates/talos-core/src/repo/history/log.rs: Traverse snapshot ancestry, attach current release tags and compute
+    common ancestors.
+  crates/talos-core/src/repo/history/mod.rs: Validate names before creating references and export tracking
+    state.
+  crates/talos-core/src/repo/history/reflog.rs: Resolve reference names and query recovery records in movement
+    order.
+  crates/talos-core/src/repo/history/revisions.rs: Parse HEAD, reflog, short identity and ancestry expressions
+    into snapshot IDs.
+  crates/talos-core/src/repo/history/tags.rs: Bind release names to existing snapshots with optional immutable
+    annotations.
+  crates/talos-core/src/repo/lineage.rs: Trace derivation input and output identities through the engineering
+    dependency graph.
+  crates/talos-core/tests/recovery.rs: Verify reflog recovery, branch tracking, immutable tags, and retention-aware GC.
+length_exceptions:
+  crates/talos-core/src/audit/mod.rs: Receipt schema, canonical field order and verification remain together
+    for hash chain compatibility.

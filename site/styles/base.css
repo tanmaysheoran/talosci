@@ -1,6 +1,3 @@
-/* ==========================================================================
-   TalosCI Showcase — Design Tokens, Base Reset, Navigation & Section Frame
-   ========================================================================== */
 
 @font-face {
   font-family: 'Instrument Sans';
@@ -14,7 +11,6 @@
   font-display: swap;
 }
 :root {
-  /* Carbon-obsidian ground + titanium-ice accent */
   --bg: #07080b;
   --bg-elev: #0c0e14;
   --bg-panel: #11141c;
@@ -31,13 +27,11 @@
   --ink-3: #8b96aa;
   --ink-inv: #07080b;
 
-  /* Subtle glacier-titanium accent */
   --accent: #8cb4ff;
   --accent-strong: #6096ff;
   --accent-soft: rgba(140, 180, 255, 0.11);
   --accent-border: rgba(140, 180, 255, 0.32);
 
-  /* Editorial alabaster-mist inverse band */
   --inv-bg: #f5f6f9;
   --inv-surface: #ffffff;
   --inv-panel: #eef0f5;
@@ -48,7 +42,6 @@
   --inv-line-strong: rgba(11, 14, 20, 0.17);
   --inv-accent: #2563eb;
 
-  /* Data-only semantics inside product UI mockups */
   --ok: #34d399;
   --ok-bg: rgba(52, 211, 153, 0.11);
   --ok-border: rgba(52, 211, 153, 0.28);
@@ -61,15 +54,12 @@
   --series-2: #34d399;
   --series-3: #cbd5e1;
 
-  /* Typography */
   --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Motion tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  /* Radii & layout */
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 10px;
@@ -121,7 +111,6 @@ html { scroll-padding-top: var(--nav-h); }
 ::selection { color: var(--bg); background: var(--accent); }
 .source-link { display: inline-flex; align-items: center; gap: 8px; }
 
-/* Navigation */
 .nav {
   position: fixed;
   inset: 0 0 auto 0;
@@ -217,7 +206,6 @@ html:has(.nav__sheet.is-open) { overflow: hidden; }
   font-weight: 500;
 }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -256,7 +244,6 @@ html:has(.nav__sheet.is-open) { overflow: hidden; }
   .btn:hover svg.arrow-r { transform: translateX(2px); }
 }
 
-/* Section Scaffolding */
 .sec {
   padding: clamp(64px, 9vh, 112px) 0;
   border-bottom: 1px solid var(--line);

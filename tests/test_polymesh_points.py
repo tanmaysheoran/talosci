@@ -33,7 +33,6 @@ def write_points(path, coordinates, arch="LSB;label=32;scalar=64", missing_bytes
 
 def test_open_points_maps_from_first_payload_byte(tmp_path, tools):
     path = tmp_path / "points"
-    # The least significant byte of this value is ASCII whitespace.
     coordinates = points(1.0 + 10 * np.spacing(1.0), -1)
     offset = write_points(path, coordinates)
     mapped = tools["open_points"](path)

@@ -296,7 +296,6 @@ def analyze_binary_stl_metrics(stl_path: Path) -> dict[str, Any]:
     bmax = verts.max(axis=0).tolist() if len(verts) else [0.0, 0.0, 0.0]
     span_y_m = max(0.0, (bmax[1] - bmin[1]) * 0.001)
     height_z_m = max(0.0, (bmax[2] - bmin[2]) * 0.001)
-    # Projected YZ bounding-area upper estimate if trimesh has no convex projection
     frontal_area_m2 = round(span_y_m * height_z_m, 5)
     vol_cm3 = round(abs(float(getattr(mesh, "volume", 0.0))) / 1000.0, 3) if mesh.is_watertight else 0.0
     non_finite = int(np.count_nonzero(~np.isfinite(verts)))

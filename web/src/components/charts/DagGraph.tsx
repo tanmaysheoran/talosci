@@ -118,7 +118,6 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
         </div>
       </section>
 
-      {/* Drag-resizable provenance & metrics inspector */}
       <div
         ref={splitRef}
         className="section-panel"

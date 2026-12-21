@@ -30,7 +30,6 @@ fn canon_f64(v: f64) -> f64 {
     if v == 0.0 || !v.is_finite() {
         0.0
     } else {
-        // Round to 6 decimal places for cross-platform canonical JSON stability
         (v * 1_000_000.0).round() / 1_000_000.0
     }
 }
@@ -47,9 +46,6 @@ pub fn compute_semantic_meta_from_canonical(sorted_tris: &[CanonicalTriangle]) -
     let mut degenerate_triangle_count: u64 = 0;
     let mut duplicate_triangle_count: u64 = 0;
 
-    // Directed edge counts for watertightness:
-    // For a closed manifold oriented mesh, every undirected edge {u, v} (u < v)
-    // must appear exactly once as (u -> v) and once as (v -> u).
     let mut edge_counts: HashMap<(u32, u32), (u32, u32)> =
         HashMap::with_capacity(sorted_tris.len() * 3 / 2);
 
@@ -113,7 +109,6 @@ pub fn compute_semantic_meta_from_canonical(sorted_tris: &[CanonicalTriangle]) -
             continue;
         }
 
-        // Record oriented edges for watertightness check
         for &(a, b) in &[(vids[0], vids[1]), (vids[1], vids[2]), (vids[2], vids[0])] {
             if a < b {
                 edge_counts.entry((a, b)).or_insert((0, 0)).0 += 1;
@@ -148,7 +143,6 @@ pub fn compute_semantic_meta_from_canonical(sorted_tris: &[CanonicalTriangle]) -
 
         surface_area_mm2 += 0.5 * cross_len;
 
-        // Signed tetrahedron volume * 6 = v0 . (v1 x v2)
         let v1xv2_x = pts[1][1] * pts[2][2] - pts[1][2] * pts[2][1];
         let v1xv2_y = pts[1][2] * pts[2][0] - pts[1][0] * pts[2][2];
         let v1xv2_z = pts[1][0] * pts[2][1] - pts[1][1] * pts[2][0];
@@ -300,28 +294,28 @@ mod tests {
     fn unit_cube_stl(side: f32) -> BinaryStl {
         let s = side;
         let v = [
-            [0.0, 0.0, 0.0], // 0
-            [s, 0.0, 0.0],   // 1
-            [s, s, 0.0],     // 2
-            [0.0, s, 0.0],   // 3
-            [0.0, 0.0, s],   // 4
-            [s, 0.0, s],     // 5
-            [s, s, s],       // 6
-            [0.0, s, s],     // 7
+            [0.0, 0.0, 0.0],
+            [s, 0.0, 0.0],
+            [s, s, 0.0],
+            [0.0, s, 0.0],
+            [0.0, 0.0, s],
+            [s, 0.0, s],
+            [s, s, s],
+            [0.0, s, s],
         ];
         let faces = [
             (0, 2, 1),
-            (0, 3, 2), // -Z
+            (0, 3, 2),
             (4, 5, 6),
-            (4, 6, 7), // +Z
+            (4, 6, 7),
             (0, 1, 5),
-            (0, 5, 4), // -Y
+            (0, 5, 4),
             (2, 3, 7),
-            (2, 7, 6), // +Y
+            (2, 7, 6),
             (0, 4, 7),
-            (0, 7, 3), // -X
+            (0, 7, 3),
             (1, 2, 6),
-            (1, 6, 5), // +X
+            (1, 6, 5),
         ];
         let tris: Vec<_> = faces
             .iter()

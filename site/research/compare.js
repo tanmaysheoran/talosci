@@ -1,4 +1,3 @@
-// The printable figures remain available without JavaScript and in the PDF.
 (() => {
   const { groups, windsor } = studyResults;
   const models = groups.flatMap(group => group.models);

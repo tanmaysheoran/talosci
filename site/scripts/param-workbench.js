@@ -1,6 +1,3 @@
-/* ==========================================================================
-   TalosCI Showcase — Interactive Parameter Workbench & 2D Aero Map Matrices
-   ========================================================================== */
 (function () {
   "use strict";
 
@@ -274,7 +271,6 @@
       }
 
       mxSvg.innerHTML = svg;
-      // Keep the target in the DOM throughout a tap or keyboard interaction.
       var selectedCell = null;
       frame.querySelectorAll("[data-cell], [data-svg-cell]").forEach(function (el) {
         var key = el.dataset.cell || el.dataset.svgCell;

@@ -60,7 +60,6 @@ mod enabled {
                 #[cfg(target_os = "linux")]
                 usage: {
                     let mut out = std::mem::MaybeUninit::uninit();
-                    // SAFETY: getrusage initializes the provided struct on success.
                     unsafe {
                         assert_eq!(libc::getrusage(libc::RUSAGE_SELF, out.as_mut_ptr()), 0);
                         out.assume_init()

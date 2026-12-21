@@ -41,7 +41,6 @@ export function changeTheme(applyTheme: () => void, button?: HTMLButtonElement) 
 	const listeners = new AbortController();
 	let frame = 0;
 	const transition = document.startViewTransition(() => {
-		// Read the latest preference even if a second click skipped this capture.
 		applyTheme();
 		if (listeners.signal.aborted) return;
 		root.classList.add('remeshing');
@@ -70,7 +69,6 @@ export function changeTheme(applyTheme: () => void, button?: HTMLButtonElement) 
 	transition.finished.then(cleanup, cleanup);
 	transition.ready.then(() => {
 		if (signal.aborted) return;
-		// Ignore pending scroll events from bringing the mobile picker into view.
 		window.addEventListener('scroll', cancel, { signal, capture: true });
 		const circle = (r: number) => `circle(${r}px at ${x}px ${y}px)`;
 		const reveal = root.animate(
@@ -78,13 +76,11 @@ export function changeTheme(applyTheme: () => void, button?: HTMLButtonElement) 
 			{
 				pseudoElement: '::view-transition-new(root)',
 				duration: 1500,
-				// Smoothstep, matching the theme lab's moving refinement front.
 				easing: 'cubic-bezier(0.333333, 0, 0.666667, 1)',
 				fill: 'backwards',
 			},
 		);
 		signal.addEventListener('abort', () => reveal.cancel(), { once: true });
-		// Use the reveal's clock so the mesh stays on its edge even on slow frames.
 		function paint() {
 			const progress = reveal.effect?.getComputedTiming().progress ?? 0;
 			draw(radius * progress);
@@ -107,7 +103,6 @@ function createMesh(
 ) {
 	const size = Math.min(92, Math.max(50, width / 14));
 	const rowHeight = size * 0.86;
-	// Adjacent triangles share the same slightly irregular grid for the entire sweep.
 	const rows = Array.from({ length: Math.ceil(height / rowHeight) + 3 }, (_, row) =>
 		Array.from({ length: Math.ceil(width / size) + 3 }, (_, col) => ({
 			x: (col - 1 + (row % 2) * 0.5 + 0.09 * Math.sin(row * 11 + col * 37)) * size,
@@ -122,7 +117,6 @@ function createMesh(
 		const distance = Math.abs(offset);
 		if (distance >= band) return;
 
-		// Split a coarse triangle into four, then split again near the wavefront.
 		if (level < 2 && distance < band * (level === 0 ? 0.74 : 0.29)) {
 			const ab = midpoint(a, b);
 			const bc = midpoint(b, c);

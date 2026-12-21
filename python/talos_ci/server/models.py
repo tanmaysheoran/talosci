@@ -6,7 +6,6 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
 
-import yaml
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -16,7 +15,6 @@ from talos_ci.cad_tools import (
     ensure_step_cache,
     is_step_path,
 )
-from talos_ci.pipeline.schema import PipelineConfig
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.commits import CommitPlan, commit_changes
 from talos_ci.server.projects import Repository, read_project_meta
@@ -57,18 +55,14 @@ class ExportStlRequest(BaseModel):
 
 
 def _resolve_regulation_config(repo: TalosRepository, snapshot_id: str) -> tuple[str, dict[str, Any] | None]:
-    try:
-        raw = repo.read_snapshot_file(snapshot_id, "talos.yaml")
-        cfg = PipelineConfig.model_validate(yaml.safe_load(raw.decode("utf-8")) or {})
+    from talos_ci.pipeline.schema import load_snapshot_pipeline_config
+
+    cfg = load_snapshot_pipeline_config(repo, snapshot_id)
+    if cfg is not None and cfg.project.regulation_profile:
         custom = cfg.project.regulations.model_dump() if cfg.project.regulations is not None else None
-        if cfg.project.regulation_profile:
-            return cfg.project.regulation_profile, custom
-    except (RuntimeError, ValueError, OSError, UnicodeDecodeError):
-        return str(read_project_meta(repo.root).get("regulation_profile") or "fsae-2026"), None
+        return cfg.project.regulation_profile, custom
     meta = read_project_meta(repo.root)
-    if meta.get("regulation_profile"):
-        return str(meta["regulation_profile"]), None
-    return "fsae-2026", None
+    return str(meta.get("regulation_profile") or "fsae-2026"), None
 
 
 def _infer_unit_hint(

@@ -5,6 +5,7 @@ import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
 import { BranchActions } from "../viewers/review/BranchActions";
+import { ReleaseHistory } from "./ReleaseHistory";
 import { BranchesPage } from "./BranchesPage";
 
 export const RepoBranchesPage: React.FC = () => {
@@ -85,6 +86,7 @@ export const RepoBranchesPage: React.FC = () => {
         </div>
       )}
 
+      {!staticDemo && client.repoData && <div className="page-container"><ReleaseHistory /></div>}
       {!staticDemo && (
         <div className="page-container">
           <section className="section-panel pr-card-pad">

@@ -76,10 +76,10 @@ def test_rejects_duplicates_and_equidistant_points_in_both_directions(tmp_path):
     [
         ([10], [9, 11], [UNPAIRED, UNPAIRED]),
         ([10], [9, 10], [UNPAIRED, 0]),
-        ([10], [9], [0]),  # No distance cutoff.
+        ([10], [9], [0]),
         ([], [9], [UNPAIRED]),
         ([10], [], []),
-        ([1e200], [-1e200], [UNPAIRED]),  # No finite distance returned by the tree.
+        ([1e200], [-1e200], [UNPAIRED]),
     ],
 )
 def test_singleton_and_missing_neighbors(tmp_path, base, target, expected):

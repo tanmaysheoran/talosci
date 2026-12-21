@@ -1,5 +1,3 @@
-// Seconds from research/results/polymesh-topology-t4.json, CPU then CUDA.
-// The replay view is nested in checkout. Never add the two views together.
 const views = [
   {
     totals: [886.717, 653.811],

@@ -80,13 +80,11 @@ class PipelineConfig(BaseModel):
 
     def topological_order(self) -> list[str]:
         """Validate acyclicity and return deterministic topological execution order of stages."""
-        # Kahn's algorithm with sorted tie-breaking for strict determinism
         in_deg: dict[str, int] = {name: 0 for name in self.stages}
         dependents: dict[str, list[str]] = {name: [] for name in self.stages}
 
         for name, stage in self.stages.items():
             deps: set[str] = set(stage.depends_on)
-            # Also infer implicit dependencies from `<stage>.<output>` input references
             for src in stage.inputs.values():
                 if "." in src and "/" not in src and "#" not in src:
                     maybe_stage, maybe_out = src.split(".", 1)
@@ -121,3 +119,22 @@ def load_pipeline_config(path: Path) -> PipelineConfig:
         raise FileNotFoundError(f"Pipeline config not found: {path}")
     raw = yaml.safe_load(path.read_text()) or {}
     return PipelineConfig.model_validate(raw)
+
+
+def load_snapshot_pipeline_config(
+    repo: Any,
+    rev: str,
+    *,
+    fallback_disk: bool = False,
+) -> PipelineConfig | None:
+    """Load and validate `talos.yaml` from a committed snapshot, returning None if absent or invalid."""
+    try:
+        raw = repo.read_snapshot_file(rev, "talos.yaml")
+        return PipelineConfig.model_validate(yaml.safe_load(raw.decode("utf-8")) or {})
+    except (RuntimeError, ValueError, OSError, UnicodeDecodeError, yaml.YAMLError):
+        if fallback_disk and (repo.root / "talos.yaml").is_file():
+            try:
+                return load_pipeline_config(repo.root / "talos.yaml")
+            except (OSError, ValueError, yaml.YAMLError):
+                return None
+        return None

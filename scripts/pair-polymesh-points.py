@@ -82,8 +82,6 @@ def pair(base_path: Path, target_path: Path, output: Path, block_points: int, wo
     ):
         forward[target_ids] = base_ids
 
-    # The first tree has been released. A target can only pass a reverse check at
-    # the one base label recorded above, so confirmed matches are strictly injective.
     confirmed = np.zeros(len(target), dtype=bool)
     within = [0] * len(THRESHOLDS)
     for base_ids, target_ids, distances in unique_nearest(
@@ -105,7 +103,6 @@ def pair(base_path: Path, target_path: Path, output: Path, block_points: int, wo
                 data = block.astype("<u4", copy=False).tobytes()
                 stream.write(data)
                 digest.update(data)
-        # Publish the complete map without replacing a concurrent writer's output.
         os.link(staging, output)
 
     matched = int(np.count_nonzero(confirmed))

@@ -1,0 +1,116 @@
+schema_version: 1
+subsystem: research
+purpose: Reproduce storage and simulation experiments and present measured results.
+invariants:
+- Record corpus identities and configurations alongside measurements. Verify reconstructed bytes before comparing
+  storage ratios. Keep timing phases and nested measurements distinct. Regenerate published measurements only
+  from their recorded sources.
+modules:
+- path: crates/talos-core/examples/polymesh_vcs_bench.rs
+  responsibility: Benchmark end-to-end TalosRepo ingestion, checkout verification, and storage footprint on corpus polyMesh revisions.
+  functions:
+  - name: benchmark
+    visibility: internal
+    purpose: Time repository add and checkout phases on real corpus inputs while verifying every reconstructed byte.
+- path: research/comparisons.py
+  responsibility: Generate printable comparison charts and interactive paper datasets from recorded benchmark JSON results.
+  functions:
+  - name: main
+    visibility: public
+    purpose: Read recorded benchmark artifacts and emit cross-codec storage and throughput comparison datasets.
+- path: research/figures.py
+  responsibility: Regenerate publication figures and verify measured results across storage and workflow studies.
+  functions:
+  - name: main
+    visibility: public
+    purpose: Validate recorded experiment inputs and render SVG/PNG benchmark figures deterministically.
+tests:
+- path: crates/talos-core/tests/m6_measurements.rs
+sources:
+  crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
+  crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
+    a supplied injective vertex map.
+  crates/talos-core/examples/polymesh_delta.rs: Command-line driver for the library's byte-exact OpenFOAM topology
+    delta.
+  crates/talos-core/examples/polymesh_points.rs: Native point-delta benchmark entry point.
+  crates/talos-core/examples/polymesh_vcs_bench.rs: Measure the real repository path without copying or modifying
+    corpus files.
+  crates/talos-core/examples/raw_cdc_delta.rs: Measure raw FastCDC chunk storage for a base and target file
+    or directory.
+  crates/talos-core/examples/study_cdc.rs: Geometry benchmark controls using Talos' disk CAS and point payload
+    parser.
+  crates/talos-core/tests/m6_measurements.rs: Verify mesh codec compression, chunk reuse, and diff speed invariants on synthetic fixtures.
+  research/benchmarks/baselines.py: Benchmark standalone compression and byte-exact binary deltas on OpenFOAM
+    points.
+  research/benchmarks/check_ugrid_cuda.py: Compare CUDA blocks with an independent NumPy reference before timing
+    the VCS.
+  research/benchmarks/colab_gpu.sh: Bootstrap a CUDA toolchain and execute GPU codec benchmarks inside Google Colab.
+  research/benchmarks/colab_ugrid.py: Run the public v5 CPU trials or an uploaded CUDA experiment on Colab.
+  research/benchmarks/formats.py: Check actual model files from the corpus, including complete NASA UGRID members.
+  research/benchmarks/full.py: Independently check the retained DrivAer artifacts and measure whole-file Zstd.
+  research/benchmarks/geometry.py: Benchmark lossless Talos point geometry deltas and controls on Linux.
+  research/benchmarks/inputs.py: Derive the point-stream controls from AutoCFD-2 wW1A_WMRANS.
+  research/benchmarks/polymesh_gpu.py: Compare native CPU and CUDA on both full AutoCFD5 coarse polyMesh revisions.
+  research/benchmarks/project.py: Side projection of the DrivAer 2b volume mesh, colored by reciprocal membership.
+  research/benchmarks/scale.py: Verify source identities and benchmark the scale and cross-domain mesh pairs.
+  research/benchmarks/scale_ranges.py: Measure concurrent public S3 range throughput beside the pinned medium
+    prefixes.
+  research/benchmarks/series.py: 'Storage-only sweep: increasingly widespread perturbations, same anchor and
+    permutation.'
+  research/benchmarks/ugrid.py: Reproduce the v5 NASA storage breakdown and worker-count check on Linux.
+  research/benchmarks/ugrid_gpu.py: Time CPU and CUDA ugrid-v1 add and checkout on the selected benchmark inputs.
+  research/benchmarks/ugrid_large.py: Pinned large inputs for the CUDA comparison. Read only the public data
+    needed.
+  research/benchmarks/vehicles.py: Measure byte-exact storage for the pinned vehicle model inputs.
+  research/benchmarks/workflows.py: Time the actual store and restore paths for the seven extension targets.
+  research/comparisons.py: Build the printable charts and the data behind the interactive paper.
+  research/figures.py: Regenerate paper figures and check the results supplied to both experiments.
+  research/ugrid_figures.py: Build the v5 cover, cell-order figure and chart values from the pinned files.
+  scripts/benchmark_polymesh_delta.py: Benchmark an experimental lossless delta for binary OpenFOAM points
+    files.
+  site/research/compare.css: Style interactive cross-codec benchmark tables, filters, and chart panels.
+  site/research/compare.js: Render interactive storage and throughput comparisons from published research datasets.
+  site/research/index.html: Publish the research landing page linking storage, UGRID, and OpenFOAM CUDA studies.
+  site/research/lossless-ugrid/index.html: Publish the lossless AFLR3 UGRID storage study report and figures.
+  site/research/lossless-ugrid/measurements.js: Store recorded NASA UGRID trial measurements consumed by the interactive study charts.
+  site/research/lossless-ugrid/study.css: Style the lossless UGRID research article layout, callouts, and interactive charts.
+  site/research/lossless-ugrid/study.js: Render interactive UGRID storage breakdowns and scaling plots in the study page.
+  site/research/openfoam-cuda/index.html: Publish the OpenFOAM polyMesh delta and CUDA acceleration study article.
+  site/research/openfoam-cuda/study.css: Style the OpenFOAM CUDA study narrative, phase tables, and interactive figures.
+  site/research/openfoam-cuda/study.js: Render interactive CPU versus CUDA polyMesh phase timing charts for the study page.
+  site/research/research.css: Define shared typography, paper grid, and figure styles across published research articles.
+safety:
+  crates/talos-core/examples/raw_cdc_delta.rs:
+    measure_file:
+    - The input inode must stay unchanged and untruncated throughout the read-only mapping.
+length_exceptions:
+  research/benchmarks/vehicles.py: Vehicle parameter sets and evaluation procedures remain together for reproducible
+    cross-vehicle comparisons.
+  scripts/benchmark_polymesh_delta.py: The benchmark checks reconstructed output identity and measures time
+    in one controlled execution.
+design_notes:
+  research/benchmarks/baselines.py:
+  - A small GNU time process spawns the codec, so its reported RSS does not inherit Python's own much larger
+    RSS floor during the child's pre-exec interval.
+  research/benchmarks/colab_ugrid.py:
+  - Jupyter's stderr may not have a file descriptor. Forward build logs through Python and reserve stdout for
+    the JSON returned by `colab run`.
+  research/benchmarks/geometry.py:
+  - GNU time forks the measured child from a small process, so RSS from the Python controller (including previous
+    verification) is not inherited.
+  research/benchmarks/ugrid.py:
+  - Rayon reads the environment when it creates the pool. Use a new process per trial and time only the two
+    repository calls.
+  research/benchmarks/ugrid_large.py:
+  - This pinned member is first among the large files in the compressed tar. End the stream after it and validate
+    its own SHA-256, not the partial tar.
+  research/ugrid_figures.py:
+  - This NASA file is ordered by wall normal, then streamwise, then spanwise. Use a cropped, vertically exaggerated
+    oblique projection, not a solver field.
+  scripts/benchmark_polymesh_delta.py:
+  - Magic, target size, coordinate count, prefix size, block points, target SHA-256. A base-dependent mode
+    adds the base size and SHA-256. The suffix size follows from the other fields. Each frame has a compressed
+    length; decoded lengths are implicit.
+  site/research/openfoam-cuda/study.js:
+  - Seconds from research/results/polymesh-topology-t4.json, CPU then CUDA. The replay view is nested in checkout.
+    Never add the two views together.

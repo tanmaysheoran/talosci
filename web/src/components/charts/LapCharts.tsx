@@ -84,7 +84,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
 
   const activePt = cursor ?? (hoverIdx !== null ? trace[hoverIdx] : null) ?? trace[trace.length - 1];
 
-  // 1. 2D Real-GPS Circuit Map
   const mapW = 300;
   const mapH = 228;
   const mapPad = 22;
@@ -101,7 +100,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
     .map((p, i) => `${i === 0 ? "M" : "L"}${mapX(p.x_m).toFixed(1)},${mapY(p.y_m).toFixed(1)}`)
     .join(" ");
 
-  // 2. Speed + Cumulative Δt(s) Chart (generous non-overlapping axis margins)
   const chW = 580;
   const spdH = 124;
   const gapY = 16;
@@ -137,7 +135,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
     setHoverIdx(idx);
   };
 
-  // 3. G-G Friction Envelope
   const ggS = 228;
   const ggMid = ggS / 2;
   const ggR = ggS / 2 - 26;
@@ -151,7 +148,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
       ref={deckRef}
       className={`charts-deck surface-updatable ${baseCursor ? "charts-deck--replay" : ""} ${loading ? "is-loading" : ""}`}
     >
-      {/* 1. Real-GPS 2D Circuit Map */}
       <div className="chart-cell chart-map" style={{ flex: `0 0 ${colWeights[0]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">
@@ -237,7 +233,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
         onDoubleClickReset={() => setColWeights([28, 46, 26])}
       />}
 
-      {/* 2. Synchronized Speed & Cumulative Δt(s) */}
       <div className="chart-cell chart-speed" style={{ flex: `0 0 ${colWeights[1]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">
@@ -368,7 +363,6 @@ export const LapCharts: React.FC<LapChartsProps> = ({
         onDoubleClickReset={() => setColWeights([28, 46, 26])}
       />}
 
-      {/* 3. G-G Friction Envelope */}
       <div className="chart-cell chart-envelope" style={{ flex: `1 1 ${colWeights[2]}%` }}>
         <div className="chart-header-stack">
           <div className="chart-header-top">

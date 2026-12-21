@@ -108,7 +108,6 @@ pub fn diff_mesh_layouts<S: ChunkSource + ?Sized>(
 
     let geom_bytes_total_b: u64 = cells_b.iter().map(|c| c.geom_size).sum();
 
-    // Fast path: identical geom_hash -> geometry identical, zero cells decoded!
     if geom_hash_a == geom_hash_b {
         let presentation_delta = if layout_a.content_hash != layout_b.content_hash {
             Some(PresentationDelta {
@@ -137,7 +136,6 @@ pub fn diff_mesh_layouts<S: ChunkSource + ?Sized>(
         });
     }
 
-    // Multiset match of GEOM chunk hashes between A and B.
     let mut counts_a: HashMap<Hash, usize> = HashMap::with_capacity(cells_a.len());
     for c in cells_a {
         *counts_a.entry(c.geom).or_insert(0) += 1;
@@ -169,11 +167,9 @@ pub fn diff_mesh_layouts<S: ChunkSource + ?Sized>(
         }
     }
 
-    // Decode ONLY the differing cells!
     let mut tris_a = decode_cells_sorted(&only_a, source)?;
     let mut tris_b = decode_cells_sorted(&only_b, source)?;
 
-    // Merge-join the sorted canonical triangle lists to extract exact multiset diff.
     tris_a.sort_unstable_by_key(|t| t.keys);
     tris_b.sort_unstable_by_key(|t| t.keys);
 

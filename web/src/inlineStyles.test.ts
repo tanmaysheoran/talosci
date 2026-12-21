@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-// Ratchet baseline: existing legacy inline `style={{` counts per file.
-// Any reduction is welcome; increasing a count or adding inline styles to a new file fails this test.
 const MAX_INLINE_STYLES: Record<string, number> = {
   "components/charts/DagGraph.tsx": 19,
   "components/charts/LapCharts.tsx": 11,

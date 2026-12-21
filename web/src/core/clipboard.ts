@@ -5,7 +5,6 @@ export async function copyText(text: string) {
       return;
     }
   } catch {
-    // The browser may allow selection-based copying when clipboard permissions are unavailable.
   }
 
   const previous = document.activeElement;

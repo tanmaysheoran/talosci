@@ -10,131 +10,74 @@ use serde::{Deserialize, Serialize};
 
 use crate::cas::Hash;
 
-/// Built-in engineering artifact taxonomy (PLAN.md §1.3).
-///
-/// A kind labels a file for reporting and merge policy. It does not imply that Talos
-/// can parse the format or has a dedicated codec for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ArtifactKind {
-    #[serde(rename = "cad.step")]
-    CadStep,
-    #[serde(rename = "cad.stl")]
-    CadStl,
-    #[serde(rename = "cad.obj")]
-    CadObj,
-    #[serde(rename = "cad.iges")]
-    CadIges,
-    #[serde(rename = "cad.solidworks")]
-    CadSolidWorks,
-    #[serde(rename = "cad.blender")]
-    CadBlender,
-    #[serde(rename = "cad.fbx")]
-    CadFbx,
-    #[serde(rename = "cad.ply")]
-    CadPly,
-    #[serde(rename = "cad.glb")]
-    CadGlb,
-    #[serde(rename = "cad.gltf")]
-    CadGltf,
-    #[serde(rename = "mesh.openfoam")]
-    MeshOpenFoam,
-    #[serde(rename = "mesh.vtk")]
-    MeshVtk,
-    #[serde(rename = "mesh.ugrid")]
-    MeshUgrid,
-    #[serde(rename = "mesh.cgns")]
-    MeshCgns,
-    #[serde(rename = "mesh.starccm")]
-    MeshStarCcm,
-    #[serde(rename = "mesh.fluent")]
-    MeshFluent,
-    #[serde(rename = "mesh.gmsh")]
-    MeshGmsh,
-    #[serde(rename = "aero.map")]
-    AeroMap,
-    #[serde(rename = "aero.polar")]
-    AeroPolar,
-    #[serde(rename = "vehicle.setup")]
-    VehicleSetup,
-    #[serde(rename = "track.definition")]
-    TrackDefinition,
-    #[serde(rename = "sim.lap_trace")]
-    SimLapTrace,
-    #[serde(rename = "sim.residuals")]
-    SimResiduals,
-    #[serde(rename = "config.pipeline")]
-    ConfigPipeline,
-    #[serde(rename = "doc.report")]
-    DocReport,
-    #[serde(rename = "generic.text")]
-    GenericText,
-    #[serde(rename = "generic.binary")]
-    GenericBinary,
+macro_rules! define_artifact_kinds {
+    ($(($variant:ident, $name:literal, $media:literal, $binary:literal)),* $(,)?) => {
+        /// Built-in engineering artifact taxonomy (PLAN.md §1.3).
+        ///
+        /// A kind labels a file for reporting and merge policy. It does not imply that Talos
+        /// can parse the format or has a dedicated codec for it.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        pub enum ArtifactKind {
+            $(#[serde(rename = $name)] $variant,)*
+        }
+
+        impl ArtifactKind {
+            pub fn as_str(&self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)*
+                }
+            }
+
+            pub fn media_type(&self) -> &'static str {
+                match self {
+                    $(Self::$variant => $media,)*
+                }
+            }
+
+            /// True if this artifact is non-mergeable binary geometry/mesh data (requires explicit conflict resolution).
+            ///
+            /// Text encodings such as IGES and glTF are included: their records refer to each
+            /// other by index, so a textual or key-wise merge can silently corrupt geometry.
+            pub fn is_binary_non_mergeable(&self) -> bool {
+                match self {
+                    $(Self::$variant => $binary,)*
+                }
+            }
+        }
+    };
+}
+
+define_artifact_kinds! {
+    (CadStep, "cad.step", "model/step", true),
+    (CadStl, "cad.stl", "model/stl", true),
+    (CadObj, "cad.obj", "model/obj", true),
+    (CadIges, "cad.iges", "model/iges", true),
+    (CadSolidWorks, "cad.solidworks", "application/x-solidworks", true),
+    (CadBlender, "cad.blender", "application/x-blender", true),
+    (CadFbx, "cad.fbx", "application/x-fbx", true),
+    (CadPly, "cad.ply", "application/x-ply", true),
+    (CadGlb, "cad.glb", "model/gltf-binary", true),
+    (CadGltf, "cad.gltf", "model/gltf+json", true),
+    (MeshOpenFoam, "mesh.openfoam", "application/x-openfoam-mesh", true),
+    (MeshVtk, "mesh.vtk", "application/x-vtk", true),
+    (MeshUgrid, "mesh.ugrid", "application/x-ugrid", true),
+    (MeshCgns, "mesh.cgns", "application/x-cgns", true),
+    (MeshStarCcm, "mesh.starccm", "application/x-starccm", true),
+    (MeshFluent, "mesh.fluent", "application/x-fluent", true),
+    (MeshGmsh, "mesh.gmsh", "application/x-gmsh", true),
+    (AeroMap, "aero.map", "application/json", false),
+    (AeroPolar, "aero.polar", "application/json", false),
+    (VehicleSetup, "vehicle.setup", "application/yaml", false),
+    (TrackDefinition, "track.definition", "application/json", false),
+    (SimLapTrace, "sim.lap_trace", "application/vnd.apache.parquet", true),
+    (SimResiduals, "sim.residuals", "application/json", false),
+    (ConfigPipeline, "config.pipeline", "application/yaml", false),
+    (DocReport, "doc.report", "text/markdown", false),
+    (GenericText, "generic.text", "text/plain", false),
+    (GenericBinary, "generic.binary", "application/octet-stream", true),
 }
 
 impl ArtifactKind {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::CadStep => "cad.step",
-            Self::CadStl => "cad.stl",
-            Self::CadObj => "cad.obj",
-            Self::CadIges => "cad.iges",
-            Self::CadSolidWorks => "cad.solidworks",
-            Self::CadBlender => "cad.blender",
-            Self::CadFbx => "cad.fbx",
-            Self::CadPly => "cad.ply",
-            Self::CadGlb => "cad.glb",
-            Self::CadGltf => "cad.gltf",
-            Self::MeshOpenFoam => "mesh.openfoam",
-            Self::MeshVtk => "mesh.vtk",
-            Self::MeshUgrid => "mesh.ugrid",
-            Self::MeshCgns => "mesh.cgns",
-            Self::MeshStarCcm => "mesh.starccm",
-            Self::MeshFluent => "mesh.fluent",
-            Self::MeshGmsh => "mesh.gmsh",
-            Self::AeroMap => "aero.map",
-            Self::AeroPolar => "aero.polar",
-            Self::VehicleSetup => "vehicle.setup",
-            Self::TrackDefinition => "track.definition",
-            Self::SimLapTrace => "sim.lap_trace",
-            Self::SimResiduals => "sim.residuals",
-            Self::ConfigPipeline => "config.pipeline",
-            Self::DocReport => "doc.report",
-            Self::GenericText => "generic.text",
-            Self::GenericBinary => "generic.binary",
-        }
-    }
-
-    pub fn media_type(&self) -> &'static str {
-        match self {
-            Self::CadStep => "model/step",
-            Self::CadStl => "model/stl",
-            Self::CadObj => "model/obj",
-            Self::CadIges => "model/iges",
-            Self::CadSolidWorks => "application/x-solidworks",
-            Self::CadBlender => "application/x-blender",
-            Self::CadFbx => "application/x-fbx",
-            Self::CadPly => "application/x-ply",
-            Self::CadGlb => "model/gltf-binary",
-            Self::CadGltf => "model/gltf+json",
-            Self::MeshOpenFoam => "application/x-openfoam-mesh",
-            Self::MeshVtk => "application/x-vtk",
-            Self::MeshUgrid => "application/x-ugrid",
-            Self::MeshCgns => "application/x-cgns",
-            Self::MeshStarCcm => "application/x-starccm",
-            Self::MeshFluent => "application/x-fluent",
-            Self::MeshGmsh => "application/x-gmsh",
-            Self::AeroMap | Self::AeroPolar | Self::SimResiduals | Self::TrackDefinition => {
-                "application/json"
-            }
-            Self::VehicleSetup | Self::ConfigPipeline => "application/yaml",
-            Self::SimLapTrace => "application/vnd.apache.parquet",
-            Self::DocReport => "text/markdown",
-            Self::GenericText => "text/plain",
-            Self::GenericBinary => "application/octet-stream",
-        }
-    }
-
     /// True if this artifact is a structured text/config format eligible for 3-way merge & YAML/JSON diff.
     pub fn is_structured_config(&self) -> bool {
         matches!(
@@ -145,35 +88,6 @@ impl ArtifactKind {
                 | Self::AeroPolar
                 | Self::TrackDefinition
                 | Self::SimResiduals
-        )
-    }
-
-    /// True if this artifact is non-mergeable binary geometry/mesh data (requires explicit conflict resolution).
-    ///
-    /// Text encodings such as IGES and glTF are included: their records refer to each
-    /// other by index, so a textual or key-wise merge can silently corrupt geometry.
-    pub fn is_binary_non_mergeable(&self) -> bool {
-        matches!(
-            self,
-            Self::CadStep
-                | Self::CadStl
-                | Self::CadObj
-                | Self::CadIges
-                | Self::CadSolidWorks
-                | Self::CadBlender
-                | Self::CadFbx
-                | Self::CadPly
-                | Self::CadGlb
-                | Self::CadGltf
-                | Self::MeshOpenFoam
-                | Self::MeshVtk
-                | Self::MeshUgrid
-                | Self::MeshCgns
-                | Self::MeshStarCcm
-                | Self::MeshFluent
-                | Self::MeshGmsh
-                | Self::SimLapTrace
-                | Self::GenericBinary
         )
     }
 
@@ -204,17 +118,13 @@ impl ArtifactKind {
             "ply" => Self::CadPly,
             "glb" => Self::CadGlb,
             "gltf" => Self::CadGltf,
-            // Legacy VTK, then serial, parallel and collection VTK XML files.
             "vtk" | "vtu" | "vtp" | "vti" | "vtr" | "vts" | "vtm" | "pvtu" | "pvtp" | "pvti"
             | "pvtr" | "pvts" | "pvd" => Self::MeshVtk,
-            // Also covers compound AFLR3 suffixes such as `.b8.ugrid` and `.lb8.ugrid`.
             "ugrid" => Self::MeshUgrid,
             "cgns" => Self::MeshCgns,
             "ccm" | "sim" => Self::MeshStarCcm,
             "cas" => Self::MeshFluent,
-            // HDF5 is a generic container: only Fluent's own compound suffixes qualify.
             "h5" if has_fluent_hdf5_suffix(file_name) => Self::MeshFluent,
-            // `.msh` is shared by unrelated tools, so the content has to decide.
             "msh" => {
                 sniff_msh(sample).unwrap_or_else(|| Self::classify_unrecognized(&lower, sample))
             }
@@ -289,13 +199,9 @@ fn sniff_msh(sample: &[u8]) -> Option<ArtifactKind> {
     let digits = section.iter().take_while(|b| b.is_ascii_digit()).count();
     let (index, body) = section.split_at(digits);
     let body = body.trim_ascii_start();
-    // Check the body shape too, since other Lisp-like files also open with `(`.
     let is_fluent = match index {
-        // Comment and header: quoted string.
         b"0" | b"1" => body.starts_with(b"\""),
-        // Dimensions: `(2 2)` or `(2 3)`.
         b"2" => matches!(body, [b'2' | b'3', b')', ..]),
-        // Nodes, cells, faces and zones: parenthesized header.
         b"10" | b"12" | b"13" | b"39" | b"45" => body.starts_with(b"("),
         _ => false,
     };

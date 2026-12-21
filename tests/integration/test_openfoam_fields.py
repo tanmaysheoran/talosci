@@ -89,7 +89,6 @@ def test_vtk_surface_and_slice_field_extraction(tmp_path: Path) -> None:
     surf_dir = tmp_path / "postProcessing" / "surfaces" / "100"
     surf_dir.mkdir(parents=True)
 
-    # Surface VTK with CELL_DATA pressure (OpenFOAM default when interpolate=false)
     wing_vtk = surf_dir / "wingSurface.vtk"
     wing_vtk.write_text(
         "# vtk DataFile Version 2.0\n"
@@ -110,7 +109,6 @@ def test_vtk_surface_and_slice_field_extraction(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    # Cutting plane slice VTK with POINT_DATA p and U vectors
     slice_vtk = surf_dir / "centerlineY0.vtk"
     slice_vtk.write_text(
         "# vtk DataFile Version 2.0\n"
@@ -136,16 +134,15 @@ def test_vtk_surface_and_slice_field_extraction(tmp_path: Path) -> None:
 
     parsed = parse_legacy_vtk_polydata(wing_vtk)
     assert parsed["n_points"] == 4
-    assert len(parsed["indices"]) == 6  # quad fan-triangulated into 2 triangles
+    assert len(parsed["indices"]) == 6
 
     bundle = extract_surface_field_bundle(tmp_path, u_inf=25.0, rho=1.225)
     assert bundle is not None
     assert bundle["format"] == "talos.surface_field.v1"
     assert bundle["surface"] is not None
     assert bundle["surface"]["name"] == "wingSurface"
-    # q_dyn = 0.5 * 25^2 = 312.5 -> Cp = -312.5 / 312.5 = -1.0
     assert bundle["surface"]["fields"]["cp"]["values"][0] == pytest.approx(-1.0, abs=1e-3)
-    assert bundle["surface"]["bbox_max"][0] == pytest.approx(300.0, abs=1e-2)  # meters -> mm
+    assert bundle["surface"]["bbox_max"][0] == pytest.approx(300.0, abs=1e-2)
     assert len(bundle["slices"]) == 1
     assert bundle["slices"][0]["name"] == "centerlineY0"
     assert "u_mag_ms" in bundle["slices"][0]["fields"]
@@ -283,7 +280,7 @@ def test_real_docker_openfoam_end_to_end_mesh_solve_and_cp(tmp_path: Path) -> No
     res = run_openfoam_worker(ctx)
     assert res.mesh_cells > 1000
     assert res.metrics["cd"] > 0.0
-    assert res.metrics["cl"] < 0.0  # Inverted motorsport wing must produce negative Cl (downforce)!
+    assert res.metrics["cl"] < 0.0
     assert len(telemetry_events) >= 3
 
     sf = json.loads(sf_out.read_text())

@@ -114,9 +114,6 @@ fn load(path: &Path) -> Option<Api> {
     if !SUPPORTED || !path.is_absolute() {
         return None;
     }
-    // SAFETY: Loading runs the library's initializers. The user opted in by naming this
-    // exact file in the process environment. On Unix, RTLD_NOW binds every symbol now,
-    // so an incomplete build fails here instead of aborting at its first call.
     #[cfg(unix)]
     let library = unsafe {
         use libloading::os::unix::{Library as UnixLibrary, RTLD_LOCAL, RTLD_NOW};
@@ -125,8 +122,6 @@ fn load(path: &Path) -> Option<Api> {
     #[cfg(not(unix))]
     let library = unsafe { Library::new(path) };
     let library = library.ok()?;
-    // SAFETY: Each type is the documented signature of its symbol. The copied pointers
-    // are stored with `library`, in a static that is never dropped.
     let open = *unsafe { library.get::<Open>(b"talos_points_open_v1\0") }.ok()?;
     let close = *unsafe { library.get::<Close>(b"talos_points_close_v1\0") }.ok()?;
     let find = *unsafe { library.get::<Find>(b"talos_points_find_v1\0") }.ok()?;
@@ -146,8 +141,6 @@ struct Context {
     api: &'static Api,
 }
 
-// SAFETY: The ABI lets any thread close a context, and several threads make
-// synchronous calls on one context at once.
 unsafe impl Send for Context {}
 unsafe impl Sync for Context {}
 
@@ -166,9 +159,6 @@ impl Context {
             Some(_) => return None,
             None => (ptr::null(), ptr::null(), 0),
         };
-        // SAFETY: `open` has the documented signature and its library is never unloaded.
-        // `points` holds `n` records, and with a tree, `labels` holds `n` labels and
-        // `splits` `count` `repr(C)` records. The plugin copies them before returning.
         let raw = unsafe { (api.open)(points.0.as_ptr(), n, labels, splits, count) };
         NonNull::new(raw).map(|raw| Self { raw, api })
     }
@@ -176,8 +166,6 @@ impl Context {
 
 impl Drop for Context {
     fn drop(&mut self) {
-        // SAFETY: `raw` came from this library's `open` and is closed exactly once. Every
-        // call borrows the context, so exclusive access here means none is running.
         unsafe { (self.api.close)(self.raw.as_ptr()) }
     }
 }
@@ -296,10 +284,6 @@ impl Gpu {
         } else {
             (ptr::null_mut(), ptr::null_mut())
         };
-        // SAFETY: `find` has the documented signature and its library is never unloaded.
-        // `queries` holds `n` records; `ids` and `ties` are writable for `n` entries and,
-        // when requested, each plane for `24 * n` bytes. No buffer overlaps another, and
-        // the call is synchronous, so no pointer is used after it returns.
         let status = unsafe {
             (context.api.find)(
                 context.raw.as_ptr(),
@@ -322,10 +306,6 @@ impl Gpu {
         }
         let n = u32::try_from(len).ok()?;
         let mut xyz = vec![0; len * WIDTH];
-        // SAFETY: `decode` has the documented signature and its library is never
-        // unloaded. `ids` holds `n` labels and `residual` `24 * n` bytes, and `xyz` is
-        // writable for `24 * n` bytes and overlaps neither. The call is synchronous, so
-        // no pointer is used after it returns.
         let status = unsafe {
             (context.api.decode)(
                 context.raw.as_ptr(),
@@ -350,7 +330,6 @@ impl Gpu {
             (true, Op::Decode) => b"talos-polymesh-cuda: decode\n",
             (false, _) => b"talos-polymesh-cuda: fallback\n",
         };
-        // A single write keeps lines from concurrent blocks whole.
         let _ = std::io::stderr().write_all(line);
     }
 }

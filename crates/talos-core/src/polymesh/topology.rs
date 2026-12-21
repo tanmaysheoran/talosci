@@ -265,8 +265,6 @@ fn publish_dir(staged: &Path, output: &Path) -> Result<()> {
 
     let staged = CString::new(staged.as_os_str().as_bytes())?;
     let output = CString::new(output.as_os_str().as_bytes())?;
-    // Both pointers refer to live NUL-terminated paths. Always use an exclusive rename:
-    // another process may have created the destination after the initial existence check.
     #[cfg(target_os = "linux")]
     let status = unsafe {
         const AT_FDCWD: c_int = -100;
@@ -313,8 +311,6 @@ fn publish_dir(staged: &Path, output: &Path) -> Result<()> {
 
     let staged = wide_path(staged)?;
     let output = wide_path(output)?;
-    // Both paths are NUL-terminated. The staging directory is a sibling of the
-    // destination, so neither replacement nor a cross-volume copy is needed.
     if unsafe { MoveFileExW(staged.as_ptr(), output.as_ptr(), 0) } == 0 {
         return Err(io::Error::last_os_error());
     }
@@ -360,7 +356,6 @@ pub(crate) fn decode(
     let ([faces, ..], outputs) = reconstruct(base_dir, patch, report, gpu, |label_start| {
         payload::create_files(staged.path(), label_start)
     })?;
-    // Windows cannot rename a directory while files in it are open.
     drop(outputs);
     let stage = Instant::now();
     let mut timing = super::profile::Timer::start();
@@ -425,7 +420,6 @@ pub(crate) fn verify_topology(
             return Err(bad("original topology size changed during encoding"));
         }
     }
-    // A GPU-generated patch must also be usable by the original CPU decoder.
     let (identities, outputs) = reconstruct(base_dir, patch, None, Some(false), |label_start| {
         let split = label_start as u64;
         let labels = expected[0]
@@ -450,8 +444,6 @@ pub(crate) fn verify_topology(
     {
         return Err(bad("decoded topology is shorter than the original target"));
     }
-    // Owner and neighbour were hashed while decoding. Faces was decoded as two interleaved
-    // streams, so hash the original bytes that both of them matched.
     let mut timing = super::profile::Timer::start();
     identities[0].verify(&paths[0])?;
     timing.lap("decode.final_faces_hash_trial");
@@ -471,7 +463,6 @@ fn reconstruct<W: Write>(
     gpu: Option<bool>,
     open: impl FnOnce(usize) -> Result<[W; 4]>,
 ) -> Result<([Identity; 3], payload::Outputs<W>)> {
-    // Also refuse a trial decode where the real one could not publish its result.
     if !cfg!(any(target_os = "linux", target_os = "macos", windows)) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,

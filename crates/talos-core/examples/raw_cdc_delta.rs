@@ -77,7 +77,6 @@ fn measure_file(
     totals: &mut Totals,
 ) -> Result<Totals, Box<dyn Error>> {
     let file = File::open(path)?;
-    // SAFETY: Inputs must remain unchanged while the example runs.
     let mmap = if file.metadata()?.len() == 0 {
         None
     } else {

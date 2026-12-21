@@ -18,7 +18,6 @@ fn crash_between_chunk_writes_and_layout_write_recovers_cleanly_via_gc() {
     let dir = tempfile::tempdir().unwrap();
     let repo = TalosRepo::init(dir.path(), true).unwrap();
 
-    // Simulate a crash mid-add: orphan chunks written to disk without a Layout/SQLite row!
     let orphan_1 = repo
         .chunks()
         .put(b"orphan-geom-chunk-before-crash")
@@ -27,13 +26,11 @@ fn crash_between_chunk_writes_and_layout_write_recovers_cleanly_via_gc() {
     assert!(repo.chunks().chunk_path(&orphan_1.hash).exists());
     assert!(repo.chunks().chunk_path(&orphan_2.hash).exists());
 
-    // GC cleans up orphaned crash residue cleanly
     let gc = repo.gc(false).unwrap();
     assert_eq!(gc.chunks_removed, 2);
     assert!(!repo.chunks().chunk_path(&orphan_1.hash).exists());
     assert!(!repo.chunks().chunk_path(&orphan_2.hash).exists());
 
-    // Re-running `talos add` on a real wing STL afterwards succeeds completely
     fs::create_dir_all(dir.path().join("cad")).unwrap();
     let wing = generate_parametric_wing_stl(1200.0, 350.0, 12.0, 60, 24, true);
     fs::write(dir.path().join("cad/wing.stl"), &wing).unwrap();
@@ -91,7 +88,6 @@ fn forced_roundtrip_mismatch_hook_falls_back_to_raw_cdc_and_roundtrips() {
     )
     .unwrap();
 
-    // Remove working copy and restore via forced checkout — must still be byte-exact!
     fs::remove_file(dir.path().join("cad/wing.stl")).unwrap();
     repo.checkout("main", false, true).unwrap();
     assert_eq!(fs::read(dir.path().join("cad/wing.stl")).unwrap(), wing);
@@ -112,7 +108,6 @@ fn shuffled_triangle_reexport_across_commits_reuses_100pct_geom_and_keeps_same_g
         .commit("Export A", None, ActorType::Human, vec![], None, vec![])
         .unwrap();
 
-    // Shuffle triangles + rotate vertices + mutate header
     let mut stl_b = parse_binary_stl(&raw_a).unwrap();
     let mut rng = ChaCha8Rng::seed_from_u64(42);
     let mut perm: Vec<usize> = (0..stl_b.vertices.len()).collect();
@@ -158,7 +153,6 @@ fn shuffled_triangle_reexport_across_commits_reuses_100pct_geom_and_keeps_same_g
     let inspect_b = repo.mesh_inspect(&Hash::of_bytes(&raw_b).to_hex()).unwrap();
     assert_eq!(inspect_a.geom_hash, inspect_b.geom_hash);
 
-    // Checkout both snapshots and verify exact original bytes!
     repo.checkout(&c1.to_hex(), false, false).unwrap();
     assert_eq!(fs::read(dir.path().join("cad/wing.stl")).unwrap(), raw_a);
     repo.checkout(&c2.to_hex(), false, false).unwrap();
@@ -197,13 +191,13 @@ fn gc_keeps_live_mesh_cells_and_reclaims_deleted_branch_mesh_chunks() {
     let exp_geom_hash = exp_cells[0].geom;
     assert!(repo.chunks().chunk_path(&exp_geom_hash).exists());
 
-    // Delete branch and immediately sweep via GC
     repo.checkout("main", false, false).unwrap();
-    repo.branch_delete("exp-delete-me").unwrap();
-    let gc = repo.gc(false).unwrap();
+    repo.branch_delete_with_force("exp-delete-me", true)
+        .unwrap();
+    assert_eq!(repo.gc(false).unwrap().snapshots_removed, 0);
+    let gc = repo.gc_with_options(false, true, true, &[]).unwrap();
     assert!(gc.chunks_removed >= exp_cells.len());
     assert!(!repo.chunks().chunk_path(&exp_geom_hash).exists());
 
-    // Live main wing still verifies 100% intact
     assert!(repo.mesh_verify("cad/wing.stl").unwrap().ok);
 }

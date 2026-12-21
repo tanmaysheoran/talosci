@@ -91,3 +91,16 @@ test("branch, edit AoA, run in Actions, compare, and merge", async ({ page }) =>
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText(/Merge: fast forward/)).toBeVisible();
 });
+
+test("admin can run storage GC and confirmed immediate prune from settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${server}/workbench-demo/settings`);
+  await expect(page.getByRole("heading", { name: "Storage & Garbage Collection" })).toBeVisible();
+  await page.getByRole("button", { name: "Run CAS GC" }).click();
+  await expect(page.locator(".form-notice")).toContainText(/GC reclaimed/i);
+  await page.getByRole("button", { name: "Prune now" }).click();
+  const confirmDialog = page.getByRole("dialog");
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: /Prune|Confirm|Delete/i }).click();
+  await expect(page.locator(".form-notice")).toContainText(/GC reclaimed/i);
+});

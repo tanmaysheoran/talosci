@@ -150,7 +150,6 @@ def main():
             cpu_runs, _ = run(model, 1 + args.repeats, cpu, TRACE)
             gpu_runs, log = run(model, 1 + args.repeats, gpu, FALLBACK)
             calls = {op: log.splitlines().count(f"{TRACE}: {op}") for op in ("encode", "decode")}
-            # Add prices and writes every block, checkout and mesh_verify each decode it.
             if set(calls.values()) != {2 * sum(r["blocks"] for r in gpu_runs)}:
                 raise RuntimeError(f"{name}: incomplete CUDA trace: {calls}")
             if file_info(model) != original:

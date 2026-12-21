@@ -1,0 +1,73 @@
+schema_version: 1
+subsystem: repository
+purpose: Open a Talos repository and coordinate its typed services.
+invariants:
+- The nearest .talos directory owns HEAD, config, the object stores and the index. On open, take the writer
+  lock and recover transitions before flushing reference receipts. Retain the public TalosRepo facade when
+  moving methods.
+modules:
+- path: crates/talos-core/src/repo/lifecycle.rs
+  responsibility: Initialize new repositories, locate existing .talos metadata, and recover incomplete transitions on open.
+  functions:
+  - name: TalosRepo::init
+    visibility: public
+    purpose: Create .talos stores, default ignore rules, initial configuration, index schema, and audit ledger.
+  - name: TalosRepo::open
+    visibility: public
+    purpose: Locate the enclosing repository, open SQLite and stores, recover interrupted transitions, and flush pending audit receipts.
+    invariants:
+    - Opening a repository never silently drops uncommitted recovery journals or pending ref receipts.
+- path: crates/talos-core/src/repo/settings.rs
+  responsibility: Resolve author identity, lock ownership, GPU compute preferences, and project or global configuration keys.
+  functions:
+  - name: TalosRepo::effective_author
+    visibility: public
+    purpose: Resolve commit attribution from TALOS_AUTHOR, merged user config, legacy default_author, and USER.
+  - name: TalosRepo::config_set
+    visibility: public
+    purpose: Validate and atomically persist a local or global configuration setting and refresh GPU preference.
+- path: crates/talos-core/src/repo/locks.rs
+  responsibility: Acquire and release exclusive editing locks on non-mergeable engineering paths.
+  functions:
+  - name: TalosRepo::lock
+    visibility: public
+    purpose: Record a normalized path lock owned by the active identity on the current branch.
+  - name: TalosRepo::unlock
+    visibility: public
+    purpose: Release an existing path lock after checking lock ownership unless forced.
+tests:
+- path: crates/talos-core/tests/vcs_integration.rs
+sources:
+  crates/talos-core/src/error.rs: Define recoverable repository, storage, merge and transport error variants.
+  crates/talos-core/src/lib.rs: Export repository, storage, index and solver-independent codec APIs.
+  crates/talos-core/src/repo/config.rs: Repository configuration (`.talos/config.toml`) and global user configuration
+    (`~/.config/talos/config.toml`).
+  crates/talos-core/src/repo/config/global.rs: Load per-user defaults, share user/editor/compute key helpers, and persist global overrides atomically.
+  crates/talos-core/src/repo/config/identity.rs: Apply environment, project and global precedence to authors
+    and path lock owners.
+  crates/talos-core/src/repo/config/tests.rs: Verify config precedence, lock owner migration, and validation edge cases.
+  crates/talos-core/src/repo/lifecycle.rs: Initialize or locate repository metadata and reconcile interrupted
+    writes on opening.
+  crates/talos-core/src/repo/locks.rs: Acquire and release explicit editing locks with owner checks.
+  crates/talos-core/src/repo/mod.rs: Own the stores, index, audit handle and configuration behind TalosRepo.
+  crates/talos-core/src/repo/settings.rs: Resolve user identity, lock ownership and project configuration overrides.
+  crates/talos-core/src/repo/tests.rs: Verify end-to-end Rust VCS workflows including branches, diffs, locks, merges, and GC.
+  crates/talos-core/src/repo/types.rs: Define serializable reports for workspace, history, comparison and recovery
+    operations.
+  crates/talos-core/tests/vcs_integration.rs: Verify mesh chunk reuse, fallback round-trips, and crash-safe GC integration.
+  tests/integration/test_vcs_e2e.py: Verify CLI workflows from init through branch, merge, conflict resolution, and audit.
+  tests/test_git_workflows.py: Compare staged changes, replay, merge parents, stash, revert and checkout refusals
+    with disposable Git repositories.
+  tests/test_repository_backup.py: Restore a pending cherry-pick and private stash from a hosted backup archive.
+safety:
+  crates/talos-core/src/repo/mod.rs:
+    mapped_file:
+    - Map only nonempty regular files. Ingestion requires no concurrent writes or truncation during the borrowed
+      byte access.
+design_notes:
+  crates/talos-core/src/repo/config.rs:
+  - Treat legacy locks owned by the repo's default_author as the current user's own when the user has since
+    configured `[user]` name/email.
+  crates/talos-core/src/repo/mod.rs:
+  - Small files such as boundary and zone lists can be rewritten in the same filesystem clock tick without
+    changing length. Confirm those cheaply, preserving the stat-only fast path for large mesh payloads.

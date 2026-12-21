@@ -21,13 +21,11 @@ def _run_cli(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedP
 
 
 def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
-    # 1. Initialize standalone .talos/ repo
     res = _run_cli(tmp_path, "init", "--offline")
     assert "Initialized Talos repository" in res.stdout
     assert (tmp_path / ".talos").is_dir()
     assert (tmp_path / ".talosignore").is_file()
 
-    # 2. Create real 3D rear wing STL + vehicle.yaml + lazy CFD file
     (tmp_path / "cad").mkdir()
     (tmp_path / "params").mkdir()
     (tmp_path / "runs").mkdir()
@@ -49,7 +47,6 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     commit1 = json.loads(_run_cli(tmp_path, "commit", "-m", "Baseline car", "--json").stdout)
     assert len(commit1["snapshot_id"]) == 64
 
-    # 3. Inspect, verify, and decode reduced-resolution UI preview
     inspect = json.loads(_run_cli(tmp_path, "mesh", "inspect", "cad/rear_wing.stl", "--json").stdout)
     assert inspect["encoding"] == "mesh-cells-v1"
     assert inspect["aux_mode"] == "trivial"
@@ -74,7 +71,6 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     assert preview["preview_triangle_count"] <= 400
     assert len(preview["positions"]) == preview["vertex_count"] * 3
 
-    # 4. Branch, lock CAD, modify wing AoA & vehicle.yaml, commit
     _run_cli(tmp_path, "branch", "exp-wing")
     _run_cli(tmp_path, "checkout", "exp-wing")
     _run_cli(tmp_path, "lock", "cad/rear_wing.stl", "-m", "flap +6 deg test")
@@ -87,7 +83,6 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     _run_cli(tmp_path, "add", "cad/rear_wing.stl", "params/vehicle.yaml")
     _run_cli(tmp_path, "commit", "-m", "Increase rear wing flap to 18 deg")
 
-    # 5. Semantic YAML + 3D STL geometry diff between main and exp-wing
     diff = json.loads(_run_cli(tmp_path, "diff", "main", "exp-wing", "--json").stdout)
     assert len(diff["files"]) == 2
     yaml_f = next(f for f in diff["files"] if f["path"] == "params/vehicle.yaml")
@@ -100,7 +95,6 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     assert md["max_dev_mm"] > 5.0
     assert md["watertight_a"] is True and md["watertight_b"] is True
 
-    # 6. Lazy checkout of main + hydrate on demand + byte-exact verification
     _run_cli(tmp_path, "checkout", "main", "--lazy")
     assert not (tmp_path / "runs" / "cfd_field.vtk").exists()
     assert (tmp_path / "cad" / "rear_wing.stl").read_bytes() == wing_v1
@@ -111,14 +105,12 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     _run_cli(tmp_path, "hydrate", "runs/cfd_field.vtk")
     assert (tmp_path / "runs" / "cfd_field.vtk").read_bytes() == b"\x07" * (128 * 1024)
 
-    # 7. Lock blocks editing on main until unlocked
     blocked = _run_cli(tmp_path, "add", "cad/rear_wing.stl", check=False)
     assert blocked.returncode != 0
     assert "locked" in blocked.stderr.lower()
 
     _run_cli(tmp_path, "unlock", "cad/rear_wing.stl", "--force")
 
-    # 8. Merge: structured YAML merges automatically, binary STL raises explicit conflict -> resolve
     wing_main2 = generate_wing_stl(1200.0, 350.0, 10.0, 60, 24, true_flag := True)
     assert true_flag
     (tmp_path / "cad" / "rear_wing.stl").write_bytes(wing_main2)
@@ -138,7 +130,6 @@ def test_phase1_cli_end_to_end_workflow(tmp_path: Path) -> None:
     _run_cli(tmp_path, "commit", "-m", "Keep exp-wing 18 deg STL")
     assert (tmp_path / "cad" / "rear_wing.stl").read_bytes() == wing_v2
 
-    # 9. Canonicalize standalone STL & verify immediate-sweep GC
     raw_unord = generate_wing_stl(800.0, 250.0, 10.0, 20, 12, False)
     in_stl = tmp_path / "unord.stl"
     out_stl = tmp_path / "canon.stl"

@@ -77,7 +77,6 @@ def _extract_safe_zip(
     existing_count: int,
     existing_bytes: int,
 ) -> tuple[dict[str, Path], int, int]:
-    """Safely extract a zip archive into `dest_root`, rejecting escapes, symlinks, encrypted entries, and zip bombs."""
     extracted: dict[str, Path] = {}
     file_count = existing_count
     total_bytes = existing_bytes
@@ -95,16 +94,13 @@ def _extract_safe_zip(
             if _is_junk_path(name):
                 continue
 
-            # Reject encrypted entries
             if info.flag_bits & 0x1:
                 raise HTTPException(400, f"Encrypted zip entry is not supported: {name}")
 
-            # Reject symlinks
             mode = (info.external_attr >> 16) & 0xFFFF
             if stat.S_ISLNK(mode):
                 raise HTTPException(400, f"Symlink entry is not allowed in zip archive: {name}")
 
-            # Reject path traversal / backslashes / absolute paths
             if "\\" in name or name.startswith("/") or "\0" in name:
                 raise HTTPException(400, f"Unsafe path in zip archive: {name}")
             parts = [p for p in name.split("/") if p]
@@ -117,7 +113,6 @@ def _extract_safe_zip(
                     413, f"Upload exceeds maximum file limit ({settings.max_upload_files})."
                 )
 
-            # Zip bomb check (declared size + compression ratio)
             if info.file_size > settings.max_expanded_bytes:
                 raise HTTPException(413, "Zip archive exceeds expanded size limit.")
             if info.file_size >= MIN_RATIO_CHECK_BYTES:
@@ -184,7 +179,6 @@ def _maybe_normalize_stl(
             }
         return src_path, None
 
-    # Binary STL
     if scale != 1.0:
         info = scale_binary_stl(src_path, dest_path, scale=scale)
         return dest_path, {

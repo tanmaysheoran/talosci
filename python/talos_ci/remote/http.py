@@ -7,6 +7,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from talos_ci.remote.protocol import RefObservation, checked_hash, checked_ref, checked_tag
 from talos_ci.server.settings import config_dir
 
 
@@ -28,11 +29,7 @@ def credentials(path: Path | None = None) -> dict[str, str]:
         return {}
 
 
-def save_credential(url: str, token: str) -> None:
-    origin = server_origin(url)
-    path = config_dir() / "credentials"
-    saved = credentials(path)
-    saved[origin] = token
+def _write_credentials(path: Path, saved: dict[str, str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
@@ -43,6 +40,14 @@ def save_credential(url: str, token: str) -> None:
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
+
+
+def save_credential(url: str, token: str) -> None:
+    origin = server_origin(url)
+    path = config_dir() / "credentials"
+    saved = credentials(path)
+    saved[origin] = token
+    _write_credentials(path, saved)
 
 
 def remove_credential(url: str) -> bool:
@@ -52,16 +57,7 @@ def remove_credential(url: str) -> bool:
     if origin not in saved:
         return False
     del saved[origin]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = None
-    try:
-        with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
-            temp = Path(handle.name)
-            json.dump(saved, handle)
-        temp.replace(path)
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
+    _write_credentials(path, saved)
     return True
 
 
@@ -108,7 +104,12 @@ def format_push_error(exc: RemoteHttpError, *, branch: str | None = None) -> str
 
 class HttpRemoteBackend:
     def __init__(
-        self, url: str, *, token: str | None = None, client: httpx.Client | None = None, **_options,
+        self,
+        url: str,
+        *,
+        token: str | None = None,
+        client: httpx.Client | None = None,
+        **_options,
     ) -> None:
         origin = server_origin(url)
         repo = urlsplit(url).path.strip("/").removeprefix("v1/repos/")
@@ -130,9 +131,14 @@ class HttpRemoteBackend:
     def request(self, method: str, path: str, **kwargs) -> httpx.Response:
         target = f"{self.base}/{path}" if path else self.base
         try:
-            return self.client.request(method, target, headers={
-                "Authorization": f"Bearer {self.token}",
-            }, **kwargs)
+            return self.client.request(
+                method,
+                target,
+                headers={
+                    "Authorization": f"Bearer {self.token}",
+                },
+                **kwargs,
+            )
         except httpx.HTTPError as exc:
             raise RuntimeError(f"Could not reach Talos server: {exc}") from exc
 
@@ -164,18 +170,70 @@ class HttpRemoteBackend:
         hashes = list(by_hash)
         result = set()
         for offset in range(0, len(hashes), 2048):
-            response = self._ok(self.request("POST", "chunks/missing", json={"hashes": hashes[offset:offset + 2048]}))
+            response = self._ok(
+                self.request(
+                    "POST", "chunks/missing", json={"hashes": hashes[offset : offset + 2048]}
+                )
+            )
             result.update(by_hash[hash_id] for hash_id in response.json()["missing"])
         return result
 
+    def list_refs(self) -> dict[str, str]:
+        info = self.repo_info()
+        refs = {
+            checked_ref(f"refs/heads/{branch['name']}"): checked_hash(branch["target"])
+            for branch in info["branches"]
+        }
+        for tag in info.get("tags", []):
+            refs[checked_ref(f"refs/tags/{tag['name']}")] = checked_hash(tag["target"])
+        return refs
+
+    def ensure_tags(self) -> None:
+        if "tags-v1" not in self.repo_info().get("capabilities", []):
+            raise RuntimeError("Talos server does not support tag synchronization.")
+
+    def get_tag(self, name: str) -> dict | None:
+        checked_ref(f"refs/tags/{name}")
+        response = self.request("GET", "tags", params={"name": name})
+        return None if response.status_code == 404 else checked_tag(self._ok(response).json(), name)
+
+    def publish_tag(self, tag: dict) -> None:
+        self._ok(self.request("PUT", "tags", json=checked_tag(tag, tag["name"])))
+
     def get_ref(self, ref_name: str) -> str | None:
+        checked_ref(ref_name)
         response = self.request("GET", "refs", params={"branch": ref_name})
-        return None if response.status_code == 404 else self._ok(response).json()["target"]
+        return (
+            None
+            if response.status_code == 404
+            else checked_hash(self._ok(response).json()["target"])
+        )
 
-    def compare_and_swap_ref(self, ref_name: str, expected_old: str | None, target_hex: str) -> None:
-        self._ok(self.request("PUT", "refs", json={
-            "branch": ref_name, "expected_old": expected_old, "new": target_hex,
-        }))
+    def observe_ref(self, ref_name: str) -> RefObservation:
+        return RefObservation(self.get_ref(ref_name))
 
-    def put_ref(self, ref_name: str, target_hex: str) -> None:
-        self.compare_and_swap_ref(ref_name, self.get_ref(ref_name), target_hex)
+    def ensure_force_with_lease(self) -> None:
+        if "force-with-lease-v1" not in self.repo_info().get("capabilities", []):
+            raise RuntimeError("Talos server does not support force-with-lease.")
+
+    def publish_ref(
+        self,
+        ref_name: str,
+        observed: RefObservation,
+        target: str,
+        *,
+        force: bool = False,
+    ) -> None:
+        payload = {
+            "branch": checked_ref(ref_name),
+            "expected_old": observed.tip,
+            "new": checked_hash(target),
+        }
+        if force:
+            payload["force_with_lease"] = True
+        self._ok(self.request("PUT", "refs", json=payload))
+
+    def compare_and_swap_ref(
+        self, ref_name: str, expected_old: str | None, target_hex: str
+    ) -> None:
+        self.publish_ref(ref_name, RefObservation(expected_old), target_hex)

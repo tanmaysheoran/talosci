@@ -11,17 +11,17 @@ export function scalarFieldToRgb(
   const stops: Array<[number, [number, number, number]]> =
     palette === "diverging"
       ? [
-          [0.0, [0.11, 0.25, 0.78]], // suction blue
+          [0.0, [0.11, 0.25, 0.78]],
           [0.25, [0.22, 0.62, 0.92]],
-          [0.5, [0.94, 0.95, 0.96]], // neutral Cp=0
+          [0.5, [0.94, 0.95, 0.96]],
           [0.75, [0.96, 0.55, 0.24]],
-          [1.0, [0.78, 0.14, 0.18]], // stagnation red
+          [1.0, [0.78, 0.14, 0.18]],
         ]
       : [
-          [0.0, [0.16, 0.05, 0.34]], // deep violet
-          [0.33, [0.13, 0.42, 0.56]], // teal
-          [0.66, [0.28, 0.76, 0.44]], // emerald
-          [1.0, [0.98, 0.9, 0.15]], // bright yellow
+          [0.0, [0.16, 0.05, 0.34]],
+          [0.33, [0.13, 0.42, 0.56]],
+          [0.66, [0.28, 0.76, 0.44]],
+          [1.0, [0.98, 0.9, 0.15]],
         ];
   for (let i = 0; i < stops.length - 1; i++) {
     const [t0, c0] = stops[i];
@@ -88,10 +88,10 @@ export function deviationToRgb(
     return unchangedRgb;
   }
   const stops: Array<[number, [number, number, number]]> = [
-    [0.0, [0.15, 0.39, 0.92]], // cobalt
-    [0.32, [0.06, 0.72, 0.51]], // emerald
-    [0.65, [0.96, 0.62, 0.04]], // amber
-    [1.0, [0.94, 0.27, 0.27]], // crimson
+    [0.0, [0.15, 0.39, 0.92]],
+    [0.32, [0.06, 0.72, 0.51]],
+    [0.65, [0.96, 0.62, 0.04]],
+    [1.0, [0.94, 0.27, 0.27]],
   ];
   for (let i = 0; i < stops.length - 1; i++) {
     const [t0, c0] = stops[i];

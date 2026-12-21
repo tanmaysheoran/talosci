@@ -1,0 +1,105 @@
+schema_version: 1
+subsystem: mesh
+purpose: Encode and reconstruct STL and UGRID meshes and measure geometry changes.
+invariants:
+- Keep canonical geometry separate from original ordering, headers and residuals. Decode must reproduce every
+  source byte, including floating point bit patterns. Bound allocations from stream lengths and use raw storage
+  if encoding is ineligible.
+modules:
+- path: crates/talos-core/src/geom/mod.rs
+  responsibility: Measure exact triangle deltas and Cell-BVH sampled symmetric Hausdorff surface deviations between STL layouts.
+  types:
+  - name: LazyCellBvh
+    kind: struct
+    purpose: Index mesh-cells-v1 cell bounding boxes lazily and decode cells on demand for nearest-surface queries.
+  functions:
+  - name: diff_stl_layouts
+    visibility: public
+    purpose: Compare two STL layouts across any ChunkStore implementation and emit optional vertex heatmaps.
+- path: crates/talos-core/src/mesh/encode.rs
+  responsibility: Canonicalize binary STL meshes into spatially segmented mesh-cells-v1 GEOM, AUX, ORD, and HEAD chunks.
+  functions:
+  - name: encode_binary_stl
+    visibility: public
+    purpose: Encode validated binary STL bytes into spatially chunked mesh-cells-v1 blobs preserving bit-exact reconstruction.
+- path: crates/talos-core/src/mesh/decode.rs
+  responsibility: Reconstruct byte-exact binary STL files from mesh-cells-v1 chunk layouts with hardened bounds checks.
+  functions:
+  - name: decode_layout
+    visibility: public
+    purpose: Reassemble original STL header, triangle ordering, normals, and attribute bytes into memory.
+  - name: decode_layout_to_file_with_cache
+    visibility: public
+    purpose: Stream decoded STL bytes directly to disk while reusing decoded cell buffers.
+- path: crates/talos-core/src/mesh/ugrid.rs
+  responsibility: Detect binary AFLR3 UGRID volume meshes and encode reversible shuffled and delta-coded storage blocks.
+  functions:
+  - name: encode
+    visibility: public
+    purpose: Price raw versus transformed UGRID blocks and emit a byte-exact ugrid-v1 layout when gainful.
+tests:
+- path: crates/talos-core/tests/mesh_golden.rs
+sources:
+  crates/talos-core/src/geom/distance.rs: Compute exact point-to-triangle and AABB squared distance bounds for BVH queries.
+  crates/talos-core/src/geom/mod.rs: 3D geometric diff & Cell-BVH sampled symmetric Hausdorff surface deviation
+    (PLAN.md §1.5 & MESH_CODEC_PLAN.md §10.4).
+  crates/talos-core/src/geom/tests.rs: Verify Cell-BVH nearest-point accuracy, symmetric Hausdorff metrics, and heatmap bounds.
+  crates/talos-core/src/mesh/aux.rs: AUX section encoder and hardened decoder (MESH_CODEC_PLAN.md §7.2 & §9.3).
+  crates/talos-core/src/mesh/bits.rs: 'Primitive binary helpers for `mesh-cells-v1`: minimal unsigned LEB128
+    varints, zigzag encoding, and byte-shuffling (MESH_CODEC_PLAN.md §7).'
+  crates/talos-core/src/mesh/canon.rs: Triangle canonicalization, parallel global sort, and `geom_hash` (MESH_CODEC_PLAN.md
+    §5.3–§5.5).
+  crates/talos-core/src/mesh/cell.rs: GEOM blob (`"TMCG"`) encoder and hardened decoder (MESH_CODEC_PLAN.md
+    §7.1 & §9.3).
+  crates/talos-core/src/mesh/decode.rs: Reconstruct byte-exact binary STL streams from mesh-cells-v1 layouts and chunk stores.
+  crates/talos-core/src/mesh/diff.rs: Cell-level and triangle-level exact multiset diff for `mesh-cells-v1`
+    layouts (MESH_CODEC_PLAN.md §10.4).
+  crates/talos-core/src/mesh/encode.rs: Canonicalize, spatially segment, and encode binary STL meshes into mesh-cells-v1 chunks.
+  crates/talos-core/src/mesh/geometry.rs: Convert decoded mesh-cells-v1 cells into flat f32 triangle and bounding-box buffers.
+  crates/talos-core/src/mesh/head.rs: HEAD blob (`"TMCH"`) encoder and hardened decoder (MESH_CODEC_PLAN.md
+    §7.4 & §9.3).
+  crates/talos-core/src/mesh/key.rs: Order-preserving IEEE-754 float keys and 96-bit Morton vertex keys (MESH_CODEC_PLAN.md
+    §5.1–§5.2).
+  crates/talos-core/src/mesh/meta.rs: Semantic geometry metadata computed from welded binary STL data (MESH_CODEC_PLAN.md
+    §10.3 & PLAN.md §1.3).
+  crates/talos-core/src/mesh/mod.rs: Talos Mesh Codec (`mesh-cells-v1`) — lossless, byte-exact, spatially chunked
+    triangle mesh storage & diff engine (MESH_CODEC_PLAN.md).
+  crates/talos-core/src/mesh/normals.rs: Deterministic IEEE-754 scalar normal predictors (MESH_CODEC_PLAN.md
+    §8).
+  crates/talos-core/src/mesh/ord.rs: ORD section encoder and hardened decoder (MESH_CODEC_PLAN.md §7.3 & §9.3).
+  crates/talos-core/src/mesh/preview.rs: Build decimated indexed triangle previews and bounding metadata for Workbench viewports.
+  crates/talos-core/src/mesh/segment.rs: Content-defined spatial segmentation into cells (MESH_CODEC_PLAN.md
+    §6).
+  crates/talos-core/src/mesh/stl.rs: 'Binary STL frontend: exact detection, bit-pattern parsing, and verbatim
+    writing (MESH_CODEC_PLAN.md §4).'
+  crates/talos-core/src/mesh/tests.rs: Verify lossless STL round-trips, corrupt-stream rejection, and spatial cell reuse.
+  crates/talos-core/src/mesh/ugrid.rs: '`ugrid-v1`: lossless storage for binary AFLR3 UGRID volume meshes.'
+  crates/talos-core/src/mesh/ugrid/reconstruction.rs: Reconstruct verified byte-exact AFLR3 UGRID files from ugrid-v1 block layouts.
+  crates/talos-core/src/mesh/ugrid/tests.rs: Verify UGRID variant detection, block shuffle round-trips, and malformed header rejection.
+  crates/talos-core/tests/engineering_formats.rs: Verify classification and round-trip storage across CAD, mesh, and solver file formats.
+  crates/talos-core/tests/mesh_golden.rs: Verify historical mesh-cells-v1 golden codec fixtures remain byte-compatible across upgrades.
+  crates/talos-core/tests/ugrid.rs: Verify UGRID repository ingestion, checkout reconstruction, and fallback storage paths.
+length_exceptions:
+  crates/talos-core/src/geom/mod.rs: Lazy cell traversal and distance bounds share cached geometry and spatial
+    search state.
+  crates/talos-core/src/mesh/cell.rs: Geometry tables, index bounds and validation mirror the same binary cell
+    layout.
+  crates/talos-core/src/mesh/preview.rs: Exact and clustered previews share triangle limits and the same indexed
+    result representation.
+  crates/talos-core/src/mesh/tests.rs: Round-trip and geometry properties share binary mesh generators and
+    exact byte comparisons.
+  crates/talos-core/src/mesh/ugrid.rs: Variant detection and reversible block transforms need a consistent
+    width, endianness and connectivity contract.
+design_notes:
+  crates/talos-core/src/mesh/canon.rs:
+  - 'Two equal minimums: (a, b, a) -> rotations: r=0: (a, b, a), r=1: (b, a, a), r=2: (a, a, b) -> r=2 is smallest!'
+  crates/talos-core/src/mesh/cell.rs:
+  - 'Check remaining bytes BEFORE allocating anything: need 12 * v_count bytes for X/Y/Z planes plus at least
+    3 * t_count bytes for I0/I1/I2 varints.'
+  - Validate canonical rotation, canonical ordering, and verify every vertex in the table is used (uniqueness!).
+  crates/talos-core/src/mesh/meta.rs:
+  - 'Directed edge counts for watertightness: For a closed manifold oriented mesh, every undirected edge {u,
+    v} (u < v) must appear exactly once as (u -> v) and once as (v -> u).'
+  crates/talos-core/src/mesh/preview.rs:
+  - Choose initial grid resolution along the longest axis; tighten if output exceeds target_triangles. On a
+    2D manifold surface, occupied voxels scale roughly as O(res^2) and triangles ~ 2 * vertices.

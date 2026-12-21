@@ -121,7 +121,6 @@ class TalosWorkerAgent:
         rev: str | None,
         work_root: Path,
     ) -> TalosRepository:
-        """Pull target snapshot from the server into a warm local CAS cache and check out an isolated worktree."""
         cache_repo_dir = self.cache_dir / "repos" / repo_name
         repo_url = f"{self.origin}/{repo_name}"
         backend = HttpRemoteBackend(repo_url, token=self.token)
@@ -131,7 +130,6 @@ class TalosWorkerAgent:
         else:
             cache_repo = TalosRepository.open(cache_repo_dir)
 
-        # Pull branch refs / target snapshot into warm cache
         meta = backend.repo_metadata()
         branch_to_pull = meta.get("default_branch", "main")
         for b in meta.get("branches", []):
@@ -147,7 +145,6 @@ class TalosWorkerAgent:
                 except (RuntimeError, ValueError, OSError):
                     continue
 
-        # Copy warm CAS into isolated scratch workspace
         scratch_dir = work_root / "workspace"
         scratch_dir.mkdir(parents=True, exist_ok=True)
         shutil.copytree(cache_repo_dir / ".talos", scratch_dir / ".talos")
@@ -303,7 +300,6 @@ class TalosWorkerAgent:
                 atr_units = float(report.total_atr_units)
                 passed = bool(report.passed)
 
-                # Push newly created snapshot / CAS artifacts back to server when committing to a branch
                 if local_repo_root is None and job.get("branch") and report.snapshot_id:
                     backend = HttpRemoteBackend(f"{self.origin}/{repo_name}", token=self.token)
                     scratch.compare_and_swap_branch(job["branch"], job.get("rev"), report.snapshot_id)

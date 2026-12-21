@@ -17,7 +17,6 @@ _MODULES = {
 _MODULES["motorsport"] = (*_MODULES["aero"], *_MODULES["lapsim"])
 _MODULES["all"] = tuple(dict.fromkeys(name for names in _MODULES.values() for name in names))
 
-# In the order `talos install` lists them.
 COMPONENTS = {
     "cad": "STEP and IGES tools",
     "ci": "Simulation pipelines and reports",

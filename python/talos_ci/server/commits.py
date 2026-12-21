@@ -93,7 +93,6 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
-    # Short critical section: check tip, existing tree, path clashes, conflicts, and locks.
     with repo_lock(source):
         current_tip = branch_tip(source, plan.branch)
         if not plan.new_branch and current_tip != plan.parent:
@@ -119,7 +118,6 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
         validate_path_clashes(existing_paths, set(plan.files_to_write), set(plan.paths_to_delete))
         enforce_locks(source, all_paths, plan.actor)
 
-    # Heavy I/O and mesh/CDC ingest runs outside repo_lock in a sparse scratch workspace.
     try:
         with workspace(
             source,
@@ -128,8 +126,6 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
             materialize=all_paths,
             work_dir=plan.work_dir,
         ) as scratch:
-            # Locks were already verified against `source`; remove scratch's copied lock rows
-            # so lock owners are never blocked by the scratch workspace's local owner check.
             clear_scratch_locks(scratch)
 
             for path in plan.paths_to_delete:

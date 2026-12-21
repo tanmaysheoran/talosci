@@ -6,20 +6,15 @@ import shutil
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from talos_ci.pipeline.schema import PipelineConfig
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.collab_store import CollabStore
 from talos_ci.server.projects import Repository
 from talos_ci.server.runs import JobManager, RunRequest, check_worker_policy
 from talos_ci.server.webhooks import (
-    WEBHOOK_EVENTS,
-    deliver_single_webhook,
     schedule_repo_webhooks,
-    validate_webhook_url,
 )
 from talos_ci.server.workspaces import (
     branch_name,
@@ -27,11 +22,14 @@ from talos_ci.server.workspaces import (
     initialize_workspace,
     protect_branch,
     publish_snapshot,
+    release_workspace,
     repo_lock,
     safe_path,
 )
 from talos_ci.server.writes import merge_root
 from talos_ci.vcs import TalosRepository
+
+from .collab_settings import _collab, settings_router
 
 router = APIRouter(prefix="/api/repos/{repo}", tags=["pulls"])
 
@@ -70,26 +68,6 @@ class MergePrRequest(BaseModel):
     admin_override: bool = False
 
 
-class CollabPolicyUpdate(BaseModel):
-    auto_ci_on_pr: bool | None = None
-    auto_ci_on_push: bool | None = None
-    auto_ci_profile: str | None = Field(default=None, min_length=1, max_length=64)
-    require_passing_gates: bool | None = None
-    required_approvals: int | None = Field(default=None, ge=0, le=20)
-
-
-class CreateWebhookRequest(BaseModel):
-    url: str = Field(min_length=8, max_length=1024)
-    provider: Literal["generic", "discord", "slack"] = "generic"
-    secret: str = Field(default="", max_length=256)
-    events: list[str] | None = None
-    enabled: bool = True
-
-
-def _collab(repository: TalosRepository) -> CollabStore:
-    return CollabStore(repository.root)
-
-
 def _try_trigger_auto_ci(
     request: Request,
     repo: str,
@@ -101,13 +79,12 @@ def _try_trigger_auto_ci(
     actor: str,
     title: str,
 ) -> dict[str, Any] | None:
-    """Enqueue an automatic CI run if the snapshot contains a valid `talos.yaml` with `profile`."""
     if not snapshot_id:
         return None
-    try:
-        raw = repository.read_snapshot_file(snapshot_id, "talos.yaml")
-        cfg = PipelineConfig.model_validate(yaml.safe_load(raw.decode("utf-8")) or {})
-    except (RuntimeError, ValueError, OSError, UnicodeDecodeError):
+    from talos_ci.pipeline.schema import load_snapshot_pipeline_config
+
+    cfg = load_snapshot_pipeline_config(repository, snapshot_id)
+    if cfg is None:
         return None
     eff_profile = profile if profile in cfg.profiles else (min(cfg.profiles) if cfg.profiles else "fast")
     settings = request.app.state.projects.settings
@@ -172,7 +149,7 @@ def on_branch_updated(
             title=f"Push check · {branch}",
         )
     for pr in open_prs:
-        updates: dict[str, Any] = {"head_snapshot": snapshot_id}
+        updates: dict[str, Any] = {"head_snapshot": snapshot_id, "latest_run_id": None}
         if triggered_run is not None:
             updates["latest_run_id"] = triggered_run["id"]
         store.update_pr(pr["number"], **updates)
@@ -187,13 +164,16 @@ def _enrich_pr(
     include_threads: bool = False,
 ) -> dict[str, Any]:
     policy = store.get_policy()
-    review_sum = store.review_summary(pr["number"])
     head_tip = branch_tip(repository, pr["source_branch"]) or pr["head_snapshot"]
     base_tip = branch_tip(repository, pr["target_branch"]) or pr["base_snapshot"]
 
+    review_sum = store.review_summary(pr["number"], head_tip)
     run_store = request.app.state.jobs.store(repository.root)
     latest_run = run_store.get_run(pr["latest_run_id"]) if pr.get("latest_run_id") else None
 
+    if latest_run and latest_run.get("rev") != head_tip:
+        latest_run = None
+    rewrites = repository.rewrite_info(head_tip) if head_tip else []
     gate_summary: dict[str, int] | None = None
     gates_ok: bool | None = None
     if latest_run is not None:
@@ -201,12 +181,13 @@ def _enrich_pr(
             gates_ok = bool(latest_run.get("passed"))
         elif latest_run["state"] in {"failed", "cancelled", "interrupted"}:
             gates_ok = False
-    elif head_tip:
+    elif head_tip and not any(r["validation_required"] for r in rewrites):
         try:
             snap = repository.get_snapshot(head_tip)["snapshot"]
             gate_summary = snap.get("gate_summary")
             if isinstance(gate_summary, dict):
-                gates_ok = int(gate_summary.get("failed", 0)) == 0
+                gates_ok = (int(gate_summary.get("failed", 0)) == 0
+                            and int(gate_summary.get("passed", 0)) > 0)
         except RuntimeError:
             pass
 
@@ -229,6 +210,7 @@ def _enrich_pr(
         "latest_run": latest_run,
         "gate_summary": gate_summary,
         "gates_passed": gates_ok,
+        "rewrites": rewrites,
         "policy": policy,
         "mergeable": len(blockers) == 0,
         "blockers": blockers,
@@ -475,6 +457,8 @@ def merge_pull(
             raise HTTPException(422, str(exc)) from exc
         finally:
             shutil.rmtree(location, ignore_errors=True)
+            if not location.exists():
+                release_workspace(repository, scratch_path)
 
     updated = store.update_pr(
         number,
@@ -507,109 +491,7 @@ def merge_pull(
     }
 
 
-# ---- Policy & Webhooks Settings ----
 
 
-@router.get("/settings/collab")
-def get_collab_policy(repo: str, repository: Repository, request: Request, user: CurrentUser) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "read")
-    return {"policy": _collab(repository).get_policy()}
 
-
-@router.put("/settings/collab")
-def update_collab_policy(
-    repo: str,
-    body: CollabPolicyUpdate,
-    repository: Repository,
-    request: Request,
-    user: CurrentUser,
-) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    return {"policy": _collab(repository).set_policy(**body.model_dump(exclude_none=True))}
-
-
-@router.get("/webhooks")
-def list_webhooks(repo: str, repository: Repository, request: Request, user: CurrentUser) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    return {"webhooks": _collab(repository).list_webhooks()}
-
-
-@router.post("/webhooks", status_code=201)
-def create_webhook(
-    repo: str,
-    body: CreateWebhookRequest,
-    repository: Repository,
-    request: Request,
-    user: CurrentUser,
-) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    try:
-        clean_url = validate_webhook_url(body.url)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-    events = [e for e in (body.events or sorted(WEBHOOK_EVENTS - {"ping"})) if e in WEBHOOK_EVENTS]
-    if not events:
-        raise HTTPException(400, "Select at least one valid webhook event.")
-    hook = _collab(repository).create_webhook(
-        url=clean_url,
-        provider=body.provider,
-        secret=body.secret,
-        events=events,
-        enabled=body.enabled,
-    )
-    return {"webhook": hook}
-
-
-@router.delete("/webhooks/{webhook_id}")
-def delete_webhook(
-    repo: str,
-    webhook_id: str,
-    repository: Repository,
-    request: Request,
-    user: CurrentUser,
-) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    if not _collab(repository).delete_webhook(webhook_id):
-        raise HTTPException(404, "Webhook not found.")
-    return {"ok": True}
-
-
-@router.post("/webhooks/{webhook_id}/test")
-async def test_webhook(
-    repo: str,
-    webhook_id: str,
-    repository: Repository,
-    request: Request,
-    user: CurrentUser,
-) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    store = _collab(repository)
-    hook = store.get_webhook(webhook_id, include_secret=True)
-    if hook is None:
-        raise HTTPException(404, "Webhook not found.")
-    delivery = await deliver_single_webhook(
-        store,
-        hook,
-        repo,
-        "ping",
-        {
-            "summary": f"Test notification from TalosCI repository '{repo}'",
-            "fields": {"Triggered by": user.username},
-        },
-    )
-    return {"delivery": delivery}
-
-
-@router.get("/webhooks/{webhook_id}/deliveries")
-def list_webhook_deliveries(
-    repo: str,
-    webhook_id: str,
-    repository: Repository,
-    request: Request,
-    user: CurrentUser,
-) -> dict[str, Any]:
-    require_repo_role(request, user, repo, "admin")
-    store = _collab(repository)
-    if store.get_webhook(webhook_id) is None:
-        raise HTTPException(404, "Webhook not found.")
-    return {"deliveries": store.list_deliveries(webhook_id)}
+router.include_router(settings_router)

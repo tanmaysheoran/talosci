@@ -1,0 +1,88 @@
+@media (max-width: 1100px) {
+  .studio-split {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+  .cad-viewport {
+    height: 460px;
+    min-width: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .inspector-rail {
+    width: 100% !important;
+    height: auto;
+    overflow: visible;
+  }
+  .rail-scroll {
+    max-height: 400px;
+  }
+  .splitter-v {
+    display: none;
+  }
+  .charts-deck {
+    flex-direction: column;
+  }
+  .charts-deck > .chart-cell {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .two-col-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+.workspace-empty {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 220px;
+  padding: 28px 20px;
+  text-align: center;
+}
+.workspace-empty-content { max-width: 38ch; }
+.workspace-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  color: var(--ink-secondary);
+  background: var(--bg-surface);
+}
+.workspace-empty h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.025em; }
+.workspace-empty p { margin: 7px 0 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.55; }
+.workspace-empty .btn { margin-top: 16px; }
+.workspace-error {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--status-fail-border);
+  background: var(--status-fail-bg);
+  color: var(--status-fail-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.replay-controls input {
+  flex: 1 1 180px;
+  accent-color: var(--accent);
+}
+

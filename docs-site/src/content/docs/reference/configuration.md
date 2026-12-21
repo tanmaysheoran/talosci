@@ -31,6 +31,8 @@ Repository settings override the global default where both exist. For `compute.g
 
 | Key | Where to set it | Scope | Purpose |
 | --- | --- | --- | --- |
+| `gc.retention_days` | `talos config` | Repository | Days to retain abandoned revisions and dropped stashes, default 30 |
+| `core.editor` | `talos config` | Global or repository | Interactive rebase editor, falling back to VISUAL then EDITOR |
 | `user.name` | `talos config` | Global or repository | Author name recorded in commits |
 | `user.email` | `talos config` | Global or repository | Author email recorded in commits |
 | `compute.gpu` | `talos config` | Global or repository | Prefer CUDA for eligible operations when available |

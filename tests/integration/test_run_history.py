@@ -27,7 +27,6 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
             headers=WRITE,
         ).status_code == 201
 
-        # Start an uncommitted run (no commit_message)
         started = client.post("/api/repos/wing/runs", json={"rev": "main", "profile": "fast"}, headers=WRITE)
         assert started.status_code == 202, started.text
         run_id = started.json()["id"]
@@ -43,7 +42,6 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
 
         from starlette.websockets import WebSocketDisconnect
 
-        # WebSocket ?after=seq only sends newer events
         last_seq = events[-1]["seq"]
         with client.websocket_connect(f"/ws/repos/wing/runs/{run_id}?after={last_seq}") as ws:
             try:
@@ -52,7 +50,6 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
             except WebSocketDisconnect:
                 assert True
 
-        # Serve uncommitted output artifact and 3D preview directly from CAS
         out_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/geometry/mesh")
         assert out_resp.status_code == 200
         assert len(out_resp.content) > 84
@@ -60,12 +57,10 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
         assert prev_resp.status_code == 200
         assert prev_resp.json()["original_triangle_count"] > 0
 
-        # Full log endpoint returns persisted text
         log_resp = client.get(f"/api/repos/wing/runs/{run_id}/log")
         assert log_resp.status_code == 200
         assert "Pipeline run completed" in log_resp.text
 
-    # Restart app on the same data_dir -> run history survives!
     with TestClient(_app(data)) as restarted:
         listed = restarted.get("/api/repos/wing/runs").json()["runs"]
         assert any(r["id"] == run_id and r["state"] == "completed" for r in listed)
@@ -81,13 +76,11 @@ def test_stale_running_rows_recovered_as_interrupted(tmp_path: Path) -> None:
     with TestClient(_app(data)) as client:
         assert client.post("/api/projects", json={"name": "wing", "template": "fsae-rear-wing"}, headers=WRITE).status_code == 201
 
-    # Simulate a process crash leaving a run stuck in 'running'
     repo_root = data / "repos" / "wing"
     store = RunStore(repo_root)
     store.create_run(run_id="crashed-run-1", profile="fast", actor="local")
     store.update_run("crashed-run-1", state="running")
 
-    # Startup lifespan should recover it as 'interrupted'
     with TestClient(_app(data)) as client:
         rec = client.get("/api/repos/wing/runs/crashed-run-1").json()
         assert rec["state"] == "interrupted"

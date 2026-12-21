@@ -149,7 +149,6 @@ pub fn diff_stl_layouts<S: ChunkSource + ?Sized>(
             });
         }
 
-        // Sample ONLY changed triangles and measure distance against the opposite mesh's lazy Cell-BVH!
         let bvh_a = LazyCellBvh::new(cells_a, source);
         let bvh_b = LazyCellBvh::new(cells_b, source);
 
@@ -211,7 +210,6 @@ pub fn diff_stl_layouts<S: ChunkSource + ?Sized>(
         });
     }
 
-    // Fallback full-mesh path when either layout is `raw-cdc` (e.g. small < 64 KiB STLs).
     let bytes_a = crate::mesh::decode_layout(layout_a, source)?;
     let bytes_b = crate::mesh::decode_layout(layout_b, source)?;
     let stl_a = parse_binary_stl(&bytes_a)?;
@@ -307,7 +305,6 @@ impl<'a, S: ChunkSource + ?Sized> LazyCellBvh<'a, S> {
         if self.cells.is_empty() || !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite() {
             return None;
         }
-        // Sort candidate cells by AABB lower-bound squared distance to `p`.
         let mut candidates: Vec<(usize, f32)> = self
             .cells
             .iter()
@@ -319,7 +316,6 @@ impl<'a, S: ChunkSource + ?Sized> LazyCellBvh<'a, S> {
         let mut best_d2 = f32::INFINITY;
         for (cell_idx, box_d2) in candidates {
             if box_d2 >= best_d2 {
-                // Remaining cells are strictly farther away than best_d2 — prune!
                 break;
             }
             let hash = self.cells[cell_idx].geom;
@@ -339,11 +335,9 @@ impl<'a, S: ChunkSource + ?Sized> LazyCellBvh<'a, S> {
     }
 
     fn min_dist_sq_in_cell(&self, p: [f32; 3], hash: &Hash) -> Option<f32> {
-        // Fast read-lock path
         if let Some(tris) = self.decoded_cache.read().ok()?.get(hash) {
             return Some(min_dist_sq_point_to_tris(p, tris));
         }
-        // Decode GEOM chunk on demand
         let blob = self.source.get(hash).ok()?;
         let dec = decode_cell_geom(&blob).ok()?;
         let mut tris = Vec::with_capacity(dec.triangles.len());
@@ -442,121 +436,8 @@ fn stl_to_f32_tris(stl: &crate::mesh::stl::BinaryStl) -> Vec<[[f32; 3]; 3]> {
         .collect()
 }
 
-#[inline]
-fn point_aabb_dist_sq(p: [f32; 3], bmin: [f32; 3], bmax: [f32; 3]) -> f32 {
-    let mut d2 = 0.0f32;
-    for a in 0..3 {
-        if p[a] < bmin[a] {
-            let d = bmin[a] - p[a];
-            d2 += d * d;
-        } else if p[a] > bmax[a] {
-            let d = p[a] - bmax[a];
-            d2 += d * d;
-        }
-    }
-    d2
-}
-
-fn min_dist_sq_point_to_tris(p: [f32; 3], tris: &[[[f32; 3]; 3]]) -> f32 {
-    let mut best = f32::INFINITY;
-    for t in tris {
-        let d2 = point_triangle_dist_sq(p, t[0], t[1], t[2]);
-        if d2 < best {
-            best = d2;
-            if best == 0.0 {
-                break;
-            }
-        }
-    }
-    best
-}
-
-fn min_dist_point_to_tris(p: [f32; 3], tris: &[[[f32; 3]; 3]]) -> f32 {
-    let d2 = min_dist_sq_point_to_tris(p, tris);
-    if d2.is_finite() {
-        d2.sqrt()
-    } else {
-        0.0
-    }
-}
-
-/// Exact closest-point squared distance from point `p` to triangle `(a, b, c)`
-/// (Ericson, Real-Time Collision Detection §5.1.5).
-#[inline]
-fn point_triangle_dist_sq(p: [f32; 3], a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
-    let ab = sub(b, a);
-    let ac = sub(c, a);
-    let ap = sub(p, a);
-    let d1 = dot(ab, ap);
-    let d2 = dot(ac, ap);
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return dist_sq(p, a);
-    }
-
-    let bp = sub(p, b);
-    let d3 = dot(ab, bp);
-    let d4 = dot(ac, bp);
-    if d3 >= 0.0 && d4 <= d3 {
-        return dist_sq(p, b);
-    }
-
-    let vc = d1 * d4 - d3 * d2;
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        let v = d1 / (d1 - d3);
-        return dist_sq(p, add_scaled(a, ab, v));
-    }
-
-    let cp = sub(p, c);
-    let d5 = dot(ab, cp);
-    let d6 = dot(ac, cp);
-    if d6 >= 0.0 && d5 <= d6 {
-        return dist_sq(p, c);
-    }
-
-    let vb = d5 * d2 - d1 * d6;
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        let w = d2 / (d2 - d6);
-        return dist_sq(p, add_scaled(a, ac, w));
-    }
-
-    let va = d3 * d6 - d5 * d4;
-    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
-        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        return dist_sq(p, add_scaled(b, sub(c, b), w));
-    }
-
-    let denom = 1.0 / (va + vb + vc);
-    let v = vb * denom;
-    let w = vc * denom;
-    let closest = [
-        a[0] + ab[0] * v + ac[0] * w,
-        a[1] + ab[1] * v + ac[1] * w,
-        a[2] + ab[2] * v + ac[2] * w,
-    ];
-    dist_sq(p, closest)
-}
-
-#[inline]
-fn sub(u: [f32; 3], v: [f32; 3]) -> [f32; 3] {
-    [u[0] - v[0], u[1] - v[1], u[2] - v[2]]
-}
-
-#[inline]
-fn dot(u: [f32; 3], v: [f32; 3]) -> f32 {
-    u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
-}
-
-#[inline]
-fn dist_sq(u: [f32; 3], v: [f32; 3]) -> f32 {
-    let d = sub(u, v);
-    dot(d, d)
-}
-
-#[inline]
-fn add_scaled(a: [f32; 3], dir: [f32; 3], s: f32) -> [f32; 3] {
-    [a[0] + dir[0] * s, a[1] + dir[1] * s, a[2] + dir[2] * s]
-}
-
+mod distance;
+use distance::*;
 fn summarize_deviations(dists: &mut [f64]) -> (f64, f64, f64) {
     if dists.is_empty() {
         return (0.0, 0.0, 0.0);
@@ -586,41 +467,4 @@ fn round6(v: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cas::InMemoryChunkStore;
-    use crate::mesh::{encode_file, generate_parametric_wing_stl, MeshCodecConfig};
-    use crate::objects::ArtifactKind;
-
-    #[test]
-    fn cell_bvh_hausdorff_detects_exact_flap_deflection_deviation() {
-        let raw_a = generate_parametric_wing_stl(1200.0, 350.0, 12.0, 120, 32, true);
-        let raw_b = generate_parametric_wing_stl(1200.0, 350.0, 18.0, 120, 32, true);
-
-        let store = InMemoryChunkStore::new();
-        let cfg = MeshCodecConfig::default();
-        let oa = encode_file("wing.stl", ArtifactKind::CadStl, &raw_a, &cfg, &store).unwrap();
-        let ob = encode_file("wing.stl", ArtifactKind::CadStl, &raw_b, &cfg, &store).unwrap();
-
-        let gdiff = diff_stl_layouts(
-            &oa.layout,
-            &ob.layout,
-            oa.semantic_meta.as_ref(),
-            ob.semantic_meta.as_ref(),
-            &store,
-            true,
-        )
-        .unwrap();
-
-        assert!(!gdiff.geometry_identical);
-        assert!(gdiff.watertight_a && gdiff.watertight_b && !gdiff.watertight_regression);
-        // 6 deg deflection on a ~126mm chord flap -> trailing edge moves ~13 mm
-        assert!(
-            gdiff.max_dev_mm > 5.0 && gdiff.max_dev_mm < 25.0,
-            "unexpected flap deflection max_dev_mm={}",
-            gdiff.max_dev_mm
-        );
-        assert!(gdiff.p95_dev_mm > 0.0 && gdiff.p95_dev_mm <= gdiff.max_dev_mm);
-        assert!(!gdiff.heatmap_samples.is_empty());
-    }
-}
+mod tests;

@@ -1,0 +1,7 @@
+PyYAML==6.0.5
+tree-sitter==0.27.0
+tree-sitter-rust==0.24.2
+tree-sitter-cuda==0.21.2
+tree-sitter-bash==0.25.1
+tree-sitter-css==0.25.0
+tree-sitter-html==0.23.2

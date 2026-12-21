@@ -114,7 +114,6 @@ impl AeroMap {
             };
         }
 
-        // Fixed-point ride-height squat iteration (2 steps converges to < 0.01 mm).
         let mut rh = self.static_ride_height_mm;
         let mut cl = self.cl;
         let mut cd = self.cd;
@@ -371,7 +370,7 @@ impl VehicleParams {
     /// Realistic FSAE electric/IC car preset for tests & starter examples.
     pub fn fsae_default() -> Self {
         Self {
-            mass_kg: 265.0, // 195 kg car + 70 kg driver
+            mass_kg: 265.0,
             g_ms2: 9.80665,
             air_density_kg_m3: 1.225,
             tire_mu0: 1.55,
@@ -384,7 +383,7 @@ impl VehicleParams {
             power_kw: 80.0,
             drivetrain_eff: 0.92,
             max_wheel_force_n: 4200.0,
-            v_max_gear_ms: 36.0, // ~130 km/h
+            v_max_gear_ms: 36.0,
             rolling_resistance_crr: 0.015,
             max_brake_g: 2.8,
             driven_weight_fraction: 0.65,
@@ -407,7 +406,7 @@ impl VehicleParams {
             power_kw: 735.0,
             drivetrain_eff: 0.94,
             max_wheel_force_n: 14500.0,
-            v_max_gear_ms: 98.0, // ~353 km/h
+            v_max_gear_ms: 98.0,
             rolling_resistance_crr: 0.012,
             max_brake_g: 5.5,
             driven_weight_fraction: 0.62,

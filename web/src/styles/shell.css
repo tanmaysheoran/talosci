@@ -1,0 +1,158 @@
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 400px;
+  background: var(--bg-canvas);
+}
+
+.top-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.top-progress-track.is-active {
+  opacity: 1;
+}
+
+.top-progress-bar {
+  width: 38%;
+  height: 100%;
+  background: var(--accent);
+  animation: progressSweep 950ms linear infinite;
+}
+
+@keyframes progressSweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1.75px solid var(--hairline-strong);
+  border-top-color: var(--accent);
+  animation: spinFast 580ms linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spinFast {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.surface-updatable {
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+
+.surface-updatable.is-loading {
+  opacity: 0.52;
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--r-xs);
+  background: linear-gradient(
+    90deg,
+    var(--bg-panel) 25%,
+    var(--bg-hover) 50%,
+    var(--bg-panel) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.15s linear infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.splitter {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 15;
+  background: var(--hairline);
+  transition: background-color 140ms ease;
+}
+
+.splitter-v {
+  width: 1px;
+  cursor: col-resize;
+}
+
+.splitter-v::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+}
+
+.splitter-h {
+  height: 1px;
+  width: 100%;
+  cursor: row-resize;
+}
+
+.splitter-h::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .splitter:hover {
+    background: var(--accent);
+  }
+}
+
+.splitter.is-dragging {
+  background: var(--accent);
+}
+
+.splitter-v.is-dragging::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 3px;
+  background: var(--accent);
+}
+
+.splitter-h.is-dragging::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 3px;
+  background: var(--accent);
+}
+

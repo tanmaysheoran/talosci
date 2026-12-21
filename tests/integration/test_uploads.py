@@ -75,7 +75,6 @@ def test_non_admin_can_create_project_and_reserved_names_rejected(tmp_path: Path
     assert created.status_code == 201, created.text
     assert created.json()["role"] == "admin"
 
-    # Alice sees it with summary metadata and can manage members.
     summary = client.get("/api/projects", params={"summary": "1"})
     assert summary.status_code == 200
     proj = summary.json()["projects"][0]
@@ -96,7 +95,6 @@ def test_folder_upload_conflicts_stale_parent_and_missing_header(tmp_path: Path)
     _login(client, "alice", "alice-safe-pass")
     assert client.post("/api/projects", json={"name": "aero"}, headers=WRITE).status_code == 201
 
-    # Missing X-Talos-Request header -> 403
     no_hdr = client.post(
         "/api/repos/aero/uploads",
         data={"branch": "main", "message": "Try upload"},
@@ -104,7 +102,6 @@ def test_folder_upload_conflicts_stale_parent_and_missing_header(tmp_path: Path)
     )
     assert no_hdr.status_code == 403
 
-    # Folder upload into empty project
     up1 = client.post(
         "/api/repos/aero/uploads",
         data={
@@ -123,7 +120,6 @@ def test_folder_upload_conflicts_stale_parent_and_missing_header(tmp_path: Path)
     snap1 = up1.json()["snapshot_id"]
     assert len(up1.json()["files"]) == 2
 
-    # Existing path without replace -> 409 with conflicts list
     conflict = client.post(
         "/api/repos/aero/uploads",
         data={
@@ -138,7 +134,6 @@ def test_folder_upload_conflicts_stale_parent_and_missing_header(tmp_path: Path)
     assert conflict.status_code == 409
     assert conflict.json()["conflicts"] == ["case/0/U"]
 
-    # With replace=true -> 201
     replaced = client.post(
         "/api/repos/aero/uploads",
         data={
@@ -155,7 +150,6 @@ def test_folder_upload_conflicts_stale_parent_and_missing_header(tmp_path: Path)
     snap2 = replaced.json()["snapshot_id"]
     assert snap2 != snap1
 
-    # Stale parent -> 409
     stale = client.post(
         "/api/repos/aero/uploads",
         data={
@@ -197,13 +191,11 @@ def test_zip_safety_checks_and_valid_extraction(tmp_path: Path) -> None:
             headers=WRITE,
         ).status_code
 
-    # 1. Zip slip
     b1 = io.BytesIO()
     with zipfile.ZipFile(b1, "w") as zf:
         zf.writestr("../escape.txt", "bad")
     assert _upload_zip(b1.getvalue()) == 400
 
-    # 2. Symlink entry
     b2 = io.BytesIO()
     with zipfile.ZipFile(b2, "w") as zf:
         zi = zipfile.ZipInfo("link")
@@ -212,24 +204,20 @@ def test_zip_safety_checks_and_valid_extraction(tmp_path: Path) -> None:
         zf.writestr(zi, "/etc/passwd")
     assert _upload_zip(b2.getvalue()) == 400
 
-    # 3. Encrypted entry flag
     b3 = io.BytesIO()
     with zipfile.ZipFile(b3, "w") as zf:
         zf.writestr("secret.txt", "hello")
     raw = bytearray(b3.getvalue())
-    # Set bit 0 (encrypted) in local file header and central directory flags
     raw[6] |= 0x01
     cd_idx = raw.find(b"PK\x01\x02")
     raw[cd_idx + 8] |= 0x01
     assert _upload_zip(bytes(raw)) == 400
 
-    # 4. Zip bomb (highly compressible 3 MB zeroes > 2 MB max_expanded_bytes)
     b4 = io.BytesIO()
     with zipfile.ZipFile(b4, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("bomb.bin", b"\x00" * (3 * 1024 * 1024))
     assert _upload_zip(b4.getvalue()) == 413
 
-    # 5. Valid zip skipping __MACOSX and .DS_Store
     b5 = io.BytesIO()
     with zipfile.ZipFile(b5, "w") as zf:
         zf.writestr("__MACOSX/._foo", "junk")
@@ -256,9 +244,8 @@ def test_lock_owner_gets_201_and_other_user_gets_423_plus_stl_normalization(tmp_
     ).status_code == 200
 
     ascii_stl = tmp_path / "part.stl"
-    _write_ascii_cube(ascii_stl, scale=0.2)  # 0.2 m cube -> 200 mm after m->mm scaling
+    _write_ascii_cube(ascii_stl, scale=0.2)
 
-    # Upload ASCII STL with convert + meters -> mm
     up = client.post(
         "/api/repos/locked/uploads",
         data={
@@ -279,14 +266,11 @@ def test_lock_owner_gets_201_and_other_user_gets_423_plus_stl_normalization(tmp_
     assert file_rec["normalized"]["scale"] == 1000.0
     snap1 = up.json()["snapshot_id"]
 
-    # Check commit trailer
     snaps = client.get("/api/repos/locked/snapshots").json()["snapshots"]
     assert "Talos-Normalized: cad/part.stl" in snaps[0]["message"]
 
-    # Alice locks cad/part.stl
     assert client.post("/api/repos/locked/locks", json={"path": "cad/part.stl"}, headers=WRITE).status_code == 200
 
-    # Alice (lock owner) replaces cad/part.stl -> 201
     _write_ascii_cube(ascii_stl, scale=0.25)
     owner_up = client.post(
         "/api/repos/locked/uploads",
@@ -305,14 +289,12 @@ def test_lock_owner_gets_201_and_other_user_gets_423_plus_stl_normalization(tmp_
     assert owner_up.status_code == 201, owner_up.text
     snap2 = owner_up.json()["snapshot_id"]
 
-    # Create a non-protected branch so Bob has branch-write access and hits the lock check (423)
     assert client.post(
         "/api/repos/locked/branches",
         json={"name": "feat/wing", "start": snap2},
         headers=WRITE,
     ).status_code == 201
 
-    # Switch to Bob -> Bob tries to replace locked file -> 423
     client.delete("/api/session", headers=WRITE)
     _login(client, "bob", "bob-safe-password")
     _write_ascii_cube(ascii_stl, scale=0.3)

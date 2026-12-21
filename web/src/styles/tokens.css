@@ -1,0 +1,176 @@
+
+:root,
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0c;
+  --bg-surface: #111114;
+  --bg-panel: #17171b;
+  --bg-control: #1f1f24;
+  --bg-hover: #26272e;
+  --bg-viewport: #0b0c0f;
+  --bg-code: #141418;
+  --bg-terminal: #07080a;
+  --bg-row-selected: rgba(59, 130, 246, 0.08);
+  --bg-row-hover: rgba(255, 255, 255, 0.03);
+
+  --hairline: rgba(255, 255, 255, 0.085);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #767680;
+  --ink-inverse: #0a0a0c;
+
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.13);
+  --accent-border: rgba(59, 130, 246, 0.42);
+  --accent-ink: #93c5fd;
+
+  --status-pass: #22c55e;
+  --status-pass-ink: #4ade80;
+  --status-pass-bg: rgba(34, 197, 94, 0.12);
+  --status-pass-border: rgba(34, 197, 94, 0.28);
+  --status-warn: #eab308;
+  --status-warn-ink: #facc15;
+  --status-warn-bg: rgba(234, 179, 8, 0.12);
+  --status-warn-border: rgba(234, 179, 8, 0.28);
+  --status-fail: #ef4444;
+  --status-fail-ink: #f87171;
+  --status-fail-bg: rgba(239, 68, 68, 0.12);
+  --status-fail-border: rgba(239, 68, 68, 0.3);
+
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: rgba(255, 255, 255, 0.18);
+  --chart-text: #8b8b96;
+  --chart-base-line: #767680;
+  --chart-head-line: #f4f4f5;
+  --chart-track-halo: #1e1f26;
+  --chart-track-neutral: #71717a;
+
+  --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.48);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.68);
+  --backdrop-scrim: rgba(0, 0, 0, 0.68);
+
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --font-sans: "Helvetica Neue", Helvetica, "Roboto", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-mono: "SF Mono", "Roboto Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --header-h: 48px;
+}
+
+:root[data-theme="daylight"] {
+  color-scheme: light;
+  --bg-canvas: #f5f5f4;
+  --bg-surface: #ffffff;
+  --bg-panel: #f9f9f8;
+  --bg-control: #efefee;
+  --bg-hover: #e5e5e4;
+  --bg-viewport: #ebedf0;
+  --bg-code: #f2f2f0;
+  --bg-terminal: #141518;
+  --bg-row-selected: rgba(37, 99, 235, 0.07);
+  --bg-row-hover: rgba(0, 0, 0, 0.028);
+
+  --hairline: rgba(17, 18, 20, 0.1);
+  --hairline-strong: rgba(17, 18, 20, 0.2);
+  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  --ink-primary: #111214;
+  --ink-secondary: #4b4e57;
+  --ink-muted: #6b6f7b;
+  --ink-inverse: #ffffff;
+
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-border: rgba(37, 99, 235, 0.38);
+  --accent-ink: #1d4ed8;
+
+  --status-pass: #16a34a;
+  --status-pass-ink: #15803d;
+  --status-pass-bg: rgba(22, 163, 74, 0.1);
+  --status-pass-border: rgba(22, 163, 74, 0.28);
+  --status-warn: #ca8a04;
+  --status-warn-ink: #a16207;
+  --status-warn-bg: rgba(202, 138, 4, 0.11);
+  --status-warn-border: rgba(202, 138, 4, 0.3);
+  --status-fail: #dc2626;
+  --status-fail-ink: #b91c1c;
+  --status-fail-bg: rgba(220, 38, 38, 0.1);
+  --status-fail-border: rgba(220, 38, 38, 0.28);
+
+  --chart-grid: rgba(17, 18, 20, 0.08);
+  --chart-axis: rgba(17, 18, 20, 0.22);
+  --chart-text: #525661;
+  --chart-base-line: #8a8f9c;
+  --chart-head-line: #111214;
+  --chart-track-halo: #d6dae0;
+  --chart-track-neutral: #71717a;
+
+  --shadow-float: 0 8px 24px rgba(17, 18, 20, 0.12);
+  --shadow-modal: 0 24px 60px rgba(17, 18, 20, 0.22);
+  --backdrop-scrim: rgba(17, 18, 20, 0.42);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.48;
+  scrollbar-color: var(--hairline-strong) transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink-primary);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+

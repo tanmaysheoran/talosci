@@ -34,7 +34,6 @@ function readSavedNum(key: string, fallback: number, min: number, max: number): 
       if (Number.isFinite(v)) return Math.max(min, Math.min(max, v));
     }
   } catch {
-    // ignore
   }
   return fallback;
 }
@@ -78,7 +77,6 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
       window.localStorage.setItem("talos-rail-w", String(Math.round(railWidth)));
       window.localStorage.setItem("talos-studio-h", String(Math.round(studioHeight)));
     } catch {
-      // ignore
     }
   }, [railWidth, studioHeight]);
 
@@ -240,6 +238,12 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
         }}
       />
 
+      {diff.files.filter(file => file.patch).map(file => (
+        <details className="section-panel pr-card-pad" key={file.path}>
+          <summary>Text changes · {file.path}</summary>
+          <pre className="table-scroll mono">{file.patch}</pre>
+        </details>
+      ))}
       <ParameterDiffSection
         id="review-parameters"
         files={diff.files}

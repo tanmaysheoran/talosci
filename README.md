@@ -325,19 +325,22 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | Command | Purpose |
 | --- | --- |
 | `talos init [--example fsae-rear-wing\|f1-rear-wing] [--offline]` | Initialize a standalone `.talos/` engineering repository |
-| `talos install [<component> ...]` | List optional components, or add them to a copy made with the install script |
-| `talos update [--check]` | Update a copy made with the install script, keeping its components |
-| `talos add <paths> [--lazy]` / `talos commit -m "..."` | Chunk/encode (`mesh-cells-v1` / FastCDC), stage &amp; commit an immutable `Snapshot` |
-| `talos diff <base> <head> [--heatmap] [--json]` | Semantic YAML `%` diff + Rust 3D STL Hausdorff deviation &amp; chunk reuse |
-| `talos run [--profile fast\|cfd] [--commit "..."]` | Execute the `talos.yaml` DAG with Derivation memoization &amp; regression gates |
-| `talos lineage <artifact_or_hash>` | Trace backward &amp; forward provenance across the Derivation DAG |
-| `talos audit verify` / `talos audit summary` | Verify BLAKE3 hash-chain integrity &amp; inspect FIA ATR compute attribution |
-| `talos report <base> <head> [--fsae-design] [--html]` | Generate Markdown PR review or printable Formula Student HTML/PDF pack |
-| `talos remote` / `talos push` / `talos pull` / `talos clone` | Deduplicated CAS sync to local/NFS, S3/R2, or a hosted Talos HTTP server |
-| `talos lock` / `talos unlock` / `talos gc` | Explicit binary CAD locking and open-PR-safe CAS garbage collection |
+| `talos install [<component> ...]` / `talos update [--check]` | Manage optional components and updates for an install-script copy |
+| `talos status` / `talos add [-A\|-u\|-p\|--lazy] <paths>` / `talos unstage` | Inspect workspace status, stage whole artifacts or text hunks, and unstage files |
+| `talos commit -m "..." [--amend]` / `talos log [--author\|--since\|--grep] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
+| `talos diff [--staged] [base] [head] [--stat\|--name-only\|--heatmap] [-- <paths>]` | Unified text diffs, exact-content renames, YAML `%` diffs, and 3D STL Hausdorff diffs |
+| `talos branch [-m\|-d\|-D\|-a\|-r\|-vv\|--set-upstream-to]` / `talos switch [-c]` / `talos checkout` | Create, rename, track, switch, and safely delete branches |
+| `talos merge [--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path>` | 3-way text/YAML merge and explicit binary or manual conflict resolution |
+| `talos restore [--source\|--staged]` / `talos reset [--soft\|--mixed\|--hard]` / `talos rm` / `talos mv` | Restore files, move HEAD with recovery backups, and stage removals or moves |
+| `talos stash [push\|list\|show\|apply\|pop\|drop\|clear]` / `talos show <rev>[:<path>]` | Save private unfinished work and inspect historical snapshots or artifacts |
+| `talos cherry-pick` / `talos revert` / `talos rebase [-i\|--onto]` | Replay, invert, and interactively reorganize linear branch history with provenance |
+| `talos reflog [ref] [--all]` / `talos tag [-a -m\|-d\|--list]` | Recover moved or deleted references and manage immutable release tags |
+| `talos remote` / `talos fetch [--all\|--prune\|--tags]` / `talos pull [--merge\|--lazy]` / `talos push [-u\|--force-with-lease\|--tags]` / `talos clone` | Safe conditional CAS sync to local/NFS, S3/R2, or a hosted Talos HTTP server |
+| `talos lock` / `talos unlock` / `talos gc [--dry-run\|--prune=now]` | Explicit binary CAD locking and retention-aware, open-PR-safe CAS garbage collection |
+| `talos run [--profile fast\|cfd] [--commit "..."]` / `talos lineage <hash>` | Execute the `talos.yaml` DAG with Derivation memoization, gates, and provenance |
+| `talos audit verify` / `talos audit summary` / `talos report <base> <head>` | Verify BLAKE3 hash-chain integrity, ATR usage, and FSAE HTML/PDF design packs |
 | `talos ui` / `talos serve --data DIR [--accounts] [--allow-docker-workers]` | Launch local or self-hosted GitHub-style workbench, API &amp; SSO server |
-| `talos worker start --server URL [--executor docker\|slurm]` | Connect a lab workstation or university Slurm cluster to the worker pool |
-| `talos mcp serve [--transport stdio\|http]` | Run the guarded MCP server for AI engineering agents |
+| `talos worker start --server URL [--executor docker\|slurm]` / `talos mcp serve` | Connect Docker/Slurm compute workers or run the guarded MCP server for AI agents |
 
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
@@ -437,3 +440,15 @@ STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
 - **Architecture Plans &amp; Plugin Example:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
 - **Track Attributions (MIT):** [`crates/talos-lapsim/tracks/ATTRIBUTION.md`](./crates/talos-lapsim/tracks/ATTRIBUTION.md)
 - **License:** [Apache License 2.0](./LICENSE)
+
+## Everyday version control
+
+Use `talos diff` for unstaged edits, `talos add -p PATH` to choose text hunks, and `talos diff --staged` to check the next snapshot. Save unfinished work with `talos stash push -u`. Recover a moved tip with `talos reflog` and `talos branch recovered 'HEAD@{1}'` after checking the entry.
+
+Fetch with `talos fetch origin` before merging or rebasing. Ordinary pushes require a fast-forward. Use `talos push --force-with-lease origin experiment` only after checking the last observed tip. Release tags travel separately with `talos push origin --tags` and `talos fetch origin --tags`.
+
+Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).
+
+## Future enhancements
+
+The [dated backlog](docs/FUTURE_ENHANCEMENTS.md) tracks planned workflows and acceptance criteria.

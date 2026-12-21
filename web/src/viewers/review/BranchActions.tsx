@@ -11,7 +11,7 @@ interface PendingMerge {
   status: string;
   parent?: string;
   source?: string;
-  conflicts: { path: string; kind: string }[];
+  conflicts: { path: string; kind: string; text?: string }[];
 }
 
 export interface BranchActionsProps {
@@ -52,6 +52,9 @@ export function BranchActions(host: BranchActionsProps) {
   const { client, repo, branches, comparison, version, refreshMetadata, role, mode, selectHead, replaceRef } = host;
   const confirm = useConfirm();
   const [target, setTarget] = useState("");
+  const [strategy, setStrategy] = useState("default");
+  const [newName, setNewName] = useState("");
+  const [resolution, setResolution] = useState<{ path: string; text: string } | null>(null);
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -100,15 +103,19 @@ export function BranchActions(host: BranchActionsProps) {
       </form>
       {!comparison.head && <p>Commit a snapshot before creating a branch.</p>}
       <div className="account-row">
-        <label>Target branch<select className="ref-select" value={branch} disabled={!branches.length} onChange={(event) => { setTarget(event.target.value); setPreview(""); }}>
+        <label>Target branch<select className="ref-select" value={branch} disabled={!branches.length} onChange={(event) => { setTarget(event.target.value); setPreview(""); setResolution(null); }}>
           {branches.map(({ name }) => <option key={name}>{name}</option>)}
         </select></label>
         <label>Source branch<select className="ref-select" value={sourceName} disabled={branches.length < 2} onChange={(event) => setSource(event.target.value)}>
           <option value="">Select source</option>{branches.map(({ name }) => <option key={name}>{name}</option>)}
         </select></label>
+        <label>Merge strategy<select className="ref-select" value={strategy} onChange={e => setStrategy(e.target.value)}>
+          <option value="default">Automatic</option><option value="ff-only">Fast-forward only</option>
+          <option value="no-ff">Create merge snapshot</option><option value="squash">Squash and commit</option>
+        </select></label>
         <button className="btn" type="button" disabled={busy || pending.loading || !sourceName || !branch || sourceName === branch ||
           conflicted || targetProtected} onClick={async () => {
-          const result = await mutate<PendingMerge>("merge", "POST", { branch, source: sourceName });
+          const result = await mutate<PendingMerge>("merge", "POST", { branch, source: sourceName, strategy });
           if (result && result.status !== "conflict") setNotice(`Merge: ${result.status.replaceAll("_", " ")}.`);
         }}>Merge</button>
         <button className="btn" type="button" disabled={busy || pending.loading || !branch || conflicted || targetProtected ||
@@ -122,14 +129,44 @@ export function BranchActions(host: BranchActionsProps) {
           }
         }}>Delete branch</button>
       </div>
+      <form className="account-row" onSubmit={async event => {
+        event.preventDefault();
+        if (await mutate("branches/rename", "POST", { old: branch, new: newName })) {
+          replaceRef?.(branch, newName);
+          setTarget(newName);
+          setNewName("");
+        }
+      }}>
+        <label>New name for {branch}<input value={newName} required onChange={e => setNewName(e.target.value)} /></label>
+        <button className="btn" disabled={!branch || targetProtected || conflicted || busy}>Rename branch</button>
+      </form>
       {targetProtected && <p>Only project administrators can update {branch}.</p>}
       {(error || pending.error) && <span role="alert">{error || pending.error}</span>}
       {notice && <span role="status">{notice}</span>}
       {conflicted && <div className="account-form">
         <h3>Resolve merge conflicts</h3>
-        {pending.data?.conflicts.map(({ path, kind }) => <div className="account-row" key={path}>
+        {pending.data?.conflicts.map(({ path, kind, text }) => <div className="account-row" key={path}>
           <span>{path} · {kind}</span>
           {path.toLowerCase().endsWith(".stl") && <button type="button" className="btn" onClick={() => setPreview(preview === path ? "" : path)}>Compare meshes</button>}
+          {!/^binary/.test(kind) && <button type="button" className="btn" disabled={busy}
+            onClick={async () => {
+              try {
+                if (typeof text === "string") {
+                  setResolution({ path, text });
+                } else {
+                  const file = await client.file(repo, pending.data!.parent!, path);
+                  setResolution({ path, text: await file.data.text() });
+                }
+              } catch (err) { setError(String(err)); }
+            }}>Edit resolution</button>}
+          {resolution?.path === path && <label>Resolved contents
+            <textarea rows={10} value={resolution.text} onChange={e => setResolution({ path, text: e.target.value })} />
+            <button type="button" className="btn" disabled={busy} onClick={async () => {
+              if (await mutate("resolve", "POST", { branch, path, side: "manual", text: resolution.text })) {
+                setResolution(null);
+              }
+            }}>Save resolution</button>
+          </label>}
           {(["ours", "theirs"] as const).map((side) => <button type="button" className="btn" key={side} disabled={busy}
             onClick={() => void mutate("resolve", "POST", { branch, path, side })}>Choose {side}</button>)}
         </div>)}

@@ -1,6 +1,3 @@
-/* ==========================================================================
-   Section 2: Interactive Parameter Workbench & Aero Map (Inverse Mist Band)
-   ========================================================================== */
 
 .pw-frame {
   border-radius: var(--r-lg);
@@ -194,7 +191,6 @@
 .pw-range { font-family: var(--font-mono); font-size: 11px; color: var(--inv-ink-3); }
 .pw-frame.is-dark .pw-range { color: var(--ink-3); }
 
-/* Right visual pane inside Parameter Workbench */
 .pw-right {
   container: plots / inline-size;
   padding: 14px 16px;
@@ -227,7 +223,6 @@
 .pw-card__readout { font-size: 11px; color: var(--inv-ink-2); }
 .pw-frame.is-dark .pw-card__readout { color: var(--ink-2); }
 
-/* Impact lollipop list */
 .imp-axis {
   display: grid;
   grid-template-columns: minmax(105px, 1fr) 150px 92px;
@@ -280,7 +275,6 @@
 .imp-pair { font-size: 10px; color: var(--inv-ink-3); }
 .pw-frame.is-dark .imp-pair { color: var(--ink-3); }
 
-/* Matrix + Chart split */
 .mx-split {
   display: grid;
   grid-template-columns: auto minmax(200px, 1fr);
@@ -350,7 +344,6 @@
 .mx-series span { display: inline-flex; align-items: center; gap: 4px; }
 .mx-series i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
 
-/* Each pane can be narrow on a phone or in a two-column desktop workbench. */
 @container parameters (max-width: 620px) {
   .pw-file-head { gap: 4px 12px; padding-inline: 12px; }
   .pw-file-head span { overflow-wrap: anywhere; }

@@ -1,0 +1,53 @@
+schema_version: 1
+subsystem: agents
+purpose: Expose scoped engineering operations over MCP.
+invariants:
+- Bind server tools to a repository service. Check actor permissions, destination branch and compute budget
+  before proposals. Preserve callable documentation used by the protocol and return structured explanations
+  from stored evidence.
+modules:
+- path: python/talos_ci/mcp_server/server.py
+  responsibility: Register Model Context Protocol tools, resources, and diagnostic prompts over an injected service backend.
+  functions:
+  - name: create_mcp_server
+    visibility: public
+    purpose: Bind repository query, diff, gate explanation, report, and guarded sweep tools to FastMCP.
+- path: python/talos_ci/mcp_server/service.py
+  responsibility: Execute local MCP repository queries, branch protection checks, and compute-budgeted design sweeps.
+  types:
+  - name: TalosMcpService
+    kind: class
+    purpose: Enforce local repository budgets, protected branch rules, and isolated workspace runs for agent proposals.
+    methods:
+    - name: propose_sweep
+      visibility: public
+      purpose: Validate override candidates against ATR budgets, run pipelines in scratch workspaces, and propose branches.
+- path: python/talos_ci/mcp_server/hosted.py
+  responsibility: Proxy MCP tool and resource calls through authenticated hosted server APIs as the token owner.
+  types:
+  - name: HostedMcpService
+    kind: class
+    purpose: Mirror TalosMcpService against a remote Talos server using bearer authentication and repository scoping.
+    methods:
+    - name: request
+      visibility: public
+      purpose: Execute authenticated JSON HTTP requests against the configured hosted server and raise API errors cleanly.
+tests:
+- path: tests/integration/test_mcp_server.py
+sources:
+  python/talos_ci/mcp_server/__init__.py: First-class Model Context Protocol (MCP) server for TalosCI (PLAN.md
+    §2.6).
+  python/talos_ci/mcp_server/hosted.py: Route MCP requests through the hosted repository API as the token owner.
+  python/talos_ci/mcp_server/server.py: First-class TalosCI MCP Server (`talos mcp serve`, PLAN.md §2.6).
+  python/talos_ci/mcp_server/service.py: Authorize repository queries and enforce compute budgets for local
+    agent proposals.
+  tests/integration/test_mcp_server.py: Check mcp explain gate failure detects legality violation and related
+    agents behavior.
+length_exceptions:
+  python/talos_ci/mcp_server/service.py: The local tool service applies one repository context and common budget
+    checks to agent requests.
+design_notes:
+  python/talos_ci/mcp_server/service.py:
+  - "Normalize sweep override dicts into `{rel_yaml_path: {dotted_key: value}}`.\n\n    Supports two intuitive\
+    \ LLM formats:\n    1. File-grouped: `{\"params/wing.yaml\": {\"flap.aoa_deg\": 20.0}}`\n    2. Hash-qualified\
+    \ flat keys: `{\"params/wing.yaml#flap.aoa_deg\": 20.0}`"

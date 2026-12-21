@@ -69,7 +69,6 @@ def sniff_stl(source: Path | bytes | bytearray | memoryview) -> tuple[StlFormat,
     if _looks_like_ascii_stl(head):
         return "ascii", None
 
-    # Handle tiny valid ASCII STLs whose vertices appear slightly later or empty solid
     stripped = head.lstrip()
     if stripped[:6].lower().startswith(b"solid") and b"\x00" not in head:
         if isinstance(source, Path):

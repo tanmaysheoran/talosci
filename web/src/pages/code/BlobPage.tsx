@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { blobPath, splitRefPath, treePath } from "../../app/paths";
+import { blobPath, commitsPath, splitRefPath, treePath } from "../../app/paths";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
@@ -87,6 +87,12 @@ export const BlobPage: React.FC = () => {
               <span>Download</span>
             </a>
           )}
+          <Link
+            to={`${commitsPath(repo, activeRef)}?path=${encodeURIComponent(path)}`}
+            className="btn btn-sm"
+          >
+            History
+          </Link>
         </div>
       </div>
 

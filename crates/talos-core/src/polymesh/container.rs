@@ -379,7 +379,6 @@ impl Unpack {
     }
 
     pub fn map(&mut self, input: &mut Reader<'_>, len: usize) -> Result<Vec<u32>> {
-        // At least one frame length and one payload byte per block must be present.
         if len.div_ceil(MAP_BLOCK) > input.rest.len() / 5 {
             return Err(bad("truncated topology map"));
         }

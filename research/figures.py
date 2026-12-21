@@ -39,7 +39,6 @@ def results(name):
 def save(path):
     plt.savefig(path, bbox_inches="tight", pad_inches=0.2, metadata={"Date": None})
     plt.close()
-    # Matplotlib adds a space before each newline in SVG path data.
     path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines()) + "\n")
 
 

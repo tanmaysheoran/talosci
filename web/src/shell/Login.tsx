@@ -13,7 +13,6 @@ export function Login({ client, onLogin }: { client: HttpApiClient; onLogin: (se
         if (active && Array.isArray(res.providers)) setProviders(res.providers);
       })
       .catch(() => {
-        // Ignore if provider discovery is unavailable
       });
     return () => {
       active = false;

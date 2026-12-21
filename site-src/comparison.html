@@ -1,0 +1,164 @@
+  <section class="sec" id="compare" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="sec-h2" id="compare-h">Review a geometry change</h2>
+        <p class="sec-p">In this Formula Student demo, the flap angle changes by 6°. Rotate the wing to see where the surfaces diverge.</p>
+      </div>
+      <div class="wb-shell app-frame" id="hero-wb">
+        <div class="wb-topbar">
+          <div class="wb-topbar__left">
+            <span class="wb-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="wb-crumb">
+              Projects <span>/</span> <strong>fsae-wing</strong>
+              <span class="wb-tag">FSAE 2026</span>
+            </span>
+          </div>
+          <div class="wb-navtabs" aria-hidden="true">
+            <span class="wb-navtab">Code</span>
+            <span class="wb-navtab">Pulls</span>
+            <span class="wb-navtab is-active">Compare</span>
+            <span class="wb-navtab">Actions</span>
+            <span class="wb-navtab">Branches</span>
+            <span class="wb-navtab">Audit</span>
+          </div>
+        </div>
+
+        <div class="wb-commitbar">
+          <div>
+            <div class="wb-commit-title">Increase flap angle by 6 degrees</div>
+            <div class="wb-commit-meta mono">01b7fd38 &rarr; e6189a5b · @aero-lead (human) · mesh-cells-v1</div>
+          </div>
+          <div class="wb-refs">
+            <span class="wb-refpill">Base <strong>main</strong></span>
+            <span style="color:var(--ink-3)" aria-hidden="true">&#8644;</span>
+            <span class="wb-refpill">Head <strong>feat/high-df</strong></span>
+            <span class="badge-pass">Passed 6/6</span>
+          </div>
+        </div>
+
+        <div class="wb-kpis">
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Weighted lap</span>
+            <span class="wb-kpi__val mono">12.016 s</span>
+            <span class="wb-kpi__delta is-good mono">&minus;0.003 s (&minus;0.0%)</span>
+            <span class="wb-kpi__was mono">was 12.019 s</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car L/D</span>
+            <span class="wb-kpi__val mono">3.824</span>
+            <span class="wb-kpi__delta is-bad mono">&minus;0.023 (&minus;0.6%)</span>
+            <span class="wb-kpi__was mono">was 3.847</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car CL</span>
+            <span class="wb-kpi__val mono">&minus;2.533</span>
+            <span class="wb-kpi__delta is-good mono">&minus;0.012 (+0.5% DF)</span>
+            <span class="wb-kpi__was mono">was &minus;2.521</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Full-car CD</span>
+            <span class="wb-kpi__val mono">0.662</span>
+            <span class="wb-kpi__delta is-bad mono">+0.007 (+1.1%)</span>
+            <span class="wb-kpi__was mono">was 0.655</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Front balance</span>
+            <span class="wb-kpi__val mono">45.00%</span>
+            <span class="wb-kpi__delta mono">&minus;0.24% (&minus;0.5%)</span>
+            <span class="wb-kpi__was mono">was 45.25%</span>
+          </div>
+          <div class="wb-kpi">
+            <span class="wb-kpi__label">Max Hausdorff</span>
+            <span class="wb-kpi__val mono">15.10 mm</span>
+            <span class="wb-kpi__delta mono">p95 14.36 mm</span>
+            <span class="wb-kpi__was mono">94.4% reused</span>
+          </div>
+        </div>
+
+        <div class="wb-studio">
+          <div class="wb-viewport">
+            <canvas class="wb-canvas" id="wing-canvas" role="img" aria-label="Interactive 3D FSAE dual-element rear wing showing 15.10 mm Hausdorff surface deviation heatmap inside the FSAE 2026 legality envelope. Drag to orbit or select camera presets."></canvas>
+            <div class="wb-hud-tl">
+              <strong>build/rear_wing.stl</strong>
+              <span>7,864 tris · <span class="wb-branches">main &rarr; feat/high-df · </span>drag to orbit</span>
+            </div>
+            <div class="wb-hud-tr" role="group" aria-label="3D camera presets">
+              <button class="wb-seg is-active" type="button" data-cam="iso" aria-pressed="true">Iso</button>
+              <button class="wb-seg" type="button" data-cam="front" aria-pressed="false">Front</button>
+              <button class="wb-seg" type="button" data-cam="side" aria-pressed="false">Side</button>
+              <button class="wb-seg" type="button" data-cam="top" aria-pressed="false">Top</button>
+            </div>
+            <div class="wb-hud-legend" aria-hidden="true">
+              <div class="wb-hud-legend__top mono"><span>Hausdorff &Delta;</span><strong>15.10 mm</strong></div>
+              <div class="wb-hud-legend__bar"></div>
+              <div class="wb-hud-legend__ticks mono"><span>0.0</span><span>p95 14.4</span><span>15.1</span></div>
+            </div>
+            <div class="wb-dock" role="group" aria-label="3D shading modes">
+              <button class="wb-seg is-active" type="button" data-mode="heatmap" aria-pressed="true">Heatmap + Base</button>
+              <button class="wb-seg" type="button" data-mode="wire" aria-pressed="false">Wire overlay</button>
+              <button class="wb-seg" type="button" data-mode="solid" aria-pressed="false">Solid</button>
+              <span class="wb-dock-sep" aria-hidden="true"></span>
+              <button class="wb-seg is-active" type="button" data-toggle="legality" aria-pressed="true">Legality</button>
+              <button class="wb-seg is-active" type="button" data-toggle="grid" aria-pressed="true">Grid</button>
+              <button class="wb-seg" type="button" data-toggle="spin" aria-pressed="false">Spin</button>
+            </div>
+          </div>
+
+          <aside class="wb-rail" aria-label="Gates and geometry inspector">
+            <div class="wb-rail__tabs" role="tablist" aria-label="Inspector tabs">
+              <button class="wb-rail__tab is-active" type="button" role="tab" id="rail-tab-gates" aria-selected="true" aria-controls="rail-gates">
+                Gates <span class="wb-rail__count">6</span>
+              </button>
+              <button class="wb-rail__tab" type="button" role="tab" id="rail-tab-geom" aria-selected="false" aria-controls="rail-geom">
+                Geometry
+              </button>
+            </div>
+            <div class="wb-rail__body">
+              <div id="rail-gates" role="tabpanel" aria-labelledby="rail-tab-gates">
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Watertight geometry</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.watertight == true</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Legality box compliance</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.legality_violations == 0</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Solver convergence</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Aero</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__expr">metrics.converged == true and metrics.residual_p_final &lt; 1e-4</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+                <div class="gate-item">
+                  <div class="gate-item__head"><span class="gate-item__name">Aero balance window</span><span class="badge-pass">Passed</span></div>
+                  <div class="gate-item__meta"><span>Aero map</span><span class="gate-sev gate-sev--adv">Advisory</span></div>
+                  <div class="gate-item__expr">43.0 &lt;= metrics.front_balance_pct &lt;= 47.0</div>
+                  <div class="gate-item__detail">Assertion satisfied</div>
+                </div>
+              </div>
+              <div id="rail-geom" role="tabpanel" aria-labelledby="rail-tab-geom" hidden>
+                <div class="kv-list">
+                  <div class="kv-row"><span class="kv-row__k">Regulation box</span><span class="kv-row__v is-good">FSAE 2026 (0 violations)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Storage codec</span><span class="kv-row__v">Mesh Cells v1</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Watertight manifold</span><span class="kv-row__v is-good">Valid</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Triangles</span><span class="kv-row__v">7,864 &rarr; 7,864</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Frontal area</span><span class="kv-row__v">0.1304 m&sup2; (+12.80%)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Spatial cells reused</span><span class="kv-row__v">17/18 (94.4%)</span></div>
+                  <div class="kv-row"><span class="kv-row__k">Bounding box &Delta;</span><span class="kv-row__v">X +0.0 · Y +0.0 · Z +15.1 mm</span></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 2 (INVERSE ALABASTER MIST): Live Parameter Workbench & Aero Map
+       ====================================================================== -->

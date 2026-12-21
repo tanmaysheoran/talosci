@@ -94,7 +94,6 @@ def formula_inputs(source: Path, revision: str, group: str, destination: Path) -
                             with body.open(Path(BODY_STEP).name) as model, extracted.open("xb") as out:
                                 shutil.copyfileobj(model, out)
                     names.append(BODY_STEP)
-        # Drain tar's terminal padding before waiting for the producer.
         while process.stdout.read(1 << 20):
             pass
         if process.wait() != 0:
@@ -107,7 +106,6 @@ def fetch_model(row: dict, dest: Path) -> None:
         subprocess.run(["curl", "-fL", "--retry", "2", "-o", dest, row["url"]], check=True)
         return
 
-    # The public geometry link issues a short-lived redirect; resolve it per request.
     size = row["bytes"]
     block = 4 * 1024**2
     with dest.open("wb") as output, ThreadPoolExecutor(max_workers=8) as workers:

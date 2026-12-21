@@ -94,7 +94,6 @@ for (const file of indexFiles) {
 
 const pagesByPath = new Map(pages.map((page) => [normalizePath(page.urlPath), page]));
 
-// Use the rendered sidebar order for llms.txt when available.
 const sidebarPage = pages.find((page) => page.html.includes('starlight__sidebar'));
 if (sidebarPage) {
 	const $ = cheerio.load(sidebarPage.html);
@@ -118,8 +117,6 @@ for (const page of pages) {
 	const main = $('main').first();
 	const content = main.find('.sl-markdown-content').first();
 
-	// Expressive Code wraps highlighted lines in spans. Rebuild plain <pre><code>
-	// blocks before Turndown so code fences survive with their original text.
 	content.find('figure.frame').each((_, element) => {
 		const figure = $(element);
 		const pre = figure.find('pre').first();
@@ -147,7 +144,6 @@ for (const page of pages) {
 		if ($(element).text().trim() === page.title) $(element).remove();
 	});
 
-	// The repository chapter's `.tree` stacks label/description pairs visually.
 	content.find('.tree').each((_, element) => {
 		const list = $('<ul></ul>');
 		$(element)
@@ -162,8 +158,6 @@ for (const page of pages) {
 		$(element).replaceWith(list);
 	});
 
-	// Source-path footnotes are wrapped in inline code so underscores are not
-	// mistaken for Markdown emphasis.
 	content.find('.source-note').each((_, element) => {
 		const note = $(element);
 		const text = note.text().trim();
@@ -185,7 +179,6 @@ for (const page of pages) {
 		note.replaceWith(paragraph);
 	});
 
-	// The home page card grid needs block-level separators to survive conversion.
 	content.find('.doc-card').each((_, element) => {
 		const card = $(element);
 		const href = card.attr('href') ?? '';
@@ -215,7 +208,6 @@ for (const page of pages) {
 			}
 			$(element).attr('href', url.href);
 		} catch {
-			// Leave malformed links untouched.
 		}
 	});
 
@@ -225,7 +217,6 @@ for (const page of pages) {
 		try {
 			$(element).attr('src', new URL(src, page.url).href);
 		} catch {
-			// Leave malformed image paths untouched.
 		}
 	});
 

@@ -19,15 +19,12 @@ from talos_ci.track_tools import load_track_spec
 from talos_ci.vcs import builtin_circuits, simulate_custom_track, simulate_suite
 from talos_ci.workers import WorkerContext, WorkerResult
 
-# Warm PyArrow's internal C++ type registry once on module load so stage execution
-# timings reflect actual Rust lap-sim + Parquet I/O rather than one-time library init.
 _PA_WARM = pa.array([], type=pa.float64())
 
 SOLVER_NAME = "talos-lapsim-rust"
 SOLVER_VERSION = "0.1.0"
 SOLVER_DIGEST = "talos-lapsim-rust:v0.1.0:qss-ggv-rk2"
 
-# Default multi-circuit weighting (normalized automatically over the active circuit list)
 DEFAULT_CIRCUIT_WEIGHTS: dict[str, float] = {
     "fsae_skidpad": 1.0,
     "fsae_accel": 1.0,

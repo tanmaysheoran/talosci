@@ -75,7 +75,6 @@ def trial(model, root, codec):
         grid = obj["grid"]
         ends = []
         end = 0
-        # All benchmark inputs use double-precision XYZ and 32-bit labels.
         for field, size in [
             ("coordinates", grid["points"] * 24),
             ("triangles", grid["triangles"] * 12),
@@ -128,8 +127,6 @@ def main():
             for codec in ("raw-cdc", "ugrid-v1"):
                 trials = []
                 for n in (1, 4, 4, 1, 1, 4) if role == "target" else (4,):
-                    # Rayon reads the environment when it creates the pool. Use a
-                    # new process per trial and time only the two repository calls.
                     output = subprocess.check_output(
                         [sys.executable, Path(__file__).resolve(), "--trial", model, codec],
                         env=os.environ | {"RAYON_NUM_THREADS": str(n)}, cwd=ROOT,

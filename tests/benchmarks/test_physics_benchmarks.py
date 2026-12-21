@@ -41,14 +41,13 @@ def _base_fsae_vehicle() -> dict[str, float]:
 
 def test_analytical_skidpad_parity_zero_aero_and_with_downforce() -> None:
     """Closed-form FSAE Skidpad circle speed & lap time must match Rust solver within < 0.1%."""
-    r = 9.125  # Exact FSAE centerline radius (18.25 m diameter)
+    r = 9.125
     veh = _base_fsae_vehicle()
     g = veh["g_ms2"]
     m = veh["mass_kg"]
     mu = veh["tire_mu0"]
     rho = veh["air_density_kg_m3"]
 
-    # Case A: Pure mechanical grip (zero aero)
     aero_zero = {"reference_area_m2": 1.15, "cl": 0.0, "cd": 0.0, "front_balance_pct": 45.0}
     res_zero = simulate_lap("fsae_skidpad", veh, aero_zero)
     v_exact_a = math.sqrt(mu * g * r)
@@ -56,9 +55,6 @@ def test_analytical_skidpad_parity_zero_aero_and_with_downforce() -> None:
     err_a_pct = abs(res_zero["lap_time_s"] - t_exact_a) / t_exact_a * 100.0
     assert err_a_pct < 0.1, f"Zero-aero skidpad err={err_a_pct:.4f}% (sim={res_zero['lap_time_s']}, exact={t_exact_a})"
 
-    # Case B: Exact closed-form with aerodynamic downforce:
-    # m * v^2 / R = mu * (m * g + 0.5 * rho * S * (-CL) * v^2)
-    # => v^2 = (m * g * mu * R) / (m - 0.5 * rho * S * (-CL) * mu * R)
     s_ref = 1.15
     cl = -3.0
     aero_df = {"reference_area_m2": s_ref, "cl": cl, "cd": 1.1, "front_balance_pct": 45.0}
@@ -80,7 +76,6 @@ def test_analytical_75m_acceleration_parity() -> None:
     veh["v_max_gear_ms"] = 100.0
     aero_zero = {"reference_area_m2": 1.0, "cl": 0.0, "cd": 0.0, "front_balance_pct": 45.0}
 
-    # Case A: Pure constant traction acceleration: a = mu * g, t = sqrt(2 * 75 / a)
     veh_const = dict(veh, power_kw=5000.0, max_wheel_force_n=100_000.0)
     res_a = simulate_lap("fsae_accel_75m", veh_const, aero_zero)
     a0 = veh_const["tire_mu0"] * veh_const["g_ms2"]
@@ -88,10 +83,6 @@ def test_analytical_75m_acceleration_parity() -> None:
     err_a_pct = abs(res_a["lap_time_s"] - t_exact_a) / t_exact_a * 100.0
     assert err_a_pct < 0.1, f"Constant-accel 75m err={err_a_pct:.4f}%"
 
-    # Case B: Exact two-phase traction-limited -> constant-power analytic integral (zero drag):
-    # Phase 1 (0 -> v_t): F = F_max = m * a0; s1 = v_t^2 / (2 a0), t1 = v_t / a0
-    # Phase 2 (v_t -> v_f): m * v * dv/ds = P_eff / v => v^3 - v_t^3 = (3 P_eff / m) * (L - s1)
-    # and dt/dv = m * v / P_eff => t2 = (m / (2 P_eff)) * (v_f^2 - v_t^2)
     veh_pow = dict(veh, power_kw=75.0, drivetrain_eff=0.92, max_wheel_force_n=100_000.0)
     p_eff = veh_pow["power_kw"] * 1000.0 * veh_pow["drivetrain_eff"]
     m = veh_pow["mass_kg"]
@@ -113,7 +104,6 @@ def test_analytical_75m_acceleration_parity() -> None:
 
 def test_naca0012_and_naca2412_polars_match_nasa_reference() -> None:
     """Verify NeuralFoil 2D section polars against NASA / Abbott & von Doenhoff reference data."""
-    # NACA 0012 at Re = 1e6 (symmetric airfoil)
     p0012 = evaluate_airfoil_polar("0012", [0.0, 4.0, 8.0, 12.0], reynolds=1.0e6)
     cl0, cl4, cl8, cl12 = [float(x) for x in p0012["cl"]]
     cd0 = float(p0012["cd"][0])
@@ -126,7 +116,6 @@ def test_naca0012_and_naca2412_polars_match_nasa_reference() -> None:
     assert 0.80 <= cl8 <= 0.98
     assert 1.12 <= cl12 <= 1.38
 
-    # NACA 2412 at Re = 1e6 (2% camber at 40% chord; alpha_L0 ~ -2.1 deg, CL(0) ~ 0.24)
     p2412 = evaluate_airfoil_polar("2412", [-2.0, 0.0, 4.0, 8.0], reynolds=1.0e6)
     cl_m2, cl_0, cl_4, cl_8 = [float(x) for x in p2412["cl"]]
     cd_0 = float(p2412["cd"][1])

@@ -30,12 +30,10 @@ def compile_aero_map(
     min_rh = float(aero_cfg.get("min_ride_height_mm", 18.0))
     squat = float(aero_cfg.get("squat_mm_per_kn", 1.8))
 
-    # Base car aero excluding the variable rear wing (negative CL = downforce)
     base_cl_front = float(aero_cfg.get("base_cl_front", -1.45))
     base_cl_rear = float(aero_cfg.get("base_cl_rear", -0.65))
     base_cd = float(aero_cfg.get("base_cd", 0.58))
 
-    # Rear wing longitudinal moment contribution (usually sits behind rear axle -> slight front unloading)
     wing_rear_share = float(aero_cfg.get("rear_wing_rear_axle_share", 1.06))
     wing_area = float(polar.get("planform_area_m2", 0.45))
     area_scale = wing_area / max(ref_area, 0.1)
@@ -53,10 +51,8 @@ def compile_aero_map(
         cl_row: list[float] = []
         cd_row: list[float] = []
         bal_row: list[float] = []
-        # Underbody/diffuser + front-wing ground effect sensitivity with ride height
         rh_factor = 1.0 + 0.004 * (static_rh - rh)
         rh_factor = max(0.85, min(1.20, rh_factor))
-        # Lower ride height increases front downforce slightly faster (front wing proximity)
         front_rh_factor = 1.0 + 0.0055 * (static_rh - rh)
         front_rh_factor = max(0.85, min(1.25, front_rh_factor))
 

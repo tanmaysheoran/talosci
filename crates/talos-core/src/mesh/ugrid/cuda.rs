@@ -60,9 +60,6 @@ fn load(path: &Path) -> Option<(Library, Entry)> {
     if !path.is_absolute() {
         return None;
     }
-    // SAFETY: Loading runs the library's initializers. The user opted in by naming this
-    // exact file in the process environment. On Unix, RTLD_NOW binds every symbol now,
-    // so an incomplete build fails here instead of aborting at its first call.
     #[cfg(unix)]
     let library = unsafe {
         use libloading::os::unix::{Library as UnixLibrary, RTLD_LOCAL, RTLD_NOW};
@@ -71,8 +68,6 @@ fn load(path: &Path) -> Option<(Library, Entry)> {
     #[cfg(not(unix))]
     let library = unsafe { Library::new(path) };
     let library = library.ok()?;
-    // SAFETY: `Entry` is the documented signature of `talos_ugrid_v1`. The copied
-    // pointer is stored with `library`, in a static that is never dropped.
     let entry = *unsafe { library.get::<Entry>(SYMBOL) }.ok()?;
     Some((library, entry))
 }
@@ -98,7 +93,6 @@ pub(super) fn run(
             (Some(_), Op::Decode) => b"talos-ugrid-cuda: decode\n",
             (None, _) => b"talos-ugrid-cuda: fallback\n",
         };
-        // A single write keeps lines from concurrent blocks whole.
         let _ = std::io::stderr().write_all(line);
     }
     output
@@ -107,7 +101,6 @@ pub(super) fn run(
 impl Plugin {
     fn call(&self, op: Op, header: UgridHeader, block: Block, input: &[u8]) -> Option<Vec<u8>> {
         let (_, entry) = self.loaded.as_ref()?;
-        // Only whole records of one block, which is at most 1 MiB, are offered.
         if input.len() != block.len || block.len % block.width != 0 {
             return None;
         }
@@ -121,9 +114,6 @@ impl Plugin {
         let big_endian = u32::from(header.byte_order == UgridByteOrder::Big);
         let decode = u32::from(matches!(op, Op::Decode));
         let mut output = vec![0; block.len];
-        // SAFETY: `entry` has the signature above and its library is never unloaded.
-        // `input` is readable and `output` writable for `len` bytes, they do not overlap,
-        // and the call is synchronous, so neither pointer is used after it returns.
         let status = unsafe {
             entry(
                 input.as_ptr(),

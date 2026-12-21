@@ -12,7 +12,6 @@ from formats import unpack
 from geometry import ROOT, sha256
 from workflows import read
 
-# The largest published binary UGRID variants on NASA's bump3d_grids page.
 NASA = "https://www.nasa.gov/wp-content/uploads/2026/01/"
 GRIDS = {
     "nasa_hex33": (
@@ -37,8 +36,6 @@ def drivaer_points(corpus, work):
     archive = corpus / spec["path"]
     source = archive.open("rb") if archive.exists() else urlopen(spec["url"], timeout=180)
     model = work / "drivaer-2b-xyz.lb8.ugrid"
-    # This pinned member is first among the large files in the compressed tar.
-    # End the stream after it and validate its own SHA-256, not the partial tar.
     with source, tarfile.open(fileobj=source, mode="r|gz", bufsize=1 << 20) as tar:
         member = next(m for m in tar if m.name == MEMBER)
         if not member.isfile() or member.size != original["size"]:

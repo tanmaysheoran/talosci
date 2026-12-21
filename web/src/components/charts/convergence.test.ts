@@ -45,9 +45,9 @@ describe("P1 CFD convergence telemetry & field colormaps", () => {
     const low = scalarFieldToRgb(0, "diverging");
     const mid = scalarFieldToRgb(0.5, "diverging");
     const high = scalarFieldToRgb(1, "diverging");
-    expect(low[2]).toBeGreaterThan(low[0]); // blue
-    expect(mid[0]).toBeGreaterThan(0.9); // near white
-    expect(high[0]).toBeGreaterThan(high[2]); // red
+    expect(low[2]).toBeGreaterThan(low[0]);
+    expect(mid[0]).toBeGreaterThan(0.9);
+    expect(high[0]).toBeGreaterThan(high[2]);
 
     const vLow = scalarFieldToRgb(0, "viridis");
     const vHigh = scalarFieldToRgb(1, "viridis");

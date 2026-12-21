@@ -152,8 +152,6 @@ impl Fixture {
 
 #[test]
 fn mixed_quad_matching_and_replay_match_the_cpu_format() {
-    // Repeated keys on either side must stay literal, even when their
-    // rotations are far apart. Include triangles and one unpaired vertex.
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let n = 4099;
@@ -209,7 +207,6 @@ fn replay_offsets_cross_batches_and_the_internal_boundary() {
     let n = 4 * container::FACE_BLOCK + 3;
     let internal = container::FACE_BLOCK + 7;
     let mut polygons = vec![TARGET[3]; n];
-    // Mix literals of different arities with a matched face in the final short batch.
     for face in polygons.iter_mut().step_by(5) {
         *face = TARGET[0];
     }
@@ -235,8 +232,6 @@ fn replay_offsets_cross_batches_and_the_internal_boundary() {
 
 #[test]
 fn fresh_decode_restores_renumbered_rotated_reversed_faces_and_swapped_incidence() {
-    // Internal owner/neighbour order is descending, so a sorted endpoint prediction needs
-    // residuals. The base neighbour list is padded, but the target list is not.
     let fixture = Fixture::new(TARGET, &[1, 0, 1, 1], &[0], 1);
     fixture.encode().unwrap();
     fixture.remove_target_and_verify_decode();
@@ -244,13 +239,7 @@ fn fresh_decode_restores_renumbered_rotated_reversed_faces_and_swapped_incidence
 
 #[test]
 fn fresh_decode_restores_literals_duplicates_changed_incidence_and_padding() {
-    let polygons: &[&[u32]] = &[
-        TARGET[0],
-        TARGET[1],
-        &[1, 0, 4],    // A duplicate canonical cycle must remain literal.
-        &[2, 6, 7],    // Vertex 7 has no baseline pair.
-        &[4, 0, 5, 2], // Same vertex set as the internal face, a different cycle.
-    ];
+    let polygons: &[&[u32]] = &[TARGET[0], TARGET[1], &[1, 0, 4], &[2, 6, 7], &[4, 0, 5, 2]];
     let fixture = Fixture::new(polygons, &[2, 1, 0, 2, 1], &[0, 2, NONE, NONE, NONE], 2);
     fixture.encode().unwrap();
     fixture.remove_target_and_verify_decode();
@@ -283,8 +272,6 @@ fn wrong_base_and_bad_patches_do_not_publish_or_leave_staging() {
     assert!(fixture.decode().unwrap_err().to_string().contains("BLAKE3"));
     fixture.assert_not_published();
 
-    // Forging any output identity must fail before publication, including the two
-    // identities checked from hashes calculated during buffered writes.
     for (index, file) in OUTPUT_FILES.iter().enumerate() {
         let mut wrong_digest = good_patch.clone();
         wrong_digest[MAGIC.len() + (BASE_FILES.len() + index) * 40 + 8] ^= 1;
@@ -303,7 +290,6 @@ fn wrong_base_and_bad_patches_do_not_publish_or_leave_staging() {
 
 #[test]
 fn trial_decode_matches_every_original_byte_and_identity() {
-    // Padding in the neighbour target exercises the final stream writes.
     let fixture = Fixture::new(TARGET, &[1, 0, 1, 1], &[0, NONE, NONE, NONE], 1);
     fixture.encode().unwrap();
     let originals = OUTPUT_FILES.map(|name| fs::read(fixture.target.join(name)).unwrap());
@@ -323,7 +309,6 @@ fn trial_decode_matches_every_original_byte_and_identity() {
             "{error}"
         );
 
-        // Changes at either end, a missing byte and an extra byte must all be noticed.
         let path = fixture.target.join(name);
         let good = &originals[index];
         let mut first = good.clone();

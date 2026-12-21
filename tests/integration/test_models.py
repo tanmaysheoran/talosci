@@ -57,16 +57,13 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
         headers=WRITE,
     ).status_code == 201
 
-    # 1. Binary STL in mm inside FSAE box (translated into z=[200..300])
     bin_mm = tmp_path / "good_mm.stl"
     tris_mm = [(a + [0, 0, 200], b + [0, 0, 200], c + [0, 0, 200]) for a, b, c in _cube_triangles(100.0)]
     write_binary_stl(bin_mm, tris_mm)
 
-    # 2. Binary STL in meters (0.5m cube -> largest extent 0.5 <= 10 -> unit_hint="meters")
     bin_m = tmp_path / "hull_m.stl"
     write_binary_stl(bin_m, _cube_triangles(0.5))
 
-    # 3. ASCII STL kept as ASCII
     ascii_stl = tmp_path / "raw_ascii.stl"
     _write_ascii_cube(ascii_stl, scale=100.0)
 
@@ -89,7 +86,6 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
     assert up.status_code == 201, up.text
     snap1 = up.json()["snapshot_id"]
 
-    # Analyze binary mm model
     a_good = client.get("/api/repos/wing-lab/models/analysis", params={"rev": snap1, "path": "cad/good_mm.stl"})
     assert a_good.status_code == 200, a_good.text
     d_good = a_good.json()
@@ -102,21 +98,18 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
     assert d_good["legality"]["compliant"] is True
     assert d_good["cfd"]["ready"] is True
 
-    # Analyze meters model -> unit_hint="meters"
     a_m = client.get("/api/repos/wing-lab/models/analysis", params={"rev": snap1, "path": "cad/hull_m.stl"})
     assert a_m.status_code == 200
     d_m = a_m.json()
     assert d_m["unit_hint"] == "meters"
     assert any("meters" in w for w in d_m["cfd"]["warnings"])
 
-    # Analyze ASCII model -> missing_reason="ascii_stl"
     a_ascii = client.get("/api/repos/wing-lab/models/analysis", params={"rev": snap1, "path": "cad/raw_ascii.stl"})
     assert a_ascii.status_code == 200
     d_ascii = a_ascii.json()
     assert d_ascii["missing_reason"] == "ascii_stl"
     assert d_ascii["mesh"] is None
 
-    # Normalize ASCII model to binary via POST /models/normalize
     norm = client.post(
         "/api/repos/wing-lab/models/normalize",
         json={"branch": "main", "parent": snap1, "path": "cad/raw_ascii.stl", "convert_ascii": True, "units": "mm"},
@@ -129,7 +122,6 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
     assert a_converted.json()["missing_reason"] is None
     assert a_converted.json()["mesh"]["triangle_count"] == 12
 
-    # Unknown regulation profile -> reported as known=False instead of silently using FSAE
     assert client.post(
         "/api/projects",
         json={"name": "custom-aero", "regulation_profile": "lmp2-experimental"},

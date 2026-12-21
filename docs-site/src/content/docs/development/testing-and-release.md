@@ -76,7 +76,7 @@ Installed copies run the published `install.sh` whenever users update, so a chan
 
 ## Versioning
 
-Everything currently reports `0.1.0`: the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` and `talosci-lapsim` Python packages, the web package, the FastAPI app and the MCP server. The `lapsim` extra pins `talosci-lapsim==0.1.0`, so a LapSim version bump must update that pin. The repository has no release workflow or tag convention, and the installer tracks a branch, tag or commit through `TALOS_REF`.
+Everything currently reports `0.2.0`: the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` and `talosci-lapsim` Python packages, the web package, the FastAPI app and the MCP server. The `lapsim` extra pins `talosci-lapsim==0.2.0`, so a LapSim version bump must update that pin. Releases use annotated `vX.Y.Z` tags, and the installer tracks a branch, tag or commit through `TALOS_REF`.
 
 Some compatibility contracts matter more than version numbers:
 

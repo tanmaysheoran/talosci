@@ -11,6 +11,8 @@ export interface BranchInfo {
 }
 
 export interface SnapshotLogEntry {
+  matched_paths?: string[];
+  rewrites?: { original: string; validation_required: boolean; operation: string }[];
   id: string;
   parents: string[];
   timestamp: string;
@@ -120,6 +122,7 @@ export interface MeshGeomDiff {
 }
 
 export interface FileDiff {
+  patch?: string | null;
   path: string;
   status: string;
   kind: string;

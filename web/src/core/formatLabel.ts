@@ -5,7 +5,6 @@
  */
 
 const EXACT_LABELS: Record<string, string> = {
-  // Gates
   geometry_watertight: "Watertight geometry",
   legality_box_compliant: "Legality box compliance",
   solver_converged: "Solver convergence",
@@ -14,7 +13,6 @@ const EXACT_LABELS: Record<string, string> = {
   downforce_target: "Downforce target",
   drag_budget: "Drag budget",
 
-  // Aero & CFD
   cd: "Drag coefficient (CD)",
   cl: "Lift coefficient (CL)",
   cm: "Pitching moment (CM)",
@@ -53,7 +51,6 @@ const EXACT_LABELS: Record<string, string> = {
   residual_uz_final: "Final Uz residual",
   converged: "Solver converged",
 
-  // Geometry
   watertight: "Watertight manifold",
   legality_violations: "Legality violations",
   surface_area_mm2: "Surface area (mm²)",
@@ -68,7 +65,6 @@ const EXACT_LABELS: Record<string, string> = {
   bbox_max_mm: "Bounding box max (mm)",
   bbox_delta_mm: "Bounding box delta (mm)",
 
-  // Lap simulation & circuits
   weighted_lap_time_s: "Weighted lap time (s)",
   lap_time_s: "Lap time (s)",
   sector_times_s: "Sector times (s)",
@@ -83,7 +79,6 @@ const EXACT_LABELS: Record<string, string> = {
   max_accel_g: "Peak acceleration (g)",
   track_length_m: "Track length (m)",
 
-  // Pipeline & compute
   wall_seconds: "Wall time (s)",
   cpu_core_hours: "CPU core-hours",
   atr_units: "ATR units",

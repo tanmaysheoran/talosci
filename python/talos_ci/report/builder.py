@@ -80,7 +80,6 @@ def generate_review_report(
                 f"| `{g['expression']}` | {g['detail']} |"
             )
 
-    # Parameter changes
     param_rows: list[tuple[str, str, str, str, str]] = []
     mesh_diffs: list[tuple[str, dict]] = []
     for f in diff.get("files", []):
@@ -154,7 +153,6 @@ def generate_review_report(
             + ("**COMPLIANT (0 violations)**" if not viols else f"**{len(viols)} VIOLATIONS**: " + "; ".join(viols))
         )
 
-    # Aerodynamic Balance & Efficiency
     lines.append("")
     lines.append("## 4. Aerodynamic Performance & Balance")
     lines.append("")
@@ -184,7 +182,6 @@ def generate_review_report(
                 f"| {_fmt_num(d['delta'], signed=True)}{_fmt_pct(d['pct'])} |"
             )
 
-    # Multi-circuit Lap Simulation
     lines.append("")
     lines.append("## 5. Multi-Circuit Lap Time & Sector Deltas")
     lines.append("")
@@ -217,7 +214,6 @@ def generate_review_report(
     else:
         lines.append("_No lap simulation results recorded on these snapshots._")
 
-    # Cryptographic Derivation Provenance
     lines.append("")
     lines.append("## 6. Reproducible Derivation Hashes (Head)")
     lines.append("")

@@ -1,0 +1,406 @@
+use super::*;
+use rusqlite::TransactionBehavior;
+use std::io::ErrorKind;
+
+const STATE: &[&str] = &[HEAD_FILE, MERGE_HEAD_FILE, "MERGE_STATE", "SEQUENCER"];
+
+#[derive(Serialize, Deserialize)]
+struct Change {
+    path: String,
+    before: Option<Hash>,
+    after: Option<Hash>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Journal {
+    changes: Vec<Change>,
+    state: BTreeMap<String, Option<String>>,
+}
+
+pub(in crate::repo) struct Workspace<'a> {
+    repo: &'a TalosRepo,
+    dir: PathBuf,
+    journal: Journal,
+    planned_removals: HashSet<String>,
+    decoder: PolyMeshDecoder,
+}
+
+fn sync_dir(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    File::open(path)?.sync_all()?;
+    Ok(())
+}
+
+fn external_edit(path: &str, dir: &Path) -> TalosError {
+    TalosError::InvalidOperation(format!(
+        "external edit at {path}; move it aside before reopening. Recovery files in {}",
+        dir.display()
+    ))
+}
+
+fn blocking_file_prefix(root: &Path, rel: &str) -> Result<Option<String>> {
+    let mut path = root.to_path_buf();
+    let mut prefix = String::new();
+    let parts: Vec<&str> = rel.split('/').collect();
+    for part in parts.iter().take(parts.len().saturating_sub(1)) {
+        path.push(part);
+        if !prefix.is_empty() {
+            prefix.push('/');
+        }
+        prefix.push_str(part);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if !meta.is_dir() => return Ok(Some(prefix)),
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+            _ => {}
+        }
+    }
+    Ok(None)
+}
+
+fn read_if_file(root: &Path, rel: &str, path: &Path) -> Result<Option<Hash>> {
+    if blocking_file_prefix(root, rel)?.is_some() {
+        return Ok(None);
+    }
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_file() => Ok(Some(hash_file(path)?)),
+        Ok(_) => Err(TalosError::InvalidOperation(format!(
+            "unsafe workspace path {}",
+            path.display()
+        ))),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+impl TalosRepo {
+    pub(in crate::repo) fn checked_file(&self, rel: &str) -> Result<PathBuf> {
+        if self.normalize_rel_path(rel)? != rel
+            || rel
+                .split('/')
+                .any(|s| s.eq_ignore_ascii_case(".talos") || s.eq_ignore_ascii_case(".git"))
+        {
+            return Err(TalosError::InvalidOperation(format!(
+                "unsafe workspace path {rel}"
+            )));
+        }
+        let mut path = self.root.clone();
+        let mut check = true;
+        for component in rel.split('/') {
+            path.push(component);
+            if !check {
+                continue;
+            }
+            match fs::symlink_metadata(&path) {
+                Ok(meta) if meta.is_symlink() => {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "symbolic link in {rel}"
+                    )))
+                }
+                Ok(meta) if !meta.is_dir() => check = false,
+                Err(e) if e.kind() == ErrorKind::NotFound => check = false,
+                Err(e) => return Err(e.into()),
+                _ => {}
+            }
+        }
+        Ok(path)
+    }
+
+    pub(in crate::repo) fn write_lock(&self) -> Result<File> {
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.talos_dir.join("write.lock"))?;
+        fs2::FileExt::lock_exclusive(&file)?;
+        self.recover_workspace()?;
+        Ok(file)
+    }
+
+    fn recover_workspace(&self) -> Result<()> {
+        let dir = self.talos_dir.join("transition");
+        if !dir.try_exists()? {
+            return Ok(());
+        }
+        let manifest = dir.join("journal.json");
+        if manifest.try_exists()? {
+            let committed: bool = self.index.connection().query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_commit)",
+                [],
+                |row| row.get(0),
+            )?;
+            if !committed {
+                let journal: Journal = serde_json::from_slice(&fs::read(&manifest)?)?;
+                let mut removals = Vec::new();
+                for (i, change) in journal.changes.iter().enumerate().rev() {
+                    let backup = dir.join(format!("old-{i}"));
+                    if change.after.is_none()
+                        || (change.before.is_some() && !backup.try_exists()?)
+                    {
+                        continue;
+                    }
+                    let path = self.checked_file(&change.path)?;
+                    let current = read_if_file(&self.root, &change.path, &path)
+                        .map_err(|_| external_edit(&change.path, &dir))?;
+                    let prepared = dir.join(format!("new-{i}"));
+                    if current.is_some()
+                        && (current != change.after
+                            || !prepared.try_exists()?
+                            || !same_file::is_same_file(&path, prepared)?)
+                    {
+                        return Err(external_edit(&change.path, &dir));
+                    }
+                    if current.is_some() {
+                        removals.push((path, change.before.is_none()));
+                    }
+                }
+                for (path, prune) in removals {
+                    fs::remove_file(&path)?;
+                    if prune {
+                        prune_empty_parents(&path, &self.root);
+                    }
+                }
+                for (i, change) in journal.changes.iter().enumerate().rev() {
+                    let backup = dir.join(format!("old-{i}"));
+                    if !backup.try_exists()? {
+                        continue;
+                    }
+                    let path = self.checked_file(&change.path)?;
+                    if fs::symlink_metadata(&path).is_ok() {
+                        return Err(external_edit(&change.path, &dir));
+                    }
+                    if let Some(parent) = path.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    fs::rename(backup, &path)?;
+                }
+                for name in STATE {
+                    let path = self.talos_dir.join(name);
+                    match &journal.state[*name] {
+                        Some(data) => atomic_write(&path, data.as_bytes())?,
+                        None if path.try_exists()? => fs::remove_file(path)?,
+                        None => {}
+                    }
+                }
+            }
+        }
+        let retired = tempfile::tempdir_in(&self.talos_dir)?;
+        fs::rename(&dir, retired.path().join("done"))?;
+        sync_dir(&self.talos_dir)?;
+        retired.close()?;
+        Ok(())
+    }
+
+    pub(in crate::repo) fn transition<T>(
+        &self,
+        run: impl FnOnce(&mut Workspace<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let _guard = self.write_lock()?;
+        let db = self.index.connection();
+        db.execute_batch("DELETE FROM workspace_commit;")?;
+        let tx = rusqlite::Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
+        let dir = self.talos_dir.join("transition");
+        fs::create_dir(&dir)?;
+        let mut state = BTreeMap::new();
+        for name in STATE {
+            let path = self.talos_dir.join(name);
+            let prior = if path.try_exists()? {
+                Some(fs::read_to_string(path)?)
+            } else {
+                None
+            };
+            state.insert(name.to_string(), prior);
+        }
+        let mut work = Workspace {
+            repo: self,
+            dir,
+            journal: Journal {
+                changes: vec![],
+                state,
+            },
+            planned_removals: HashSet::new(),
+            decoder: PolyMeshDecoder::default(),
+        };
+        work.persist()?;
+        let result = (|| {
+            let output = run(&mut work)?;
+            sync_dir(&self.talos_dir)?;
+            tx.execute("INSERT INTO workspace_commit VALUES(1)", [])?;
+            tx.commit()?;
+            Ok(output)
+        })();
+        self.recover_workspace()?;
+        self.flush_pending_ref_audit()?;
+        result
+    }
+}
+
+impl Workspace<'_> {
+    fn persist(&self) -> Result<()> {
+        atomic_write(
+            &self.dir.join("journal.json"),
+            &serde_json::to_vec(&self.journal)?,
+        )?;
+        sync_dir(&self.dir)?;
+        sync_dir(&self.repo.talos_dir)
+    }
+
+    fn inspect_target(&self, rel: &str, path: &Path, has_target: bool) -> Result<Option<Hash>> {
+        if let Some(prefix) = blocking_file_prefix(&self.repo.root, rel)? {
+            if has_target && self.planned_removals.contains(&prefix) {
+                return Ok(None);
+            }
+            return Err(TalosError::InvalidOperation(format!(
+                "path collision at {rel}"
+            )));
+        }
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => Ok(Some(hash_file(path)?)),
+            Ok(meta) if meta.is_dir() && has_target => {
+                for entry in walkdir::WalkDir::new(path) {
+                    let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
+                    if entry.file_type().is_symlink() {
+                        return Err(TalosError::InvalidOperation(format!(
+                            "symbolic link in {rel}"
+                        )));
+                    }
+                    if entry.file_type().is_file() {
+                        let sub = self
+                            .repo
+                            .normalize_rel_path(&entry.path().to_string_lossy())?;
+                        if !self.planned_removals.contains(&sub) {
+                            return Err(TalosError::InvalidOperation(format!(
+                                "path collision at {rel}"
+                            )));
+                        }
+                    }
+                }
+                Ok(None)
+            }
+            Ok(_) => Err(TalosError::InvalidOperation(format!(
+                "unsafe workspace path {}",
+                path.display()
+            ))),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn stage_change(
+        &mut self,
+        rel: &str,
+        after: Option<Hash>,
+        tracked: bool,
+        discard: bool,
+        write_prepared: impl FnOnce(&Path, &mut PolyMeshDecoder) -> Result<()>,
+    ) -> Result<()> {
+        let repo = self.repo;
+        let path = repo.checked_file(rel)?;
+        let before = self.inspect_target(rel, &path, after.is_some())?;
+        if before.is_some() && !tracked {
+            return Err(TalosError::InvalidOperation(format!(
+                "untracked file would be overwritten: {rel}"
+            )));
+        }
+        if before == after {
+            return Ok(());
+        }
+        if let Some(lock) = repo.index.get_lock(rel)? {
+            if !repo.owns_lock(&lock.owner) {
+                return Err(TalosError::PathLocked {
+                    path: rel.into(),
+                    owner: lock.owner,
+                    branch: lock.branch,
+                });
+            }
+        }
+        if !discard && before.is_some() {
+            let expected = repo
+                .index
+                .get_working_stat(rel)?
+                .filter(|w| w.hydrated)
+                .map(|w| w.content_hash);
+            if expected != before {
+                return Err(TalosError::InvalidOperation(format!(
+                    "local edits at {rel}"
+                )));
+            }
+        }
+        if after.is_some() {
+            let next = self.dir.join(format!("new-{}", self.journal.changes.len()));
+            write_prepared(&next, &mut self.decoder)?;
+            File::open(&next)?.sync_all()?;
+        } else if before.is_some() {
+            self.planned_removals.insert(rel.into());
+        }
+        self.journal.changes.push(Change {
+            path: rel.into(),
+            before,
+            after,
+        });
+        Ok(())
+    }
+
+    pub(in crate::repo) fn prepare(
+        &mut self,
+        rel: &str,
+        target: Option<Hash>,
+        tracked: bool,
+        discard: bool,
+    ) -> Result<()> {
+        let repo = self.repo;
+        let after = target
+            .map(|id| repo.get_artifact(&id).map(|a| a.content_hash))
+            .transpose()?;
+        self.stage_change(rel, after, tracked, discard, |next, decoder| {
+            let layout = repo.load_layout(&after.unwrap())?;
+            decode_layout_to_file_with_cache(&layout, &repo.chunks, next, decoder)
+        })
+    }
+
+    pub(in crate::repo) fn prepare_bytes(
+        &mut self,
+        rel: &str,
+        bytes: &[u8],
+        tracked: bool,
+        discard: bool,
+    ) -> Result<()> {
+        let after = Some(Hash::of_bytes(bytes));
+        self.stage_change(rel, after, tracked, discard, |next, _| {
+            fs::write(next, bytes)?;
+            Ok(())
+        })
+    }
+
+    pub(in crate::repo) fn apply(&self) -> Result<()> {
+        self.persist()?;
+        for phase in [false, true] {
+            for (i, change) in self.journal.changes.iter().enumerate() {
+                if change.after.is_some() != phase {
+                    continue;
+                }
+                let path = self.repo.checked_file(&change.path)?;
+                if read_if_file(&self.repo.root, &change.path, &path)? != change.before {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "workspace changed at {}",
+                        change.path
+                    )));
+                }
+                if change.before.is_some() {
+                    fs::rename(&path, self.dir.join(format!("old-{i}")))?;
+                    sync_dir(&self.dir)?;
+                }
+                if phase {
+                    let parent = path.parent().unwrap();
+                    fs::create_dir_all(parent)?;
+                    fs::hard_link(self.dir.join(format!("new-{i}")), &path)?;
+                    sync_dir(parent)?;
+                } else {
+                    prune_empty_parents(&path, &self.repo.root);
+                }
+            }
+        }
+        Ok(())
+    }
+}

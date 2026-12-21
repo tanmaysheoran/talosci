@@ -1,6 +1,4 @@
-/* Both views use the same camera and geometry. The native range supports keyboard and touch. */
 window.TalosSite.onReady(function () {
-  // Native range controls can seek on touch-down before a vertical scroll takes over.
   document.querySelectorAll('input[type="range"]').forEach(input => {
     let startValue;
     input.addEventListener('pointerdown', event => {

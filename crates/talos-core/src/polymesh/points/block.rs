@@ -92,8 +92,6 @@ impl Planes {
         mut nearest: impl FnMut(usize, [u64; 3]) -> (u32, bool),
     ) -> Option<Self> {
         let len = target.len();
-        // In full-transfer mode validate the supplied buffers in place. Do
-        // not also allocate 12 MiB of duplicate planes per full-sized block.
         let verify = downloaded.is_some();
         let (xor, zigzag) =
             downloaded.unwrap_or_else(|| (vec![0; len * WIDTH], vec![0; len * WIDTH]));
@@ -205,7 +203,6 @@ fn compress(planes: Planes) -> io::Result<Encoded> {
     let labels = compressor.compress(&labels)?;
     let xor = compressor.compress(&xor)?;
     let zigzag = compressor.compress(&zigzag)?;
-    // Both modes have the same framing cost. Choose XOR on exact size ties.
     let (mode, residual) = if zigzag.len() < xor.len() {
         (ORDERED_ZIGZAG, zigzag)
     } else {
@@ -336,7 +333,6 @@ mod tests {
     /// The planes by the plugin ABI's layout, apart from `Planes::pack`: byte `j` of
     /// axis `a` of row `i` at `(8 * a + j) * n + i`, and of label deltas at `j * n + i`.
     fn reference(base: Points<'_>, target: Points<'_>, tree: &Tree<'_>) -> Planes {
-        // The key of `f64::total_cmp`, whose wrapping differences are those of `ordered`.
         let key = |bits: u64| {
             let v = bits as i64;
             v ^ (((v >> 63) as u64) >> 1) as i64
@@ -422,11 +418,9 @@ mod tests {
             device_planes(base, target, found, with_planes, true).is_none()
         };
 
-        // Either transfer: labels and tie flags are checked before any is used.
         let bad_labels: [fn(&mut Found); 6] = [
             |found| found.ids[1] = 3,
             |found| found.ties[2] = 2,
-            // Tied without a label.
             |found| found.ties[3] = 1,
             |found| {
                 found.ties.pop();
@@ -448,11 +442,9 @@ mod tests {
             }
         }
 
-        // Requested planes must be whole and exact: empty ones never pass as checked.
         let bad_planes: [fn(&mut Found); 6] = [
             |found| found.xor[7] ^= 1,
             |found| *found.zigzag.last_mut().unwrap() ^= 0x80,
-            // In range, but not the predictor these planes were made from.
             |found| found.ids[0] = 2,
             |found| found.xor.clear(),
             |found| {
@@ -468,11 +460,8 @@ mod tests {
             damage(&mut found);
             assert!(rejected(found, true));
         }
-        // Planes that were not requested are not trusted either.
         assert!(rejected(answer(&tree, target, Some(&cpu)), false));
 
-        // Without planes, only the search contract makes a label the nearest. Any
-        // in-range label still gives planes that restore the target exactly.
         let mut found = answer(&tree, target, None);
         found.ids[0] = 2;
         let planes = device_planes(base, target, found, false, true).unwrap();

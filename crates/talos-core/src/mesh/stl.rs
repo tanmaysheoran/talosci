@@ -189,7 +189,6 @@ mod tests {
 
     #[test]
     fn binary_stl_solid_header_and_trailer_roundtrip() {
-        // Header starts with "solid" — size equation must still recognize valid binary STL!
         let bytes = build_binary_stl_from_tris(
             "solid wing_binary_export",
             &[(

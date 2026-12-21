@@ -7,6 +7,7 @@ import { useTheme } from "../app/ThemeContext";
 import { Icon } from "../components/ui/Icon";
 import { ReportViewer } from "../components/diff/ReportModal";
 import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
+import { useAsyncAction } from "../core/useAsyncAction";
 import { useResource } from "../core/useResource";
 import { ReplayViewer } from "../viewers/replay/ReplayViewer";
 import { DiffReviewPage } from "./DiffReviewPage";
@@ -31,9 +32,18 @@ interface PrComment {
   created_at: string;
 }
 
+interface PullRewrite {
+  original: string;
+  actor: string;
+  operation: string;
+  validation_required: boolean;
+  created_at: string;
+}
+
 interface PullDetail extends PullSummary {
   reviews: PrReview[];
   comments: PrComment[];
+  rewrites?: PullRewrite[];
   policy: {
     required_approvals: number;
     require_passing_gates: boolean;
@@ -54,9 +64,7 @@ export const PullDetailPage: React.FC = () => {
   const [commentBody, setCommentBody] = useState("");
   const [pinCoords, setPinCoords] = useState<[number, number, number] | null>(null);
   const [pinPath, setPinPath] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState("");
-  const [actionNotice, setActionNotice] = useState("");
+  const { busy, error: actionError, notice: actionNotice, run } = useAsyncAction();
 
   const loadPr = useCallback(async () => {
     if (!client.repoData) throw new Error("Pull requests are unavailable.");
@@ -80,32 +88,21 @@ export const PullDetailPage: React.FC = () => {
   async function submitReview(event: FormEvent) {
     event.preventDefault();
     if (!pr || !client.mutate || busy) return;
-    setBusy(true);
-    setActionError("");
-    setActionNotice("");
-    try {
-      await client.mutate(repo, `pulls/${pr.number}/reviews`, {
+    await run(async () => {
+      await client.mutate!(repo, `pulls/${pr.number}/reviews`, {
         state: reviewState,
         body: reviewBody.trim(),
       });
       setReviewBody("");
-      setActionNotice(`Submitted review (${reviewState}).`);
       prRes.reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: `Submitted review (${reviewState}).` });
   }
 
   async function submitComment(event: FormEvent) {
     event.preventDefault();
     if (!pr || !client.mutate || busy || !commentBody.trim()) return;
-    setBusy(true);
-    setActionError("");
-    setActionNotice("");
-    try {
-      await client.mutate(repo, `pulls/${pr.number}/comments`, {
+    await run(async () => {
+      await client.mutate!(repo, `pulls/${pr.number}/comments`, {
         body: commentBody.trim(),
         path: pinPath.trim() || undefined,
         anchor: pinCoords ? { kind: "3d", point_mm: pinCoords } : undefined,
@@ -114,43 +111,25 @@ export const PullDetailPage: React.FC = () => {
       setPinCoords(null);
       setPinPath("");
       prRes.reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function handleMerge(adminOverride = false) {
     if (!pr || !client.mutate || busy) return;
-    setBusy(true);
-    setActionError("");
-    setActionNotice("");
-    try {
-      await client.mutate(repo, `pulls/${pr.number}/merge`, { admin_override: adminOverride });
-      setActionNotice(`Merged #${pr.number} into ${pr.target_branch}.`);
+    await run(async () => {
+      await client.mutate!(repo, `pulls/${pr.number}/merge`, { admin_override: adminOverride });
       refresh();
       prRes.reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: `Merged #${pr.number} into ${pr.target_branch}.` });
   }
 
   async function handleToggleClose() {
     if (!pr || !client.mutate || busy) return;
-    setBusy(true);
-    setActionError("");
-    try {
+    await run(async () => {
       const nextState = pr.state === "open" ? "closed" : "open";
-      await client.mutate(repo, `pulls/${pr.number}`, { state: nextState }, "PATCH");
+      await client.mutate!(repo, `pulls/${pr.number}`, { state: nextState }, "PATCH");
       prRes.reload();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (prRes.loading && !pr) {
@@ -239,6 +218,14 @@ export const PullDetailPage: React.FC = () => {
 
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
         {actionNotice && <p className="form-notice" role="status">{actionNotice}</p>}
+        {pr.rewrites && pr.rewrites.length > 0 && (
+          <p className="form-error" role="status">
+            History rewritten ({pr.rewrites.map((r) => `${r.operation} from ${r.original.slice(0, 10)}`).join(", ")})
+            {pr.rewrites.some((r) => r.validation_required)
+              ? " — fresh review and CI validation required."
+              : "."}
+          </p>
+        )}
       </div>
 
       {tab === "conversation" && (

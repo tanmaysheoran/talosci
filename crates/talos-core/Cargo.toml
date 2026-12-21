@@ -18,12 +18,15 @@ rustix = { version = "1", features = ["fs"], optional = true }
 blake3.workspace = true
 chrono.workspace = true
 fastcdc.workspace = true
+diffy = "0.4"
+fs2 = "0.4"
 globset.workspace = true
 hex.workspace = true
 libc = { version = "0.2", optional = true }
 libloading = "0.8"
 memmap2.workspace = true
 rayon.workspace = true
+same-file = "1"
 rusqlite = { workspace = true, features = ["backup"] }
 serde.workspace = true
 serde_json.workspace = true

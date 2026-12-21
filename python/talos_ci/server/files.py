@@ -14,7 +14,6 @@ IMAGE_TYPES = {
     ".svg": "image/svg+xml",
 }
 MODEL_KINDS = {".ply": "ply", ".obj": "obj", ".ugrid": "ugrid"}
-# Native CAD, mesh and solver files that must not open as text, even when their bytes are valid UTF-8.
 BINARY_TYPES = {
     ".sldprt", ".sldasm", ".slddrw", ".sldblk", ".blend", ".fbx", ".glb",
     ".sim", ".ccm", ".cgns", ".cas", ".msh",
@@ -47,7 +46,6 @@ def file_kind(path: str, data: bytes) -> str:
         return "stl"
     if ext == ".parquet":
         return "parquet"
-    # Compiled object files share .obj with Wavefront meshes but have NULs in their header.
     if ext in MODEL_KINDS and not (ext == ".obj" and b"\0" in data[:512]):
         return MODEL_KINDS[ext]
     if ext in BINARY_TYPES or path.lower().endswith((".cas.h5", ".msh.h5")):

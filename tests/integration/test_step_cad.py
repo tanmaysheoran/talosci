@@ -57,7 +57,6 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert up.status_code == 201, up.text
         parent_snap = up.json()["snapshot_id"]
 
-        # Model analysis transparently tessellates & caches STEP in mm with FSAE legality checks
         analysis = client.get(
             "/api/repos/step-lab/models/analysis",
             params={"rev": "main", "path": "cad/wing.step", "quality": "standard"},
@@ -74,7 +73,6 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert len(data["parts"]) == 1
         part_id = data["parts"][0]["id"]
 
-        # 3D mesh preview works on combined STEP and individual assembly part
         prev_all = client.get(
             "/api/repos/step-lab/mesh/preview",
             params={"rev": "main", "path": "cad/wing.step"},
@@ -89,7 +87,6 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert prev_part.status_code == 200
         assert prev_part.json()["preview_triangle_count"] >= 12
 
-        # One-click export companion binary STL commits cleanly
         exp = client.post(
             "/api/repos/step-lab/models/export-stl",
             json={"branch": "main", "parent": parent_snap, "path": "cad/wing.step", "quality": "standard"},
@@ -98,7 +95,6 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert exp.status_code == 201, exp.text
         assert exp.json()["path"] == "cad/wing.stl"
 
-        # CFD study runs directly against .step file (dry_run validates full STEP->STL->OpenFOAM case gen)
         study = client.post(
             "/api/repos/step-lab/studies",
             json={

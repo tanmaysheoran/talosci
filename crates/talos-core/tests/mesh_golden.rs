@@ -73,7 +73,6 @@ fn build_cube_stl(with_zero_normals: bool, attr: u16, trailer: &[u8]) -> Vec<u8>
 
 #[test]
 fn golden_normal_predictor_bit_exact_cross_platform() {
-    // Non-trivial skewed triangle testing IEEE-754 scalar cross + sqrt + div bit exactness.
     let tri = [
         [
             12.345f32.to_bits(),
@@ -91,7 +90,6 @@ fn golden_normal_predictor_bit_exact_cross_platform() {
     let p1 = predict_cross_f32(tri);
     let p2 = predict_cross_f64(tri);
     assert_eq!(p0, [0, 0, 0]);
-    // Verify exact bit-level IEEE-754 reproducibility (cross-checked independently in Python)
     assert_eq!(p1, [0x3f02_bf72, 0xbea0_84d9, 0x3f4c_f007]);
     assert_eq!(p2, [0x3f02_bf71, 0xbea0_84d9, 0x3f4c_f007]);
 }
@@ -145,19 +143,15 @@ fn golden_fixtures_deterministic_hashes() {
         ));
     }
 
-    // All three cube variants share the exact same geometry despite different normals/attrs/trailer!
     assert_eq!(results[0].2, results[1].2);
     assert_eq!(results[0].2, results[2].2);
     assert_eq!(results[0].4, results[1].4);
     assert_eq!(results[0].4, results[2].4);
-    // Predictor selection: cube_pred1 -> 1, cube_zero_normals -> 0
     assert_eq!(results[0].3, 1);
     assert_eq!(results[1].3, 0);
 
-    // Wing 12 deg vs 16 deg have distinct geom_hashes
     assert_ne!(results[3].2, results[4].2);
 
-    // Re-encoding a second time must produce bit-identical hashes
     let store2 = InMemoryChunkStore::new();
     for (idx, (name, bytes)) in fixtures.iter().enumerate() {
         let stl = parse_binary_stl(bytes).unwrap();

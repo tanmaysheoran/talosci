@@ -76,7 +76,6 @@ def test_mcp_server_registers_all_tools_resources_and_prompts(tmp_path: Path) ->
             "prepare_fsae_design_defense",
         }.issubset(prompt_names)
 
-        # Call a tool and read resources/prompts over the MCP server API
         status_res = await server.read_resource("talos://repo/status")
         status_json = json.loads(status_res[0].content)
         assert status_json["status"]["branch"] == "main"
@@ -112,7 +111,6 @@ def test_mcp_guardrails_block_protected_branch_and_budget_overrun(tmp_path: Path
     svc = TalosMcpService(repo.root)
     main_head_before = repo.status()["head_snapshot"]
 
-    # Guardrail 1: AI agent CANNOT commit directly onto protected branch `main`
     with pytest.raises(ValueError, match="Branch protection"):
         svc.run_pipeline_guarded(
             profile="fast",
@@ -120,7 +118,6 @@ def test_mcp_guardrails_block_protected_branch_and_budget_overrun(tmp_path: Path
         )
     assert repo.status()["head_snapshot"] == main_head_before
 
-    # Guardrail 2: AI agent CANNOT request budget above `budgets.agent_max_atr_units`
     with pytest.raises(ValueError, match="Budget guardrail"):
         svc.run_pipeline_guarded(
             profile="fast",
@@ -128,7 +125,6 @@ def test_mcp_guardrails_block_protected_branch_and_budget_overrun(tmp_path: Path
             max_atr_units=50.0,
         )
 
-    # Read-only / non-committing run within agent cap succeeds cleanly
     res = svc.run_pipeline_guarded(profile="fast", commit_message=None)
     assert res["passed"] is True
     assert res["cache_hits"] == 4
@@ -150,7 +146,6 @@ def test_mcp_propose_sweep_lineage_diff_and_report(tmp_path: Path) -> None:
         profile="fast",
     )
 
-    # Original branch (`main`) must be restored and NEVER mutated!
     assert repo.status()["branch"] == "main"
     assert repo.status()["head_snapshot"] == main_head_before
     assert len(sweep["candidates"]) == 3
@@ -160,12 +155,10 @@ def test_mcp_propose_sweep_lineage_diff_and_report(tmp_path: Path) -> None:
     best_branch = sweep["candidates"][0]["branch"]
     assert best_branch.startswith("agent/flap-opt-")
 
-    # Verify audit ledger records agent-attributed derivations!
     agent_audit = svc.query_audit_ledger(actor_type="agent")
     assert len(agent_audit["entries"]) >= 4
     assert all(e["actor_type"] == "agent" for e in agent_audit["entries"])
 
-    # Verify diff, lineage, and report tools against the agent-proposed branch
     diff = svc.diff_snapshots("main", best_branch)
     assert diff["weighted_lap_time_s"]["head"] is not None
     assert len(diff["circuits"]) >= 3
@@ -182,7 +175,6 @@ def test_mcp_explain_gate_failure_detects_legality_violation(tmp_path: Path) -> 
     repo = _seed_fsae_repo(tmp_path)
     svc = TalosMcpService(repo.root)
 
-    # Create a branch with an illegal wing span (1600 mm > FSAE-2026 1400 mm box!)
     repo.branch_create("feat/illegal-span")
     repo.checkout("feat/illegal-span")
     wing_path = tmp_path / "params" / "wing.yaml"

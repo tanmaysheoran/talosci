@@ -29,19 +29,19 @@ namespace {
 
 constexpr int kOk = 0;
 constexpr int kInvalidConnectivity = 1;
-constexpr int kBadArgument = -1;  // null pointer, or len, width, kind or flag out of range
-constexpr int kSetupFailed = -2;  // no usable device, or slot allocation failed
-constexpr int kCudaFailed = -3;   // copy, launch or stream error
-constexpr int kInternal = -4;     // unexpected C++ exception
+constexpr int kBadArgument = -1;
+constexpr int kSetupFailed = -2;
+constexpr int kCudaFailed = -3;
+constexpr int kInternal = -4;
 
 constexpr uint32_t kPoints = 0, kConnectivity = 1, kTags = 2;
 
-constexpr uint32_t kMaxLen = 1u << 20;  // BLOCK_BYTES in ugrid.rs
-constexpr uint32_t kMaxCols = 8;        // widest record: hexahedra, 32 bytes
-constexpr int kSlots = 4;               // Rust runs at most 4 blocks at once
+constexpr uint32_t kMaxLen = 1u << 20;
+constexpr uint32_t kMaxCols = 8;
+constexpr int kSlots = 4;
 constexpr int kThreads = 256;
 constexpr int kItems = 8;
-constexpr uint32_t kTile = kThreads * kItems;  // rows of one column per scan CTA
+constexpr uint32_t kTile = kThreads * kItems;
 constexpr uint32_t kMaxTiles = (kMaxLen / 4 + kTile - 1) / kTile;
 constexpr int kPrefixThreads = 128;
 static_assert(kMaxTiles <= kPrefixThreads, "one prefix CTA must cover every tile of a column");
@@ -50,11 +50,9 @@ using BlockReduce = cub::BlockReduce<uint32_t, kThreads>;
 using BlockScan = cub::BlockScan<uint32_t, kThreads>;
 using PrefixScan = cub::BlockScan<uint32_t, kPrefixThreads>;
 
-// ---------------------------------------------------------------- device code
 
 __device__ __forceinline__ uint32_t bswap32(uint32_t x) { return __byte_perm(x, 0, 0x0123); }
 
-// Word `col` of record `row`, assembled little-endian from byte planes 4*col..4*col+3.
 __device__ __forceinline__ uint32_t load_planes(const uint8_t* __restrict__ planes, uint32_t rows,
                                                 uint32_t row, uint32_t col) {
   const uint8_t* p = planes + 4 * col * rows + row;
@@ -71,8 +69,6 @@ __device__ __forceinline__ void store_planes(uint8_t* __restrict__ planes, uint3
   p[3 * rows] = uint8_t(word >> 24);
 }
 
-// Encode, one thread per 32-bit word. Threads run down a column so plane writes coalesce.
-// Without `delta` the raw bytes are only shuffled (points); floats are never interpreted.
 __global__ void __launch_bounds__(kThreads)
 encode_kernel(const uint8_t* __restrict__ in, uint8_t* __restrict__ planes, uint32_t rows,
               uint32_t cols, uint32_t delta, uint32_t big_endian, uint32_t check,
@@ -81,21 +77,20 @@ encode_kernel(const uint8_t* __restrict__ in, uint8_t* __restrict__ planes, uint
   if (i >= rows * cols) return;
   const uint32_t col = i / rows, row = i - col * rows;
   const uint32_t* words = reinterpret_cast<const uint32_t*>(in);
-  uint32_t word = words[row * cols + col];  // raw bytes in little-endian lanes
+  uint32_t word = words[row * cols + col];
   if (delta) {
     const uint32_t value = big_endian ? bswap32(word) : word;
     if (check && (value == 0 || value > points)) atomicOr(invalid, 1u);
-    uint32_t previous = 0;  // each column restarts from zero at the block start
+    uint32_t previous = 0;
     if (row > 0) {
       const uint32_t p = words[(row - 1) * cols + col];
       previous = big_endian ? bswap32(p) : p;
     }
-    word = value - previous;  // wrapping
+    word = value - previous;
   }
   store_planes(planes, rows, row, col, word);
 }
 
-// Point decode: inverse shuffle, one thread per word, raw bits unchanged.
 __global__ void __launch_bounds__(kThreads)
 unshuffle_kernel(const uint8_t* __restrict__ planes, uint8_t* __restrict__ out, uint32_t rows,
                  uint32_t cols) {
@@ -105,7 +100,6 @@ unshuffle_kernel(const uint8_t* __restrict__ planes, uint8_t* __restrict__ out, 
   reinterpret_cast<uint32_t*>(out)[row * cols + col] = load_planes(planes, rows, row, col);
 }
 
-// Delta decode, pass 1: wrapping sum of each (tile, column). Grid is (tiles, cols).
 __global__ void __launch_bounds__(kThreads)
 tile_reduce_kernel(const uint8_t* __restrict__ planes, uint32_t rows,
                    uint32_t* __restrict__ sums) {
@@ -115,15 +109,13 @@ tile_reduce_kernel(const uint8_t* __restrict__ planes, uint32_t rows,
   uint32_t sum = 0;
 #pragma unroll
   for (int k = 0; k < kItems; ++k) {
-    const uint32_t row = first + k * kThreads;  // striped, so plane reads coalesce
+    const uint32_t row = first + k * kThreads;
     if (row < rows) sum += load_planes(planes, rows, row, col);
   }
   sum = BlockReduce(temp).Sum(sum);
   if (threadIdx.x == 0) sums[col * gridDim.x + tile] = sum;
 }
 
-// Delta decode, pass 2: each column's tile sums become exclusive prefixes, in place.
-// One CTA per column.
 __global__ void __launch_bounds__(kPrefixThreads)
 tile_prefix_kernel(uint32_t* __restrict__ sums, uint32_t tiles) {
   __shared__ PrefixScan::TempStorage temp;
@@ -134,21 +126,19 @@ tile_prefix_kernel(uint32_t* __restrict__ sums, uint32_t tiles) {
   if (t < tiles) column[t] = value;
 }
 
-// Delta decode, pass 3: inclusive scan within the tile plus the tile's prefix, written
-// row-major in the original byte order. `prefix` is null when there is a single tile.
 __global__ void __launch_bounds__(kThreads)
 tile_scan_kernel(const uint8_t* __restrict__ planes, uint8_t* __restrict__ out, uint32_t rows,
                  uint32_t cols, const uint32_t* __restrict__ prefix, uint32_t big_endian) {
   __shared__ BlockScan::TempStorage temp;
   const uint32_t col = blockIdx.y, tile = blockIdx.x;
-  const uint32_t first = tile * kTile + threadIdx.x * kItems;  // blocked, as BlockScan expects
+  const uint32_t first = tile * kTile + threadIdx.x * kItems;
   uint32_t values[kItems];
 #pragma unroll
   for (int k = 0; k < kItems; ++k) {
     const uint32_t row = first + k;
-    values[k] = row < rows ? load_planes(planes, rows, row, col) : 0;  // pad past the end
+    values[k] = row < rows ? load_planes(planes, rows, row, col) : 0;
   }
-  BlockScan(temp).InclusiveSum(values, values);  // wrapping u32 addition
+  BlockScan(temp).InclusiveSum(values, values);
   const uint32_t offset = prefix ? prefix[col * gridDim.x + tile] : 0;
   uint32_t* words = reinterpret_cast<uint32_t*>(out);
 #pragma unroll
@@ -161,10 +151,7 @@ tile_scan_kernel(const uint8_t* __restrict__ planes, uint8_t* __restrict__ out, 
   }
 }
 
-// ------------------------------------------------------------------ host code
 
-// Buffers and a stream for one call at a time, kept for the process lifetime so no
-// teardown runs against an unloading CUDA runtime.
 struct Slot {
   bool ready = false;
   int device = 0;
@@ -173,11 +160,9 @@ struct Slot {
   uint8_t* d_out = nullptr;
   uint32_t* d_tiles = nullptr;
   uint32_t* d_invalid = nullptr;
-  uint8_t* h_stage = nullptr;     // pinned: input on the way in, output on the way out
-  uint32_t* h_invalid = nullptr;  // pinned
+  uint8_t* h_stage = nullptr;
+  uint32_t* h_invalid = nullptr;
 
-  // Allocates on the caller's current device. On failure frees what it got and can be
-  // retried by a later call.
   bool init() {
     ready =
         cudaGetDevice(&device) == cudaSuccess &&
@@ -195,7 +180,6 @@ struct Slot {
     return ready;
   }
 
-  // Only after a failed init, when nothing has been queued on the stream.
   void free_partial() {
     if (stream) cudaStreamDestroy(stream);
     if (d_in) cudaFree(d_in);
@@ -208,7 +192,6 @@ struct Slot {
   }
 };
 
-// Fixed set of slots; callers beyond kSlots wait for one to be released.
 class Pool {
  public:
   int acquire() {
@@ -241,11 +224,10 @@ class Pool {
 };
 
 Pool& pool() {
-  static Pool* instance = new Pool();  // never destroyed, see Slot
+  static Pool* instance = new Pool();
   return *instance;
 }
 
-// Exclusive use of one slot for the duration of a call.
 class Lease {
  public:
   Lease() : index_(pool().acquire()) {}
@@ -258,7 +240,6 @@ class Lease {
   int index_;
 };
 
-// Makes the slot's device current for this thread and restores the previous one.
 class DeviceScope {
  public:
   cudaError_t enter(int device) {
@@ -305,8 +286,6 @@ bool valid(const Request& q) {
     if ((call) != cudaSuccess) return kCudaFailed; \
   } while (0)
 
-// Queues the whole call on the slot's stream: staging -> device, kernels, device ->
-// staging. Returns at the first failure; the caller drains the stream either way.
 int enqueue(const Request& q, Slot& s) {
   const uint32_t rows = q.len / q.width, cols = q.width / 4;
   const uint32_t word_blocks = (q.len / 4 + kThreads - 1) / kThreads;
@@ -328,7 +307,7 @@ int enqueue(const Request& q, Slot& s) {
     TRY_CUDA(cudaGetLastError());
   } else {
     const uint32_t tiles = (rows + kTile - 1) / kTile;
-    const uint32_t* prefix = nullptr;  // a single tile needs no carry-in
+    const uint32_t* prefix = nullptr;
     if (tiles > 1) {
       tile_reduce_kernel<<<dim3(tiles, cols), kThreads, 0, stream>>>(s.d_in, rows, s.d_tiles);
       TRY_CUDA(cudaGetLastError());
@@ -346,22 +325,20 @@ int enqueue(const Request& q, Slot& s) {
 
 #undef TRY_CUDA
 
-// Caller buffers are touched only by the two host memcpys here, never by async work.
 int run(const Request& q, Slot& s) {
-  (void)cudaGetLastError();  // drop a stale error left on this thread by other work
+  (void)cudaGetLastError();
   std::memcpy(s.h_stage, q.input, q.len);
   *s.h_invalid = 0;
   const int status = enqueue(q, s);
-  // Always drain, so nothing queued still uses the slot once it is released.
   const cudaError_t drained = cudaStreamSynchronize(s.stream);
   if (status != kOk) return status;
   if (drained != cudaSuccess) return kCudaFailed;
   if (*s.h_invalid != 0) return kInvalidConnectivity;
-  std::memcpy(q.output, s.h_stage, q.len);  // also safe when input == output
+  std::memcpy(q.output, s.h_stage, q.len);
   return kOk;
 }
 
-}  // namespace
+}
 
 extern "C" int talos_ugrid_v1(const uint8_t* input, uint8_t* output, uint32_t len,
                               uint32_t width, uint32_t kind, uint32_t big_endian,
@@ -369,7 +346,7 @@ extern "C" int talos_ugrid_v1(const uint8_t* input, uint8_t* output, uint32_t le
   try {
     const Request q{input, output, len, width, kind, big_endian, points, decode};
     if (!valid(q)) return kBadArgument;
-    Lease lease;  // blocks while every slot is in use
+    Lease lease;
     Slot& slot = lease.slot();
     if (!slot.ready && !slot.init()) return kSetupFailed;
     DeviceScope scope;

@@ -88,7 +88,6 @@ fn device_reverse_answers_give_the_cpu_pairing() {
     ]);
     let (base, target) = (Points(&base_bytes), Points(&target_bytes));
     let tree = Tree::new(target, target.bounds().unwrap());
-    // Every pair, so unique, tied, farther and overflowing candidates all appear.
     let candidates: Vec<(u32, u32)> = (0..target.len() as u32)
         .flat_map(|t| (0..base.len() as u32).map(move |b| (t, b)))
         .collect();
@@ -118,7 +117,6 @@ fn device_reverse_answers_give_the_cpu_pairing() {
     let pairs = |found| device_pairs(base, target, &tree, &candidates, found);
     assert_eq!(pairs(honest()), Some(expected.clone()));
 
-    // Ambiguous answers are decided on the CPU rather than trusted.
     let mut found = honest();
     for (id, tie) in found.ids.iter().zip(&mut found.ties) {
         *tie = u8::from(*id != NONE);
@@ -128,7 +126,6 @@ fn device_reverse_answers_give_the_cpu_pairing() {
     found.ids.fill(NONE);
     found.ties.fill(0);
     assert_eq!(pairs(found), Some(expected.clone()));
-    // A wrong, farther nearest target is rechecked.
     let mut found = honest();
     for (id, &(t, _)) in found.ids.iter_mut().zip(&candidates) {
         if *id != t {
@@ -137,7 +134,6 @@ fn device_reverse_answers_give_the_cpu_pairing() {
     }
     assert_eq!(pairs(found), Some(expected));
 
-    // Out-of-range answers are rejected whole.
     let mut found = honest();
     found.ids[0] = target.len() as u32;
     assert!(pairs(found).is_none());
@@ -192,7 +188,6 @@ fn round_trip_and_reciprocity_with_ties_and_signed_zero() {
         .collect();
     assert_eq!(actual, expected);
 
-    // The decoder has no dependency on either the original target or the pairing.
     fs::remove_file(&target).unwrap();
     fs::remove_file(&pairing).unwrap();
     decode(&base, &patch, &output).unwrap();
@@ -248,7 +243,6 @@ fn block_boundary_and_overflow_distance_preserve_bytes() {
     assert!(verify(&base, &patch, (expected.0 + 1, expected.1)).is_err());
     assert!(verify(&base, &patch, (expected.0, blake3::hash(b"other"))).is_err());
 
-    // Skipping the pairing must not change the patch.
     let unpaired = root.path().join("unpaired");
     encode_patch(&base, &target, &unpaired, None, root.path(), Some(false)).unwrap();
     assert_eq!(fs::read(unpaired).unwrap(), fs::read(patch).unwrap());
@@ -273,7 +267,6 @@ fn trial_decode_rejects_wrong_base_and_damaged_patches() {
     *damaged_trailer.last_mut().unwrap() ^= 1;
     let mut trailing = good.clone();
     trailing.push(0);
-    // A forged target hash under a valid patch checksum must also fail.
     let mut forged = good.clone();
     forged[8 + 40 + 8] ^= 1;
     let end = forged.len() - 32;

@@ -82,7 +82,6 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
             headers=WRITE,
         ).status_code == 201
 
-        # Connect a remote worker agent backed by TestClient
         agent = TalosWorkerAgent(
             server_url="https://talos.test",
             name="lab-workstation-01",
@@ -100,7 +99,6 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
         assert sess["capabilities"]["workers"]["online"] == 1
         assert sess["capabilities"]["workers"]["docker_online"] == 1
 
-        # Enqueue a run -> queued for remote worker instead of executing inline
         run_resp = client.post(
             "/api/repos/remote-aero/runs",
             json={"profile": "fast", "rev": "main"},
@@ -110,7 +108,6 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
         run_id = run_resp.json()["id"]
         assert client.get(f"/api/repos/remote-aero/runs/{run_id}").json()["state"] == "queued"
 
-        # Worker polls, claims lease, executes pipeline against local checkout, and completes
         job = agent.poll_once()
         assert job is not None
         assert job["run_id"] == run_id
@@ -125,7 +122,6 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
         assert final["passed"] is True
         assert final["report"]["profile"] == "fast"
 
-        # Second run -> test cancellation signal via heartbeat
         run2 = client.post(
             "/api/repos/remote-aero/runs",
             json={"profile": "fast", "rev": "main"},
@@ -180,7 +176,6 @@ def test_slurm_executor_script_generation_streaming_and_cancel(tmp_path: Path, m
     assert "slurm_step_ok" in out
     assert any("Submitted Slurm job 99123" in ln for ln in logs)
 
-    # Cancel triggers scancel
     bin_sleep = _install_fake_slurm(tmp_path / "sleep", mode="sleep")
     monkeypatch.setenv("PATH", f"{bin_sleep}:{os.environ.get('PATH', '')}")
     cancel = threading.Event()

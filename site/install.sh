@@ -10,8 +10,8 @@ set -eu
 
 REPO="https://github.com/tanmaysheoran/talosci"
 EXTRAS="ci aero lapsim motorsport server mcp cad sso all"
-MIN_RUST=88 # 1.88, required by globset in Cargo.lock
-MIN_NODE=22 # required by react-router in web/package-lock.json
+MIN_RUST=88
+MIN_NODE=22
 
 usage() {
   cat <<'EOF'
@@ -51,7 +51,6 @@ fetch() { curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$1"; }
 
 rust_ok() {
   have cargo && have rustc || return 1
-  # "rustc 1.88.0 (...)" -> "1 88"
   rust_version=$(rustc --version 2>/dev/null | sed -n 's/^rustc \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
   [ -n "$rust_version" ] || return 1
   [ "${rust_version% *}" -gt 1 ] || [ "${rust_version#* }" -ge "$MIN_RUST" ]
@@ -63,7 +62,6 @@ node_ok() {
   [ -n "$node_major" ] && [ "$node_major" -ge "$MIN_NODE" ]
 }
 
-# Refuse to replace a command this installer did not create.
 check_link() {
   link="$BIN_DIR/$1"
   if [ -L "$link" ]; then
@@ -109,7 +107,6 @@ main() {
   case "$HOME_DIR" in /*) ;; *) die "TALOS_HOME must be an absolute path." ;; esac
   case "$BIN_DIR" in /*) ;; *) die "TALOS_BIN_DIR must be an absolute path." ;; esac
 
-  # Check everything we cannot install ourselves before downloading anything.
   case "$(uname -s)" in
     Linux) cc_hint="On Debian or Ubuntu: sudo apt install build-essential. On Fedora: sudo dnf install gcc." ;;
     Darwin) cc_hint="Run: xcode-select --install" ;;
@@ -118,7 +115,6 @@ main() {
   for tool in curl tar gzip; do
     have "$tool" || die "$tool is required."
   done
-  # On macOS /usr/bin/cc exists without the tools, so run it.
   cc --version >/dev/null 2>&1 || die "A C compiler is required to build TalosCI. $cc_hint"
   [ -z "$web" ] || node_ok ||
     die "The Workbench needs Node.js $MIN_NODE or later and npm to build its browser UI. Get it from https://nodejs.org, then run this again."
@@ -131,7 +127,6 @@ main() {
 
   mkdir -p "$HOME_DIR" "$BIN_DIR"
   tools="$HOME_DIR/tools"
-  # Prefer the user's own tools, including ones missing from a non-login PATH.
   PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:$tools/uv"
   export PATH
   unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT
@@ -157,7 +152,6 @@ main() {
     fi
   fi
 
-  # Each install gets its own directory, so a failed update leaves the old one working.
   trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -167,7 +161,6 @@ main() {
   fetch "$REPO/archive/$ref.tar.gz" >"$app/source.tar.gz" ||
     die "Could not download '$ref' from $REPO."
   tar -xzf "$app/source.tar.gz" -C "$app" --strip-components=1
-  # GitHub stores the commit in the archive's first header. 'talos update' compares it.
   commit=$(gzip -dc "$app/source.tar.gz" 2>/dev/null | dd bs=1024 count=1 2>/dev/null |
     LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's/.*comment=\([0-9a-f]\{40,64\}\).*/\1/p')
   rm -f "$app/source.tar.gz"
@@ -186,7 +179,6 @@ main() {
     .venv/bin/talos --help >/dev/null
     if [ -n "$web" ]; then
       say "Building the Workbench UI"
-      # npm gives up on some temporary registry errors. A retry reuses its cache.
       npm --prefix web ci --no-audit --no-fund || npm --prefix web ci --no-audit --no-fund
       npm --prefix web run build
     fi
@@ -199,7 +191,6 @@ main() {
     if [ -x "$app/.venv/bin/$name" ]; then
       ln -sfn "$app/.venv/bin/$name" "$BIN_DIR/$name"
     elif [ -L "$BIN_DIR/$name" ]; then
-      # Drop a link into the install being replaced, which had this component.
       case "$(readlink "$BIN_DIR/$name")" in "$HOME_DIR/$kind".*) rm -f "$BIN_DIR/$name" ;; esac
     fi
   done
@@ -232,5 +223,4 @@ main() {
 }
 
 ORIGINAL_PATH="$PATH"
-# Called last so a partial download runs nothing. Build tools must not read the script from stdin.
 main "$@" </dev/null

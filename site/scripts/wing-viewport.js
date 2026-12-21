@@ -1,6 +1,3 @@
-/* ==========================================================================
-   TalosCI Showcase — Interactive 3D FSAE Dual-Element Rear Wing Canvas
-   ========================================================================== */
 (function () {
   "use strict";
 
@@ -16,7 +13,7 @@
       pitch: 0.42,
       targetYaw: -0.58,
       targetPitch: 0.42,
-      mode: "heatmap", // heatmap | wire | solid
+      mode: "heatmap",
       legality: true,
       grid: true,
       spin: false,

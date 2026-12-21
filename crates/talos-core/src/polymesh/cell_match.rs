@@ -12,8 +12,6 @@ use super::foam::{Bits, Incidence, NONE};
 use super::precision::Histogram;
 
 const UNSET: u32 = u32::MAX - 1;
-// Faces per endpoint batch and cells per task. A one-thread pool, or at most one chunk, runs
-// the serial loops; tests use a tiny chunk so that small fixtures take the parallel paths.
 const CHUNK: usize = if cfg!(test) { 4 } else { 1 << 16 };
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -122,8 +120,6 @@ fn match_impl(
     let mut candidates = vec![[UNSET, UNSET]; target.degree.len()];
     let mut missing_face = Bits::new(target.degree.len());
     let mut separation = face_classes.map(|_| vec![0_u8; target.degree.len()]);
-    // Baseline endpoints are random reads when faces are renumbered, so they are gathered on
-    // the pool one bounded batch at a time; scattering them into cells stays serial.
     let gather = |&base_face: &u32| {
         if base_face == NONE {
             [NONE, NONE]
@@ -167,8 +163,6 @@ fn match_impl(
             return;
         }
         stats.eligible += 1;
-        // Face matches are injective. Containment plus equal degree therefore proves equality
-        // of incident face sets, without sorting or constructing the sets themselves.
         let [a, b] = candidates[cell].map(|id| {
             if id != NONE && base.degree[id as usize] == target.degree[cell] {
                 id
@@ -186,7 +180,6 @@ fn match_impl(
     drop(missing_face);
     timing.lap("cells.degree_filter");
 
-    // Reuse detection must see every claim on a baseline cell, so it stays a serial scan.
     let mut used = Bits::new(base.degree.len());
     let mut reused = Bits::new(base.degree.len());
     for &id in &cell_map {
@@ -266,7 +259,6 @@ mod tests {
     #[test]
     fn reuse_is_detected_across_tasks_and_results_do_not_depend_on_workers() {
         let tmp = tempfile::tempdir().unwrap();
-        // Baseline cell k owns boundary face k; cell 39 also owns face 40, so it has degree 2.
         let owners: Vec<u32> = (0..40).chain([39]).collect();
         let base = mesh(
             &tmp.path().join("base"),
@@ -275,9 +267,6 @@ mod tests {
             &owners,
             &[],
         );
-        // Internal target face f < 10 is the only face of cells f and 49 - f, which lie in
-        // distant chunks, so both claims on one baseline cell come from different tasks.
-        // Boundary face f >= 10 is the only face of cell f.
         let owners: Vec<u32> = (0..40).collect();
         let neighbours: Vec<u32> = (0..10).map(|face| 49 - face).collect();
         let target = mesh(
@@ -291,7 +280,6 @@ mod tests {
             .map(|face| if face % 7 == 3 { NONE } else { face * 3 % 41 })
             .collect();
         let classes: Vec<u8> = (0..40).map(|face| (face % 6) as u8).collect();
-        // Baseline faces 39 and 40 belong to the degree-2 cell, so they never match.
         let mut expected = vec![NONE; 50];
         for (face, &id) in face_map.iter().enumerate().skip(10) {
             if id < 39 {

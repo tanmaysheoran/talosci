@@ -38,12 +38,10 @@ fn mesh(big: bool, double: bool) -> Vec<u8> {
             }
         }
     }
-    // Corners are far enough apart to survive preview clustering.
     let refs = |rows: u32, columns: u32| {
         (0..rows).flat_map(move |r| (0..columns).map(move |c| (r + c * c * 2_503) % COUNTS[0] + 1))
     };
     out.extend(refs(COUNTS[1], 3).chain(refs(COUNTS[2], 4)).flat_map(word));
-    // Tags are not references, so zero and the maximum are both legal.
     let tags = (0..COUNTS[1] + COUNTS[2]).map(|i| [0, 3, u32::MAX][i as usize / 2_000]);
     out.extend(tags.flat_map(word));
     for (rows, columns) in COUNTS[3..].iter().zip([4, 5, 6, 8]) {
@@ -94,7 +92,6 @@ fn every_variant_roundtrips_and_reports_its_counts() {
         ("a.ugrid", true, true),
     ] {
         let mut bytes = mesh(big, double);
-        // Make each file distinct, so the unsuffixed copy is encoded on its own.
         let last = bytes.len() - if big { 1 } else { 4 };
         bytes[last] ^= name.len() as u8 & 1;
         let added = add(&repo, name, &bytes, &AddOptions::default());
@@ -128,7 +125,6 @@ fn unsupported_disabled_and_gainless_files_stay_raw_without_extra_chunks() {
     let label = 28 + COUNTS[0] as usize * 24;
     let short = good[..good.len() - 1].to_vec();
     let long = [&good[..], b"\0"].concat();
-    // This count reads the same in both byte orders.
     let ambiguous = points_only(0x0001_0100, false);
     let cases = [
         ("off", ".b8", good.clone(), "not_binary_stl"),
@@ -209,7 +205,6 @@ fn gc_clone_hydration_and_corruption() {
         assert!(fs::read(copy.root().join("m.b8.ugrid")).unwrap() == bytes);
     }
 
-    // Neither a wrong final hash nor a damaged last chunk may replace the destination.
     let dest = eager.root().join("m.b8.ugrid");
     fs::write(&dest, b"keep me").unwrap();
     let mut wrong = eager.load_layout(&added.content_hash).unwrap();
@@ -261,7 +256,6 @@ fn malformed_layouts_are_rejected_before_import() {
     assert!(import(&extra).is_err());
     import(&valid).unwrap();
 
-    // Consistent metadata for different bytes is caught by the content hash.
     let mut swapped = valid;
     swapped["grid"]["byte_order"] = json!("little");
     let swapped: Layout = serde_json::from_value(swapped).unwrap();

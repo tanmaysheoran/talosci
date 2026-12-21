@@ -26,7 +26,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# No workspace models, build products, user configuration or Git history.
 git ls-files -- 'crates/*.rs' 'crates/*/Cargo.toml' 'crates/talos-lapsim/tracks/*.json' \
     'python/talos_ci/*.py' | zip -q "$tmp/source.zip" -@
 zip -q "$tmp/source.zip" Cargo.toml Cargo.lock README.md LICENSE pyproject.toml \

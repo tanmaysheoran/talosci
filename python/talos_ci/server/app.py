@@ -20,6 +20,7 @@ from talos_ci.server import (
     models,
     projects,
     pulls,
+    references,
     repos,
     runs,
     security,
@@ -67,7 +68,7 @@ def create_app(
             reaper.cancel()
             await app.state.jobs.shutdown()
 
-    app = FastAPI(title="TalosCI Workbench API", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="TalosCI Workbench API", version="0.2.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.accounts = None
     if settings.mode == "server":
@@ -156,6 +157,7 @@ def create_app(
     app.include_router(files.router)
     app.include_router(runs.router)
     app.include_router(writes.router)
+    app.include_router(references.router)
     app.include_router(uploads.router)
     app.include_router(models.router)
     app.include_router(studies.router)

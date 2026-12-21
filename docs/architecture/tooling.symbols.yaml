@@ -1,0 +1,50 @@
+schema_version: 1
+subsystem: tooling
+modules:
+  docs-site/astro.config.mjs: {"symbols": []}
+  docs-site/scripts/build-markdown.mjs: {"symbols": ["GROUPS", "SITE", "SITE_DESCRIPTION", "currentGroup", "dist", "file", "findIndexPages", "groupFor", "indexFiles", "llmsFull", "llmsSections", "llmsTxt", "normalizePath", "orderedPages", "page", "pages", "pagesByPath", "root", "sidebarPage", "turndown"]}
+  docs-site/src/components/BenchChart.astro: {"symbols": []}
+  docs-site/src/components/ChunkBoundaries.astro: {"symbols": []}
+  docs-site/src/components/DrivAerViewer.astro: {"symbols": ["views"]}
+  docs-site/src/components/FloatBits.astro: {"symbols": ["render", "toBits", "toHex"]}
+  docs-site/src/components/Footer.astro: {"symbols": ["isNotFound"]}
+  docs-site/src/components/Head.astro: {"symbols": ["isNotFound", "markdownHref", "pathname"]}
+  docs-site/src/components/Hero.astro: {"symbols": []}
+  docs-site/src/components/HeroWing.ts: {"symbols": ["Palette", "PresetName", "RenderMode", "clampPitch", "getPalette", "heatColor", "heatStops", "initWing", "initWing.drawLine3D", "initWing.endDrag", "initWing.onMotionPreferenceChange", "initWing.onVisibility", "initWing.project", "initWing.render", "initWing.resize", "initWing.schedule", "initWing.setCamera", "initWing.setCameraActive", "initWing.setDrs", "initWing.setMode", "initWing.setSpin", "initWing.tick", "initWing.updateHud", "initWing.updateHud.sign", "presets", "shadeRgb", "wrapAngle"]}
+  docs-site/src/components/MarkdownActions.astro: {"symbols": ["buttons", "markdownHref", "pathname"]}
+  docs-site/src/components/PipelineExample.astro: {"symbols": ["render", "stages"]}
+  docs-site/src/components/ThemeSelect.astro: {"symbols": ["applyTheme", "button", "buttons", "key", "parse", "preference", "system", "themeColor", "themes"]}
+  docs-site/src/components/UgridRecords.astro: {"symbols": ["render", "row"]}
+  docs-site/src/components/Walkthrough.astro: {"symbols": ["activate", "steps"]}
+  docs-site/src/components/themeRemesh.ts: {"symbols": ["Point", "cancelRemesh", "changeTheme", "changeTheme.cancel", "changeTheme.circle", "changeTheme.cleanup", "changeTheme.paint", "createMesh", "createMesh.triangle", "midpoint", "reducedMotion"]}
+  docs-site/src/components/wingGeometry.ts: {"symbols": ["CAMERA_DISTANCE", "CHORD_SEGS", "HALF_SPAN", "Quad", "QuadKind", "SPAN_SEGS", "Vec3", "airfoilY", "buildWingQuads", "buildWingQuads.addElement", "modelBounds"]}
+  docs-site/src/content.config.ts: {"symbols": ["collections"]}
+  docs-site/src/env.d.ts: {"symbols": []}
+  docs-site/src/styles/custom.css: {"symbols": []}
+  docs-site/src/styles/handbook/panels.css: {"symbols": []}
+  docs-site/src/styles/handbook/theme.css: {"symbols": []}
+  docs-site/src/styles/handbook/viewer.css: {"symbols": []}
+  scripts/backup-talos.sh: {"symbols": []}
+  scripts/check-site.py: {"symbols": ["check_installer", "check_readme_links", "check_site_assets", "fail", "main"]}
+  scripts/quality/assemble.py: {"symbols": ["assemble"]}
+  scripts/quality/check.py: {"symbols": ["describe", "load", "require", "validate", "validate_detail", "validate_sites"]}
+  scripts/quality/inventory.py: {"symbols": ["inventory", "native_info", "native_info.visit", "native_info.visit_css", "parser", "python_info", "python_info.visit", "sources"]}
+  scripts/quality/symbols.cjs: {"symbols": ["fs", "inspect", "inspect.ranges", "inspect.visit", "path", "result", "ts"]}
+  site-src/comparison.html: {"symbols": []}
+  site-src/header.html: {"symbols": []}
+  site-src/installation.html: {"symbols": []}
+  site-src/tour.html: {"symbols": []}
+  site-src/workbench.html: {"symbols": []}
+  site/install.sh: {"symbols": ["check_link", "cleanup", "die", "fetch", "have", "main", "node_ok", "rust_ok", "say", "usage"]}
+  site/scripts/motion.js: {"symbols": ["reveal"]}
+  site/scripts/nav.js: {"symbols": ["initCopyButtons", "initInstall", "initInstall.command", "initInstall.select", "initNav", "initNav.close", "initNav.setOpen"]}
+  site/scripts/param-workbench.js: {"symbols": ["initParamWorkbench", "initParamWorkbench.fmt", "initParamWorkbench.fmtSigned", "initParamWorkbench.highlightTableRow", "initParamWorkbench.impactText", "initParamWorkbench.renderImpacts", "initParamWorkbench.renderMatrix", "initParamWorkbench.renderMatrix.inspectCell", "initParamWorkbench.renderMatrix.xR", "initParamWorkbench.renderMatrix.yD", "initParamWorkbench.renderMatrix.yV", "initParamWorkbench.selectMatrix"]}
+  site/scripts/runtime.js: {"symbols": ["onCleanup", "onReady"]}
+  site/scripts/tour.js: {"symbols": ["initTour", "initTour.renderReplay", "initTour.renderReplay.sx", "initTour.renderReplay.syD", "initTour.renderReplay.syS", "initTour.renderStage", "initTour.stepReplay", "initTour.xIt", "initTour.yLog"]}
+  site/scripts/wing-viewport.js: {"symbols": ["initWingViewport", "initWingViewport.buildWingQuads", "initWingViewport.buildWingQuads.addElement", "initWingViewport.buildWingQuads.airfoilY", "initWingViewport.drawLine3D", "initWingViewport.endDrag", "initWingViewport.heatColor", "initWingViewport.onResize", "initWingViewport.onVis", "initWingViewport.project", "initWingViewport.render", "initWingViewport.resize", "initWingViewport.schedule", "initWingViewport.tick"]}
+  site/styles/base.css: {"symbols": []}
+  site/styles/hero.css: {"symbols": []}
+  site/styles/responsive.css: {"symbols": []}
+  site/styles/sections.css: {"symbols": []}
+  site/styles/tour.css: {"symbols": []}
+  site/styles/workbench.css: {"symbols": []}

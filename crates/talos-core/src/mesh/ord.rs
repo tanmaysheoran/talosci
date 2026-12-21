@@ -47,7 +47,6 @@ pub fn decode_ord_section_body(
             "ORD section has zero triangles".into(),
         ));
     }
-    // Need at least 1 byte per entry
     if body.len().saturating_sub(pos) < t {
         return Err(TalosError::MeshCodec("ORD section truncated".into()));
     }
@@ -96,7 +95,6 @@ mod tests {
         let dec = decode_ord_section_body(&enc[s..e], 6, 101).unwrap();
         assert_eq!(dec, dests);
 
-        // Out-of-bounds total_tris must fail
         assert!(decode_ord_section_body(&enc[s..e], 6, 100).is_err());
     }
 }

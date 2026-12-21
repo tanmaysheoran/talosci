@@ -176,7 +176,6 @@ export const RunPage: React.FC = () => {
     [events],
   );
 
-  // Hydrate completed run residuals & surface_field outputs for charts and 3D Cp/slice inspection
   useEffect(() => {
     if (!run || !reportObj?.stages?.length) return;
     let cancelled = false;

@@ -85,7 +85,7 @@ def test_mapping_selects_nearest_labels_in_target_order(delta):
     for start in range(0, rows, block_points):
         count = min(block_points, rows - start)
         planes = codec.decompress(frame(), 4 * count).to_pybytes()
-        frame()  # Coordinate residual, unnecessary for inspecting the labels.
+        frame()
         label = 0
         for row in range(count):
             delta_bytes = bytes(planes[byte * count + row] for byte in range(4))

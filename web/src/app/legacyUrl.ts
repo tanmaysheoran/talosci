@@ -44,7 +44,6 @@ export function parseRoute(hash: string): WorkbenchRoute {
         tabs.push({ type: "file", rev: value[1], path: value[2] });
       }
     } catch {
-      // A malformed tab shouldn't invalidate other tabs in a shared URL.
     }
   }
   return {
@@ -120,12 +119,10 @@ export function clearLegacyStorage(): void {
   try {
     if (typeof window !== "undefined" && window.localStorage) storages.push(window.localStorage);
   } catch {
-    // Ignore storage access errors in restricted environments.
   }
   try {
     if (typeof window !== "undefined" && window.sessionStorage) storages.push(window.sessionStorage);
   } catch {
-    // Ignore storage access errors in restricted environments.
   }
   for (const storage of storages) {
     const toRemove: string[] = [];

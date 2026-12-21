@@ -15,8 +15,6 @@ ROOT = Path(__file__).resolve().parent
 
 
 def cover(points, dest):
-    # This NASA file is ordered by wall normal, then streamwise, then spanwise.
-    # Use a cropped, vertically exaggerated oblique projection, not a solver field.
     xyz = points.reshape(17, 177, 81, 3)[:, 51:126, :56, :]
     x, y, z = np.moveaxis(xyz, -1, 0)
     scale = 3
@@ -45,7 +43,6 @@ def cover(points, dest):
 
 
 def order_figure(labels, dest):
-    # Plot the first vertex index, rather than a spatial line connecting cell centres.
     idx = list(range(len(labels)))
     random.Random(20261217).shuffle(idx)
     first = labels[:, 0]

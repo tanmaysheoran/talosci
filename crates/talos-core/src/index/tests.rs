@@ -1,0 +1,143 @@
+use super::*;
+use crate::{cas::Hash, objects::LockRecord};
+
+#[test]
+fn sqlite_index_layouts_refs_locks_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = SqliteIndex::open(&dir.path().join("index.sqlite")).unwrap();
+
+    let ch = Hash::of_bytes(b"wing.stl");
+    let lid = Hash::of_bytes(b"layout");
+    idx.upsert_layout(&ch, "mesh-cells-v1", &lid, None).unwrap();
+    let got = idx.get_layout(&ch).unwrap().unwrap();
+    assert_eq!(got.encoding, "mesh-cells-v1");
+    assert_eq!(got.layout_id, lid);
+
+    let snap = Hash::of_bytes(b"snap1");
+    idx.set_ref("refs/heads/main", &snap).unwrap();
+    assert_eq!(idx.get_ref("refs/heads/main").unwrap(), Some(snap));
+
+    idx.upsert_lock(&LockRecord {
+        path: "cad/front_wing.step".to_string(),
+        owner: "tanmay".to_string(),
+        branch: "main".to_string(),
+        reason: "adjust endplate".to_string(),
+        acquired_at: "2026-12-14T00:00:00Z".to_string(),
+    })
+    .unwrap();
+    assert_eq!(idx.list_locks().unwrap().len(), 1);
+}
+
+#[test]
+fn migrate_wal_index_with_restorable_backup() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("index.sqlite");
+    let legacy = Connection::open(&path).unwrap();
+    legacy.pragma_update(None, "journal_mode", "WAL").unwrap();
+    legacy.execute_batch(include_str!("schema_v0.sql")).unwrap();
+    let snapshot = Hash::of_bytes(b"legacy snapshot");
+    legacy
+        .execute(
+            "INSERT INTO refs VALUES ('refs/heads/main', ?1, '2025-01-01T00:00:00Z')",
+            [snapshot.to_hex()],
+        )
+        .unwrap();
+    std::fs::write(dir.path().join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    assert!(dir.path().join("index.sqlite-wal").exists());
+
+    let index = SqliteIndex::open(&path).unwrap();
+    let history = index.list_reflog(None).unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].reference, "HEAD");
+    assert_eq!(history[1].reference, "refs/heads/main");
+    for entry in history {
+        assert_eq!(entry.old_snapshot, None);
+        assert_eq!(entry.new_snapshot, Some(snapshot));
+        assert_eq!(entry.operation, "initialize");
+    }
+    assert!(index.pending_ref_audit().unwrap().is_empty());
+    assert_eq!(index.retained_snapshots(0).unwrap(), vec![snapshot]);
+    assert_eq!(index.get_ref("refs/heads/main").unwrap(), Some(snapshot));
+
+    let backup = dir.path().join("index.sqlite.pre-v1.bak");
+    let restored_path = dir.path().join("restored.sqlite");
+    std::fs::copy(backup, &restored_path).unwrap();
+    let restored = Connection::open(&restored_path).unwrap();
+    let version: i64 = restored
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 0);
+    let target: String = restored
+        .query_row("SELECT target_snapshot_id FROM refs", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(snapshot.to_hex(), target);
+    assert!(restored.prepare("SELECT * FROM reflog").is_err());
+    assert_eq!(
+        SqliteIndex::open(&restored_path)
+            .unwrap()
+            .get_ref("refs/heads/main")
+            .unwrap(),
+        Some(snapshot)
+    );
+}
+
+#[test]
+fn ref_and_recovery_rows_rollback_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let index = SqliteIndex::open(&dir.path().join("index.sqlite")).unwrap();
+    let first = Hash::of_bytes(b"first");
+    let second = Hash::of_bytes(b"second");
+    let reference = "refs/heads/main";
+    index.set_ref(reference, &first).unwrap();
+    index
+        .connection()
+        .execute_batch(
+            "CREATE TRIGGER reject_outbox BEFORE INSERT ON pending_audit_events
+         BEGIN SELECT RAISE(ABORT, 'interrupt outbox'); END;",
+        )
+        .unwrap();
+    assert!(index
+        .compare_and_swap_ref(reference, Some(&first), &second)
+        .is_err());
+    assert_eq!(index.get_ref(reference).unwrap(), Some(first));
+    assert_eq!(index.list_reflog(None).unwrap().len(), 1);
+    assert_eq!(index.pending_ref_audit().unwrap().len(), 1);
+    assert_eq!(index.retained_snapshots(0).unwrap(), vec![first]);
+    index
+        .connection()
+        .execute_batch("DROP TRIGGER reject_outbox; BEGIN IMMEDIATE")
+        .unwrap();
+    assert!(index
+        .compare_and_swap_ref(reference, Some(&first), &second)
+        .unwrap());
+    index.connection().execute_batch("ROLLBACK").unwrap();
+    assert_eq!(index.get_ref(reference).unwrap(), Some(first));
+    assert_eq!(index.list_reflog(None).unwrap().len(), 1);
+    assert!(!index
+        .compare_and_swap_ref(reference, Some(&second), &first)
+        .unwrap());
+    assert_eq!(index.list_reflog(None).unwrap().len(), 1);
+}
+
+#[test]
+fn unsupported_or_incomplete_legacy_index_fails_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("index.sqlite");
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("CREATE TABLE refs (name TEXT); PRAGMA user_version = 99")
+        .unwrap();
+    assert!(SqliteIndex::open(&path).is_err());
+    assert_eq!(
+        conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+            .unwrap(),
+        99
+    );
+    conn.pragma_update(None, "user_version", 0).unwrap();
+    assert!(SqliteIndex::open(&path).is_err());
+    assert_eq!(
+        conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert!(!dir.path().join("index.sqlite.pre-v1.bak").exists());
+}

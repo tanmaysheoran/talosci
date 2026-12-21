@@ -68,50 +68,47 @@ static_assert(sizeof(size_t) == 8, "byte counts above 4 GB need a 64-bit size_t"
 namespace {
 
 constexpr int kOk = 0;
-constexpr int kBadArgument = -1;  // null pointer, or a face count above INT32_MAX
-constexpr int kBadInput = -2;     // offsets, quad labels or vertex map the CPU matcher rejects
-constexpr int kCudaFailed = -3;   // no device, or a copy, launch or stream error
-constexpr int kInternal = -4;     // C++ exception
-constexpr int kNoMemory = -5;     // too little free device memory, or allocation failed
-constexpr int kOverflow = -6;     // a key found no slot within kMaxProbe probes
+constexpr int kBadArgument = -1;
+constexpr int kBadInput = -2;
+constexpr int kCudaFailed = -3;
+constexpr int kInternal = -4;
+constexpr int kNoMemory = -5;
+constexpr int kOverflow = -6;
 
-constexpr uint32_t kNone = 0xffffffffu;       // foam::NONE; also an empty slot
-constexpr uint32_t kDuplicate = 0x80000000u;  // slot bit: the key has several base faces
+constexpr uint32_t kNone = 0xffffffffu;
+constexpr uint32_t kDuplicate = 0x80000000u;
 constexpr uint32_t kFaceBits = 0x7fffffffu;
-constexpr uint32_t kMaxFaces = 0x7fffffffu;  // OpenFOAM list counts are signed 32-bit, so
-                                             // face ids <= 0x7ffffffe never collide with kNone
+constexpr uint32_t kMaxFaces = 0x7fffffffu;
 constexpr uint8_t kNoCode = 255;
 
-constexpr uint32_t kMaxProbe = 1024;  // expected longest run at load 2/3 is a few hundred
+constexpr uint32_t kMaxProbe = 1024;
 constexpr int kThreads = 256;
 constexpr int kBlocksPerSm = 32;
 constexpr size_t kAlign = 256;
-constexpr uint64_t kReserve = uint64_t(384) << 20;  // left for the runtime and module loading
+constexpr uint64_t kReserve = uint64_t(384) << 20;
 
 constexpr uint32_t kFlagOffsets = 1, kFlagLabels = 2, kFlagMap = 4, kFlagOverflow = 8;
 
-// ---------------------------------------------------------------- device code
 
 struct Quad {
   uint32_t a, b, c, d;
 };
 
-// A face list on the device.
 struct Faces {
-  const uint32_t* offsets;  // count + 1 words
-  const uint32_t* labels;   // label_count words
+  const uint32_t* offsets;
+  const uint32_t* labels;
   uint32_t count, label_count, points;
 };
 
 struct Table {
-  uint32_t* slots;  // kNone, or a base face id, plus kDuplicate
+  uint32_t* slots;
   uint64_t cap;
-  uint32_t limit;   // min(cap, kMaxProbe)
+  uint32_t limit;
 };
 
 struct Claims {
-  uint32_t* once;   // bit per base face: some target claimed it
-  uint32_t* again;  // bit per base face: two or more targets claimed it
+  uint32_t* once;
+  uint32_t* again;
 };
 
 __device__ __forceinline__ uint32_t lesser(uint32_t x, uint32_t y) { return x < y ? x : y; }
@@ -120,13 +117,11 @@ __device__ __forceinline__ bool same(const Quad& x, const Quad& y) {
   return x.a == y.a && x.b == y.b && x.c == y.c && x.d == y.d;
 }
 
-// face_match::polygon's checks: every label below `points` and none repeated.
 __device__ __forceinline__ bool valid(const Quad& q, uint32_t points) {
   return q.a < points && q.b < points && q.c < points && q.d < points && q.a != q.b &&
          q.a != q.c && q.a != q.d && q.b != q.c && q.b != q.d && q.c != q.d;
 }
 
-// face_match::canonical_cycle of four distinct labels.
 __device__ __forceinline__ Quad canonical(Quad q) {
   const uint32_t low = lesser(lesser(q.a, q.b), lesser(q.c, q.d));
   if (q.b == low) {
@@ -136,7 +131,7 @@ __device__ __forceinline__ Quad canonical(Quad q) {
   } else if (q.d == low) {
     q = Quad{q.d, q.a, q.b, q.c};
   }
-  return q.d < q.b ? Quad{q.a, q.d, q.c, q.b} : q;  // previous < next: walk backwards
+  return q.d < q.b ? Quad{q.a, q.d, q.c, q.b} : q;
 }
 
 __device__ __forceinline__ uint64_t mix(uint64_t x) {
@@ -147,13 +142,11 @@ __device__ __forceinline__ uint64_t mix(uint64_t x) {
   return x ^ (x >> 33);
 }
 
-// The first slot probed for a key. It only places keys; every hit compares whole cycles.
 __device__ __forceinline__ uint64_t home(const Quad& k, uint64_t cap) {
   const uint64_t h = mix((uint64_t(k.a) << 32 | k.b) ^ mix(uint64_t(k.c) << 32 | k.d));
   return __umul64hi(h, cap);
 }
 
-// foam::Faces::at: start <= end <= label count, with at least three labels.
 __device__ __forceinline__ bool face_range(const Faces& f, uint32_t i, uint32_t& start,
                                            uint32_t& arity) {
   start = __ldg(f.offsets + i);
@@ -167,13 +160,10 @@ __device__ __forceinline__ Quad quad_at(const uint32_t* labels, uint32_t start) 
   return Quad{__ldg(p), __ldg(p + 1), __ldg(p + 2), __ldg(p + 3)};
 }
 
-// Raw labels of a base face in the table, which only ever holds validated quads.
 __device__ __forceinline__ Quad base_quad(const Faces& base, uint32_t face) {
   return quad_at(base.labels, __ldg(base.offsets + face));
 }
 
-// payload::face_code against a base quad with the same canonical cycle, so the winding
-// check that can fail on the CPU always passes here.
 __device__ __forceinline__ uint8_t face_code(const Quad& base, uint32_t first, uint32_t second) {
   uint32_t start = 3, next = base.a;
   if (base.a == first) {
@@ -189,12 +179,11 @@ __device__ __forceinline__ uint8_t face_code(const Quad& base, uint32_t first, u
   return uint8_t(start << 1 | (next != second ? 1u : 0u));
 }
 
-// The slot value holding `key`, with its stored face's raw labels in `found`, or kNone.
 __device__ __forceinline__ uint32_t find(const Faces& base, const Table& table, const Quad& key,
                                          Quad& found) {
   uint64_t slot = home(key, table.cap);
   for (uint32_t probe = 0; probe < table.limit; ++probe) {
-    const uint32_t held = __ldg(table.slots + slot);  // final since the build kernel ended
+    const uint32_t held = __ldg(table.slots + slot);
     if (held == kNone) break;
     found = base_quad(base, held & kFaceBits);
     if (same(canonical(found), key)) return held;
@@ -208,10 +197,6 @@ __device__ __forceinline__ void claim(const Claims& claims, uint32_t face) {
   if (atomicOr(claims.once + word, bit) & bit) atomicOr(claims.again + word, bit);
 }
 
-// Validates every base face and inserts each base quad. Lock-free: a slot changes only
-// from kNone to a face id (by atomicCAS), then possibly gains kDuplicate. Equal keys follow
-// the same probe sequence, so the first to claim an empty slot stores the key and every
-// other one compares equal there.
 __global__ void __launch_bounds__(kThreads)
 quads_build(Faces base, Table table, uint32_t* status) {
   const uint32_t stride = gridDim.x * blockDim.x;
@@ -230,8 +215,6 @@ quads_build(Faces base, Table table, uint32_t* status) {
     const Quad key = canonical(raw);
     uint64_t slot = home(key, table.cap);
     for (uint32_t probe = 1;; ++probe) {
-      // Concurrent insertions and duplicate flags must only access the slot
-      // atomically. A failed CAS returns the occupied face in the same lookup.
       const uint32_t held = atomicCAS(table.slots + slot, kNone, i);
       if (held == kNone) break;
       if (same(canonical(base_quad(base, held & kFaceBits)), key)) {
@@ -247,7 +230,6 @@ quads_build(Faces base, Table table, uint32_t* status) {
   }
 }
 
-// Validates every target face and writes every output, claiming matched base faces.
 __global__ void __launch_bounds__(kThreads)
 quads_query(Faces base, Faces target, const uint32_t* __restrict__ vertex_map, Table table,
             Claims claims, uint32_t* __restrict__ face_map, uint8_t* __restrict__ codes,
@@ -286,7 +268,6 @@ quads_query(Faces base, Faces target, const uint32_t* __restrict__ vertex_map, T
   }
 }
 
-// A base face claimed by two or more targets matches none of them.
 __global__ void __launch_bounds__(kThreads)
 quads_release(const uint32_t* __restrict__ again, uint32_t count, uint32_t* __restrict__ face_map,
               uint8_t* __restrict__ codes, const uint32_t* status) {
@@ -301,7 +282,6 @@ quads_release(const uint32_t* __restrict__ again, uint32_t count, uint32_t* __re
   }
 }
 
-// ------------------------------------------------------------------ host code
 
 struct Args {
   const uint8_t *bo, *bl;
@@ -325,8 +305,6 @@ bool valid_args(const Args& a) {
          (a.nt == 0 || (a.face_map && a.codes));
 }
 
-// Byte offsets into the single device allocation, each kAlign-aligned. The table comes
-// last, so every other offset, and `table` itself, is independent of its capacity.
 struct Layout {
   size_t base_offsets, base_labels, target_offsets, target_labels, vertex_map, face_map, codes,
       claims, status, table, total;
@@ -356,8 +334,6 @@ Layout layout(const Args& a, uint64_t cap) {
   return l;
 }
 
-// Every device resource of one call. The destructor drains both streams before freeing,
-// so no queued work can touch a caller buffer or freed memory after the call returns.
 struct Job {
   cudaStream_t streams[2] = {};
   cudaEvent_t built = nullptr;
@@ -377,7 +353,7 @@ struct Job {
 };
 
 std::mutex& gate() {
-  static std::mutex* m = new std::mutex();  // never destroyed, so safe during exit
+  static std::mutex* m = new std::mutex();
   return *m;
 }
 
@@ -404,13 +380,12 @@ int match(const Args& a) {
   if (a.nb == 0 && a.nt == 0) return kOk;
 
   std::lock_guard<std::mutex> lock(gate());
-  (void)cudaGetLastError();  // drop a stale error left on this thread by other work
+  (void)cudaGetLastError();
   int device = 0, sms = 0;
   TRY_CUDA(cudaGetDevice(&device));
   TRY_CUDA(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, device));
   if (sms <= 0) return kCudaFailed;
 
-  // Preflight: the table takes what the budget allows, from 2 nb + 1 down to 1.5 nb + 1.
   size_t free_bytes = 0, total_bytes = 0;
   TRY_CUDA(cudaMemGetInfo(&free_bytes, &total_bytes));
   const uint64_t want = 2 * uint64_t(a.nb) + 1, least = uint64_t(a.nb) + a.nb / 2 + 1;
@@ -419,7 +394,7 @@ int match(const Args& a) {
   if (budget < fixed || (budget - fixed) / 4 < least) return kNoMemory;
   uint64_t cap = std::min<uint64_t>(want, (budget - fixed) / 4);
 
-  uint32_t found = 0;  // device status flags; outlives every queued copy into it
+  uint32_t found = 0;
   Job job;
   TRY_CUDA(cudaStreamCreateWithFlags(&job.streams[0], cudaStreamNonBlocking));
   TRY_CUDA(cudaStreamCreateWithFlags(&job.streams[1], cudaStreamNonBlocking));
@@ -432,7 +407,7 @@ int match(const Args& a) {
     (void)cudaGetLastError();
     if (err != cudaErrorMemoryAllocation) return kCudaFailed;
     if (cap == least) return kNoMemory;
-    cap = least;  // another user took memory since the preflight; try the smallest table
+    cap = least;
   }
 
   const Layout l = layout(a, cap);
@@ -446,8 +421,6 @@ int match(const Args& a) {
   uint32_t* const face_map = words(l.face_map);
   uint8_t* const codes = m + l.codes;
 
-  // The build stream uploads the base and builds the table. The query stream uploads the
-  // target meanwhile: pageable copies block this thread, not the kernel already queued.
   const cudaStream_t build = job.streams[0], query = job.streams[1];
   TRY_CUDA(cudaMemsetAsync(status, 0, sizeof(uint32_t), build));
   TRY_CUDA(cudaMemsetAsync(table.slots, 0xff, cap * 4, build));
@@ -473,7 +446,7 @@ int match(const Args& a) {
     TRY_CUDA(cudaGetLastError());
   }
   TRY_CUDA(cudaMemcpyAsync(&found, status, sizeof found, cudaMemcpyDeviceToHost, query));
-  TRY_CUDA(cudaStreamSynchronize(query));  // the query stream waited for the build stream
+  TRY_CUDA(cudaStreamSynchronize(query));
   if (found & kFlagOverflow) return kOverflow;
   if (found) return kBadInput;
 
@@ -488,7 +461,7 @@ int match(const Args& a) {
 
 #undef TRY_CUDA
 
-}  // namespace
+}
 
 extern "C" int talos_quads_v1(const uint8_t* bo, const uint8_t* bl, uint32_t nb, uint32_t nbl,
                               uint32_t bp, const uint8_t* to, const uint8_t* tl, uint32_t nt,

@@ -127,8 +127,6 @@ fn benchmark(repo: &TalosRepo, base: &Path, target: &Path, names: &BTreeSet<Stri
     fs::create_dir_all(&workspace)?;
     let mut storage = Storage::default();
     for (label, source, force_raw_cdc) in [("base", base, true), ("target", target, false)] {
-        // Hardlinks are only read by add and commit. Never chmod, truncate, or
-        // checkout while the workspace entries still alias the input inodes.
         for name in names {
             fs::hard_link(source.join(name), workspace.join(name)).map_err(|err| {
                 io::Error::new(

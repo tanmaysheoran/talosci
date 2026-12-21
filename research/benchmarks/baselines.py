@@ -86,7 +86,6 @@ def tool_metadata(tools_dir: Path) -> dict:
         "xz": "--version",
         "xdelta3": "-V",
     }
-    # POSIX shell 'time' and BSD time do not support GNU time's RSS output format.
     time_tool = tools_dir / "time"
     if not time_tool.is_file():
         path = shutil.which("time")
@@ -130,8 +129,6 @@ def tool_metadata(tools_dir: Path) -> dict:
 def measure(
     argv: list[str], stdout_path: Path, time_tool: str, rss_path: Path
 ) -> tuple[float, int]:
-    # A small GNU time process spawns the codec, so its reported RSS does not inherit
-    # Python's own much larger RSS floor during the child's pre-exec interval.
     with stdout_path.open("wb") as stdout:
         start = time.perf_counter()
         subprocess.run(

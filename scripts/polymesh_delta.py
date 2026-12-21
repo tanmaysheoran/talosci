@@ -253,7 +253,6 @@ def encode(args, scratch: Path) -> None:
         if len(raw) > MAX_MANIFEST:
             raise ValueError("manifest exceeds the size limit")
         (patch / MANIFEST).write_bytes(raw)
-        # The patch staging directory is private until every component is accounted for.
         publish(patch, args.output)
         print(f"Patch finalization: {perf_counter() - start:.2f} s")
         total = print_identities("Patch component", components)

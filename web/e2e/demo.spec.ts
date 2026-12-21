@@ -50,7 +50,6 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await expect(firstGroupTitle).toHaveText("params/wing.yaml");
   await expect(paramsSection.locator(".param-chart-card").first()).toBeVisible();
 
-  // Expand build/aero_map.json and inspect Drag map (CD grid)
   await paramsSection.locator(".param-group-head", { hasText: "build/aero_map.json" }).click();
   const cdGridRow = paramsSection.locator('.param-row[data-key="cd_grid"]').first();
   await expect(cdGridRow).toContainText("Drag map (CD grid)");
@@ -59,7 +58,6 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await expect(paramsSection.locator(".param-detail .value-grid").first()).toBeVisible();
   await expect(paramsSection.locator(".param-detail .grid-profile-svg").first()).toBeVisible();
 
-  // Expand build/aero_polar.json and inspect points record array
   await paramsSection.locator(".param-group-head", { hasText: "build/aero_polar.json" }).click();
   const pointsRow = paramsSection.locator('.param-row[data-key="points"]').first();
   await expect(pointsRow).toContainText("6 records");
@@ -68,7 +66,6 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
     paramsSection.locator('.param-detail .value-records th[data-col="ride_height_mm"]').first(),
   ).toHaveText("Ride height (mm)");
 
-  // Close-value pair (surface_area_mm2) displays distinct Base and Head strings
   await paramsSection.locator(".param-group-head", { hasText: "build/geometry_check.json" }).click();
   const areaRow = paramsSection.locator('.param-row[data-key$="surface_area_mm2"]').first();
   const baseText = await areaRow.locator(".param-col-base").innerText();
@@ -77,7 +74,6 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
 
   await expect(paramsSection).not.toContainText("[object Object]");
 
-  // Filter keys by substring (matches both raw key and humanized label)
   const filterInput = paramsSection.getByLabel("Filter parameter keys");
   await filterInput.fill("aoa");
   await expect(paramsSection.locator(".param-row")).toHaveCount(1);
@@ -87,12 +83,10 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await expect(page.locator(".gate-row .gate-status-pass").first()).toHaveText("Passed");
   await expect(page.locator(".gate-row .gate-severity").first()).toHaveText(/Blocking|Advisory/);
 
-  // Narrow viewport has zero horizontal overflow on Review
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // Report page section inside Compare (?view=report)
   await selectCompareMode(page, "Report");
   await expect(page).toHaveURL(/view=report/);
   await expect(page.locator(".md-table").first()).toBeVisible();
@@ -100,7 +94,6 @@ test("review mode renders dot-free gates, structured diffs, GFM report, and fits
   await page.getByRole("button", { name: "FSAE brief", exact: true }).click();
   await expect(page.locator(".contains-task-list input[type='checkbox']")).toHaveCount(4);
 
-  // Narrow viewport has zero horizontal overflow on Report
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

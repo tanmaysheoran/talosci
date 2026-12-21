@@ -431,7 +431,6 @@ export async function connectClient(): Promise<ApiClient> {
     const health = await client.json<{ ok: boolean }>("api/health", undefined, { signal: AbortSignal.timeout(1500) });
     if (health.ok === true) return client;
   } catch {
-    // The published demo has no API.
   }
   const bundle = await client.json<StaticDemoBundle>("demo-data.json").catch(() => null);
   if (bundle?.mode !== "static_demo") throw new Error("Could not connect to TalosCI.");

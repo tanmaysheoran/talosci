@@ -82,7 +82,6 @@ def update_available() -> bool:
         latest, checked = "", 0.0
     if time.time() - checked > CHECK_INTERVAL:
         try:
-            # Count this as today's check even if it fails, so being offline stays quiet.
             install.latest_file.write_text(latest, encoding="utf-8")
             subprocess.Popen(
                 [sys.executable, "-m", "talos_ci.updates"],
@@ -102,7 +101,6 @@ def run_installer(install: Installation) -> NoReturn:
 
     response = httpx.get(INSTALLER_URL, timeout=30, follow_redirects=True)
     response.raise_for_status()
-    # The installer deletes the running copy, so hand over instead of waiting for it.
     with tempfile.TemporaryFile() as script:
         script.write(response.content)
         script.seek(0)

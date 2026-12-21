@@ -97,20 +97,20 @@ mod tests {
     #[test]
     fn ord_is_bijection_and_preserves_order() {
         let samples: [u32; 14] = [
-            0xFFFF_FFFF, // -NaN max payload
-            0xFF80_0001, // -NaN min payload
+            0xFFFF_FFFF,
+            0xFF80_0001,
             f32::NEG_INFINITY.to_bits(),
             (-1e30f32).to_bits(),
             (-1.0f32).to_bits(),
             (-f32::MIN_POSITIVE).to_bits(),
-            0x8000_0001, // -subnormal
+            0x8000_0001,
             (-0.0f32).to_bits(),
             (0.0f32).to_bits(),
-            0x0000_0001, // +subnormal
+            0x0000_0001,
             f32::MIN_POSITIVE.to_bits(),
             1.0f32.to_bits(),
             f32::INFINITY.to_bits(),
-            0x7FFF_FFFF, // +NaN
+            0x7FFF_FFFF,
         ];
         for (idx, &b) in samples.iter().enumerate() {
             let k = ord_bits(b);
@@ -131,12 +131,10 @@ mod tests {
         ];
         for v in cases {
             let k = vertex_key_from_bits(v);
-            // Must fit in 96 bits
             assert_eq!(k >> 96, 0);
             assert_eq!(deinterleave_vertex_key(k), v);
         }
 
-        // Verify x is MSB of each triple: (ox=1, oy=0, oz=0) > (ox=0, oy=1, oz=1)
         let kx = vertex_key_from_bits([unord_bits(1), unord_bits(0), unord_bits(0)]);
         let kyz = vertex_key_from_bits([unord_bits(0), unord_bits(1), unord_bits(1)]);
         assert_eq!(kx, 0b100);

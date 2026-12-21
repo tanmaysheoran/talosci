@@ -1,0 +1,76 @@
+schema_version: 1
+subsystem: pipelines
+purpose: Validate pipeline graphs, reuse derivations, evaluate gates and produce reports.
+invariants:
+- Resolve declared inputs to immutable identities before cache lookup. Include the solver and configuration
+  in the computation key. Keep the execution receipt distinct from cache reuse. Reports compare aligned outputs
+  from explicit snapshots.
+modules:
+- path: python/talos_ci/pipeline/schema.py
+  responsibility: Validate talos.yaml pipeline definitions, resolve @profile references, and load configs from snapshots.
+  types:
+  - name: PipelineConfig
+    kind: class
+    purpose: Model project metadata, regulation rules, budgets, stages, and regression gates with topological ordering.
+    methods:
+    - name: topological_order
+      visibility: public
+      purpose: Sort declared stages deterministically by upstream dependencies while rejecting cyclic graphs.
+  functions:
+  - name: load_snapshot_pipeline_config
+    visibility: public
+    purpose: Parse talos.yaml directly from an immutable repository snapshot with consistent error handling.
+- path: python/talos_ci/pipeline/runner.py
+  responsibility: Execute pipeline stages in topological order with content-addressed derivation reuse and audit receipts.
+  functions:
+  - name: run_pipeline
+    visibility: public
+    purpose: Resolve stage inputs to immutable hashes, reuse matching derivations, invoke workers, and evaluate gates.
+- path: python/talos_ci/pipeline/gates.py
+  responsibility: Evaluate declarative AST regression gates against candidate and baseline stage metrics safely.
+  functions:
+  - name: evaluate_gates
+    visibility: public
+    purpose: Execute restricted AST assertions over stage metrics and deltas to produce pass/fail gate verdicts.
+- path: python/talos_ci/report/analysis.py
+  responsibility: Build enriched engineering diffs, DAG views, sector telemetry deltas, and audit summaries between snapshots.
+  functions:
+  - name: build_enriched_diff
+    visibility: public
+    purpose: Align geometry, parameter, aerodynamic, lap telemetry, and gate comparisons between base and head revisions.
+  - name: build_dag_view
+    visibility: public
+    purpose: Summarize stage execution status, cache reuse, and gate results for Workbench DAG rendering.
+tests:
+- path: tests/integration/test_pipeline_e2e.py
+sources:
+  python/talos_ci/pipeline/__init__.py: Declarative DAG pipeline engine, content-addressed memoization, and
+    gate evaluator.
+  python/talos_ci/pipeline/gates.py: Safe AST-based declarative regression gate evaluator (PLAN.md §2.1 & §2.2).
+  python/talos_ci/pipeline/runner.py: DAG topological scheduler and content-addressed `Derivation` memoization
+    runner
+  python/talos_ci/pipeline/schema.py: Pydantic schema & `@profile.*` resolver for `talos.yaml` (PLAN.md §2.1).
+  python/talos_ci/protection.py: Branch update rules shared by repository API callers and MCP.
+  python/talos_ci/report/__init__.py: Engineering diff analysis, gate diagnosis, and Markdown/FSAE review report
+    builder.
+  python/talos_ci/report/analysis.py: Shared physics, geometry, telemetry trace, DAG, and audit analysis helpers.
+  python/talos_ci/report/builder.py: Structured Engineering PR Review & FSAE Design Event Report generator.
+  python/talos_ci/report/html_pack.py: Self-contained, print-ready HTML/PDF Formula Student Design Event &
+    Engineering Evidence Pack
+  python/talos_ci/report/traces.py: Interpolate paired lap telemetry onto a common circuit distance for comparison.
+  python/talos_ci/templates.py: Built-in project templates used by the CLI and Workbench.
+  tests/integration/test_phase4_e2e.py: Verify BLAKE3 audit hash chain integrity, tamper detection, and ATR budget enforcement.
+  tests/integration/test_pipeline_e2e.py: Verify F1 rear-wing pipeline memoization, GPS lap simulation, and regression gate verdicts.
+length_exceptions:
+  python/talos_ci/pipeline/runner.py: Scheduling, input hashing, cache lookup and receipt emission share a
+    single stage execution lifecycle.
+  python/talos_ci/report/analysis.py: The comparison report normalizes paired stage results against one set
+    of units and metric definitions.
+design_notes:
+  python/talos_ci/pipeline/runner.py:
+  - "Resolve a stage input string into `ResolvedInput(path, artifact_id, key_hash, members)`.\n\n    Supports:\n\
+    \    - Upstream stage output reference: `<stage>.<output_key>` (e.g. `geometry.mesh`)\n    - Workspace\
+    \ file path: `params/wing.yaml`\n    - Workspace file section selector: `params/vehicle.yaml#chassis_aero`\n\
+    \    - Workspace folder path (e.g. `cases/motorbike` or `cases/motorbike/`): ingests each member\n    \
+    \  file and a canonical `talos.directory.v1` manifest for content-addressed caching & lineage."
+  - Include regulation_profile & custom regulations in geometry cache key so rulebook switches invalidate cleanly

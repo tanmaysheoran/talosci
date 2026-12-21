@@ -1,5 +1,8 @@
-import React from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import React, { useCallback, useState } from "react";
+import { useSession } from "../app/SessionContext";
+import { useResource } from "../core/useResource";
+import type { SnapshotsPayload } from "../types";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { commitsPath, comparePath, treePath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
 import { GateSummaryStatus } from "../components/diff/GateStatus";
@@ -13,7 +16,18 @@ export const CommitsPage: React.FC = () => {
   const navigate = useNavigate();
 
   const ref = params["*"] || defaultBranch || "HEAD";
-  const entries = snapshots?.snapshots ?? [];
+  const { client, staticDemo } = useSession();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialPath = searchParams.get("path") ?? "";
+  const [search, setSearch] = useState("");
+  const [path, setPath] = useState(initialPath);
+  const [file, setFile] = useState(initialPath);
+  const load = useCallback(() => client.repoData!<SnapshotsPayload>(repo, "snapshots",
+    { branch: ref, limit: "500", ...(file ? { path: file } : {}) }), [client, repo, ref, file, snapshots]);
+  const history = useResource(!staticDemo && client.repoData && snapshots?.snapshots.length ? load : null);
+  const source = history.data ?? (file ? null : snapshots);
+  const entries = (source?.snapshots ?? []).filter(entry =>
+    [entry.id, entry.author, entry.message, ...entry.tags].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
 
   return (
     <div className="page-container gh-page">
@@ -23,7 +37,7 @@ export const CommitsPage: React.FC = () => {
             ariaLabel="Commits reference"
             value={ref}
             branches={branches}
-            snapshots={entries}
+            snapshots={snapshots?.snapshots ?? []}
             onChange={(nextRef) => void navigate(commitsPath(repo, nextRef))}
           />
           <Link to={treePath(repo, ref)} className="btn btn-sm">
@@ -32,12 +46,26 @@ export const CommitsPage: React.FC = () => {
         </div>
       </div>
 
+      <form className="account-row" onSubmit={e => {
+        e.preventDefault();
+        const next = path.trim();
+        setFile(next);
+        setSearchParams(next ? { path: next } : {});
+      }}>
+        <label>Search history<input type="search" placeholder="Message, author, tag or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        {!staticDemo && client.repoData && <>
+          <label>File path<input value={path} onChange={e => setPath(e.target.value)} placeholder="params/wing.yaml" /></label>
+          <button className="btn">Filter by path</button>
+          {file && <button type="button" className="btn" onClick={() => { setFile(""); setPath(""); setSearchParams({}); }}>Clear path</button>}
+        </>}
+      </form>
+      {history.error && <p role="alert">{history.error}</p>}
       {loading && !snapshots && <LoadingState message="Loading commit history…" />}
 
       {snapshots && entries.length === 0 && (
         <EmptyState
-          title="No commits yet"
-          description="Upload or create a file to record the first snapshot."
+          title={search || file ? "No matching snapshots" : "No commits yet"}
+          description={search || file ? "Change the search or clear the file path." : "Upload or create a file to record the first snapshot."}
         />
       )}
 
@@ -75,7 +103,11 @@ export const CommitsPage: React.FC = () => {
                           <span className="pill">{entry.tags.join(", ")}</span>
                         )}
                       </td>
-                      <td className="sans-cell">{entry.message}</td>
+                      <td className="sans-cell">{entry.message}
+                        {entry.rewrites?.map(r => <span key={r.original} className="pill">
+                          {r.operation} from {r.original.slice(0,10)}{r.validation_required && " · validation required"}
+                        </span>)}
+                      </td>
                       <td className="col-fit">
                         {(() => {
                           const author = parseAuthor(entry.author);
@@ -101,6 +133,7 @@ export const CommitsPage: React.FC = () => {
                           <Link to={treePath(repo, entry.id)} className="btn btn-sm">
                             Files
                           </Link>
+                          {file && entry.matched_paths?.includes(file) && client.fileUrl && <a className="btn btn-sm" download href={client.fileUrl(repo,entry.id,file)}>Download</a>}
                           {parent && (
                             <Link to={comparePath(repo, parent, entry.id)} className="btn btn-sm">
                               Diff

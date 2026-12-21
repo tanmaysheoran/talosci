@@ -35,7 +35,6 @@ def test_cli_fallback_and_per_command_override(tmp_path, monkeypatch):
     repo = TalosRepository.init(tmp_path, offline=True)
     repo.config_set("codec.ugrid", "true")
     model = tmp_path / "test.b8.ugrid"
-    # Smooth coordinates with changing low bytes make the shuffle profitable.
     raw = struct.pack(">7I", 20000, 0, 0, 0, 0, 0, 0) + b"".join(
         struct.pack(">3d", i / 197, i % 97, i / 271) for i in range(20000)
     )

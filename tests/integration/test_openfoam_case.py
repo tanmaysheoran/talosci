@@ -73,7 +73,6 @@ def _write_sample_case(case_dir: Path, *, with_allrun: bool = False, with_decomp
 
 
 def test_detect_case_steps_allrun_parallel_and_solver_validation(tmp_path: Path) -> None:
-    # 1. Standard case without Allrun
     c1 = tmp_path / "case1"
     _write_sample_case(c1, with_allrun=False, with_decomp=True)
     steps, meta = detect_case_steps(c1, n_procs=4)
@@ -91,14 +90,12 @@ def test_detect_case_steps_allrun_parallel_and_solver_validation(tmp_path: Path)
     assert set(meta["patches"]) == {"inlet", "outlet", "wing"}
     assert set(meta["function_objects"]) == {"forceCoeffs", "residuals"}
 
-    # 2. Case with Allrun runs bash ./Allrun regardless of file mode
     c2 = tmp_path / "case2"
     _write_sample_case(c2, with_allrun=True)
     steps2, meta2 = detect_case_steps(c2, n_procs=2)
     assert [cmd for _, cmd in steps2] == ["bash ./Allrun"]
     assert meta2["has_allrun"] is True
 
-    # 3. Malicious solver injection rejected
     c3 = tmp_path / "case3"
     _write_sample_case(c3, with_allrun=False)
     (c3 / "system" / "controlDict").write_text("application simpleFoam && rm -rf /;\n", encoding="utf-8")
@@ -118,7 +115,7 @@ def test_folder_input_cache_keys_and_lineage(tmp_path: Path) -> None:
         stages={
             "cfd_case": StageConfig(
                 worker="openfoam_case",
-                inputs={"case": "cases/motorbike/"},  # trailing slash allowed
+                inputs={"case": "cases/motorbike/"},
                 params={"dry_run": True},
                 outputs={
                     "summary": "results/openfoam/motorbike/summary.json",
@@ -133,7 +130,6 @@ def test_folder_input_cache_keys_and_lineage(tmp_path: Path) -> None:
     assert rep1.cache_misses == 1
     assert rep1.cache_hits == 0
 
-    # Check recorded derivation inputs include both manifest AND individual folder files
     derivs = repo.list_all_derivations()
     assert len(derivs) == 1
     inputs_map = derivs[0]["derivation"]["inputs"]
@@ -141,12 +137,10 @@ def test_folder_input_cache_keys_and_lineage(tmp_path: Path) -> None:
     assert "case/system/controlDict" in inputs_map
     assert "case/0.orig/U" in inputs_map
 
-    # Re-running with unchanged folder -> 100% cache hit!
     rep2 = run_pipeline(repo, profile="cfd", config=cfg)
     assert rep2.cache_hits == 1
     assert rep2.cache_misses == 0
 
-    # Modifying a single file inside the folder invalidates the folder manifest cache key!
     (case_dir / "system" / "controlDict").write_text(
         CONTROL_DICT.replace("endTime         250;", "endTime         300;"),
         encoding="utf-8",
@@ -175,7 +169,6 @@ def test_openfoam_case_zip_upload_summary_and_dry_run_study(tmp_path: Path) -> N
         )
         assert up.status_code == 201, up.text
 
-        # Case summary endpoint parses controlDict, 0/U patches, dicts, and steps
         summary = client.get("/api/repos/of-repo/models/case-summary", params={"rev": "main", "path": "motorbike"})
         assert summary.status_code == 200, summary.text
         data = summary.json()
@@ -185,7 +178,6 @@ def test_openfoam_case_zip_upload_summary_and_dry_run_study(tmp_path: Path) -> N
         assert data["dicts"]["blockMeshDict"] is True
         assert "blockMesh" in data["steps"]
 
-        # Dry-run openfoam_case study succeeds and commits results to study/* branch
         started = client.post(
             "/api/repos/of-repo/studies",
             json={

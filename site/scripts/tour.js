@@ -1,6 +1,3 @@
-/* ==========================================================================
-   TalosCI Showcase — Interactive 4-Screen Workbench Tour
-   ========================================================================== */
 (function () {
   "use strict";
 
@@ -21,7 +18,6 @@
       });
     });
 
-    /* --- 1. Live Synchronized Lap Replay --- */
     var rpMap = document.getElementById("rp-map");
     var rpTrace = document.getElementById("rp-trace");
     var rpGg = document.getElementById("rp-gg");
@@ -145,7 +141,6 @@
       window.TalosSite.onCleanup(function () { cancelAnimationFrame(rpRaf); });
     }
 
-    /* --- 2. Interactive Simulation DAG + OpenFOAM Convergence SVG --- */
     var dagKv = document.getElementById("dag-kv");
     var dagTitle = document.getElementById("dag-detail-title");
     var dagHash = document.getElementById("dag-detail-hash");
@@ -250,7 +245,6 @@
       cfdSvg.innerHTML = out;
     }
 
-    /* --- 3. Pull Request interactive merge preview --- */
     var mergeBtn = document.getElementById("pr-merge-btn");
     var prBadge = document.getElementById("pr-state-badge");
     var prNote = document.getElementById("pr-merge-note");

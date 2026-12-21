@@ -196,7 +196,6 @@ fn discretize_waypoints(
         ));
     }
 
-    // 1. Dense oversampling along each centripetal Catmull-Rom spline segment.
     let seg_count = if closed_loop { m } else { m - 1 };
     let mut dense: Vec<[f64; 2]> = Vec::new();
 
@@ -227,7 +226,6 @@ fn discretize_waypoints(
         dense.push(waypoints[m - 1]);
     }
 
-    // 2. Cumulative arc length along the dense spline.
     let mut cum_s = Vec::with_capacity(dense.len());
     cum_s.push(0.0f64);
     for i in 1..dense.len() {
@@ -241,7 +239,6 @@ fn discretize_waypoints(
         ));
     }
 
-    // 3. Uniform arc-length resampling at `step_m`.
     let n_segs = (total_len / step_m).round().max(16.0) as usize;
     let ds = total_len / (n_segs as f64);
     let mut uniform_xy = Vec::with_capacity(n_segs + 1);
@@ -267,8 +264,6 @@ fn discretize_waypoints(
         uniform_xy.push([x, y]);
     }
 
-    // 4. Compute signed curvature via central finite differences in arc length:
-    //    kappa = (x' y'' - y' x'') / (x'^2 + y'^2)^(3/2)
     let mut raw_kappa = vec![0.0f64; n_segs];
     for i in 0..n_segs {
         let (prev, next) = if closed_loop {
@@ -293,7 +288,6 @@ fn discretize_waypoints(
         };
     }
 
-    // 5. Symmetric Gaussian smoothing over curvature to filter discrete GPS vertex jitter.
     let smooth_kappa = if smoothing_window_m > ds {
         let sigma = (smoothing_window_m / ds) * 0.5;
         let radius = (3.0 * sigma).ceil() as usize;

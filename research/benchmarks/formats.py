@@ -39,7 +39,6 @@ KINDS = {
 
 
 def unpack(path: Path, tmp: Path) -> Path:
-    # Decode only the pinned single-model archives, never extract arbitrary paths.
     if path.suffix == ".tgz":
         output = tmp / path.stem
         with tarfile.open(path, "r|gz") as archive:
@@ -67,7 +66,6 @@ def roundtrip(root: Path, model: Path, kind: str, *, raw: bool = False) -> dict:
     expected = file_info(model)
     repo = TalosRepository.init(root, offline=True)
     del repo
-    # Keep the PERRINN STL below the inspection memory budget even in raw mode.
     (root / ".talos/config.toml").write_text(
         "[repo]\noffline = true\n[codec]\nugrid = true\n[codec.mesh]\nmax_bytes = 134217728\n"
     )
@@ -81,7 +79,7 @@ def roundtrip(root: Path, model: Path, kind: str, *, raw: bool = False) -> dict:
     if kind == "mesh.ugrid" and report["encoding"] != ("raw-cdc" if raw else "ugrid-v1"):
         raise ValueError(f"{model}: unexpected UGRID fallback {report}")
     rev = repo.commit("Model check", author="Benchmark <bench@example.invalid>")
-    dest.unlink()  # Never check out over a hard link to the corpus.
+    dest.unlink()
     repo.gc()
     if not repo.mesh_verify(model.name)["ok"]:
         raise ValueError(f"Failed verification: {model}")

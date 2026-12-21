@@ -5,37 +5,38 @@ sidebar:
   order: 3
 ---
 
-This page follows a request through the codebase. For the storage model itself, read the [repository](/handbook/repository/), [store](/handbook/store/) and [restore](/handbook/restore/) chapters of the handbook.
+This page follows a request through the codebase. The machine-checked subsystem registry lives in `docs/ARCHITECTURE.yaml` with per-subsystem responsibilities, invariants, module specs, safety notes, and derived symbol inventories in `docs/architecture/*.yaml` (validated by `scripts/quality/check.py`). For the storage model itself, read the [repository](/handbook/repository/), [store](/handbook/store/) and [restore](/handbook/restore/) chapters of the handbook.
 
 ## Components
 
 | Component | Path | Role |
 | --- | --- | --- |
-| `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (SQLite), `repo/` (repository operations, config, ignore rules), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
-| `talos-py` | `crates/talos-py/src/lib.rs` | `talos_ci._native`: module functions plus the `NativeRepo` class |
+| Architecture registry | `docs/ARCHITECTURE.yaml`, `docs/architecture/*.yaml` | Machine-checked map of all 20 subsystems, dependency graph, key flows, invariants, module responsibilities, unsafe proofs, and derived `*.symbols.yaml` inventories |
+| `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (modular SQLite schema, refs, reflog, tags, retention, locks, staging), `repo/` (`workspace/`, `merge/`, `history/`, `storage/`, `sync/`, `config/`, `gc.rs`, `diff.rs`), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
+| `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, and `transport.rs` |
 | `talos-lapsim` | `crates/talos-lapsim/src/` | Lap-time solver, track and vehicle models |
 | `talos-lapsim-py` | `crates/talos-lapsim-py/` | `talosci-lapsim` package, `talos_lapsim` module, `talos-lapsim` command |
-| CLI | `python/talos_ci/cli/main.py` | Typer app `talos`, with sub-apps `mesh`, `mcp`, `audit`, `remote`, `server`, `worker` |
-| Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, a typed wrapper over `NativeRepo` |
+| CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) split by command family (`workspace.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
+| Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, composing `References` (`references.py`), `WorkspaceChanges` (`changes.py`), and `Replay` (`replay.py`) over `NativeRepo` |
 | Pipeline | `python/talos_ci/pipeline/` | `schema.py` (`talos.yaml`), `runner.py` (DAG and caching), `gates.py` |
 | Workers | `python/talos_ci/workers/` | Stage workers plus `docker_runner.py` and `slurm_runner.py` |
 | Remote worker | `python/talos_ci/worker_agent.py` | `talos worker start` daemon |
-| Server | `python/talos_ci/server/` | FastAPI app for `talos ui` and `talos serve` |
+| Server | `python/talos_ci/server/` | FastAPI app for `talos ui` and `talos serve`, backed by shared WAL SQLite stores (`sqlite_store.py`) |
 | Reports | `python/talos_ci/report/` | Enriched diffs, gate explanations, Markdown and HTML packs |
 | MCP | `python/talos_ci/mcp_server/` | `talos mcp serve` |
-| Remotes | `python/talos_ci/remote/` | `file`, `s3`, `http(s)` sync backends |
+| Remotes | `python/talos_ci/remote/` | `file`, `s3`, `http(s)` sync backends, tag sync, transfer pinning, and lazy hydration |
 | Workbench | `web/src/` | React app, which calls the server API |
-| Showcase and installer | `site/` | Static site and `install.sh` |
+| Showcase and installer | `site/`, `site-src/` | Static site assembled by `scripts/quality/assemble.py` and `site/install.sh` |
 | Docs | `docs-site/` | This site |
 
 ## From the CLI to Rust
 
 Most VCS commands take the same path. For example, `talos add`:
 
-1. `cli/main.py` parses arguments, opens the repository with `TalosRepository.open()`, and calls `repo.add(paths, ...)`.
+1. `cli/workspace.py` (mounted by `cli/main.py` on `TalosGroup` in `cli/application.py`) parses arguments, opens the repository with `TalosRepository.open()`, and calls `repo.add(paths, ...)`.
 2. `vcs.py` calls `NativeRepo.add_json(...)` and decodes the JSON result with `json.loads`.
-3. `crates/talos-py/src/lib.rs` releases the GIL with `py.allow_threads`, locks the repository mutex, and calls `TalosRepo::add` in `talos-core`.
-4. `repo/mod.rs` hashes each file, picks a storage layout through `mesh::encode_file` (or the polyMesh prepass), writes chunks and objects, and updates the SQLite index.
+3. `crates/talos-py/src/workspace.rs` acquires the mutex guard through `NativeRepo::call_json` (releasing the GIL with `py.allow_threads` for heavy operations) and calls `TalosRepo::add` in `talos-core`.
+4. `crates/talos-core/src/repo/workspace/staging.rs` and `repo/storage/ingest.rs` hash each file, pick a storage layout through `mesh::encode_file` (or the polyMesh prepass), write chunks and objects, and update the SQLite index.
 5. The Rust report is serialized with `serde_json` and returned as a string.
 
 The binding conventions are:
@@ -86,8 +87,8 @@ The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (
 | Change | Location |
 | --- | --- |
 | New storage encoding, chunking or restore behavior | `crates/talos-core/src/` (see [Extending storage](/development/extending-storage/)) |
-| New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py`, then `vcs.py` |
-| New CLI command | `cli/main.py`, calling `TalosRepository` or a Python module, never `_native` directly |
+| New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py/src/`, then `vcs.py` / `references.py` / `changes.py` / `replay.py` |
+| New CLI command | The matching command module in `python/talos_ci/cli/` (registered in `cli/main.py`), calling `TalosRepository`, never `_native` directly |
 | New `talos.yaml` field or gate behavior | `pipeline/schema.py`, `pipeline/runner.py`, `pipeline/gates.py` |
 | New solver or analysis stage | A worker module plus a `talos_ci.workers` entry point, or a separate package |
 | New HTTP endpoint | A router module in `server/`, registered in `create_app` |

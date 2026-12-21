@@ -73,7 +73,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             )
             assert r.status_code == 201, r.text
 
-            # Enable required approval + required passing gates + auto-CI
             pol = client.put(
                 "/api/repos/fsae-pr/settings/collab",
                 json={
@@ -87,7 +86,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             assert pol.status_code == 200
             assert pol.json()["policy"]["required_approvals"] == 1
 
-            # Register HMAC-signed webhook + ping it
             secret = "super-secret-key"
             wh = client.post(
                 "/api/repos/fsae-pr/webhooks",
@@ -105,7 +103,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             assert received[0]["headers"]["x-talos-signature-256"] == sig_expected
             assert received[0]["headers"]["x-talos-event"] == "ping"
 
-            # Create feature branch and commit a README tweak
             status = client.get("/api/repos/fsae-pr/status").json()
             main_tip = next(b["target"] for b in status["branches"] if b["name"] == "main")
             assert client.post(
@@ -126,7 +123,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             )
             assert commit.status_code == 201
 
-            # Open Pull Request -> auto-triggers CI run and fires pr.opened webhook
             pr_resp = client.post(
                 "/api/repos/fsae-pr/pulls",
                 json={
@@ -142,7 +138,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             pr_num = pr["number"]
             assert pr["latest_run_id"] is not None
 
-            # Wait for auto-CI run to finish via WS
             with client.websocket_connect(f"/ws/repos/fsae-pr/runs/{pr['latest_run_id']}") as ws:
                 while True:
                     ev = ws.receive_json()
@@ -150,7 +145,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
                         break
             assert ev["type"] == "done", ev
 
-            # Add 3D-pinned comment
             c_resp = client.post(
                 f"/api/repos/fsae-pr/pulls/{pr_num}/comments",
                 json={
@@ -163,7 +157,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             assert c_resp.status_code == 201
             assert c_resp.json()["comment"]["anchor"]["point_mm"] == [240.0, 0.0, 620.0]
 
-            # Merge blocked before approval
             blocked = client.post(
                 f"/api/repos/fsae-pr/pulls/{pr_num}/merge",
                 json={"admin_override": False},
@@ -172,7 +165,6 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             assert blocked.status_code == 409
             assert "approval" in blocked.json()["detail"].lower()
 
-            # Submit approval review -> merge succeeds
             rev_resp = client.post(
                 f"/api/repos/fsae-pr/pulls/{pr_num}/reviews",
                 json={"state": "approved", "body": "Looks great."},
@@ -189,14 +181,12 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
             assert merged.status_code == 200, merged.text
             assert merged.json()["pull"]["state"] == "merged"
 
-            # Verify NOTES.md landed on main
             entries = [
                 e["path"]
                 for e in client.get("/api/repos/fsae-pr/tree", params={"rev": "main"}).json()["entries"]
             ]
             assert "NOTES.md" in entries
 
-            # Give async webhook tasks a brief moment to deliver pr.opened / run.completed / pr.merged
             deadline = time.monotonic() + 3.0
             while time.monotonic() < deadline:
                 ev_types = {item["headers"].get("x-talos-event") for item in received}
@@ -209,3 +199,19 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
     finally:
         sink_server.shutdown()
         sink_server.server_close()
+
+
+def test_approval_stays_with_reviewed_snapshot(tmp_path):
+    from talos_ci.server.collab_store import CollabStore
+
+    store = CollabStore(tmp_path)
+    pr = store.create_pr(
+        title="Validate wing", description="", author="author",
+        source_branch="experiment", target_branch="main",
+        head_snapshot="original", base_snapshot="base",
+    )
+    number = pr["number"]
+    store.add_review(number, reviewer="reviewer", state="approved", snapshot_id="original")
+    store.update_pr(number, head_snapshot="replacement")
+    assert store.review_summary(number, "replacement")["approval_count"] == 0
+    assert store.review_summary(number, "original")["approval_count"] == 1

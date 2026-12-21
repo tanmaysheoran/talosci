@@ -44,8 +44,6 @@ def sha256(path):
 
 
 def measure(command, env, time_bin):
-    # GNU time forks the measured child from a small process, so RSS from
-    # the Python controller (including previous verification) is not inherited.
     with tempfile.NamedTemporaryFile(dir=LOCK.parent) as memory:
         if time_bin:
             command = [time_bin, "-f", "%M", "-o", memory.name, "--", *command]

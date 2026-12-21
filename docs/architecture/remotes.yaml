@@ -1,0 +1,203 @@
+schema_version: 1
+subsystem: remotes
+purpose: Synchronize verified snapshot histories and immutable release tags across remote repositories.
+dependencies:
+- storage
+- history
+- workspace
+- index
+modules:
+- path: crates/talos-core/src/remote/mod.rs
+  responsibility: Define backend capabilities and import reachable snapshot data before updating tracking refs.
+  types:
+  - name: RemoteBackend
+    kind: trait
+    purpose: Abstract reference discovery, content transfer, and conditional publication.
+    methods:
+    - name: compare_and_swap_ref
+      visibility: public
+      purpose: Publish an update only while the observed remote tip remains current.
+      invariants:
+      - An implementation lacking the conditional-write capability rejects publication.
+  functions:
+  - name: fetch_from_backend
+    visibility: public
+    purpose: Import history and advance a filesystem remote-tracking reference.
+    logic:
+    - Acquire the repository write lock while importing dependencies and recording the tracking ref.
+    - Traverse snapshot parents, trees, artifacts, and derivations.
+    - Download and verify each required layout and chunk.
+    - Prioritize chunks shared with eagerly hydrated artifacts.
+    - Compare the previously observed local tracking tip before recording the fetched tip.
+    invariants:
+    - Local branches, HEAD, staging, and workspace files remain untouched.
+    - Failed downloads leave the prior tracking tip visible.
+  - name: pull_from_backend
+    visibility: public
+    purpose: Fetch and integrate history through the guarded workspace transition.
+    invariants:
+    - A divergent target requires an explicit merge.
+    - A refused workspace transition preserves the local branch tip.
+- path: crates/talos-core/src/remote/push.rs
+  responsibility: Validate branch ancestry and transfer dependencies before publication.
+  functions:
+  - name: push_to_backend_with_lease
+    visibility: public
+    purpose: Publish a fast-forward or a history replacement with a matching lease.
+    logic:
+    - Lock the local repository while collecting and uploading the inventory.
+    - Observe the destination ref and reject a divergent ordinary push.
+    - Check remote presence before requiring local chunk bytes.
+    - Upload missing chunks, layouts, and objects before comparing and replacing the remote ref.
+    invariants:
+    - A required blob missing from both stores prevents publication.
+    - The protected main and master branches disallow history replacement.
+- path: crates/talos-core/src/remote/filesystem.rs
+  responsibility: Coordinate filesystem writers and enforce the physical remote namespace.
+  types:
+  - name: LocalFsRemote
+    kind: struct
+    purpose: Store CAS blobs and references on a filesystem that supports atomic directory creation and rename.
+    methods:
+    - name: compare_and_swap_ref
+      visibility: public
+      purpose: Serialize a reference update with a per-reference directory lock.
+      logic:
+      - Atomically create a lock directory indexed by the reference name.
+      - Compare the current ref with the observed tip under the lock.
+      - Preserve displaced history in a recovery record before a leased replacement.
+      - Sync the prepared file, atomically rename the reference, and release the lock.
+      invariants:
+      - Invalid key components and symlinks in the namespace are rejected.
+      - Other writers cannot publish through a held lock.
+  operations:
+  - A writer that dies while holding a directory lock leaves future writes to that ref blocked until the lock
+    is cleared.
+  - Shared mounts require all writers to use this protocol and support atomic directory creation and rename.
+  - Changing files directly with storage credentials bypasses Talos branch policy.
+- path: python/talos_ci/remote/s3_backend.py
+  responsibility: Map the remote contract to S3 object storage.
+  types:
+  - name: S3SigV4Backend
+    kind: class
+    purpose: Discover refs and transfer objects with signed S3 requests.
+    methods:
+    - name: ensure_conditional_writes
+      visibility: public
+      purpose: Verify the endpoint rejects mismatched write preconditions.
+      logic:
+      - Create an idempotent probe object in the reserved synchronization namespace.
+      - Require precondition failure for successive create-only and mismatched ETag writes.
+    - name: publish_ref
+      visibility: public
+      purpose: Use create-only publication or a write conditioned on the ETag read with the expected tip.
+      invariants:
+      - Conditional writes never fall back to an unconditional request.
+      - Existing branch refs require a strong ETag.
+  operations:
+  - Bucket permissions must allow GET and PUT in the configured prefix, including the synchronization probe
+    and recovery keys.
+  - Independent storage writes remain outside Talos branch policy.
+  references:
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html
+- path: python/talos_ci/server/sync.py
+  responsibility: Authorize and validate hosted HTTP sync and enforce database-level reference compare-and-swap.
+  functions:
+  - name: update_ref
+    visibility: public
+    purpose: Publish an authorized remote update and record its actor and displaced tip.
+    invariants:
+    - Hosted ordinary pushes require the old snapshot in the incoming history.
+    - Protected branches reject history replacement even when the actor is an administrator.
+    - Objects, layouts, required chunks, tree paths, and path locks are validated before publication.
+- path: python/talos_ci/remote/sync.py
+  responsibility: Coordinate backend selection, fetch, pull, clone, and force-with-lease.
+  functions:
+  - name: fetch_remote
+    visibility: public
+    purpose: Fetch requested refs and optionally compare and delete missing tracking refs.
+  - name: clone_remote
+    visibility: public
+    purpose: Create a new client repository and check out the selected branch.
+    invariants:
+    - Existing destinations must be directories with no entries.
+  - name: pull_remote
+    visibility: public
+    purpose: Fetch before guarded fast-forward or explicit merge integration.
+  - name: push_remote
+    visibility: public
+    purpose: Publish validated changes through a conditional backend capability.
+- path: python/talos_ci/remote/transfer.py
+  responsibility: Transfer complete snapshot graphs and keep network transfers visible to local garbage collection.
+  functions:
+  - name: transfer_pin
+    visibility: public
+    purpose: Protect the imported or exported snapshot for the duration of a network operation.
+    invariants:
+    - An incomplete pinned snapshot blocks garbage collection until the transfer releases its pin.
+- path: python/talos_ci/remote/tags.py
+  responsibility: Synchronize lightweight and annotated tags independently of branch state.
+  functions:
+  - name: push_tags
+    visibility: public
+    purpose: Upload tagged history and conditionally create immutable remote tags.
+  - name: fetch_tags
+    visibility: public
+    purpose: Import tagged history before creating local tags with their remote annotations.
+    invariants:
+    - A tag name already bound to different metadata or a different snapshot causes a conflict.
+    - Existing filesystem and S3 lightweight tags remain readable as plain snapshot IDs.
+- path: python/talos_ci/remote/hydrate.py
+  responsibility: Retrieve missing lazy chunks before the repository materializes selected files.
+  functions:
+  - name: fetch_hydration_chunks
+    visibility: public
+    purpose: Resolve missing chunk keys from locally held layouts and download verified frames.
+    invariants:
+    - The repository's offline configuration is enforced.
+    - Workspace writes are handled by the guarded Rust hydration path.
+tests:
+- path: crates/talos-core/tests/safe_remotes.rs
+  scenarios:
+  - Concurrent filesystem publication
+  - Reference namespace and symlink boundaries
+  - Nonempty clone destinations
+- path: tests/integration/test_safe_remotes.py
+  scenarios:
+  - Fetch and failed pull preserve local data
+  - Stale lease and divergent push rejection
+  - Remote chunk reuse and missing dependency rejection
+  - S3 endpoint without conditional enforcement
+  - Hosted branch policy and lease recovery
+  - Annotated tag synchronization
+sources:
+  crates/talos-core/src/remote/filesystem.rs: Coordinate filesystem writers and enforce the physical remote
+    namespace.
+  crates/talos-core/src/remote/mod.rs: Define backend capabilities and import reachable snapshot data before
+    updating tracking refs.
+  crates/talos-core/src/remote/push.rs: Validate branch ancestry and transfer dependencies before publication.
+  crates/talos-core/src/repo/sync/fetch.rs: Handle filesystem transfer and record tracking updates only against
+    observed tips.
+  crates/talos-core/src/repo/sync/mod.rs: Connect configured remote selection and blob transfer to repository
+    operations.
+  crates/talos-core/src/repo/sync/remotes.rs: Apply offline policy to configured remotes and guard empty clone
+    destinations.
+  crates/talos-core/src/repo/sync/transfer.rs: Traverse immutable dependencies, verify imported blobs and update
+    branch references conditionally.
+  crates/talos-core/tests/safe_remotes.rs: Verify concurrent filesystem CAS locks, path escape rejection, and nonempty clone guards.
+  python/talos_ci/remote/__init__.py: Pluggable Remote Sync drivers (`LocalFsRemote` in Rust + AWS SigV4 S3/R2/MinIO
+    in Python).
+  python/talos_ci/remote/http.py: Talos HTTP CAS backend and CLI credentials.
+  python/talos_ci/remote/hydrate.py: Retrieve missing lazy chunks before the repository materializes selected
+    files.
+  python/talos_ci/remote/protocol.py: Remote references and validated CAS keys.
+  python/talos_ci/remote/s3.py: Compatibility exports for the S3 adapter and remote transfer functions.
+  python/talos_ci/remote/s3_backend.py: Map the remote contract to S3 object storage.
+  python/talos_ci/remote/sync.py: Coordinate backend selection, fetch, pull, clone, and force-with-lease.
+  python/talos_ci/remote/tags.py: Synchronize lightweight and annotated tags independently of branch state.
+  python/talos_ci/remote/transfer.py: Transfer complete snapshot graphs and keep network transfers visible
+    to local garbage collection.
+  python/talos_ci/server/sync.py: Authorize and validate hosted HTTP sync and enforce database-level reference
+    compare-and-swap.
+  tests/integration/test_identity_and_sync.py: Verify clone default-branch tracking refs, pull safety, push error mapping, and author attribution.
+  tests/integration/test_safe_remotes.py: Verify fetch isolation, force-with-lease policy, S3 preconditions, and annotated tag transport.

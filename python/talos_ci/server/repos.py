@@ -1,6 +1,7 @@
 """Repo-scoped review, history, and analysis routes."""
 
 import shutil
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from talos_ci.cad_tools import ensure_step_cache, is_step_path, stl_file_to_preview_dict
-from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
+from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.report.analysis import (
     build_audit_summary,
     build_dag_view,
@@ -28,12 +29,16 @@ router = APIRouter(prefix="/api/repos/{repo}", tags=["repos"])
 
 
 def pipeline_summary(repo: TalosRepository, rev: str | None = None) -> dict[str, Any] | None:
+    from talos_ci.pipeline.schema import load_snapshot_pipeline_config
+
     try:
-        if rev is None:
-            cfg = load_pipeline_config(repo.root / "talos.yaml")
-        else:
-            raw = repo.read_snapshot_file(rev, "talos.yaml")
-            cfg = PipelineConfig.model_validate(yaml.safe_load(raw) or {})
+        cfg = (
+            load_pipeline_config(repo.root / "talos.yaml")
+            if rev is None
+            else load_snapshot_pipeline_config(repo, rev)
+        )
+        if cfg is None:
+            return None
         return {
             "project": cfg.project.model_dump(),
             "budgets": cfg.budgets.model_dump(),
@@ -63,10 +68,17 @@ def api_status(repository: Repository, request: Request, repo: str) -> dict[str,
 def api_snapshots(
     repository: Repository,
     branch: str | None = None,
+    path: str | None = None,
+    author: str | None = None,
+    since: str | None = None,
+    grep: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
 ) -> dict[str, Any]:
     try:
-        entries = repository.log(rev=branch, limit=limit)
+        entries = repository.log(rev=branch, limit=limit, paths=[path] if path else None,
+                                 author=author, since=since, grep=grep)
+        for entry in entries:
+            entry["rewrites"] = repository.rewrite_info(entry["id"])
         branches = repository.branches()
     except RuntimeError as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -187,15 +199,11 @@ def _dir_bytes(path: Path) -> int:
 
 
 def _pinned_snapshots(request: Request, repository: TalosRepository) -> list[str]:
-    roots: set[str] = set()
     try:
-        roots.update(CollabStore(repository.root).open_pr_snapshots())
-    except OSError:
-        pass
-    try:
+        roots = set(CollabStore(repository.root).open_pr_snapshots())
         roots.update(request.app.state.jobs.store(repository.root).active_run_snapshots())
-    except OSError:
-        pass
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(409, f"Could not read garbage collection roots: {exc}") from exc
     return sorted(roots)
 
 
@@ -234,6 +242,8 @@ def save_mesh_settings(
 
 class GcRequest(BaseModel):
     dry_run: bool = False
+    prune_now: bool = False
+    confirmed: bool = False
     prune_runs: bool = False
     keep_last_runs: int = Field(default=50, ge=0, le=500)
     max_run_age_days: int = Field(default=30, ge=0, le=3650)
@@ -253,9 +263,12 @@ def api_storage(
     objects_b = _dir_bytes(talos_dir / "store" / "objects")
     cad_b = _dir_bytes(talos_dir / "workbench" / "cad-cache")
     logs_b = _dir_bytes(talos_dir / "workbench" / "runs")
-    extra_roots = _pinned_snapshots(request, repository)
     with repo_lock(repository):
-        gc_preview = repository.gc(dry_run=True, extra_roots=extra_roots)
+        extra_roots = _pinned_snapshots(request, repository)
+        try:
+            gc_preview = repository.gc(dry_run=True, extra_roots=extra_roots)
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
     return {
         "cas_chunks_bytes": chunks_b,
         "cas_objects_bytes": objects_b,
@@ -276,9 +289,17 @@ def api_gc(
     user: CurrentUser,
 ) -> dict[str, Any]:
     require_repo_role(request, user, repo, "admin")
-    extra_roots = _pinned_snapshots(request, repository)
     with repo_lock(repository):
-        gc_rep = repository.gc(dry_run=body.dry_run, extra_roots=extra_roots)
+        extra_roots = _pinned_snapshots(request, repository)
+        try:
+            gc_rep = repository.gc(
+                dry_run=body.dry_run,
+                extra_roots=extra_roots,
+                prune_now=body.prune_now,
+                confirmed=body.confirmed,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
     pruned = 0
     if not body.dry_run and body.prune_runs:
         pruned = request.app.state.jobs.store(repository.root).prune_runs(

@@ -29,9 +29,6 @@ MAGICS = {
     "plain": b"PMPLAIN1",
     "shuffled": b"PMSHUF01",
 }
-# Magic, target size, coordinate count, prefix size, block points, target SHA-256.
-# A base-dependent mode adds the base size and SHA-256. The suffix size follows from
-# the other fields. Each frame has a compressed length; decoded lengths are implicit.
 HEADER = struct.Struct("<8sQQQI32s")
 IDENTITY = struct.Struct("<Q32s")
 FRAME = struct.Struct("<I")
@@ -98,7 +95,6 @@ def unshuffle(data, width: int) -> np.ndarray:
 
 def label_deltas(labels: np.ndarray) -> np.ndarray:
     deltas = labels.astype("<u4")
-    # The first label is absolute, and subsequent subtraction wraps modulo 2**32.
     np.subtract(deltas[1:], deltas[:-1], out=deltas[1:])
     return deltas
 
@@ -179,7 +175,6 @@ def encode(
                 sizes.mapping += write_frame(shuffle(label_deltas(labels), 4))
                 coords = np.bitwise_xor(coords, base_bits[labels]).astype("<u8", copy=False)
             elif mode == "same-index":
-                # Target points beyond the base length have an implicit all-zero predictor.
                 overlap = min(end, len(base)) - start
                 if overlap > 0:
                     coords = coords.copy()
@@ -340,7 +335,6 @@ def benchmark(args):
         saved = size - nearest.total
         print(f"Nearest savings vs {mode}: {saved:+,} bytes ({saved / size:+.2%})")
     print(f"Elapsed: {perf_counter() - start_time:.2f} s")
-    # The benchmark environment is Linux, where ru_maxrss is in KiB.
     print(f"Peak process RSS: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:,.1f} MiB")
 
 

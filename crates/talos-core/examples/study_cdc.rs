@@ -50,8 +50,6 @@ fn xor_overlap(data: &mut [u8], base: &[u8], offset: usize) {
     }
 }
 
-// Magic, target size / payload prefix / payload size, target BLAKE3, optional base BLAKE3,
-// raw prefix, length-prefixed zstd frames, raw suffix, and BLAKE3 of all preceding bytes.
 fn shuffle_encode(base: Option<&Path>, input: &Path, patch: &Path) -> io::Result<()> {
     let input_map = mmap(input)?;
     let data = points_payload(&input_map, input)?;

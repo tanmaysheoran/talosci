@@ -47,7 +47,6 @@ fn m6_measure_corpus_and_design_choices() {
         let raw_flap =
             generate_parametric_wing_stl(1200.0, 350.0, 15.0, span_segs, chord_segs, true);
 
-        // Shuffled version (realistic arbitrary CAD export order)
         let mut stl_shuf = parse_binary_stl(&raw_canon).unwrap();
         let mut rng = ChaCha8Rng::seed_from_u64(0x2026);
         let mut perm: Vec<usize> = (0..stl_shuf.vertices.len()).collect();
@@ -70,7 +69,7 @@ fn m6_measure_corpus_and_design_choices() {
             let t1 = Instant::now();
             let dec = decode_layout(&out_m.layout, &store_m).unwrap();
             let dec_s = t1.elapsed().as_secs_f64();
-            assert_eq!(dec.len(), bytes.len());
+            assert_eq!(dec.as_slice(), bytes.as_slice());
 
             let mesh_disk: u64 = out_m
                 .layout
@@ -139,7 +138,6 @@ fn m6_measure_corpus_and_design_choices() {
         }
     }
 
-    // M6 Choice #1: Delta+ZigZag vs XOR on sorted vertex planes (compressed with Zstd-3)
     let raw_100k = generate_parametric_wing_stl(1200.0, 350.0, 12.0, 300, 56, true);
     let stl = parse_binary_stl(&raw_100k).unwrap();
     let sorted = canonicalize_and_sort(&stl);

@@ -1,0 +1,21 @@
+schema_version: 1
+subsystem: cli
+modules:
+  python/talos_ci/cli/__init__.py: {"symbols": []}
+  python/talos_ci/cli/application.py: {"symbols": ["TalosGroup", "TalosGroup.invoke", "TalosGroup.parse_args", "_emit_json", "_mesh_repo", "_mesh_repo.report", "_open_repo", "_require_cli_extra", "_show_update_notice", "gpu_status", "main", "version"]}
+  python/talos_ci/cli/audit.py: {"symbols": ["audit_summary", "audit_verify", "gc", "lineage"]}
+  python/talos_ci/cli/changes.py: {"symbols": ["mv", "reset", "restore", "rm", "select_hunks", "show", "stash", "unstage"]}
+  python/talos_ci/cli/history.py: {"symbols": ["commit", "diff", "log", "merge", "resolve"]}
+  python/talos_ci/cli/identity.py: {"symbols": ["config_cmd", "config_cmd.try_open_repo", "login", "logout", "whoami"]}
+  python/talos_ci/cli/install.py: {"symbols": ["_run_installer", "install", "update"]}
+  python/talos_ci/cli/main.py: {"symbols": []}
+  python/talos_ci/cli/mesh.py: {"symbols": ["mesh_bench", "mesh_canonicalize", "mesh_inspect", "mesh_preview", "mesh_verify"]}
+  python/talos_ci/cli/references.py: {"symbols": ["branch", "reflog", "switch", "tag"]}
+  python/talos_ci/cli/remotes.py: {"symbols": ["_run_remote", "clone", "fetch", "pull", "push", "remote_add", "remote_list", "remote_remove"]}
+  python/talos_ci/cli/replay.py: {"symbols": ["edit_plan", "rebase", "replay", "run"]}
+  python/talos_ci/cli/server.py: {"symbols": ["export_demo", "mcp_serve", "serve", "server_user_add", "ui", "worker_start"]}
+  python/talos_ci/cli/simulation.py: {"symbols": ["circuits", "report", "run"]}
+  python/talos_ci/cli/workspace.py: {"symbols": ["add", "checkout", "hydrate", "init", "lock", "status", "unlock"]}
+  python/talos_ci/updates.py: {"symbols": ["Installation", "Installation.latest_file", "_refresh", "find_installation", "latest_commit", "run_installer", "update_available", "with_components"]}
+  tests/test_smoke.py: {"symbols": ["test_rust_pyo3_roundtrip"]}
+  tests/test_updates.py: {"symbols": ["background_checks", "installed", "test_background_check_runs_once_a_day", "test_checkout_has_no_update_command_or_checks", "test_component_list_matches_the_package", "test_install_adds_to_the_current_components", "test_install_lists_components", "test_install_stops_when_there_is_nothing_to_do", "test_installer_gets_the_same_choices", "test_installer_gets_the_same_choices.fake_exec", "test_installer_writes_what_the_cli_reads", "test_missing_component_hint_uses_the_install_command", "test_notice_only_interrupts_people", "test_update_stops_when_current_or_only_checking", "test_update_stops_when_current_or_only_checking.offline"]}

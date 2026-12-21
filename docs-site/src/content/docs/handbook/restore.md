@@ -18,3 +18,17 @@ Restoring an OpenFOAM delta requires reading the old streams and the patch, deco
 **Garbage collection** — GC starts with `HEAD`, refs and extra roots such as open reviews. It protects staged files and active conflicts, walks ancestors, trees and derivations, then marks layouts and chunks. The sweep can remove unreachable data. A live delta keeps the raw chunks it depends on.
 
 <span class="source-note">crates/talos-core/src/repo/mod.rs · crates/talos-core/src/remote/</span>
+
+## Upgrade and recovery
+
+Before upgrading, stop writers and back up the entire project, including the hidden `.talos` directory and its object store. Existing unversioned indexes get a SQLite backup at `.talos/index.sqlite.pre-v1.bak` on first migration. The upgrade seeds reference history from the tips it can observe. Earlier movements cannot be reconstructed from this log.
+
+Use a client from the VCS parity revision or newer with **index schema 2** support. Older builds share the same package version and cannot safely write upgraded repositories. Upgrade every writer before sharing filesystem or object-store remotes. To roll back, stop all clients and restore the complete pre-upgrade backup into a separate directory. Mixing index, audit and object store generations risks losing dependencies.
+
+Checkout refuses untracked collisions and unsafe symlinks even with `--force`. That flag permits discarding tracked changes. Save them with `talos stash push -u` first. A transition needs space for changed files and a filesystem supporting local hard links. Reopen after an interruption. If Talos reports an external edit, copy or move that version somewhere safe, leave `.talos/transition` intact and reopen. For a pending merge, including a legacy `MERGE_HEAD`, resolve and continue or use `talos merge --abort`.
+
+Use `talos reflog --all` and create a rescue branch at the desired snapshot before collection. The default recovery window is 30 days from displacement. Set it with `talos config gc.retention_days 60`. Preview a sweep with `talos gc --dry-run`. Immediate pruning with `--prune=now` bypasses retention and requires confirmation for deletion. Live dependencies stay protected. Hosted collection requires administrator access.
+
+## Shared storage
+
+On shared filesystems, writers need atomic directory creation and rename. If a writer dies while holding a remote ref lock, verify it has stopped before clearing its stale lock directory. S3-compatible services must enforce conditional creation and matching ETags. Hosted HTTP requires a server supporting the requested capabilities. Independent writes with storage credentials can bypass client-side protection. Use a hosted service for authoritative branch policy.

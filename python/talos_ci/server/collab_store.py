@@ -4,17 +4,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
-from threading import RLock
 from typing import Any
 from uuid import uuid4
 
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
-
+from talos_ci.server.sqlite_store import SqliteStore
+from talos_ci.server.sqlite_store import now_iso as _now_iso
 
 DEFAULT_POLICY: dict[str, Any] = {
     "auto_ci_on_pr": True,
@@ -25,29 +20,14 @@ DEFAULT_POLICY: dict[str, Any] = {
 }
 
 
-class CollabStore:
+class CollabStore(SqliteStore):
     """WAL-mode SQLite store for Pull Requests, reviews, 3D-pinned comments, CI policy, and webhooks."""
 
     def __init__(self, repo_root: Path) -> None:
         self.repo_root = Path(repo_root).resolve()
         self.workbench_dir = self.repo_root / ".talos" / "workbench"
-        self.db_path = self.workbench_dir / "collab.sqlite"
-        self._lock = RLock()
-        self.workbench_dir.mkdir(parents=True, exist_ok=True)
+        self._init_store(self.workbench_dir / "collab.sqlite")
         self._init_schema()
-
-    @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(self.db_path, timeout=5.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        conn.execute("PRAGMA foreign_keys = ON")
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
 
     def _init_schema(self) -> None:
         with self._lock, self._connect() as db:
@@ -127,7 +107,6 @@ class CollabStore:
                 """
             )
 
-    # ---- Policy ----
 
     def get_policy(self) -> dict[str, Any]:
         with self._lock, self._connect() as db:
@@ -167,26 +146,11 @@ class CollabStore:
             )
         return self.get_policy()
 
-    # ---- Pull Requests ----
 
     def _row_to_pr(self, row: sqlite3.Row) -> dict[str, Any]:
-        return {
-            "number": int(row["number"]),
-            "title": row["title"],
-            "description": row["description"],
-            "source_branch": row["source_branch"],
-            "target_branch": row["target_branch"],
-            "author": row["author"],
-            "state": row["state"],
-            "head_snapshot": row["head_snapshot"],
-            "base_snapshot": row["base_snapshot"],
-            "latest_run_id": row["latest_run_id"],
-            "created_at": row["created_at"],
-            "updated_at": row["updated_at"],
-            "merged_at": row["merged_at"],
-            "merged_by": row["merged_by"],
-            "merge_snapshot_id": row["merge_snapshot_id"],
-        }
+        out = dict(row)
+        out["number"] = int(out["number"])
+        return out
 
     def create_pr(
         self,
@@ -281,7 +245,6 @@ class CollabStore:
             db.execute(f"UPDATE pull_requests SET {', '.join(cols)} WHERE number = ?", vals)
         return self.get_pr(number)
 
-    # ---- Reviews & Comments ----
 
     def add_review(
         self,
@@ -314,9 +277,18 @@ class CollabStore:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def review_summary(self, pr_number: int) -> dict[str, Any]:
+    def has_open_review(self, branch: str) -> bool:
+        with self._lock, self._connect() as db:
+            return bool(db.execute(
+                "SELECT 1 FROM pull_requests WHERE state='open' AND (source_branch=? OR target_branch=?) LIMIT 1",
+                (branch,branch),
+            ).fetchone())
+
+    def review_summary(self, pr_number: int, snapshot_id: str | None = None) -> dict[str, Any]:
         """Compute latest non-comment decision per reviewer."""
         reviews = self.list_reviews(pr_number)
+        if snapshot_id:
+            reviews = [r for r in reviews if r["snapshot_id"] == snapshot_id]
         latest_by_user: dict[str, str] = {}
         for r in reviews:
             if r["state"] in {"approved", "changes_requested"}:
@@ -379,7 +351,6 @@ class CollabStore:
             ).fetchall()
         return [self._row_to_comment(r) for r in rows]
 
-    # ---- Webhooks ----
 
     def _row_to_webhook(self, row: sqlite3.Row, *, include_secret: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -433,6 +404,12 @@ class CollabStore:
             cur = db.execute("DELETE FROM webhooks WHERE id = ?", (webhook_id,))
             return cur.rowcount > 0
 
+    def _row_to_delivery(self, row: sqlite3.Row) -> dict[str, Any]:
+        out = dict(row)
+        out["id"] = int(out["id"])
+        out["ok"] = bool(out["ok"])
+        return out
+
     def record_delivery(
         self,
         webhook_id: str,
@@ -451,7 +428,6 @@ class CollabStore:
                 """,
                 (webhook_id, event, status_code, 1 if ok else 0, error, now),
             )
-            # Keep last 50 deliveries per webhook
             db.execute(
                 """
                 DELETE FROM webhook_deliveries
@@ -463,15 +439,7 @@ class CollabStore:
             )
             did = int(cur.lastrowid)  # type: ignore[arg-type]
             row = db.execute("SELECT * FROM webhook_deliveries WHERE id = ?", (did,)).fetchone()
-        return {
-            "id": int(row["id"]),
-            "webhook_id": row["webhook_id"],
-            "event": row["event"],
-            "status_code": row["status_code"],
-            "ok": bool(row["ok"]),
-            "error": row["error"],
-            "created_at": row["created_at"],
-        }
+        return self._row_to_delivery(row)  # type: ignore[arg-type]
 
     def list_deliveries(self, webhook_id: str, limit: int = 20) -> list[dict[str, Any]]:
         with self._lock, self._connect() as db:
@@ -479,15 +447,4 @@ class CollabStore:
                 "SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY id DESC LIMIT ?",
                 (webhook_id, limit),
             ).fetchall()
-        return [
-            {
-                "id": int(r["id"]),
-                "webhook_id": r["webhook_id"],
-                "event": r["event"],
-                "status_code": r["status_code"],
-                "ok": bool(r["ok"]),
-                "error": r["error"],
-                "created_at": r["created_at"],
-            }
-            for r in rows
-        ]
+        return [self._row_to_delivery(r) for r in rows]

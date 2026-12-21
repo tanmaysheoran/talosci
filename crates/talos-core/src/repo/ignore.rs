@@ -23,7 +23,6 @@ pub struct IgnoreMatcher {
 impl IgnoreMatcher {
     pub fn load(repo_root: &Path) -> Result<Self> {
         let mut builder = GlobSetBuilder::new();
-        // Built-in mandatory ignores so Talos coexists seamlessly with Git repos.
         for builtin in [".talos", ".talos/**", ".git", ".git/**"] {
             if let Ok(g) = Glob::new(builtin) {
                 builder.add(g);

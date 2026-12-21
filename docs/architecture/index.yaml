@@ -1,0 +1,77 @@
+schema_version: 1
+subsystem: index
+purpose: Persist mutable refs, staging, locks, recovery and query indexes in SQLite.
+invariants:
+- Acquire an immediate transaction and reread user_version before migration. Back up an existing v0 database
+  and seed only observed refs. Reject unknown versions. A ref mutation, reflog row, retention update and pending
+  receipt must commit together.
+modules:
+- path: crates/talos-core/src/index/schema.rs
+  responsibility: Back up legacy databases and run versioned SQLite migrations inside an immediate transaction.
+  functions:
+  - name: open
+    visibility: public
+    purpose: Configure WAL mode and migrate legacy v0 and v1 index databases to the current schema version.
+    invariants:
+    - Legacy v0 databases are backed up to .pre-v1.bak before any DDL executes.
+    - Unknown future schema versions fail closed without modifying data.
+- path: crates/talos-core/src/index/refs.rs
+  responsibility: Execute atomic compare-and-swap reference updates coupled with reflog, retention, and pending audit rows.
+  functions:
+  - name: SqliteIndex::compare_and_swap_ref_logged
+    visibility: public
+    purpose: Atomically advance a ref only if it matches expected_old while recording reflog and pending audit entries.
+  - name: SqliteIndex::delete_ref_logged
+    visibility: public
+    purpose: Atomically remove a ref if it matches expected while recording recovery retention and reflog entries.
+- path: crates/talos-core/src/index/retention.rs
+  responsibility: Manage GC recovery window timestamps, transient GC pins, and dropped-stash expiry.
+  functions:
+  - name: SqliteIndex::pin_gc
+    visibility: public
+    purpose: Register a transient snapshot, artifact, derivation, chunk, or scratch workspace pin against concurrent GC.
+  - name: SqliteIndex::stash_gc_roots
+    visibility: public
+    purpose: Collect active and unexpired dropped stash roots while identifying expired stashes eligible for pruning.
+- path: crates/talos-core/src/index/tags.rs
+  responsibility: Create, delete, and import immutable lightweight or annotated release tags.
+  functions:
+  - name: SqliteIndex::create_tag
+    visibility: public
+    purpose: Bind a new tag reference and optional annotation while rejecting existing tag names.
+  - name: SqliteIndex::import_tag
+    visibility: public
+    purpose: Import a remote tag idempotently when target and annotation match or reject conflicting tags.
+tests:
+- path: crates/talos-core/tests/recovery.rs
+sources:
+  crates/talos-core/src/index/branches.rs: Move upstream bindings with branch renames and remove them during
+    deletion.
+  crates/talos-core/src/index/conflicts.rs: Persist base and side artifact identities until explicit path resolution.
+  crates/talos-core/src/index/derivations.rs: Index computation keys, dependencies and outputs for reuse and
+    provenance queries.
+  crates/talos-core/src/index/layouts.rs: Map original content identity to the selected encoded layout and
+    storage metadata.
+  crates/talos-core/src/index/locks.rs: Record exclusive path ownership with branch, reason and acquisition
+    time.
+  crates/talos-core/src/index/mod.rs: WAL-mode SQLite metadata index stored at `.talos/index.sqlite`.
+  crates/talos-core/src/index/reflog.rs: Record HEAD and recovery movements and query history by qualified reference.
+  crates/talos-core/src/index/refs.rs: Compare and update references atomically with recovery metadata and
+    pending audit events.
+  crates/talos-core/src/index/retention.rs: Track recovery expiry and active GC pins for transient consumers.
+  crates/talos-core/src/index/schema.rs: Validate the legacy database, back it up and migrate under an immediate
+    transaction.
+  crates/talos-core/src/index/schema_v0.sql: Define the original SQLite metadata tables used by legacy repositories.
+  crates/talos-core/src/index/schema_v1.sql: Add reference movement history, recovery retention and private
+    stashes.
+  crates/talos-core/src/index/schema_v2.sql: Persist workspace markers, replay progress and replacement snapshot
+    relationships.
+  crates/talos-core/src/index/snapshots.rs: Store snapshot metadata and directed parent edges for identity
+    lookups.
+  crates/talos-core/src/index/staging.rs: Maintain per-path additions, replacements and deletions over the
+    committed tree.
+  crates/talos-core/src/index/tags.rs: Create immutable release refs and reject imports whose target or annotation
+    differs.
+  crates/talos-core/src/index/tests.rs: Verify WAL migration backups, transactional reflog rollbacks, and schema checks.
+  crates/talos-core/src/index/working_stat.rs: Cache tracked file identity, modification time, size and hydration
+    state.

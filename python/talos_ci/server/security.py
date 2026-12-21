@@ -27,7 +27,6 @@ class SlidingWindowRateLimiter:
                 retry_after = max(1, int(window_s - (now - q[0])))
                 return False, retry_after
             q.append(now)
-            # Periodic cleanup to avoid unbounded memory growth on long-lived servers
             if len(self._buckets) > 4096:
                 stale = [k for k, v in self._buckets.items() if not v or v[-1] <= cutoff]
                 for k in stale[:1024]:

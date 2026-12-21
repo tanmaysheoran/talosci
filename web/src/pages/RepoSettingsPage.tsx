@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
+import { useConfirm } from "../components/ui/Dialog";
+import { useAsyncAction } from "../core/useAsyncAction";
 import { useResource } from "../core/useResource";
 
 interface Member {
@@ -135,9 +137,7 @@ export const RepoSettingsPage: React.FC = () => {
   const { client, mode } = useSession();
   const { repo, project, isRepoAdmin } = useRepo();
   const [tick, setTick] = useState(0);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, error, notice, setError, setNotice, run } = useAsyncAction();
 
   const membersPath = `repos/${encodeURIComponent(repo)}/members`;
   const loadMembers = useCallback(async () => {
@@ -184,45 +184,26 @@ export const RepoSettingsPage: React.FC = () => {
 
   async function handleMemberUpdate(path: string, method: string, body?: unknown) {
     if (!client.account || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await client.account(path, body, method);
+    await run(async () => {
+      await client.account!(path, body, method);
       setTick((t) => t + 1);
-      setNotice("Project membership updated.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: "Project membership updated." });
   }
 
   async function handleSavePolicy(event: FormEvent) {
     event.preventDefault();
     if (!client.mutate || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await client.mutate(repo, "settings/collab", policyDraft, "PUT");
+    await run(async () => {
+      await client.mutate!(repo, "settings/collab", policyDraft, "PUT");
       setTick((t) => t + 1);
-      setNotice("Pull request & CI policy saved.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: "Pull request & CI policy saved." });
   }
 
   async function handleAddWebhook(event: FormEvent) {
     event.preventDefault();
     if (!client.mutate || busy || !whUrl.trim()) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await client.mutate(repo, "webhooks", {
+    await run(async () => {
+      await client.mutate!(repo, "webhooks", {
         url: whUrl.trim(),
         provider: whProvider,
         secret: whSecret,
@@ -230,36 +211,21 @@ export const RepoSettingsPage: React.FC = () => {
       setWhUrl("");
       setWhSecret("");
       setTick((t) => t + 1);
-      setNotice("Webhook added.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: "Webhook added." });
   }
 
   async function handleDeleteWebhook(id: string) {
     if (!client.mutate || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await client.mutate(repo, `webhooks/${encodeURIComponent(id)}`, undefined, "DELETE");
+    await run(async () => {
+      await client.mutate!(repo, `webhooks/${encodeURIComponent(id)}`, undefined, "DELETE");
       setTick((t) => t + 1);
-      setNotice("Webhook removed.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    }, { notice: "Webhook removed." });
   }
 
   async function handleTestWebhook(id: string) {
     if (!client.mutate || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const res = await client.mutate<{ delivery: { ok: boolean; status_code: number | null; error: string | null } }>(
+    await run(async () => {
+      const res = await client.mutate!<{ delivery: { ok: boolean; status_code: number | null; error: string | null } }>(
         repo,
         `webhooks/${encodeURIComponent(id)}/test`,
         {},
@@ -269,34 +235,27 @@ export const RepoSettingsPage: React.FC = () => {
       } else {
         setError(`Test ping failed: ${res.delivery.error || `HTTP ${res.delivery.status_code}`}`);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function handleRunGc(pruneRuns: boolean) {
+  const confirm = useConfirm();
+  async function handleRunGc(pruneRuns: boolean, immediate = false) {
     if (!client.mutate || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const res = await client.mutate<{
+    if (immediate && !await confirm({ title: "Prune recovery history",
+      message: "Permanently remove unreachable revisions before their recovery window expires?",
+      danger: true, confirmLabel: "Prune now" })) return;
+    await run(async () => {
+      const res = await client.mutate!<{
         gc: { chunks_removed: number; objects_removed: number; bytes_reclaimed: number };
         pruned_runs?: number;
-      }>(repo, "gc", { dry_run: false, prune_runs: pruneRuns, clear_cad_cache: false });
+      }>(repo, "gc", { dry_run: false, prune_runs: pruneRuns, prune_now: immediate, confirmed: immediate });
       setTick((t) => t + 1);
       setNotice(
         `GC reclaimed ${fmtBytes(res.gc.bytes_reclaimed)} (${res.gc.chunks_removed} chunks, ${res.gc.objects_removed} objects` +
           (res.pruned_runs ? `, pruned ${res.pruned_runs} old runs` : "") +
           ").",
       );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (!isRepoAdmin) {
@@ -495,6 +454,9 @@ export const RepoSettingsPage: React.FC = () => {
           <div className="inline-actions">
             <button type="button" className="btn" disabled={busy} onClick={() => void handleRunGc(false)}>
               Run CAS GC
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void handleRunGc(false,true)}>
+              Prune now
             </button>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void handleRunGc(true)}>
               Run GC &amp; prune old run logs

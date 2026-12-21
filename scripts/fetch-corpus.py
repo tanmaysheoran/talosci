@@ -51,7 +51,6 @@ def download(url: str, dest: Path) -> None:
                 with part.open("ab" if start else "wb") as out:
                     while block := r.read(CHUNK):
                         out.write(block)
-            # A dropped connection can end the read loop early without raising.
             if length is None or part.stat().st_size == start + int(length):
                 part.replace(dest)
                 return

@@ -37,7 +37,6 @@ pub fn encode_aux_section(data: &CellAuxData) -> Result<Vec<u8>> {
     let mut body = Vec::with_capacity(8 + rot_bytes_len + 14 * t);
     encode_varint(t as u64, &mut body);
 
-    // Pack 2 bits per triangle, low bits first.
     let rot_start = body.len();
     body.resize(rot_start + rot_bytes_len, 0);
     for (idx, &r) in data.rots.iter().enumerate() {
@@ -47,7 +46,6 @@ pub fn encode_aux_section(data: &CellAuxData) -> Result<Vec<u8>> {
         body[rot_start + (idx / 4)] |= (r & 0x03) << (2 * (idx % 4));
     }
 
-    // Flatten 3*T residual words (nx, ny, nz per triangle) and byte-shuffle (w=4).
     let mut nrm_flat = Vec::with_capacity(3 * t);
     for &n in &data.normal_residuals {
         nrm_flat.push(n[0]);
@@ -56,7 +54,6 @@ pub fn encode_aux_section(data: &CellAuxData) -> Result<Vec<u8>> {
     }
     byte_shuffle_u32(&nrm_flat, &mut body);
 
-    // Byte-shuffle T u16 attributes (w=2).
     byte_shuffle_u16(&data.attrs, &mut body);
 
     let mut out = Vec::with_capacity(8 + body.len());
@@ -107,7 +104,6 @@ pub fn decode_aux_section_body(body: &[u8], expected_tris: u32) -> Result<CellAu
         }
         rots.push(r);
     }
-    // Verify unused high padding bits in the final ROT byte are zero.
     let rem = t % 4;
     if rem != 0 {
         let used_mask = (1u8 << (2 * rem)) - 1;

@@ -36,7 +36,6 @@ pub fn decode_varint(buf: &[u8], pos: &mut usize) -> Result<u64> {
         if shift == 63 && byte > 0x01 {
             return Err(TalosError::MeshCodec("varint u64 overflow".into()));
         }
-        // Reject non-minimal encoding (trailing 0x00 byte after continuation bit).
         if shift > 0 && byte == 0 {
             return Err(TalosError::MeshCodec("non-minimal varint encoding".into()));
         }
@@ -169,13 +168,10 @@ mod tests {
             assert_eq!(decode_varint(&buf, &mut pos).unwrap(), v);
             assert_eq!(pos, buf.len());
         }
-        // Non-minimal zero: [0x80, 0x00]
         let mut pos = 0;
         assert!(decode_varint(&[0x80, 0x00], &mut pos).is_err());
-        // Non-minimal 1: [0x81, 0x00]
         let mut pos = 0;
         assert!(decode_varint(&[0x81, 0x00], &mut pos).is_err());
-        // Overflow 10th byte = 0x02
         let mut pos = 0;
         let overflow = [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02];
         assert!(decode_varint(&overflow, &mut pos).is_err());
@@ -196,8 +192,8 @@ mod tests {
         let vals32 = [0x1122_3344u32, 0xAABB_CCDD, 0x0000_0001];
         let mut buf = Vec::new();
         byte_shuffle_u32(&vals32, &mut buf);
-        assert_eq!(buf[0..3], [0x44, 0xDD, 0x01]); // plane 0 = LSB
-        assert_eq!(buf[9..12], [0x11, 0xAA, 0x00]); // plane 3 = MSB
+        assert_eq!(buf[0..3], [0x44, 0xDD, 0x01]);
+        assert_eq!(buf[9..12], [0x11, 0xAA, 0x00]);
         assert_eq!(byte_unshuffle_u32(&buf, vals32.len()).unwrap(), vals32);
 
         let vals16 = [0x1234u16, 0xABCD];

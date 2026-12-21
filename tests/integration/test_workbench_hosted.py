@@ -202,3 +202,85 @@ def test_conflict_resolution_uses_the_selected_snapshot(tmp_path: Path):
     complete = client.put(f"{prefix}/merge?branch=main", headers=WRITE)
     assert complete.status_code == 200, complete.text
     assert repo.read_snapshot_file("main", "profile.yaml") == b"angle: 10\n"
+
+
+def test_hosted_manual_conflict_squash_branch_guard_and_rewrite_warning(tmp_path: Path):
+    client = create_server(tmp_path)
+    login(client, "maintainer", "a safe password")
+    repo = TalosRepository.init(tmp_path / "data" / "repos" / "wing")
+    (repo.root / "notes.txt").write_text("line1\nbase\nline3\n")
+    (repo.root / "drop.txt").write_text("orig\n")
+    repo.add(["notes.txt", "drop.txt"])
+    base = repo.commit("initial")
+    prefix = "/api/repos/wing"
+    assert client.post(f"{prefix}/branches", json={"name": "feat"}, headers=WRITE).status_code == 201
+    assert client.post(f"{prefix}/commits", json={
+        "branch": "main", "parent": base, "message": "Main edits",
+        "changes": [
+            {"path": "notes.txt", "text": "line1\nmain\nline3\n"},
+            {"path": "drop.txt", "text": None},
+        ],
+    }, headers=WRITE).status_code == 201
+    assert client.post(f"{prefix}/commits", json={
+        "branch": "feat", "parent": base, "message": "Feat edits",
+        "changes": [
+            {"path": "notes.txt", "text": "line1\nfeat\nline3\n"},
+            {"path": "drop.txt", "text": "feat-kept\n"},
+        ],
+    }, headers=WRITE).status_code == 201
+
+    pending = client.post(
+        f"{prefix}/merge",
+        json={"branch": "main", "source": "feat", "strategy": "squash"},
+        headers=WRITE,
+    )
+    assert pending.status_code == 200 and pending.json()["status"] == "conflict"
+    conflicts = {c["path"]: c for c in pending.json()["conflicts"]}
+    assert "<<<<<<<" in (conflicts["notes.txt"].get("text") or "")
+
+    blocked_del = client.delete(f"{prefix}/branches?name=feat", headers=WRITE)
+    assert blocked_del.status_code == 409
+
+    r1 = client.post(
+        f"{prefix}/resolve",
+        json={"branch": "main", "path": "notes.txt", "side": "manual", "text": "line1\nboth\nline3\n"},
+        headers=WRITE,
+    )
+    assert r1.status_code == 200, r1.text
+    r2 = client.post(
+        f"{prefix}/resolve",
+        json={"branch": "main", "path": "drop.txt", "side": "manual", "text": "manual-drop\n"},
+        headers=WRITE,
+    )
+    assert r2.status_code == 200 and r2.json()["conflicts"] == [], r2.text
+
+    done = client.put(f"{prefix}/merge?branch=main", headers=WRITE)
+    assert done.status_code == 200, done.text
+    head_snap = repo.get_snapshot("main")["snapshot"]
+    assert head_snap["message"].startswith("Squash")
+    assert len(head_snap["parents"]) == 1
+    assert repo.read_snapshot_file("main", "notes.txt") == b"line1\nboth\nline3\n"
+    assert repo.read_snapshot_file("main", "drop.txt") == b"manual-drop\n"
+
+    pr_resp = client.post(
+        f"{prefix}/pulls",
+        json={"title": "Rewrite test", "source_branch": "feat", "target_branch": "main"},
+        headers=WRITE,
+    )
+    assert pr_resp.status_code == 201, pr_resp.text
+    pr_num = pr_resp.json()["number"]
+
+    old_feat = repo.resolve_rev("feat")
+    repo.checkout("main", force=True)
+    repo.branch_create("alt", base)
+    repo.checkout("alt", force=True)
+    (repo.root / "notes.txt").write_text("line1\nrewritten\nline3\n")
+    repo.add(["notes.txt"])
+    rewritten_tip = repo.commit("Rewrite feat")
+    assert repo.compare_and_swap_branch_with_lease("feat", old_feat, rewritten_tip, "maintainer") is True
+
+    pr_detail = client.get(f"{prefix}/pulls/{pr_num}").json()
+    assert pr_detail["rewrites"]
+    assert any(r["validation_required"] for r in pr_detail["rewrites"])
+    assert any(entry["actor"] == "maintainer" for entry in repo.reflog("main"))
+    assert repo.audit_verify()["valid"]

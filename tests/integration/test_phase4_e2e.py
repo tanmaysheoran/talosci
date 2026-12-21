@@ -71,7 +71,6 @@ def test_audit_ledger_hash_chain_verifies_and_detects_tampering(tmp_path: Path) 
     assert summary["by_actor"]["agent"]["derivations"] >= 4
     assert summary["total_atr_units"] > 0.0
 
-    # Tamper directly with `.talos/audit/ledger.sqlite` and prove detection!
     ledger_db = repo.root / ".talos" / "audit" / "ledger.sqlite"
     with sqlite3.connect(ledger_db) as conn:
         conn.execute("UPDATE audit_events SET atr_units = 0.0 WHERE seq = 2")
@@ -99,7 +98,6 @@ def test_local_fs_remote_push_deduplication_pull_and_clone(tmp_path: Path) -> No
     assert p1["chunks_transferred"] > 0
     assert p1["chunks_skipped"] == 0
 
-    # Create a branch modifying ONLY vehicle tire mu (wing STL & aero chunks stay 100% identical!)
     repo.branch_create("feat/tire-grip")
     repo.checkout("feat/tire-grip")
     veh_path = src_dir / "params" / "vehicle.yaml"
@@ -109,11 +107,9 @@ def test_local_fs_remote_push_deduplication_pull_and_clone(tmp_path: Path) -> No
     run_pipeline(repo, profile="fast", commit_message="feat: higher tire grip")
 
     p2 = push_remote(repo, "origin", branch="feat/tire-grip")
-    # Unchanged wing mesh-cells-v1 & aero chunks must be skipped on the 2nd push!
     assert p2["chunks_skipped"] > 0
     assert p2["bytes_deduplicated"] > 0
 
-    # Clone `main` into a fresh workspace, then pull `feat/tire-grip`
     cloned, cl_rep = clone_remote(f"file://{remote_dir}", clone_dir, branch="main")
     assert cl_rep["snapshot_id"] == p1["snapshot_id"]
     assert (clone_dir / "build" / "rear_wing.stl").is_file()
@@ -133,7 +129,6 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
     repo = _seed_fsae_repo(src_dir)
     run_pipeline(repo, profile="fast", commit_message="s3 baseline")
 
-    # In-memory mock S3/MinIO server verifying real AWS SigV4 Authorization headers!
     store: dict[str, bytes] = {}
     sigv4_verified_count = 0
 
@@ -149,13 +144,18 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
         key = request.url.path.lstrip("/")
         if request.method == "HEAD":
             return httpx.Response(200 if key in store else 404)
+        etag = f'"{hashlib.sha256(store[key]).hexdigest()}"' if key in store else None
         if request.method == "PUT":
+            if request.headers.get("if-none-match") == "*" and key in store:
+                return httpx.Response(412)
+            if "if-match" in request.headers and request.headers["if-match"] != etag:
+                return httpx.Response(412)
             store[key] = payload
             return httpx.Response(200)
         if request.method == "GET":
             if key not in store:
                 return httpx.Response(404)
-            return httpx.Response(200, content=store[key])
+            return httpx.Response(200, content=store[key], headers={"ETag": etag})
         return httpx.Response(405)
 
     client = httpx.Client(transport=httpx.MockTransport(s3_handler))
@@ -170,12 +170,10 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
     assert p1["chunks_transferred"] > 0
     assert sigv4_verified_count > 5
 
-    # Second identical push skips 100% of chunks & objects via HEAD dedup
     p2 = push_remote(repo, "r2", branch="main", s3_client=client)
     assert p2["chunks_transferred"] == 0
     assert p2["chunks_skipped"] == p1["chunks_transferred"]
 
-    # Clone directly from s3:// into a fresh workspace
     _cloned, cl_rep = clone_remote(
         "s3://talos-bucket/fsae-2026",
         clone_dir,
@@ -189,7 +187,6 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
         src_dir / "build" / "rear_wing.stl"
     ).read_bytes()
 
-    # Air-gapped `--offline` repository MUST hard-block s3:// network remotes!
     offline_dir = tmp_path / "offline_repo"
     off_repo = TalosRepository.init(offline_dir, offline=True)
     off_repo.remote_add("r2", "s3://talos-bucket/fsae-2026", endpoint="http://minio.local:9000")
@@ -203,7 +200,6 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
     stl_path = tmp_path / "build" / "rear_wing.stl"
     assert stl_path.is_file()
 
-    # 1. Full OpenFOAM v2406 case generation
     case_dir = tmp_path / "foam_case"
     meta = generate_openfoam_case(stl_path, case_dir, {"freestream_ms": 40.0, "max_iterations": 600})
     assert meta["turbulence_model"] == "kOmegaSST"
@@ -229,7 +225,6 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
         assert (case_dir / rel).is_file(), f"Missing generated OpenFOAM file: {rel}"
     assert "forceCoeffs" in (case_dir / "system" / "controlDict").read_text()
 
-    # 2. checkMesh quality parser & pre-solve gate
     good_checkmesh = """
     Mesh stats
         points:           184320
@@ -253,7 +248,6 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
     viols = m_bad.quality_violations()
     assert len(viols) == 3
 
-    # 3. simpleFoam residual parser + forceCoeffs parser
     foam_log = """
     Time = 1
     GAMG:  Solving for p, Initial residual = 0.451, Final residual = 0.004, No Iterations 12
@@ -278,7 +272,6 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
     assert abs(fc["cd"] - 0.412) < 1e-4
     assert fc["l_over_d"] > 4.4
 
-    # 4. Dry-run worker execution through WorkerContext
     ctx = WorkerContext(
         repo=repo,
         repo_root=repo.root,

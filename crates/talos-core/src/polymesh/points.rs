@@ -23,8 +23,6 @@ use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
-// Version 1: base size/hash, target size/hash, point count and prefix size;
-// raw prefix, framed coordinate blocks, raw suffix, BLAKE3 of all preceding bytes.
 const MAGIC: &[u8; 8] = b"TLSPNT01";
 const BLOCK: usize = 262_144;
 const BUFFER: usize = 1 << 20;
@@ -125,8 +123,6 @@ fn empty_label_map(file: &mut File, count: usize) -> io::Result<Option<MmapMut>>
     if count == 0 {
         return Ok(None);
     }
-    // Write sentinels before mapping, so a full scratch filesystem yields an I/O
-    // error rather than a signal from storing into an unallocated mapping.
     let unpaired = [0xff; 64 * 1024];
     let mut remaining = count
         .checked_mul(4)
@@ -136,7 +132,6 @@ fn empty_label_map(file: &mut File, count: usize) -> io::Result<Option<MmapMut>>
         file.write_all(&unpaired[..n])?;
         remaining -= n;
     }
-    // SAFETY: The caller exclusively owns this new temporary file and never truncates it.
     Ok(Some(unsafe { MmapMut::map_mut(&*file)? }))
 }
 
@@ -207,7 +202,6 @@ pub(crate) fn encode_patch(
         let tree = Tree::new(base_points, base_bounds);
         timing.lap("points.base_index");
         tracing::debug!(seconds = start.elapsed().as_secs_f64(), "points base index");
-        // Closed at the end of this scope, before the reverse search opens its own.
         let gpu = if base_points.0.is_empty() || target_points.0.is_empty() {
             None
         } else {
@@ -234,8 +228,6 @@ pub(crate) fn encode_patch(
                     if base_label != NONE {
                         let i = base_label as usize;
                         let previous = map_get(candidates, i);
-                        // Only the closest provisional target per base can be reciprocal.
-                        // The reverse tree still checks all other targets within this radius.
                         if previous == NONE || {
                             let p = base_points.at(base_label);
                             squared(p, target_points.at(target_label))
@@ -281,7 +273,6 @@ pub(crate) fn encode_patch(
         file.persist_noclobber(path).map_err(|err| err.error)?;
     }
     if let Err(err) = patch_file.persist_noclobber(&patch) {
-        // The patch is published last. Roll back only the pairing created above.
         if let Some(pairing) = &pairing {
             fs::remove_file(pairing)?;
         }
@@ -381,7 +372,6 @@ fn reverse_on_gpu(
     if candidates.is_empty() {
         return candidates;
     }
-    // The base points of one block's candidates, staged contiguously.
     let mut queries = Vec::with_capacity(candidates.len() * WIDTH);
     for &(_, base) in &candidates {
         queries.extend_from_slice(&base_points.0[base as usize * WIDTH..][..WIDTH]);
@@ -468,7 +458,6 @@ pub(crate) fn verify(
     patch: &Path,
     (size, hash): (u64, blake3::Hash),
 ) -> io::Result<()> {
-    // A newly encoded patch must restore on a CPU-only machine.
     if decode_to(base, patch, io::sink(), Some(false))? != (size, hash) {
         return Err(invalid("points patch does not restore the expected target"));
     }
@@ -507,7 +496,6 @@ fn decode_to(
         .and_then(|end| target_size.checked_sub(end))
         .filter(|_| count <= u64::from(NONE))
         .ok_or_else(|| invalid("invalid points target dimensions"))?;
-    // With no points there is nothing for the plugin to predict from or to decode.
     let gpu = if count == 0 || base_points.0.is_empty() {
         None
     } else {

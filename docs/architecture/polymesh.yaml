@@ -1,0 +1,211 @@
+schema_version: 1
+subsystem: polymesh
+purpose: Store reversible OpenFOAM point and connectivity deltas.
+invariants:
+- Match only unique canonical cycles. Keep winding, label order and residuals needed to replay exact bytes.
+  Validate stream lengths and baseline identity, reconstruct under staging, then publish without replacing
+  an existing directory.
+modules:
+- path: crates/talos-core/src/cas/polymesh_delta.rs
+  responsibility: Materialize flat polymesh-delta-v1 layouts or raw chunk streams to disk with BLAKE3 verification.
+  types:
+  - name: PolyMeshDecoder
+    kind: struct
+    purpose: Cache shared decoded base points and topology across multi-file polyMesh materialization.
+    methods:
+    - name: decode_file
+      visibility: public
+      purpose: Reconstruct and hash-verify a target polyMesh member file from its stored delta layout.
+- path: crates/talos-core/src/polymesh/points.rs
+  responsibility: Pair reciprocal nearest points and encode or decode lossless binary OpenFOAM point coordinate deltas.
+  functions:
+  - name: encode_patch
+    visibility: public
+    purpose: Build a framed, checksummed point-delta patch from reciprocal base-to-target vertex matches.
+  - name: decode_to
+    visibility: public
+    purpose: Reconstruct byte-exact target points from a base points file and a verified delta stream.
+- path: crates/talos-core/src/polymesh/face_match.rs
+  responsibility: Match unique canonical polygon cycles across base and target OpenFOAM meshes using disk-backed buckets.
+  functions:
+  - name: match_faces
+    visibility: public
+    purpose: Partition canonical face cycles into bounded buckets and compute injective face correspondences.
+- path: crates/talos-core/src/polymesh/topology.rs
+  responsibility: Encode, verify, and atomically publish byte-exact OpenFOAM faces, owner, and neighbour connectivity deltas.
+  functions:
+  - name: encode_topology
+    visibility: public
+    purpose: Encode faces, owner, and neighbour streams relative to a matched base polyMesh directory.
+  - name: decode_topology
+    visibility: public
+    purpose: Reconstruct connectivity files under a sibling staging directory and publish without overwriting existing targets.
+- path: crates/talos-core/src/repo/polymesh_delta.rs
+  responsibility: Price opt-in OpenFOAM polyMesh directory deltas against raw CDC during repository staging.
+  functions:
+  - name: TalosRepo::prepare_polymesh_dir
+    visibility: public
+    purpose: Validate changed polyMesh directories, round-trip verify candidate deltas, and commit only gainful chunks.
+tests:
+- path: crates/talos-core/tests/polymesh_vcs.rs
+sources:
+  crates/talos-core/src/cas/polymesh_delta.rs: Materialize a flat polyMesh delta, or a raw chunk stream, into
+    a file.
+  crates/talos-core/src/cas/polymesh_delta/tests.rs: Verify polyMesh delta decoding, corrupt chunk rejection, and atomic file publication.
+  crates/talos-core/src/polymesh/cell_match.rs: Cell matching from an injective face map.
+  crates/talos-core/src/polymesh/container.rs: Define versioned binary patch container headers, stream bounds, and BLAKE3 trailers.
+  crates/talos-core/src/polymesh/face_match.rs: Exact face matching through disk buckets of canonical polygon
+    cycles.
+  crates/talos-core/src/polymesh/face_match/cycles.rs: Canonicalize cyclic vertex lists and track winding orientation for polygon matching.
+  crates/talos-core/src/polymesh/face_match/statistics.rs: Aggregate face match ambiguity, arity, and winding census diagnostics.
+  crates/talos-core/src/polymesh/face_match/tests.rs: Verify disk-bucketed canonical face matching and duplicate cycle rejection.
+  crates/talos-core/src/polymesh/foam.rs: Memory-map and parse binary OpenFOAM polyMesh points, faces, owner, and neighbour headers.
+  crates/talos-core/src/polymesh/foam/incidence.rs: Build borrowed cell-to-face incidence views over parsed OpenFOAM owner and neighbour arrays.
+  crates/talos-core/src/polymesh/foam/validation.rs: Validate OpenFOAM binary list headers, offsets, and label ranges before matching.
+  crates/talos-core/src/polymesh/mod.rs: Expose public OpenFOAM polyMesh delta codecs, parsers, and profiling helpers.
+  crates/talos-core/src/polymesh/payload.rs: Encode and replay block-framed face codes, vertex residuals, and incident cell streams.
+  crates/talos-core/src/polymesh/points.rs: Versioned, lossless binary OpenFOAM point deltas and reciprocal
+    vertex pairing.
+  crates/talos-core/src/polymesh/points/block.rs: Encode and decode bit-plane coordinate residual blocks with wrapping predictor arithmetic.
+  crates/talos-core/src/polymesh/points/search.rs: A balanced spatial index over labels, borrowing the original
+    coordinate bytes.
+  crates/talos-core/src/polymesh/points/tests.rs: Verify reciprocal nearest-point pairing, residual round-trips, and malformed patch errors.
+  crates/talos-core/src/polymesh/precision.rs: Track floating-point precision modes and exact byte-width decoding for OpenFOAM coordinates.
+  crates/talos-core/src/polymesh/profile.rs: Phase counters for the single-job polyMesh benchmark.
+  crates/talos-core/src/polymesh/tests.rs: Verify end-to-end polyMesh topology delta round-trips, staging safety, and error cases.
+  crates/talos-core/src/polymesh/topology.rs: Byte-exact OpenFOAM topology delta (faces, owner, neighbour).
+  crates/talos-core/src/repo/polymesh_delta.rs: Opt-in directory prepass for `TalosRepo::add`.
+  crates/talos-core/tests/polymesh_vcs.rs: Verify polyMesh delta codec selection, storage savings, and byte-exact checkout in TalosRepo.
+  crates/talos-core/tests/polymesh_vcs/fallback.rs: Verify fallback to raw CDC when polyMesh inputs are unsupported, locked, or ungainful.
+  scripts/compare-polymesh-points.py: Compare the point sets of two OpenFOAM binary polyMesh `points` files.
+  scripts/fetch-corpus.py: Download and verify the mesh sample corpus listed in corpus/manifest.json.
+  scripts/pair-polymesh-points.py: Pair reciprocal unique nearest points in two binary OpenFOAM points files.
+  scripts/polymesh_delta.py: Encode and verify a complete flat binary OpenFOAM polyMesh directory on Linux.
+  scripts/polymesh_points.py: Read OpenFOAM binary polyMesh point coordinates without copying the payload.
+  tests/test_polymesh_delta.py: Check empty point array and related polymesh behavior.
+  tests/test_polymesh_directory_delta.py: Check encode requires boundary before starting stages and related
+    polymesh behavior.
+  tests/test_polymesh_pairing.py: Check existing map is preserved and related polymesh behavior.
+  tests/test_polymesh_points.py: Check additions and removals are asymmetric and keep matching references and
+    related polymesh behavior.
+safety:
+  crates/talos-core/src/polymesh/foam.rs:
+    map_file:
+    - Mesh inputs remain unchanged while slices borrow the read-only mapped region.
+  crates/talos-core/src/polymesh/payload.rs:
+    put_words:
+    - Borrow initialized integer words as bytes only for the write, bounded by the slice byte length.
+  crates/talos-core/src/polymesh/points.rs:
+    empty_label_map:
+    - The temporary file is exclusively owned, sized first and never truncated during the writable mapping.
+  crates/talos-core/src/polymesh/profile.rs:
+    Timer::start:
+    - Only read resource usage after the operating system initializes the supplied structure successfully.
+  crates/talos-core/src/polymesh/topology.rs:
+    publish_dir:
+    - Linux renameat2 takes borrowed NUL-terminated paths and directory descriptors.
+    - Apple renamex_np takes borrowed NUL-terminated paths with platform-specific flags.
+    - Pass valid CString pointers for the duration of renameat2 with no replacement.
+    - Keep both CString owners alive across the exclusive renamex_np call.
+    - Windows MoveFileExW accepts only borrowed terminated UTF-16 paths here.
+    - Both backing UTF-16 vectors outlive the call and zero flags prevent replacement.
+  crates/talos-core/src/repo/polymesh_delta.rs:
+    map_file:
+    - Keep baseline and target files stable until all parallel readers have released their mappings.
+length_exceptions:
+  crates/talos-core/src/polymesh/container.rs: Header layout and bounds checks must match between patch creation
+    and parsing.
+  crates/talos-core/src/polymesh/face_match.rs: Candidate classification and unique publication use the same
+    census and ambiguity rules.
+  crates/talos-core/src/polymesh/foam.rs: The parser and borrowed views share one mapped mesh lifetime and
+    enforce the same offset bounds.
+  crates/talos-core/src/polymesh/payload.rs: Block framing and replay must match on face codes, residuals and
+    incident cell order.
+  crates/talos-core/src/polymesh/points.rs: Block dispatch and ordered assembly share predictor state and byte
+    accounting across a full stream.
+  crates/talos-core/src/polymesh/points/block.rs: Predictor, residual packing and inverse decoding must stay
+    aligned on byte planes and wrapping arithmetic.
+  crates/talos-core/src/polymesh/tests.rs: Malformed delta and round-trip cases reuse one synthetic mesh generator
+    and publication checks.
+  crates/talos-core/src/polymesh/topology.rs: Encoding, staged reconstruction and verification must agree on
+    connectivity stream boundaries and publication ordering.
+  crates/talos-core/src/repo/polymesh_delta.rs: Candidate selection and raw cost comparison use shared chunk
+    accounting across related mesh files.
+  crates/talos-core/tests/polymesh_vcs.rs: Repository codec selection tests rely on the same multi-file fixture
+    and byte restoration assertions.
+  scripts/compare-polymesh-points.py: Block spacing and nearest point comparisons must sample identical input
+    ranges and units.
+  scripts/polymesh_delta.py: The command coordinates paired input validation and staged output checks for one
+    delta experiment.
+design_notes:
+  crates/talos-core/src/cas/polymesh_delta.rs:
+  - Every chunk must match its declared length, so checking the declared total up front also fixes the final
+    size before anything is written.
+  - Usually a different filesystem. A failed rename changes neither path, and a destination that cannot be
+    replaced at all also fails in the copy.
+  crates/talos-core/src/polymesh/cell_match.rs:
+  - Faces per endpoint batch and cells per task. A one-thread pool, or at most one chunk, runs the serial loops;
+    tests use a tiny chunk so that small fixtures take the parallel paths.
+  - Baseline endpoints are random reads when faces are renumbered, so they are gathered on the pool one bounded
+    batch at a time; scattering them into cells stays serial.
+  - Face matches are injective. Containment plus equal degree therefore proves equality of incident face sets,
+    without sorting or constructing the sets themselves.
+  - Internal target face f < 10 is the only face of cells f and 49 - f, which lie in distant chunks, so both
+    claims on one baseline cell come from different tasks. Boundary face f >= 10 is the only face of cell f.
+  crates/talos-core/src/polymesh/face_match.rs:
+  - A 20-byte triangle is the smallest record, with a 24-byte index record. The next bucket is read during
+    this one's sort and matching only when their raw bytes total at most this, so the two need at most about
+    352 MiB; a larger or skewed bucket is always held alone.
+  - Faces per partition batch, encoded as four runs per worker. The reused run buffers take 10 + 4 * arity
+    bytes per face of one batch, about 26 MiB for quadrilaterals. Meshes of at most 1/16 batch are encoded
+    as one run. Tests use tiny bounds to reach the parallel paths.
+  - Complete cycles of different arity can never be equal. The GPU validated all four-label records, including
+    unpaired ones.
+  - Detailed reports also need ambiguity, class and winding statistics for every face. Keep that diagnostic
+    path on the reference matcher.
+  crates/talos-core/src/polymesh/payload.rs:
+  - Reuse the winding and rotation found during the exact GPU comparison instead of faulting in the base polygon
+    again.
+  - A u32 has no padding and byte alignment is weaker than word alignment. Borrow the block as bytes for this
+    write only; no word is modified or kept by the writer.
+  - The two independently opened handles have their own seek positions. Write offsets and polygon labels in
+    one pass, without retaining either list or using a second large file.
+  - Incidence prediction resets at every block. Only the prefix of the face offsets depends on earlier blocks,
+    so apply it when publishing in wire order.
+  crates/talos-core/src/polymesh/points.rs:
+  - 'Version 1: base size/hash, target size/hash, point count and prefix size; raw prefix, framed coordinate
+    blocks, raw suffix, BLAKE3 of all preceding bytes.'
+  - Write sentinels before mapping, so a full scratch filesystem yields an I/O error rather than a signal from
+    storing into an unallocated mapping.
+  - Only the closest provisional target per base can be reciprocal. The reverse tree still checks all other
+    targets within this radius.
+  crates/talos-core/src/polymesh/points/block.rs:
+  - In full-transfer mode validate the supplied buffers in place. Do not also allocate 12 MiB of duplicate
+    planes per full-sized block.
+  - Without planes, only the search contract makes a label the nearest. Any in-range label still gives planes
+    that restore the target exactly.
+  crates/talos-core/src/polymesh/points/search.rs:
+  - Widen pruning just enough to see distinct squared distances whose rounded square roots are equal. Visits
+    compare the distances, not this wider bound.
+  - The actual minimum distance stays the bound. Pick a deterministic predictor for exactly equal minima.
+  crates/talos-core/src/polymesh/topology.rs:
+  - 'Both pointers refer to live NUL-terminated paths. Always use an exclusive rename: another process may
+    have created the destination after the initial existence check.'
+  - Both paths are NUL-terminated. The staging directory is a sibling of the destination, so neither replacement
+    nor a cross-volume copy is needed.
+  - Owner and neighbour were hashed while decoding. Faces was decoded as two interleaved streams, so hash the
+    original bytes that both of them matched.
+  crates/talos-core/src/repo/polymesh_delta.rs:
+  - The staging loop enforces locks too; never use a locked sibling to build a candidate that might be published
+    ahead of that check.
+  - Leave a previously stored representation for the same content to the normal ingest path rather than creating
+    an unneeded patch.
+  - If boundary or topology changed alongside points, validate that edit, even when those target bytes already
+    have storage representations.
+  - For points-only revisions, the unchanged topology needs no patch. Still require a supported mesh directory
+    before publishing a delta.
+  - Persist only a roundtrip-verified, gainful candidate. Raw estimates and rejected patches never write chunks
+    to the real CAS.
+  scripts/pair-polymesh-points.py:
+  - The first tree has been released. A target can only pass a reverse check at the one base label recorded
+    above, so confirmed matches are strictly injective.

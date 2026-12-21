@@ -43,49 +43,44 @@
 namespace {
 
 constexpr int kOk = 0;
-constexpr int kBadArgument = -1;  // null pointer, n over kMaxPoints, bad mode, or no tree
-constexpr int kBadLabel = -2;     // decode: predictor label outside the base
-constexpr int kCudaFailed = -3;   // device selection, copy, launch or stream error
-constexpr int kInternal = -4;     // C++ exception, or a tree without Tree::new's shape
+constexpr int kBadArgument = -1;
+constexpr int kBadLabel = -2;
+constexpr int kCudaFailed = -3;
+constexpr int kInternal = -4;
 
-constexpr uint32_t kNone = 0xffffffffu;  // search::NONE
-constexpr uint32_t kLeaf = 32;           // search::LEAF
-constexpr size_t kWidth = 24;            // search::WIDTH
-constexpr uint32_t kMaxPoints = 262144;  // points::BLOCK
+constexpr uint32_t kNone = 0xffffffffu;
+constexpr uint32_t kLeaf = 32;
+constexpr size_t kWidth = 24;
+constexpr uint32_t kMaxPoints = 262144;
 constexpr uint32_t kXor = 0, kOrderedZigzag = 1;
 constexpr uint64_t kSign = 1ull << 63;
-// Tree::new makes 2^k - 1 splits for at most 2^27 leaves of 32, so paths have k <= 27.
 constexpr int kStack = 32;
-constexpr int kSlots = 2;  // calls in flight per context
+constexpr int kSlots = 2;
 constexpr int kThreads = 128;
 constexpr size_t kAlign = 256;
-constexpr uint32_t kFlagLabel = 1, kFlagTree = 2;  // device status bits
+constexpr uint32_t kFlagLabel = 1, kFlagTree = 2;
 
 constexpr double kInfinity = std::numeric_limits<double>::infinity();
-constexpr double kWiden = 4.0 * std::numeric_limits<double>::epsilon();  // exactly 2^-50
+constexpr double kWiden = 4.0 * std::numeric_limits<double>::epsilon();
 
-// search::Split as the Rust side passes it.
 struct Split {
   double value;
   uint64_t axis;
 };
 static_assert(sizeof(Split) == 16, "Split must match #[repr(C)] { f64, u64 }");
 
-// Device copy of search::Tree. labels and splits are null in a decode-only context.
 struct Tree {
-  const uint64_t* base;    // point bits, 3 words per label
-  const uint32_t* labels;  // Tree::labels
-  const Split* splits;     // Tree::splits, preorder
+  const uint64_t* base;
+  const uint32_t* labels;
+  const Split* splits;
   uint32_t count, split_count;
 };
 
-// ---------------------------------------------------------------- device code
 
 __device__ __forceinline__ double as_double(uint64_t bits) {
   return __longlong_as_double(static_cast<long long>(bits));
 }
 
-// search::squared, in Rust's evaluation order.
 __device__ __forceinline__ double squared(const double q[3], const uint64_t* p) {
   const double x = __dsub_rn(q[0], as_double(p[0]));
   const double y = __dsub_rn(q[1], as_double(p[1]));
@@ -93,12 +88,10 @@ __device__ __forceinline__ double squared(const double q[3], const uint64_t* p) 
   return __dadd_rn(__dadd_rn(__dmul_rn(x, x), __dmul_rn(y, y)), __dmul_rn(z, z));
 }
 
-// search::widened.
 __device__ __forceinline__ double widened(double distance) {
   return distance == 0.0 ? 0.0 : __dadd_rn(distance, __dmul_rn(distance, kWiden));
 }
 
-// search::Nearest. visit() takes one label at a time, in the leaf's order.
 struct Nearest {
   uint32_t label = kNone;
   bool tied = false;
@@ -119,14 +112,10 @@ struct Nearest {
   }
 };
 
-// A subtree: labels[begin..begin + len] with splits[split..split + splits].
 struct Node {
   uint32_t begin, len, split, splits;
 };
 
-// Tree::walk with Nearest, iteratively. Each pending far child keeps its squared gap and
-// is tested against the bound only once its near sibling is exhausted, as Rust's `||`.
-// Returns false only for a tree without Tree::new's shape, which open rules out.
 __device__ __forceinline__ bool nearest(const Tree& t, const double q[3], Nearest& best) {
   Node stack[kStack];
   double gaps[kStack];
@@ -137,7 +126,6 @@ __device__ __forceinline__ bool nearest(const Tree& t, const double q[3], Neares
       if (node.splits == 0 || top == kStack) return false;
       const Split s = t.splits[node.split];
       const double gap = __dsub_rn(s.axis == 0 ? q[0] : s.axis == 1 ? q[1] : q[2], s.value);
-      // labels.split_at(len / 2) and children.split_at(children.len() / 2).
       const uint32_t half = node.len / 2, children = node.splits - 1, left = children / 2;
       const Node low{node.begin, half, node.split + 1, left};
       const Node high{node.begin + half, node.len - half, node.split + 1 + left, children - left};
@@ -153,12 +141,11 @@ __device__ __forceinline__ bool nearest(const Tree& t, const double q[3], Neares
     do {
       if (top == 0) return true;
       --top;
-    } while (!(gaps[top] <= best.bound));  // NaN gaps are pruned, as in Rust
+    } while (!(gaps[top] <= best.bound));
     node = stack[top];
   }
 }
 
-// block::ordered, from_ordered, zigzag and unzigzag on raw bits.
 __device__ __forceinline__ uint64_t ordered(uint64_t bits) {
   return bits & kSign ? ~bits : bits ^ kSign;
 }
@@ -168,7 +155,6 @@ __device__ __forceinline__ uint64_t from_ordered(uint64_t bits) {
 __device__ __forceinline__ uint64_t zigzag(uint64_t v) { return (v << 1) ^ (0ull - (v >> 63)); }
 __device__ __forceinline__ uint64_t unzigzag(uint64_t v) { return (v >> 1) ^ (0ull - (v & 1)); }
 
-// Byte b of coordinate `axis` of `row` lives at planes[(8 * axis + b) * rows + row].
 __device__ __forceinline__ void store_lanes(uint8_t* __restrict__ planes, uint32_t rows,
                                             uint32_t row, int axis, uint64_t word) {
   uint8_t* p = planes + size_t(8 * axis) * rows + row;
@@ -185,7 +171,6 @@ __device__ __forceinline__ uint64_t load_lanes(const uint8_t* __restrict__ plane
   return word;
 }
 
-// One thread per query. Residual planes are skipped when xor_planes is null.
 __global__ void __launch_bounds__(kThreads)
 find_kernel(Tree t, const uint64_t* __restrict__ queries, uint32_t rows,
             uint32_t* __restrict__ ids, uint8_t* __restrict__ ties,
@@ -207,13 +192,12 @@ find_kernel(Tree t, const uint64_t* __restrict__ queries, uint32_t rows,
   const uint64_t* p = best.label == kNone ? nullptr : t.base + 3 * size_t(best.label);
 #pragma unroll
   for (int axis = 0; axis < 3; ++axis) {
-    const uint64_t predicted = p ? p[axis] : 0;  // block::prediction
+    const uint64_t predicted = p ? p[axis] : 0;
     store_lanes(xor_planes, rows, i, axis, bits[axis] ^ predicted);
     store_lanes(zig_planes, rows, i, axis, zigzag(ordered(bits[axis]) - ordered(predicted)));
   }
 }
 
-// One thread per point; labels are absolute, kNone predicts all-zero bits.
 __global__ void __launch_bounds__(kThreads)
 decode_kernel(const uint64_t* __restrict__ base, uint32_t count,
               const uint32_t* __restrict__ ids, const uint8_t* __restrict__ planes,
@@ -237,9 +221,7 @@ decode_kernel(const uint64_t* __restrict__ base, uint32_t count,
   }
 }
 
-// ------------------------------------------------------------------ host code
 
-// Makes a device current for this thread and restores the previous one.
 class DeviceScope {
  public:
   cudaError_t enter(int device) {
@@ -258,21 +240,20 @@ class DeviceScope {
   int previous_ = -1;
 };
 
-// Device buffers and a stream for one call at a time, each sized for kMaxPoints.
 struct Slot {
   cudaStream_t stream = nullptr;
-  uint8_t* input = nullptr;     // queries, or residual planes
-  uint32_t* ids = nullptr;      // found labels, or predictor labels
-  uint8_t* ties = nullptr;      // tied flags; null when decode-only
-  uint8_t* output[2] = {};      // XOR and zigzag planes, or decoded points in output[0]
-  uint32_t* status = nullptr;   // kFlag* bits
+  uint8_t* input = nullptr;
+  uint32_t* ids = nullptr;
+  uint8_t* ties = nullptr;
+  uint8_t* output[2] = {};
+  uint32_t* status = nullptr;
 };
 
 struct Context {
   int device = -1;
   bool searchable = false;
   Tree tree{};
-  uint8_t* memory = nullptr;  // the single device allocation behind everything here
+  uint8_t* memory = nullptr;
   Slot slots[kSlots];
   std::mutex mutex;
   std::condition_variable released;
@@ -286,7 +267,6 @@ struct Context {
             uint32_t split_count);
 };
 
-// Allocates on the caller's current device. On failure the destructor frees what exists.
 bool Context::init(const uint8_t* xyz, uint32_t n, const uint32_t* labels, const void* splits,
                    uint32_t split_count) {
   if (cudaGetDevice(&device) != cudaSuccess) {
@@ -295,7 +275,7 @@ bool Context::init(const uint8_t* xyz, uint32_t n, const uint32_t* labels, const
   }
   searchable = labels != nullptr;
   if (!searchable) split_count = 0;
-  size_t size = 0;  // offsets into one allocation, each part kAlign-aligned
+  size_t size = 0;
   const auto take = [&size](size_t bytes) {
     const size_t at = size;
     size += (bytes + kAlign - 1) / kAlign * kAlign;
@@ -338,7 +318,6 @@ bool Context::init(const uint8_t* xyz, uint32_t n, const uint32_t* labels, const
     s.output[1] = searchable ? memory + at[4] : nullptr;
     s.status = reinterpret_cast<uint32_t*>(memory + at[5]);
   }
-  // Upload once on the first stream and wait, so every stream sees the data.
   const cudaStream_t stream = slots[0].stream;
   const auto upload = [&](size_t at, const void* source, size_t bytes) {
     return bytes == 0 || cudaMemcpyAsync(memory + at, source, bytes, cudaMemcpyHostToDevice,
@@ -362,7 +341,6 @@ Context::~Context() {
   if (memory) cudaFree(memory);
 }
 
-// Exclusive use of one of the context's slots; waits while all are busy.
 class Lease {
  public:
   explicit Lease(Context& c) : c_(c) {
@@ -390,12 +368,10 @@ class Lease {
   int index_ = 0;
 };
 
-// Tree::new's shape, which keeps every device read in bounds: labels permute 0..n, each
-// split names an axis, and there are exactly as many splits as Tree::new allocates.
 bool valid_open(const uint8_t* xyz, uint32_t n, const uint32_t* labels, const void* splits,
                 uint32_t split_count) {
   if (n != 0 && !xyz) return false;
-  if (!labels) return true;  // decode only
+  if (!labels) return true;
   uint64_t leaves = (uint64_t(n) + kLeaf - 1) / kLeaf, power = 1;
   while (power < leaves) power <<= 1;
   if (split_count != power - 1 || (split_count != 0 && !splits)) return false;
@@ -419,8 +395,6 @@ bool valid_open(const uint8_t* xyz, uint32_t n, const uint32_t* labels, const vo
     if ((call) != cudaSuccess) return kCudaFailed; \
   } while (0)
 
-// Queues work on the slot's stream and waits for all of it, even when queuing failed,
-// so nothing still uses the slot or a caller buffer once this returns.
 template <class Queue>
 int run(Slot& s, Queue&& queue) {
   const int status = queue(s.stream);
@@ -436,7 +410,6 @@ int device_status(uint32_t flags) {
 
 uint32_t grid(uint32_t n) { return (n + kThreads - 1) / kThreads; }
 
-// Search, check the device flags, and only then copy results to the caller.
 int search_block(const Context& c, Slot& s, const uint8_t* queries, uint32_t n, uint32_t* ids,
                  uint8_t* ties, uint8_t* xor_lanes, uint8_t* zig_lanes) {
   const size_t bytes = size_t(n) * kWidth;
@@ -466,7 +439,6 @@ int search_block(const Context& c, Slot& s, const uint8_t* queries, uint32_t n, 
   });
 }
 
-// Decode, check every label on the device, and only then copy points to the caller.
 int decode_block(const Context& c, Slot& s, const uint32_t* ids, const uint8_t* residual,
                  uint32_t n, uint32_t mode, uint8_t* xyz) {
   const size_t bytes = size_t(n) * kWidth;
@@ -493,7 +465,7 @@ int decode_block(const Context& c, Slot& s, const uint32_t* ids, const uint8_t* 
 
 #undef TRY_CUDA
 
-}  // namespace
+}
 
 extern "C" void* talos_points_open_v1(const uint8_t* xyz, uint32_t n, const uint32_t* labels,
                                       const void* splits, uint32_t split_count) {
@@ -523,10 +495,10 @@ extern "C" int talos_points_find_v1(void* ctx, const uint8_t* queries, uint32_t 
       return kBadArgument;
     if (n == 0) return kOk;
     if (!queries || !ids || !ties) return kBadArgument;
-    Lease lease(*c);  // blocks while every slot is in use
+    Lease lease(*c);
     DeviceScope scope;
     if (scope.enter(c->device) != cudaSuccess) return kCudaFailed;
-    (void)cudaGetLastError();  // drop a stale error left on this thread by other work
+    (void)cudaGetLastError();
     return search_block(*c, lease.slot(), queries, n, ids, ties, xor_lanes, zig_lanes);
   } catch (...) {
     return kInternal;

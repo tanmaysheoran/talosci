@@ -1,0 +1,16 @@
+schema_version: 1
+subsystem: history
+modules:
+  crates/talos-core/src/audit/append.rs: {"symbols": ["AuditLedger::append", "AuditLedger::append_event", "AuditLedger::append_reference_receipt"]}
+  crates/talos-core/src/audit/mod.rs: {"symbols": ["ActorAuditTotals", "AuditEventRecord", "AuditLedger", "AuditLedger::open", "AuditLedger::summary", "AuditLedger::usage_by_actor", "AuditLedger::verify", "AuditSummaryReport", "AuditVerifyReport", "NewAuditEvent", "append", "compute_event_hash", "row_to_record", "tests", "tests::hash_chain_verifies_and_detects_tampering_and_deletion", "tests::sample_event", "update_len_prefixed"]}
+  crates/talos-core/src/repo/audit.rs: {"symbols": ["TalosRepo::audit_summary", "TalosRepo::audit_verify", "TalosRepo::record_push", "TalosRepo::record_run"]}
+  crates/talos-core/src/repo/gc.rs: {"symbols": ["Reachability", "TalosRepo::ensure_private_cas", "TalosRepo::gc", "TalosRepo::gc_reachability", "TalosRepo::gc_with_options", "TalosRepo::gc_with_roots", "TalosRepo::hosted_gc_roots"]}
+  crates/talos-core/src/repo/history/branches.rs: {"symbols": ["BranchTracking", "TalosRepo::branch_create", "TalosRepo::branch_delete", "TalosRepo::branch_delete_with_force", "TalosRepo::branch_list", "TalosRepo::branch_rename", "TalosRepo::branch_set_upstream", "TalosRepo::branch_tracking", "TalosRepo::branch_unset_upstream", "TalosRepo::branch_upstream", "TalosRepo::list_branches", "TalosRepo::remote_branch_list", "upstream_reference"]}
+  crates/talos-core/src/repo/history/commit.rs: {"symbols": ["TalosRepo::commit", "TalosRepo::commit_staged", "TalosRepo::write_snapshot"]}
+  crates/talos-core/src/repo/history/log.rs: {"symbols": ["TalosRepo::ancestor_distances", "TalosRepo::find_lca", "TalosRepo::log"]}
+  crates/talos-core/src/repo/history/mod.rs: {"symbols": ["branches", "commit", "log", "reflog", "revisions", "tags", "validate_ref_name"]}
+  crates/talos-core/src/repo/history/reflog.rs: {"symbols": ["TalosRepo::flush_pending_ref_audit", "TalosRepo::reflog", "TalosRepo::reflog_reference"]}
+  crates/talos-core/src/repo/history/revisions.rs: {"symbols": ["TalosRepo::current_head_ref_name", "TalosRepo::head_tree", "TalosRepo::read_head", "TalosRepo::resolve_base_revision", "TalosRepo::resolve_rev", "TalosRepo::revision_parent"]}
+  crates/talos-core/src/repo/history/tags.rs: {"symbols": ["TalosRepo::tag_create", "TalosRepo::tag_create_as", "TalosRepo::tag_delete", "TalosRepo::tag_list"]}
+  crates/talos-core/src/repo/lineage.rs: {"symbols": ["TalosRepo::lineage", "TalosRepo::list_all_derivations", "TalosRepo::lookup_derivation", "TalosRepo::record_derivation", "TalosRepo::snapshot_derivations"]}
+  crates/talos-core/tests/recovery.rs: {"symbols": ["abandoned_snapshot", "branch_rename_preserves_tracking_and_tags_cannot_be_replaced", "commit", "deleted_branch_is_recoverable_before_retention_expires", "gc_preserves_live_tags_stashes_pins_and_hosted_roots"]}

@@ -1,0 +1,109 @@
+schema_version: 1
+subsystem: tooling
+purpose: Maintain installation, backup, documentation, static assets and source checks.
+invariants:
+- The installer builds in a separate directory before replacing owned links. Use online SQLite backup for live
+  databases. Assemble the landing page in fixed fragment order. Compare source signatures without rewriting
+  the hand-maintained architectural reasoning.
+modules:
+- path: scripts/quality/check.py
+  responsibility: Enforce architecture ownership, comment hygiene, length limits, unsafe notes, and derived symbol inventories.
+  functions:
+  - name: validate
+    visibility: public
+    purpose: Check every maintained source file and subsystem registry entry and optionally refresh derived symbol inventories.
+- path: scripts/quality/inventory.py
+  responsibility: Extract symbols, routes, unsafe sites, and forbidden comment spans across Rust, Python, TypeScript, CSS, and CUDA.
+  functions:
+  - name: inventory
+    visibility: public
+    purpose: Walk maintained source files and yield normalized symbol sets, boundary markers, and comment diagnostics.
+- path: scripts/quality/assemble.py
+  responsibility: Concatenate site-src HTML fragments in deterministic section order to generate site/index.html.
+  functions:
+  - name: assemble
+    visibility: public
+    purpose: Build the complete showcase homepage bytes from ordered fragments under site-src/.
+- path: scripts/check-site.py
+  responsibility: Verify showcase website assets, JavaScript syntax, installer integrity, and README documentation links.
+  functions:
+  - name: main
+    visibility: public
+    purpose: Run all static showcase, installer, and documentation link checks and exit non-zero on failure.
+tests:
+- path: scripts/check-site.py
+sources:
+  docs-site/astro.config.mjs: Register Starlight, site routes and overrides for the documentation build.
+  docs-site/scripts/build-markdown.mjs: Convert rendered documentation into Markdown mirrors and ordered machine-readable
+    indexes.
+  docs-site/src/components/BenchChart.astro: Render interactive codec storage and speed comparison bars inside handbook pages.
+  docs-site/src/components/ChunkBoundaries.astro: Visualize FastCDC and spatial mesh-cell chunk boundaries inside handbook explanations.
+  docs-site/src/components/DrivAerViewer.astro: Embed the interactive DrivAer aerodynamic mesh viewer inside documentation articles.
+  docs-site/src/components/FloatBits.astro: Illustrate IEEE-754 floating-point bit-plane layout and order-preserving keys interactively.
+  docs-site/src/components/Footer.astro: Render the custom Starlight documentation footer with project and repository links.
+  docs-site/src/components/Head.astro: Inject custom fonts, metadata, and theme scripts into documentation page heads.
+  docs-site/src/components/Hero.astro: Render the handbook landing hero with interactive 3D rear-wing canvas and actions.
+  docs-site/src/components/HeroWing.ts: Animate a rotating rear wing with preset camera views and mesh overlays.
+  docs-site/src/components/MarkdownActions.astro: Render copy-markdown and raw-source download controls on documentation pages.
+  docs-site/src/components/PipelineExample.astro: Render an interactive talos.yaml pipeline and derivation graph walkthrough component.
+  docs-site/src/components/ThemeSelect.astro: Render the documentation theme switcher triggering animated mesh remeshing transitions.
+  docs-site/src/components/UgridRecords.astro: Illustrate AFLR3 UGRID binary record layouts and block shuffling interactively.
+  docs-site/src/components/Walkthrough.astro: Render stepped CLI and engineering review walkthrough tabs in handbook articles.
+  docs-site/src/components/themeRemesh.ts: Coordinate the theme change with a moving mesh refinement boundary.
+  docs-site/src/components/wingGeometry.ts: Construct parametric rear wing surfaces and the pivoting flap geometry.
+  docs-site/src/content.config.ts: Register the documentation collection and its Starlight schema.
+  docs-site/src/env.d.ts: Include ambient Astro definitions for the documentation type checker.
+  docs-site/src/styles/custom.css: Import handbook theme, panel, and viewer stylesheets into the Starlight documentation build.
+  docs-site/src/styles/handbook/panels.css: Style interactive walkthrough panels, tabs, and diagram cards inside handbook pages.
+  docs-site/src/styles/handbook/theme.css: Configure Starlight color tokens, typography, and sidebar layout widths for the handbook.
+  docs-site/src/styles/handbook/viewer.css: Style embedded 3D hero and mesh viewer containers inside documentation articles.
+  scripts/backup-talos.sh: Back up live SQLite databases and archive project files excluding transient caches.
+  scripts/check-site.py: Verify showcase website assets, JS syntax, the installer, and README local links.
+  scripts/quality/assemble.py: Combine maintained HTML fragments in published page order.
+  scripts/quality/check.py: Validate architecture links, ownership rules, length exceptions and derived symbol
+    inventories.
+  scripts/quality/inventory.py: Parse source syntax, collecting declarations, route bindings, comments and
+    unsafe sites.
+  scripts/quality/symbols.cjs: Use the TypeScript compiler to locate named declarations and comment spans.
+  site-src/comparison.html: Provide the showcase storage and workflow comparison section fragment for site/index.html.
+  site-src/header.html: Provide the showcase document head, navigation bar, and hero markup fragment.
+  site-src/installation.html: Provide the showcase installation commands, extras guide, and footer markup fragment.
+  site-src/tour.html: Provide the interactive product tour section markup fragment for site/index.html.
+  site-src/workbench.html: Provide the interactive parameter and review workbench showcase section fragment.
+  site/install.sh: Build selected components in an isolated directory and replace only owned command links.
+  site/scripts/motion.js: Synchronize the comparison reveal and native range controls with pointer gestures.
+  site/scripts/nav.js: Manage mobile navigation and clipboard actions on the showcase.
+  site/scripts/param-workbench.js: Update interactive parameter controls and their associated aerodynamic map.
+  site/scripts/runtime.js: Share animation scheduling and reduced motion preferences across the showcase.
+  site/scripts/tour.js: Switch interactive product demonstrations and manage the active simulation view.
+  site/scripts/wing-viewport.js: Project the demonstration wing and respond to viewport and camera changes.
+  site/styles/base.css: Define showcase design tokens, typography, resets, and shared button and card styles.
+  site/styles/hero.css: Style the showcase hero layout, wing canvas overlay, and callout annotations.
+  site/styles/responsive.css: Define responsive breakpoints and mobile layout adjustments for the showcase homepage.
+  site/styles/sections.css: Style showcase feature sections, benchmark tables, and installation panels.
+  site/styles/tour.css: Style the interactive showcase product tour tabs, terminal frames, and transitions.
+  site/styles/workbench.css: Style the interactive showcase parameter workbench panes and floating controls.
+length_exceptions:
+  docs-site/src/components/Hero.astro: The documentation landing illustration uses scoped styles bound to its
+    accessible markup.
+  docs-site/src/components/HeroWing.ts: Camera interpolation, clipping and drawing all depend on the same canvas
+    animation frame.
+  site/scripts/wing-viewport.js: The standalone canvas renderer owns its camera, animation frame and pointer
+    event cleanup.
+  site/styles/hero.css: Hero layout and its canvas annotations rely on the same breakpoint order and containing
+    block.
+  site/styles/workbench.css: The showcase panes and floating controls depend on a single ordered layout cascade.
+design_notes:
+  docs-site/scripts/build-markdown.mjs:
+  - Expressive Code wraps highlighted lines in spans. Rebuild plain <pre><code> blocks before Turndown so code
+    fences survive with their original text.
+  - Source-path footnotes are wrapped in inline code so underscores are not mistaken for Markdown emphasis.
+  docs-site/src/components/HeroWing.ts:
+  - Endplates bound every other surface in Z. Sorting solely by face centers lets the finer mesh bleed through
+    the larger endplate cells at an angle.
+  docs-site/src/components/wingGeometry.ts:
+  - The flap pivots about its trailing edge. Opening DRS lifts its leading edge away from the mainplane while
+    keeping the hinge fixed on the endplates.
+  docs-site/src/styles/handbook/theme.css:
+  - "Starlight reads the same token for both sidebars. Keep the navigation\n   width on the root and narrow\
+    \ only the TOC and its share of the header."

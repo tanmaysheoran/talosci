@@ -1,0 +1,54 @@
+schema_version: 1
+subsystem: merge
+purpose: Compare trees and replay deltas with explicit conflict resolution.
+invariants:
+- Combine only eligible text or structured data. Store unresolved base, ours and theirs identities in the index.
+  Persist branch, expected tip and step cursor after each transition. A changed replacement tree loses gates
+  and derivations, and the rewrite map identifies the operator without charging compute twice.
+modules:
+- path: crates/talos-core/src/repo/merge/engine.rs
+  responsibility: Execute automatic, ff-only, no-ff, and squash merges, emit conflict markers for text overlap, and abort or continue merges.
+  functions:
+  - name: TalosRepo::merge_strategy
+    visibility: public
+    purpose: Merge a revision using default, ff-only, no-ff, or squash strategy while preserving lazy state and recovery metadata.
+  - name: TalosRepo::finish_merge
+    visibility: public
+    purpose: Complete a resolved merge or restore pre-merge workspace and staging state on abort, including legacy MERGE_HEAD recovery.
+- path: crates/talos-core/src/repo/merge/sequencer.rs
+  responsibility: Persist ordered cherry-pick, revert, and linear rebase plans across conflicts, edit pauses, restarts, skips, and aborts.
+  functions:
+  - name: TalosRepo::start_sequence
+    visibility: public
+    purpose: Validate all replay instructions, check linear ranges for merge commits, and launch execution.
+  - name: TalosRepo::resume_sequence
+    visibility: public
+    purpose: Continue, skip, or abort a persisted sequencer operation while preserving lazy materialization state.
+- path: crates/talos-core/src/repo/merge/rewrite.rs
+  responsibility: Record provenance-preserving replacement snapshots for amend, cherry-pick, and rebase without duplicating compute expenditure.
+  functions:
+  - name: TalosRepo::amend
+    visibility: public
+    purpose: Replace HEAD with a new immutable snapshot while retaining original authorship and recording the rewrite operator.
+  - name: TalosRepo::rewrite_info
+    visibility: public
+    purpose: Query original snapshot links, operators, and validation-required flags for a replacement revision.
+- path: crates/talos-core/src/repo/diff.rs
+  responsibility: Compute STL Cell-BVH geometric diffs for committed or uncommitted workspace files and expose the typed RepoDiffReport facade.
+  functions:
+  - name: TalosRepo::diff
+    visibility: public
+    purpose: Return a typed RepoDiffReport between two revisions by delegating to the unified compare engine.
+tests:
+- path: tests/test_workspace_history.py
+sources:
+  crates/talos-core/src/diff/mod.rs: Structured YAML/JSON numeric diff (% delta) and deterministic 3-way structured
+    merge (PLAN.md §1.5).
+  crates/talos-core/src/repo/diff.rs: Compute committed and read-only workspace STL geometry diffs and delegate typed revision diffs to compare.
+  crates/talos-core/src/repo/merge/conflicts.rs: Guard binary conflict paths and resolve outstanding conflicts with ours, theirs, or edited text.
+  crates/talos-core/src/repo/merge/engine.rs: Compute three-way text and structured merges, emit text conflict markers, and persist cancellation state.
+  crates/talos-core/src/repo/merge/mod.rs: Connect conflict resolution and the replay sequencer to the three-way
+    merge engine.
+  crates/talos-core/src/repo/merge/rewrite.rs: Preserve authorship, propagate validation invalidation, and record rewrite provenance for replacement snapshots.
+  crates/talos-core/src/repo/merge/sequencer.rs: Validate ordered replay instructions and persist progress
+    across restarts, edit pauses, and conflicts.

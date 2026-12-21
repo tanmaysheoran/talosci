@@ -1,0 +1,281 @@
+@font-face {
+	font-family: 'Instrument Sans';
+	src: url('/fonts/instrument-sans.woff2') format('woff2');
+	font-weight: 400 700;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'DM Mono';
+	src: url('/fonts/dm-mono.woff2') format('woff2');
+	font-display: swap;
+}
+
+:root {
+	--sl-font: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+	--sl-font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+	--sl-color-accent-low: #13284a;
+	--sl-color-accent: #6096ff;
+	--sl-color-accent-high: #a8c8ff;
+	--sl-color-text-accent: var(--sl-color-accent-high);
+	--sl-color-text-invert: #08101f;
+	--sl-color-bg-accent: var(--sl-color-accent);
+
+	--sl-color-black: #07080b;
+	--sl-color-gray-7: #0c0e14;
+	--sl-color-gray-6: #11141c;
+	--sl-color-bg: var(--sl-color-black);
+	--sl-color-bg-nav: var(--sl-color-bg);
+	--sl-color-bg-sidebar: var(--sl-color-gray-7);
+	--sl-color-bg-inline-code: #171b26;
+	--sl-color-hairline: rgb(255 255 255 / 8%);
+	--sl-color-hairline-light: rgb(255 255 255 / 15%);
+	--sl-color-hairline-shade: var(--sl-color-hairline);
+	--sl-color-text: #ccd6e7;
+
+	--sl-content-width: 52rem;
+	--sl-sidebar-width: 19rem;
+	--sl-line-height: 1.7;
+}
+
+@media screen and (min-width: 72rem) {
+	[data-has-toc] :is(.main-frame, header.header) {
+		--sl-sidebar-width: 15rem;
+	}
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #dbe8ff;
+	--sl-color-accent: #165bcf;
+	--sl-color-accent-high: #0e3f96;
+	--sl-color-text-accent: var(--sl-color-accent);
+	--sl-color-text-invert: #ffffff;
+	--sl-color-bg-accent: var(--sl-color-accent);
+
+	--sl-color-bg: #ffffff;
+	--sl-color-bg-nav: #ffffff;
+	--sl-color-bg-sidebar: #f7f9fc;
+	--sl-color-bg-inline-code: #eff3f8;
+	--sl-color-hairline: #e3e9f2;
+	--sl-color-hairline-light: #dde4ee;
+	--sl-color-hairline-shade: #dde4ee;
+	--sl-color-text: #39485e;
+	--sl-color-gray-6: #eff3f8;
+	--sl-color-gray-7: #f7f9fc;
+	--sl-color-black: #ffffff;
+	--sl-color-white: #142035;
+}
+
+html {
+	scroll-behavior: smooth;
+}
+
+body {
+	font-feature-settings: 'ss01' on;
+	-webkit-font-smoothing: antialiased;
+}
+
+header.header {
+	backdrop-filter: saturate(140%) blur(12px);
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+site-search button[data-open-modal] {
+	border-radius: 8px;
+}
+
+.theme-mesh {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	view-transition-name: theme-mesh;
+}
+
+html.remeshing::view-transition {
+	pointer-events: none;
+}
+
+html.remeshing::view-transition-group(*),
+html.remeshing::view-transition-old(root),
+html.remeshing::view-transition-new(*) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+html.remeshing::view-transition-group(theme-mesh) {
+	z-index: 1;
+}
+
+@media (width < 50rem) {
+	html:not([data-has-sidebar]) header.header {
+		--sl-nav-gap: 0.5rem;
+	}
+
+	html:not([data-has-sidebar]) .right-group {
+		display: flex;
+	}
+
+	html:not([data-has-sidebar]) .right-group .social-icons {
+		display: none;
+	}
+
+	html:not([data-has-sidebar]) .title-wrapper {
+		margin-inline-end: auto;
+	}
+}
+
+@media (width < 23rem) {
+	html:not([data-has-sidebar]) header.header {
+		--sl-nav-pad-x: 0.5rem;
+		--sl-nav-gap: 0.375rem;
+	}
+
+	html:not([data-has-sidebar]) .site-title {
+		font-size: 1rem;
+	}
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4) {
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+
+.sl-markdown-content :is(p, li):not(:where(.not-content *)) {
+	text-wrap: pretty;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+	text-underline-offset: 0.18em;
+	text-decoration-thickness: 1px;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	text-decoration-color: currentColor;
+}
+
+.sl-markdown-content table {
+	font-size: 0.92rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content th {
+	white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+	.sl-markdown-content :is(th, td) {
+		padding-inline: 0.5rem;
+	}
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 4px;
+	padding: 0.08em 0.34em;
+}
+
+.sl-markdown-content pre {
+	border-radius: 10px;
+}
+
+.lead {
+	font-size: clamp(1.14rem, 1.6vw, 1.32rem);
+	line-height: 1.5;
+	letter-spacing: -0.012em;
+	color: var(--sl-color-white);
+	max-width: 42rem;
+	margin: 0.8rem 0 2rem;
+}
+
+.kicker {
+	font-family: var(--sl-font-mono);
+	font-size: 0.75rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--sl-color-text-accent);
+	margin-bottom: 0.75rem;
+}
+
+.doc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+	gap: 1rem;
+	margin: 1.75rem 0 2.25rem;
+}
+
+.doc-card {
+	display: flex;
+	flex-direction: column;
+	padding: 1.15rem 1.2rem 1.2rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--sl-color-bg-sidebar) 88%, var(--sl-color-bg));
+	text-decoration: none !important;
+	transition:
+		border-color 0.16s ease,
+		transform 0.16s ease,
+		background-color 0.16s ease;
+}
+
+.doc-card:focus-visible {
+	outline: 2px solid var(--sl-color-accent);
+	outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.doc-card:hover {
+		border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--sl-color-hairline));
+		background-color: var(--sl-color-bg-sidebar);
+		transform: translateY(-1px);
+	}
+}
+
+.doc-card:active {
+	border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--sl-color-hairline));
+	transform: scale(0.99);
+}
+
+.doc-card strong {
+	display: block;
+	font-size: 1.02rem;
+	line-height: 1.3;
+	color: var(--sl-color-white);
+	margin-bottom: 0.38rem;
+}
+
+.doc-card span {
+	display: block;
+	font-size: 0.9rem;
+	line-height: 1.55;
+	color: var(--sl-color-text);
+}
+
+.doc-card em {
+	margin-top: auto;
+	padding-top: 0.75rem;
+	font-style: normal;
+	font-family: var(--sl-font-mono);
+	font-size: 0.78rem;
+	color: var(--sl-color-text-accent);
+}
+
+.source-note {
+	display: block;
+	margin-top: 2rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--sl-color-hairline);
+	font-family: var(--sl-font-mono);
+	font-size: 0.76rem;
+	line-height: 1.65;
+	color: var(--sl-color-gray-3);
+	overflow-wrap: anywhere;
+}
+
+[hidden] {
+	display: none !important;
+}
+

@@ -20,9 +20,6 @@ struct Base {
   uint32_t faces, label_count, internal, points, cells;
 };
 
-// Each incident cell is either absolute or relative to the previous face.
-// Compose two runs in order: the right run inherits the left endpoint only
-// if it has not seen an absolute predictor. Bits 0 and 1 track the two lists.
 struct Step {
   uint32_t ends, literals, owner, neighbour, inherit;
 };
@@ -30,8 +27,6 @@ __device__ constexpr Step identity() { return {0, 0, 0, 0, 3}; }
 
 struct Compose {
   __host__ __device__ Step operator()(const Step& a, const Step& b) const {
-    // Saturating lengths retain overflow evidence on corrupt blocks. In
-    // contrast, cell arithmetic must wrap exactly as Rust wrapping_add.
     const uint32_t e = a.ends + b.ends, l = a.literals + b.literals;
     return {e > max_words ? max_words + 1 : e, l > max_words ? max_words + 1 : l,
             b.owner + ((b.inherit & 1) ? a.owner : 0),
@@ -44,8 +39,6 @@ struct Result {
   uint32_t invalid, words;
 };
 
-// Each stream owns its buffers. The emit kernel reuses codes and residuals
-// for output after the scan has consumed them. No allocation per block.
 struct Batch {
   uint32_t map[max_faces], codes[max_faces], owner[max_faces], neighbour[max_faces];
   uint32_t literals[max_words], labels[max_words];
@@ -73,7 +66,7 @@ __device__ bool predictor(Base b, Batch* p, uint32_t i, uint32_t ni, Step& s) {
   const uint32_t a = b.cell_inverse[own], z = nei == none ? none : b.cell_inverse[nei];
   if (a != none || z != none) {
     s.inherit = 2;
-    s.owner += min(a, z);  // NONE sorts after any valid cell
+    s.owner += min(a, z);
     if (a != none && z != none) {
       s.inherit = 0;
       s.neighbour += max(a, z);
@@ -193,13 +186,11 @@ struct Lease {
   }
 };
 
-// On an enqueue failure still drain every pending copy before the host
-// slices, stack variables or device slot can be reused.
 struct Drain {
   cudaStream_t stream;
   ~Drain() { if (stream) cudaStreamSynchronize(stream); }
 };
-}  // namespace
+}
 
 extern "C" void* talos_replay_open_v1(
     const uint8_t* offsets, const uint8_t* labels, const uint8_t* owner, const uint8_t* neighbour,

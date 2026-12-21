@@ -4,22 +4,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import RLock
 from typing import Any
+
+from talos_ci.server.sqlite_store import SqliteStore
+from talos_ci.server.sqlite_store import now_iso as _now_iso
 
 TERMINAL_STATES = frozenset({"completed", "failed", "cancelled", "interrupted"})
 ACTIVE_STATES = frozenset({"queued", "running"})
 
-MAX_LOG_BYTES = 1024 * 1024  # 1 MiB
+MAX_LOG_BYTES = 1024 * 1024
 LOG_HEAD_BYTES = 256 * 1024
 LOG_TAIL_BYTES = 512 * 1024
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def _duration_seconds(started_at: str | None, finished_at: str | None) -> float | None:
@@ -33,31 +30,16 @@ def _duration_seconds(started_at: str | None, finished_at: str | None) -> float 
         return None
 
 
-class RunStore:
+class RunStore(SqliteStore):
     """Per-repository SQLite store at `.talos/workbench/runs.sqlite`."""
 
     def __init__(self, repo_root: Path) -> None:
         self.repo_root = Path(repo_root).resolve()
         self.workbench_dir = self.repo_root / ".talos" / "workbench"
         self.runs_dir = self.workbench_dir / "runs"
-        self.db_path = self.workbench_dir / "runs.sqlite"
-        self._lock = RLock()
-        self.workbench_dir.mkdir(parents=True, exist_ok=True)
+        self._init_store(self.workbench_dir / "runs.sqlite")
         self.runs_dir.mkdir(parents=True, exist_ok=True)
         self._init_schema()
-
-    @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(self.db_path, timeout=5.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        conn.execute("PRAGMA foreign_keys = ON")
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
 
     def _init_schema(self) -> None:
         with self._lock, self._connect() as db:

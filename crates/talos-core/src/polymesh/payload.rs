@@ -105,8 +105,6 @@ pub fn encode(
                 arity as u32
             } else if let Some(code) = quad_codes.map(|codes| codes[face]).filter(|&code| code < 8)
             {
-                // Reuse the winding and rotation found during the exact GPU
-                // comparison instead of faulting in the base polygon again.
                 if arity != 4 {
                     return Err(bad("quad match for non-quad face"));
                 }
@@ -143,8 +141,6 @@ pub fn encode(
 fn put_words(out: &mut impl Write, words: &[u32]) -> Result<()> {
     #[cfg(target_endian = "little")]
     {
-        // A u32 has no padding and byte alignment is weaker than word alignment. Borrow
-        // the block as bytes for this write only; no word is modified or kept by the writer.
         let bytes = unsafe {
             std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), std::mem::size_of_val(words))
         };
@@ -168,8 +164,6 @@ pub fn create_files(dir: &Path, label_start: usize) -> Result<[BufWriter<File>; 
             .open(dir.join(name))
     };
     let offsets = create("faces")?;
-    // The two independently opened handles have their own seek positions. Write offsets and
-    // polygon labels in one pass, without retaining either list or using a second large file.
     let mut labels = OpenOptions::new().write(true).open(dir.join("faces"))?;
     labels.seek(SeekFrom::Start(label_start as u64))?;
     Ok([offsets, labels, create("owner")?, create("neighbour")?]
@@ -204,7 +198,6 @@ impl<W: Write> Outputs<W> {
         self.offsets.write_all(framing[1])?;
         self.labels.write_all(framing[2])?;
         self.owner.write_all(framing[4])?;
-        // Validated padding is all -1; only its length and raw enclosing framing are stored.
         let padding = [0xff; 64 * 1024];
         let mut remaining = (layout.neighbours - layout.internal) * 4;
         while remaining > 0 {
@@ -256,12 +249,10 @@ fn replay_face(out: &mut Vec<u32>, base: &[u8], code: u32, vertex_inverse: &[u32
     }
 }
 
-// Incidence prediction resets at every block. Only the prefix of the face
-// offsets depends on earlier blocks, so apply it when publishing in wire order.
 #[derive(Default)]
 struct FaceBlock {
     first: usize,
-    codes: Vec<u32>, // replaced by local end offsets during replay
+    codes: Vec<u32>,
     literals: Vec<u32>,
     owner: Vec<u32>,
     neighbour: Vec<u32>,
@@ -414,7 +405,6 @@ pub(super) fn decode<W: Write>(
             .try_for_each(|block| block.replay(predict, layout, &vertices))?;
         timing.lap("decode_payload.replay");
         for block in batch {
-            // GPU buffers retain their full capacity and initialized length.
             let len = *block.codes.last().unwrap() as usize;
             if len > layout.labels - label_count || len > block.labels.len() {
                 return Err(bad("topology polygon labels exceed their declared bound"));

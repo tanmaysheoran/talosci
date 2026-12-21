@@ -52,7 +52,6 @@ function parsePlyHeader(buffer: ArrayBuffer) {
       && properties.every(({ type, countType }) => Object.hasOwn(PLY_TYPES, type)
         && (countType === undefined || Object.hasOwn(PLY_TYPES, countType))));
   if (!valid) throw new Error("This file does not have a valid PLY header.");
-  // Match PLYLoader: the body follows CRLF only when the whole header uses it.
   return { format, elements, bodyStart: match[0].length + (head.startsWith("ply\r\n") ? 1 : 0) };
 }
 
@@ -148,7 +147,6 @@ async function parsePly(data: Blob): Promise<PreviewMeshData> {
   const fans = scanPlyFaces(buffer);
   const { PLYLoader } = await import("three/examples/jsm/loaders/PLYLoader.js");
   const loader = new PLYLoader();
-  // Colors and face UVs are not displayed; hiding them keeps the loader's output indexed.
   loader.setPropertyNameMapping({ red: "_", diffuse_red: "_", r: "_", diffuse_r: "_", texcoord: "_" });
   const geometry = loader.parse(buffer);
   try {
@@ -159,8 +157,6 @@ async function parsePly(data: Blob): Promise<PreviewMeshData> {
 }
 
 async function parseObj(data: Blob): Promise<PreviewMeshData> {
-  // Keep only surface data. Groups and materials would split the mesh, and a line or point
-  // element makes OBJLoader turn its whole group, faces included, into a non-mesh object.
   const text = (await data.text())
     .replace(/\\\r?\n/g, " ")
     .replace(/#.*$/gm, "")
@@ -176,7 +172,6 @@ async function parseObj(data: Blob): Promise<PreviewMeshData> {
   const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
   const mesh = new OBJLoader().parse(text).children[0] as Mesh<BufferGeometry, Material>;
   try {
-    // OBJLoader output is non-indexed. Missing vertices become NaN and fail validation.
     return toPreview(mesh.geometry, Array.from({ length: triangles * 3 }, (_, i) => i));
   } finally {
     mesh.geometry.dispose();

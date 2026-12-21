@@ -119,15 +119,6 @@ def _resolve_input_ref(
     stage_outputs_artifacts: dict[str, dict[str, str]],
     stage_outputs_paths: dict[str, dict[str, Path]],
 ) -> ResolvedInput:
-    """Resolve a stage input string into `ResolvedInput(path, artifact_id, key_hash, members)`.
-
-    Supports:
-    - Upstream stage output reference: `<stage>.<output_key>` (e.g. `geometry.mesh`)
-    - Workspace file path: `params/wing.yaml`
-    - Workspace file section selector: `params/vehicle.yaml#chassis_aero`
-    - Workspace folder path (e.g. `cases/motorbike` or `cases/motorbike/`): ingests each member
-      file and a canonical `talos.directory.v1` manifest for content-addressed caching & lineage.
-    """
     if "." in src_ref and "/" not in src_ref and "#" not in src_ref:
         maybe_stage, maybe_out = src_ref.split(".", 1)
         if maybe_stage in config.stages and maybe_out in config.stages[maybe_stage].outputs:
@@ -269,7 +260,6 @@ def run_pipeline(
         resolved_params = config.resolve_profile_value(st_cfg.params, profile)
         solver_digest = get_worker_digest(worker_name)
 
-        # Resolve inputs & build deterministic cache key inputs
         input_paths: dict[str, Path] = {}
         input_artifact_ids: dict[str, str] = {}
         key_inputs: dict[str, str] = {}
@@ -282,10 +272,8 @@ def run_pipeline(
             input_artifact_ids[in_name] = resolved.artifact_id
             for rel_member, member_aid in resolved.members.items():
                 input_artifact_ids[f"{in_name}/{rel_member}"] = member_aid
-            # When `#section` selector or directory manifest is used, key on key_hash!
             key_inputs[in_name] = resolved.key_hash if resolved.key_hash is not None else resolved.artifact_id
 
-        # Include regulation_profile & custom regulations in geometry cache key so rulebook switches invalidate cleanly
         key_params = dict(resolved_params)
         if stage_name == "geometry":
             key_params["_regulation_profile"] = config.project.regulation_profile
@@ -304,11 +292,9 @@ def run_pipeline(
         cached = repo.lookup_derivation(dkey)
 
         if cached is not None:
-            # 100% CONTENT-ADDRESSED CACHE HIT (0 ms compute!)
             deriv_id = cached["id"]
             deriv_obj = cached["derivation"]
             out_artifacts: dict[str, str] = deriv_obj["outputs"]
-            # Materialize cached output artifacts onto disk if missing or modified
             for out_name, rel_out in st_cfg.outputs.items():
                 if out_name in out_artifacts:
                     repo.materialize_artifact(out_artifacts[out_name], rel_out)
@@ -318,7 +304,6 @@ def run_pipeline(
             cache_hits += 1
             atr_cost = 0.0
         else:
-            # CACHE MISS -> lazily load worker, enforce budget cap, ingest outputs, store Derivation
             worker_fn = load_worker_fn(worker_name)
             t_stage_start = time.perf_counter()
             stage_runtime = (
@@ -455,7 +440,6 @@ def run_pipeline(
     snapshot_id: str | None = None
     if commit_message is not None:
         if stage_outputs_on_commit:
-            # Stage all pipeline config/inputs + outputs that exist in workspace
             to_stage: list[str] = ["talos.yaml"] if config_from_file and (repo.root / "talos.yaml").is_file() else []
             for st_cfg in config.stages.values():
                 for src in st_cfg.inputs.values():
@@ -466,7 +450,6 @@ def run_pipeline(
                     if target.is_file():
                         to_stage.append(src_clean)
             to_stage.extend(all_output_rel_paths)
-            # Deduplicate preserving order
             seen: set[str] = set()
             unique_paths = [p for p in to_stage if not (p in seen or seen.add(p))]
             repo.add(unique_paths)

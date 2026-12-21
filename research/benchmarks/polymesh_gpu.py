@@ -104,7 +104,6 @@ def points(base, target, work, env, cuda):
 
 def repository(base, target, work, env, cuda):
     if cuda:
-        # Exercise the actual saved setting, not an explicit library override.
         env = env.copy()
         env.pop("TALOS_POLYMESH_CUDA")
     _, calls, log = run(
@@ -209,7 +208,6 @@ def main(work, library, output):
         or TRACE + "fallback" in smoke.stderr
     ):
         raise RuntimeError(f"Native topology CUDA probe failed: {smoke.stderr[-1500:]}")
-    # Prove the built-in two-codec library compiles and runs before fetching 7 GB.
     probe = subprocess.run(
         [
             "cargo",

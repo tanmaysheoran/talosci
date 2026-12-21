@@ -168,8 +168,6 @@ mod tests {
     }
 
     const BASE_POLYGONS: &[&[u32]] = &[&[0, 1, 2], &[1, 2, 3], &[0, 1, 4], &[0, 2, 5]];
-    // Each target vertex 0..5 maps to base vertices 2, 5, 1, 4, 0, 3 respectively.
-    // Rotate most cycles, reverse the first, and put the boundary faces in another order.
     const TARGET_POLYGONS: &[&[u32]] = &[&[4, 0, 2], &[0, 1, 4], &[5, 2, 0], &[3, 4, 2]];
     const VERTICES: &[u32] = &[2, 5, 1, 4, 0, 3, NONE, NONE];
 
@@ -187,7 +185,6 @@ mod tests {
         let (vertices, paired, same_label) = foam::vertex_map(&vertex_file, 8, 8).unwrap();
         assert_eq!((paired, same_label), (6, 0));
 
-        // One high-separation vertex on each of two faces determines the two cell maxima.
         let vertex_classes = vec![0, 2, 0, 0, 0, 5, precision::UNPAIRED, precision::UNPAIRED];
         let (face_map, face_classes) = face_match::match_faces(
             &base,

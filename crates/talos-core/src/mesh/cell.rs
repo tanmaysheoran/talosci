@@ -37,7 +37,6 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
         return Err(TalosError::MeshCodec("cannot encode empty cell".into()));
     }
 
-    // Collect all referenced (key, raw_bits) pairs and deduplicate by exact key (bit-identical welding).
     let mut verts_with_keys: Vec<(u128, [u32; 3])> = Vec::with_capacity(cell_tris.len() * 3);
     for t in cell_tris {
         verts_with_keys.push((t.keys[0], t.verts[0]));
@@ -50,7 +49,6 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
     let v_count = verts_with_keys.len();
     let t_count = cell_tris.len();
 
-    // Compute finite-only bbox (MESH_CODEC_PLAN.md §3.2)
     let mut bmin = [f32::INFINITY; 3];
     let mut bmax = [f32::NEG_INFINITY; 3];
     let mut any_finite = [false; 3];
@@ -99,7 +97,6 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
         }
     }
 
-    // Lookup vertex table indices via binary search on sorted Morton keys.
     let mut bytes = Vec::with_capacity(16 + v_count * 12 + t_count * 6);
     bytes.extend_from_slice(GEOM_MAGIC);
     bytes.push(GEOM_VERSION);
@@ -130,18 +127,15 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
         i2_vals.push(i2);
     }
 
-    // I0: delta from previous i0 (non-negative by construction)
     let mut prev_i0: i64 = 0;
     for &i0 in &i0_vals {
         debug_assert!(i0 >= prev_i0, "i0 must be non-decreasing");
         encode_varint((i0 - prev_i0) as u64, &mut bytes);
         prev_i0 = i0;
     }
-    // I1: zigzag(i1[t] - i0[t])
     for t in 0..t_count {
         encode_varint(zigzag_encode_i64(i1_vals[t] - i0_vals[t]), &mut bytes);
     }
-    // I2: zigzag(i2[t] - i0[t])
     for t in 0..t_count {
         encode_varint(zigzag_encode_i64(i2_vals[t] - i0_vals[t]), &mut bytes);
     }
@@ -194,8 +188,6 @@ pub fn decode_cell_geom(buf: &[u8]) -> Result<DecodedCellGeom> {
     let t_count = usize::try_from(t_u64)
         .map_err(|_| TalosError::MeshCodec("GEOM tri_count overflows usize".into()))?;
 
-    // Check remaining bytes BEFORE allocating anything:
-    // need 12 * v_count bytes for X/Y/Z planes plus at least 3 * t_count bytes for I0/I1/I2 varints.
     let plane_bytes = v_count
         .checked_mul(12)
         .ok_or_else(|| TalosError::MeshCodec("GEOM plane size overflow".into()))?;
@@ -285,7 +277,6 @@ pub fn decode_cell_geom(buf: &[u8]) -> Result<DecodedCellGeom> {
         )));
     }
 
-    // Validate canonical rotation, canonical ordering, and verify every vertex in the table is used (uniqueness!).
     let mut used = vec![false; v_count];
     let mut triangles = Vec::with_capacity(t_count);
     let mut prev_tri_keys: Option<[u128; 3]> = None;
@@ -367,7 +358,6 @@ mod tests {
             assert_eq!(dec.vertices[i2 as usize], t.verts[2]);
         }
 
-        // Trailing garbage must be rejected
         let mut corrupted = enc.bytes.clone();
         corrupted.push(0x00);
         assert!(decode_cell_geom(&corrupted).is_err());

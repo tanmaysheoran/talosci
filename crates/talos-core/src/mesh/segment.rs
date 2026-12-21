@@ -9,7 +9,7 @@ pub const BOUNDARY_HASH_CONTEXT: &str = "talosci mesh-cells-v1 boundary";
 
 /// Frozen segmentation constants for `mesh-cells-v1`.
 pub const MIN_TRIS: usize = 1024;
-pub const MASK: u64 = 0x7FF; // 11 bits -> natural cut probability 1/2048 per anchor group
+pub const MASK: u64 = 0x7FF;
 pub const MAX_TRIS: usize = 16384;
 
 /// Deterministic boundary hash `H(a)` for a group with anchor vertex `a` (raw `u32` bit patterns).
@@ -47,37 +47,20 @@ pub fn segment_into_cells(sorted_tris: &[CanonicalTriangle]) -> Vec<Range<usize>
         }
         let group_len = g_end - g_start;
 
-        // Rule 1: if cell is non-empty and adding the group would exceed MAX_TRIS, close cell first.
-        if cell_len > 0 && cell_len + group_len > MAX_TRIS {
+        if (cell_len > 0 && cell_len + group_len > MAX_TRIS)
+            || (cell_len >= MIN_TRIS && (anchor_boundary_hash(anchor_verts) & MASK) == 0)
+        {
             cells.push(cell_start..g_start);
             cell_start = g_start;
-            cell_len = 0;
-        } else if cell_len >= MIN_TRIS && (anchor_boundary_hash(anchor_verts) & MASK) == 0 {
-            // Rule 2: natural content-defined boundary cut.
-            cells.push(cell_start..g_start);
-            cell_start = g_start;
-            cell_len = 0;
         }
 
-        // Rule 3: add the group; if a single group > MAX_TRIS, split into consecutive MAX_TRIS pieces.
         if group_len > MAX_TRIS {
-            let mut pos = g_start;
-            while pos < g_end {
-                let end = (pos + MAX_TRIS).min(g_end);
-                if end - pos == MAX_TRIS {
-                    cells.push(pos..end);
-                    pos = end;
-                    cell_start = pos;
-                    cell_len = 0;
-                } else {
-                    cell_start = pos;
-                    cell_len = end - pos;
-                    pos = end;
-                }
+            while g_end - cell_start >= MAX_TRIS {
+                cells.push(cell_start..cell_start + MAX_TRIS);
+                cell_start += MAX_TRIS;
             }
-        } else {
-            cell_len += group_len;
         }
+        cell_len = g_end - cell_start;
 
         g_start = g_end;
     }
@@ -96,7 +79,6 @@ mod tests {
 
     #[test]
     fn segment_covers_all_triangles_and_respects_max_tris() {
-        // Construct a single oversized anchor group (> MAX_TRIS) plus regular groups.
         let mut tris = Vec::with_capacity(MAX_TRIS + 500);
         let a = [0.0f32.to_bits(); 3];
         for i in 0..(MAX_TRIS + 500) {

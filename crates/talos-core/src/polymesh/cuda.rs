@@ -85,8 +85,6 @@ fn api(preference: Option<bool>) -> Option<&'static Api> {
         {
             return None;
         }
-        // SAFETY: Talos's own build or an explicitly supplied process-level
-        // plugin implements these versioned ABIs. The static retains its handle.
         unsafe {
             #[cfg(unix)]
             let lib = {
@@ -126,9 +124,6 @@ pub(super) fn match_quads(
     let (to, tl) = target.faces.compact();
     let mut map = vec![NONE; target.faces.len()];
     let mut codes = vec![u8::MAX; target.faces.len()];
-    // SAFETY: Faces::open fixes the lengths of both arrays (faces + 1
-    // offsets and label_count labels). Counts fit signed 32-bit OpenFOAM
-    // labels. The synchronous call fills two disjoint target-sized buffers.
     let status = unsafe {
         (api.quads)(
             bo.as_ptr(),
@@ -165,13 +160,10 @@ pub(super) struct Replay {
     ctx: NonNull<c_void>,
 }
 
-// SAFETY: block dispatch leases private scratch and a stream from the
-// thread-safe context. Each dispatch finishes before its borrow ends.
 unsafe impl Sync for Replay {}
 
 impl Drop for Replay {
     fn drop(&mut self) {
-        // SAFETY: a successful open transfers sole ownership to this Replay.
         unsafe { (self.api.close)(self.ctx.as_ptr()) }
     }
 }
@@ -212,9 +204,6 @@ impl Replay {
         {
             return None;
         }
-        // SAFETY: Mesh::open_for_decode validated the count of every stream,
-        // including the unpadded internal neighbour count. Open copies these
-        // read-only slices to the device and retains no host pointers.
         let ctx = unsafe {
             (api.open)(
                 offsets.as_ptr(),
@@ -257,8 +246,6 @@ impl Replay {
         out.owner.resize(n, 0);
         out.neighbour.resize(ni, 0);
         labels.resize(WORD_LIMIT, 0);
-        // SAFETY: input lengths and output capacities are checked above. The
-        // kernel writes at most WORD_LIMIT labels and synchronizes before return.
         let status = unsafe {
             (self.api.block)(
                 self.ctx.as_ptr(),
@@ -278,7 +265,6 @@ impl Replay {
                 out.neighbour.as_mut_ptr(),
             )
         };
-        // The caller checks the complete file identities before publication.
         let valid = status == 0
             && out.ends[n - 1] as usize <= WORD_LIMIT
             && out.ends[0] >= 3
@@ -336,11 +322,11 @@ mod tests {
             };
             replay.block(input, &layout, &mut scratch, &mut labels)
         };
-        assert!(!check(4, 3, 5, NONE)); // missing baseline face
-        assert!(!check(0, 8, 5, NONE)); // impossible rotation
-        assert!(!check(0, 3, 6, NONE)); // missing target vertex
-        assert!(!check(0, 3, 5, 0)); // owner == neighbour
-        assert!(check(0, 3, 5, NONE)); // recovery and wrapping subtraction
+        assert!(!check(4, 3, 5, NONE));
+        assert!(!check(0, 8, 5, NONE));
+        assert!(!check(0, 3, 6, NONE));
+        assert!(!check(0, 3, 5, 0));
+        assert!(check(0, 3, 5, NONE));
         assert_eq!(scratch.ends, [4, 7, 10]);
         assert_eq!(&labels[..10], &[1, 0, 3, 2, 2, 4, 5, 0, 2, 3]);
         assert_eq!(scratch.owner, [0, 1, 1]);

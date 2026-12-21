@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+
+from .application import _emit_json, _open_repo, app, console, err_console, remote_app
+
+
+@remote_app.command("add")
+def remote_add(
+    name: str = typer.Argument(..., help="Remote alias (e.g. origin)."),
+    url: str = typer.Argument(
+        ..., help="Remote URL (`file:///path`, `/path`, or `s3://bucket/prefix`)."
+    ),
+    endpoint: str | None = typer.Option(
+        None, "--endpoint", help="Custom S3 endpoint URL (for MinIO or Cloudflare R2)."
+    ),
+    region: str | None = typer.Option(None, "--region", help="S3 region (default: auto)."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Register a CAS remote in `.talos/config.toml`."""
+    repo = _open_repo(repo_path)
+    spec = repo.remote_add(name, url, endpoint=endpoint, region=region)
+    console.print(f"Added remote [bold cyan]{name}[/bold cyan] -> {spec['url']}")
+
+
+@remote_app.command("list")
+def remote_list(
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """List configured CAS remotes."""
+    repo = _open_repo(repo_path)
+    remotes = repo.remote_list()
+    if as_json:
+        _emit_json(remotes)
+        return
+    if not remotes:
+        console.print("No remotes configured.")
+        return
+    for name, spec in remotes.items():
+        ep = f" (endpoint={spec['endpoint']})" if spec.get("endpoint") else ""
+        console.print(f"  [bold cyan]{name}[/bold cyan]  {spec['url']}{ep}")
+
+
+@remote_app.command("remove")
+def remote_remove(
+    name: str = typer.Argument(..., help="Remote alias to remove."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Remove a configured remote."""
+    repo = _open_repo(repo_path)
+    if repo.remote_remove(name):
+        console.print(f"Removed remote [bold]{name}[/bold]")
+    else:
+        err_console.print(f"[red]error:[/red] unknown remote '{name}'")
+        raise typer.Exit(1)
+
+
+def _run_remote(branch: str | None, fn):
+    from talos_ci.remote.http import RemoteHttpError, format_push_error
+
+    try:
+        return fn()
+    except RemoteHttpError as exc:
+        err_console.print(f"[red]error:[/red] {format_push_error(exc, branch=branch)}")
+        raise typer.Exit(1) from exc
+    except (RuntimeError, ValueError, OSError) as exc:
+        err_console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+
+@app.command()
+def push(
+    upstream: bool = typer.Option(False, "-u", "--set-upstream"),
+    lease: bool = typer.Option(
+        False,
+        "--force-with-lease",
+        help="Require the last fetched tip, or use --force-with-lease=branch:snapshot.",
+    ),
+    expected_lease: str | None = typer.Option(None, "--expected-lease", hidden=True),
+    tags: bool = typer.Option(False, "--tags"),
+    remote: str | None = typer.Argument(
+        None, help="Configured remote name or a Talos HTTP repo URL."
+    ),
+    branch: str | None = typer.Argument(None, help="Branch to push (defaults to current branch)."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Push deduplicated CAS chunks, layouts, objects, and branch ref to a remote."""
+    from talos_ci.remote import push_remote
+
+    repo = _open_repo(repo_path)
+    target_branch = branch or repo.current_branch() or "main"
+    if tags and (lease or expected_lease or upstream):
+        raise typer.BadParameter("Tag publication cannot update branch settings or leases.")
+    rep = _run_remote(
+        target_branch,
+        lambda: push_remote(
+            repo, remote, branch=branch, force_with_lease=expected_lease or lease, tags=tags
+        ),
+    )
+    if upstream:
+        repo.branch_set_upstream(target_branch, rep["remote"], rep["branch"])
+    if tags:
+        if as_json:
+            _emit_json(rep)
+        else:
+            pushed = ", ".join(rep.get("tags") or []) or "none"
+            console.print(f"Pushed tags to [bold cyan]{rep['remote']}[/bold cyan]: {pushed}")
+        return
+    if as_json:
+        _emit_json(rep)
+        return
+    console.print(
+        f"Pushed [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}) -> {rep['remote']} | "
+        f"chunks: {rep['chunks_transferred']} sent / {rep['chunks_skipped']} deduped | "
+        f"transferred {rep['bytes_transferred'] / 1024:.1f} KiB "
+        f"(saved {rep['bytes_deduplicated'] / 1024:.1f} KiB)"
+    )
+
+
+@app.command()
+def pull(
+    remote: str | None = typer.Argument(
+        None, help="Configured remote name or a Talos HTTP repo URL."
+    ),
+    branch: str | None = typer.Argument(None, help="Branch to pull (defaults to current branch)."),
+    lazy: bool = typer.Option(
+        False, "--lazy", help="Defer downloading lazy-flagged artifact chunks."
+    ),
+    merge: bool = typer.Option(
+        False, "--merge", help="Automatically 3-way merge if histories have diverged."
+    ),
+    force: bool = typer.Option(
+        False, "--force", help="Allow fast-forward checkout over uncommitted changes."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
+) -> None:
+    """Pull deduplicated CAS chunks, layouts, objects, and branch ref from a remote."""
+    from talos_ci.remote import pull_remote
+
+    repo = _open_repo(repo_path)
+    rep = _run_remote(
+        branch, lambda: pull_remote(repo, remote, branch=branch, lazy=lazy, force=force, merge=merge)
+    )
+    if as_json:
+        _emit_json(rep)
+        return
+    status_tag = f" [{rep['status']}]" if rep.get("status") else ""
+    console.print(
+        f"Pulled [bold cyan]{rep['branch']}[/bold cyan] ({rep['snapshot_id'][:12]}){status_tag} <- {rep['remote']} | "
+        f"chunks: {rep['chunks_transferred']} fetched / {rep['chunks_skipped']} cached / "
+        f"{rep['lazy_chunks_deferred']} lazy deferred"
+    )
+
+
+@app.command()
+def clone(
+    source_url: str = typer.Argument(..., help="Remote URL (filesystem, S3, or Talos HTTP)."),
+    dest: Path | None = typer.Argument(
+        None, help="Destination directory (defaults to repository name)."
+    ),
+    branch: str | None = typer.Option(
+        None,
+        "--branch",
+        "-b",
+        help="Branch to check out (defaults to server default branch or main).",
+    ),
+    lazy: bool = typer.Option(
+        False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."
+    ),
+    endpoint: str | None = typer.Option(None, "--endpoint", help="Custom S3 endpoint URL."),
+    region: str | None = typer.Option(None, "--region", help="S3 region."),
+    as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
+) -> None:
+    """Clone a Talos repository from a local/NFS, S3/R2/MinIO, or Talos HTTP remote."""
+    from talos_ci.remote import clone_remote
+
+    cloned_repo, rep = _run_remote(
+        branch,
+        lambda: clone_remote(
+            source_url, dest, branch=branch, lazy=lazy, endpoint=endpoint, region=region
+        ),
+    )
+    if as_json:
+        _emit_json(rep)
+        return
+    console.print(
+        f"Cloned [bold]{source_url}[/bold] ({rep['branch']} @ {rep['snapshot_id'][:12]}) -> [bold]{cloned_repo.root}[/bold]"
+    )
+
+
+@app.command()
+def fetch(
+    remote: str | None = typer.Argument(None),
+    branch: str | None = typer.Argument(None),
+    all_remotes: bool = typer.Option(False, "--all"),
+    prune: bool = typer.Option(False, "--prune"),
+    lazy: bool = typer.Option(False, "--lazy"),
+    tags: bool = typer.Option(False, "--tags"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Download remote history without changing the current workspace."""
+    from talos_ci.remote import fetch_remote
+
+    report = _run_remote(
+        branch,
+        lambda: fetch_remote(
+            _open_repo(),
+            remote,
+            branch=branch,
+            lazy=lazy,
+            prune=prune,
+            all_remotes=all_remotes,
+            tags=tags,
+        ),
+    )
+    if as_json:
+        _emit_json(report)
+        return
+    for item in report["reports"]:
+        console.print(
+            f"Fetched [bold cyan]{item['remote']}/{item['branch']}[/bold cyan] ({item['snapshot_id'][:12]})"
+        )
+    for item in report["pruned"]:
+        console.print(f"Pruned [yellow]{item}[/yellow]")
+    for item in report["tags"]:
+        console.print(f"Tag [bold]{item['name']}[/bold] ({item['target'][:12]})")
+    if not (report["reports"] or report["pruned"] or report["tags"]):
+        console.print("Already up to date.")

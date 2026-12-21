@@ -49,7 +49,6 @@ export const ClonePopover: React.FC<ClonePopoverProps> = ({ repo, canWrite }) =>
         setCopiedKey((prev) => (prev === key ? null : prev));
       }, 1800);
     } catch {
-      // ignore clipboard denial
     }
   }
 

@@ -27,7 +27,6 @@ pub fn encode_head_blob(head: &HeadBlob) -> Vec<u8> {
 }
 
 pub fn decode_head_blob(buf: &[u8]) -> Result<HeadBlob> {
-    // 8-byte prefix + 80-byte STL header + 4-byte count + >=1-byte trailer_len varint
     if buf.len() < 8 + STL_HEADER_LEN + 4 + 1 {
         return Err(TalosError::MeshCodec("HEAD blob too short".into()));
     }

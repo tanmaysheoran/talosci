@@ -77,7 +77,6 @@ mod tests {
 
     #[test]
     fn large_input_reassembles_and_deduplicates_after_insertion() {
-        // Deterministic pseudo-random 3 MiB payload
         let mut data = vec![0u8; 3 * 1024 * 1024];
         let mut state: u64 = 0x1234_5678_9abc_def0;
         for b in &mut data {
@@ -91,7 +90,6 @@ mod tests {
         let total: usize = chunks_a.iter().map(|c| c.length).sum();
         assert_eq!(total, data.len());
 
-        // Insert 128 bytes near the start — tail chunks should resynchronize!
         let mut modified = Vec::with_capacity(data.len() + 128);
         modified.extend_from_slice(&data[..1024]);
         modified.extend_from_slice(&[0xAAu8; 128]);

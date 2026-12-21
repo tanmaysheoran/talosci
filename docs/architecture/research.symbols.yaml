@@ -1,0 +1,44 @@
+schema_version: 1
+subsystem: research
+modules:
+  crates/talos-core/benches/mesh_codec.rs: {"symbols": ["bench_mesh_codec"]}
+  crates/talos-core/examples/polymesh_connectivity.rs: {"symbols": ["main", "run", "tests", "tests::duplicate_cycles_are_not_mapped_and_missing_vertices_are_excluded", "tests::exact_face_matches_do_not_imply_matching_cells", "tests::identical_incident_sets_on_two_baseline_cells_are_ambiguous", "tests::invalid_padding_and_vertex_maps_are_rejected", "tests::permuted_labels_and_faces_preserve_exact_cell_incidence", "tests::raw_words", "tests::sole_baseline_cell_is_not_reused_by_two_target_cells", "tests::word_list", "tests::write_foam", "tests::write_mesh"]}
+  crates/talos-core/examples/polymesh_delta.rs: {"symbols": ["main", "run"]}
+  crates/talos-core/examples/polymesh_points.rs: {"symbols": ["main"]}
+  crates/talos-core/examples/polymesh_vcs_bench.rs: {"symbols": ["Result", "Storage", "Storage::report", "benchmark", "file_names", "free_bytes", "main", "run", "timed", "verify_file"]}
+  crates/talos-core/examples/raw_cdc_delta.rs: {"symbols": ["Totals", "Totals::print", "main", "measure", "measure_file"]}
+  crates/talos-core/examples/study_cdc.rs: {"symbols": ["cdc_decode", "cdc_encode", "main", "read", "shuffle_decode", "shuffle_encode", "take", "write_synced", "xor_overlap"]}
+  crates/talos-core/tests/m6_measurements.rs: {"symbols": ["m6_measure_corpus_and_design_choices"]}
+  research/benchmarks/baselines.py: {"symbols": ["Codec", "benchmark", "main", "measure", "sha256", "tool_metadata"]}
+  research/benchmarks/check_ugrid_cuda.py: {"symbols": ["check"]}
+  research/benchmarks/colab_gpu.sh: {"symbols": ["cleanup"]}
+  research/benchmarks/colab_ugrid.py: {"symbols": ["benchmark", "benchmark.run"]}
+  research/benchmarks/formats.py: {"symbols": ["main", "roundtrip", "unpack"]}
+  research/benchmarks/full.py: {"symbols": ["inspect", "main"]}
+  research/benchmarks/geometry.py: {"symbols": ["file_info", "main", "measure", "run", "sha256", "stored_files", "trial"]}
+  research/benchmarks/inputs.py: {"symbols": ["main", "main.save"]}
+  research/benchmarks/polymesh_gpu.py: {"symbols": ["inputs", "main", "points", "repository", "run", "sha"]}
+  research/benchmarks/project.py: {"symbols": ["main"]}
+  research/benchmarks/scale.py: {"symbols": ["acquire", "benchmark", "benchmark.run", "cas_file", "foam_header", "main", "medium_points", "output_json", "prepare", "ugrid_points", "verified"]}
+  research/benchmarks/scale_ranges.py: {"symbols": ["contiguous_extent", "fetch", "main"]}
+  research/benchmarks/series.py: {"symbols": ["main", "snapshot"]}
+  research/benchmarks/ugrid.py: {"symbols": ["cell_order", "main", "trial"]}
+  research/benchmarks/ugrid_gpu.py: {"symbols": ["child", "counts", "main", "run", "small_inputs", "summary", "synthetic"]}
+  research/benchmarks/ugrid_large.py: {"symbols": ["drivaer_points", "large_inputs"]}
+  research/benchmarks/vehicles.py: {"symbols": ["expected_files", "fetch_model", "fetch_model.fetch_range", "find_workspace_files", "formula_inputs", "fresh_cas", "identity", "ingest", "main", "measure", "model_signature", "prepare", "remove_workspace_files", "stage", "store_contents", "verify_workspace", "zstd_snapshot"]}
+  research/benchmarks/workflows.py: {"symbols": ["chunks", "compare_bytes", "frames", "main", "measure", "points", "read", "repository", "timed"]}
+  research/comparisons.py: {"symbols": ["chart", "chart.text", "controls", "main", "overview", "overview.add", "read", "workflow_rates"]}
+  research/figures.py: {"symbols": ["bars", "lines", "main", "results", "save"]}
+  research/ugrid_figures.py: {"symbols": ["cover", "cover.line", "main", "order_figure"]}
+  scripts/benchmark_polymesh_delta.py: {"symbols": ["HashedOutput", "HashedOutput.__init__", "HashedOutput.identity", "HashedOutput.write", "Sizes", "Sizes.total", "benchmark", "coordinate_bits", "decode", "decode.read", "decode.read_frame", "decode.read_metadata", "encode", "encode.write_frame", "encode.write_metadata", "file_identity", "label_deltas", "main", "new_output", "read_exact", "shuffle", "unshuffle"]}
+  site/research/compare.css: {"symbols": []}
+  site/research/compare.js: {"symbols": ["bytes", "labelCosts", "meter", "plot", "plotRates", "size", "storageRow"]}
+  site/research/index.html: {"symbols": []}
+  site/research/lossless-ugrid/index.html: {"symbols": []}
+  site/research/lossless-ugrid/measurements.js: {"symbols": ["gridStudy"]}
+  site/research/lossless-ugrid/study.css: {"symbols": []}
+  site/research/lossless-ugrid/study.js: {"symbols": ["bytes", "meter", "paint", "times"]}
+  site/research/openfoam-cuda/index.html: {"symbols": []}
+  site/research/openfoam-cuda/study.css: {"symbols": []}
+  site/research/openfoam-cuda/study.js: {"symbols": ["buttons", "show", "switches", "views"]}
+  site/research/research.css: {"symbols": []}

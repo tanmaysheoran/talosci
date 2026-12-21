@@ -38,7 +38,6 @@ def check_site_assets() -> None:
             fail(f"Broken local reference in site/index.html: {ref}")
         referenced.add(target)
 
-    # Check every stylesheet, script, and icon under site/ is referenced (no dead files)
     for folder in ("styles", "scripts", "icons"):
         dir_path = SITE / folder
         if not dir_path.is_dir():
@@ -47,7 +46,6 @@ def check_site_assets() -> None:
             if asset.is_file() and asset.resolve() not in referenced:
                 fail(f"Unused file in site/: {asset.relative_to(ROOT)}")
 
-    # Validate JS syntax with Node if available
     scripts = sorted((SITE / "scripts").glob("*.js"))
     if not scripts:
         fail("No scripts found in site/scripts/")
@@ -65,7 +63,6 @@ def check_installer() -> None:
     if res.returncode != 0:
         fail(f"Syntax error in site/install.sh:\n{res.stderr}")
 
-    # The installer and the website picker must offer the extras the package defines.
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     extras = set(project["optional-dependencies"])
     listed = re.search(r'^EXTRAS="([^"]+)"', script.read_text(encoding="utf-8"), re.MULTILINE)

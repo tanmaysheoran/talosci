@@ -29,7 +29,6 @@ def open_points(path: Path) -> np.memmap:
             raise ValueError(f"{path}: point count not found")
         count, offset = int(point_list[1]), header.end() + point_list.end()
         end = offset + 24 * count
-        # The list terminator must still be present after the declared payload.
         if end < fstat(stream.fileno()).st_size:
             stream.seek(end)
             if re.match(rb"\s*\)", stream.read(8192)):

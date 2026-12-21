@@ -1,0 +1,140 @@
+schema_version: 1
+subsystem: server
+purpose: Serve authenticated workspaces, review decisions, transfers and job status.
+invariants:
+- Authorize access to the selected project and enforce branch policy before writes. Scratch workspaces use
+  separate operation state. Reviews and runs are evaluated for the current head snapshot. Persist jobs before
+  streaming events so reconnections can recover history.
+modules:
+- path: python/talos_ci/server/app.py
+  responsibility: Assemble the FastAPI application, security middleware, project authorization, route mounts, and lifespan cleanup.
+  functions:
+  - name: create_app
+    visibility: public
+    purpose: Configure standalone or hosted server state, mount API and sync routers, and bind job recovery lifespan.
+- path: python/talos_ci/server/sqlite_store.py
+  responsibility: Provide shared WAL-mode SQLite connection lifecycle and UTC timestamp helpers for server persistence stores.
+  types:
+  - name: SqliteStore
+    kind: class
+    purpose: Open per-repository SQLite databases with WAL journal mode, foreign keys, and busy timeout protection.
+  functions:
+  - name: now_iso
+    visibility: public
+    purpose: Format the current UTC timestamp in ISO-8601 format for run, review, and worker persistence records.
+- path: python/talos_ci/server/writes.py
+  responsibility: Execute hosted branch mutations, isolated scratch merges, text/binary conflict resolution, and lock endpoints.
+  functions:
+  - name: merge
+    visibility: public
+    purpose: Run strategy merges in an isolated scratch workspace, persisting pending conflicts and scratch text for review.
+  - name: resolve
+    visibility: public
+    purpose: Apply ours, theirs, or manual non-binary text resolutions inside a pending hosted workbench merge.
+  - name: complete_merge
+    visibility: public
+    purpose: Commit resolved scratch changes using strategy-appropriate messages and publish the branch tip atomically.
+- path: python/talos_ci/server/pulls.py
+  responsibility: Manage pull requests, anchored comments, reviews, rewrite warnings, auto-CI triggers, and gated merges.
+  functions:
+  - name: _enrich_pr
+    visibility: internal
+    purpose: Attach live review counts, validation status, rewrite provenance, and merge-readiness blockers for the PR head.
+  - name: merge_pull
+    visibility: public
+    purpose: Verify branch policy, approvals, passing gates, and rewrite validation before merging a pull request.
+- path: python/talos_ci/server/workspaces.py
+  responsibility: Provision isolated scratch workspaces sharing project CAS objects while pinning GC roots and enforcing locks.
+  functions:
+  - name: workspace
+    visibility: public
+    purpose: Create and clean up an isolated scratch checkout pinned against concurrent repository garbage collection.
+- path: python/talos_ci/server/runs.py
+  responsibility: Coordinate queued simulation runs, cancellation tokens, live WebSocket fan-out, and crash recovery.
+  types:
+  - name: JobManager
+    kind: class
+    purpose: Schedule background pipeline executions, stream persisted events, and reconcile interrupted runs on restart.
+    methods:
+    - name: start
+      visibility: public
+      purpose: Persist a new run record, bind its cancellation token, and spawn execution in an isolated workspace.
+    - name: cancel
+      visibility: public
+      purpose: Signal active local or remote worker cancellation and persist terminal cancelled run status.
+tests:
+- path: tests/integration/test_server_api.py
+sources:
+  python/talos_ci/server/__init__.py: FastAPI + WebSocket backend for the `talos ui` Engineering Diff & Review
+    Platform.
+  python/talos_ci/server/accounts.py: SQLite-backed users, sessions, personal tokens, and repo membership.
+  python/talos_ci/server/admin.py: Server administration and ATR usage derived from repository ledgers.
+  python/talos_ci/server/app.py: Compose the FastAPI application and register authorization and route handlers.
+  python/talos_ci/server/auth.py: Authentication dependencies and same-origin session endpoints.
+  python/talos_ci/server/collab_settings.py: Expose branch protection policy, repository membership, webhook, and GC management routes.
+  python/talos_ci/server/collab_store.py: Per-repository SQLite collaboration store (`.talos/workbench/collab.sqlite`)
+    for PRs, reviews, policies, and webhooks.
+  python/talos_ci/server/commits.py: Plan hosted commits with path collision and revision checks.
+  python/talos_ci/server/demo.py: Self-contained bundle for the GitHub Pages workbench.
+  python/talos_ci/server/files.py: Read immutable project files directly from the snapshot store.
+  python/talos_ci/server/lapsim_api.py: Interactive Rust lap-time preview and CSV/GPX track import endpoints.
+  python/talos_ci/server/models.py: 3D model analysis and STL normalization endpoints.
+  python/talos_ci/server/projects.py: Project discovery and repo-scoped dependencies.
+  python/talos_ci/server/pulls.py: Evaluate reviews, validation runs and merge readiness against the current
+    branch tip.
+  python/talos_ci/server/references.py: Gate tag mutation, branch rename and recovery history access by project
+    role.
+  python/talos_ci/server/repos.py: Repo-scoped review, history, and analysis routes.
+  python/talos_ci/server/run_events.py: Stream live run progress events and replay persisted history over WebSockets.
+  python/talos_ci/server/run_policy.py: Enforce role permissions, branch rules, and compute caps before launching runs.
+  python/talos_ci/server/run_routes.py: Expose REST routes for starting, listing, inspecting, and cancelling simulation runs.
+  python/talos_ci/server/run_store.py: SQLite-backed persistent run history, event log, and capped run log
+    files per repository.
+  python/talos_ci/server/runs.py: Schedule, cancel and persist execution of project simulation jobs.
+  python/talos_ci/server/security.py: Production HTTP security headers and sliding-window rate limiter.
+  python/talos_ci/server/settings.py: Configuration shared by the local workbench and the hosted server.
+  python/talos_ci/server/sqlite_store.py: Provide shared WAL-mode SQLite connection and UTC timestamp helpers for server stores.
+  python/talos_ci/server/sso.py: OIDC (PKCE + JWKS RS256/ES256) and GitHub OAuth2 single sign-on routes.
+  python/talos_ci/server/studies.py: Ad-hoc CFD study endpoint (`POST /api/repos/{repo}/studies`) for STLs
+    and OpenFOAM cases.
+  python/talos_ci/server/uploads.py: Multipart file, folder, and archive uploads with safe zip extraction and
+    STL normalization.
+  python/talos_ci/server/webhooks.py: Outbound Discord, Slack, and HMAC-signed JSON webhook dispatcher.
+  python/talos_ci/server/worker_pool.py: Manage distributed worker registration, job leases, heartbeats, and expiry in SQLite.
+  python/talos_ci/server/workers_api.py: Distributed remote worker registration, lease-based job queue, telemetry
+    ingest, and completion API.
+  python/talos_ci/server/workspaces.py: Prepare isolated execution workspaces and pin their shared storage
+    dependencies.
+  python/talos_ci/server/writes.py: Branch and snapshot mutations against isolated staging areas.
+  tests/integration/test_models.py: Verify 3D model analysis, unit normalization, and ruleset legality routes.
+  tests/integration/test_pulls_and_webhooks.py: Verify pull request lifecycle, branch policy, 3D pins, auto-CI, and signed webhooks.
+  tests/integration/test_rules_tracks_gc_sso.py: Verify custom regulation rules, track imports, retention GC, and SSO routes.
+  tests/integration/test_run_history.py: Verify persistent run history, log pagination, cancellation, and worker event replay.
+  tests/integration/test_server_api.py: Verify FastAPI review endpoints, 3D previews, WebSocket streams, and demo export.
+  tests/integration/test_uploads.py: Verify folder upload conflicts, archive safety checks, and parent revision enforcement.
+  tests/integration/test_workbench_hosted.py: Verify hosted workspace isolation, scratch merges, permissions, and audit attribution.
+  tests/workbench_smoke.py: Verify standalone Workbench server boot, API availability, and static bundle serving.
+length_exceptions:
+  python/talos_ci/server/collab_store.py: Review persistence and migrations share a connection policy and closely
+    coupled table definitions.
+  python/talos_ci/server/models.py: Model normalization and export endpoints share artifact selection, unit
+    inference and conversion policy.
+  python/talos_ci/server/pulls.py: Review state, validation and merge authorization share the same checks against
+    the current pull request head.
+  python/talos_ci/server/run_store.py: Job records, log pages and event replay share a persistent run identifier
+    and schema.
+  python/talos_ci/server/runs.py: The job manager coordinates queue ownership, cancellation and final persistence
+    for each running process.
+  python/talos_ci/server/uploads.py: Multipart ingestion and archive expansion must enforce identical path,
+    quota and staging constraints.
+  python/talos_ci/server/worker_pool.py: Lease assignment, heartbeat and expiry operate on a shared transactional
+    worker registry.
+  tests/integration/test_rules_tracks_gc_sso.py: Hosted policy and retention regression cases share the same
+    authenticated server and project fixtures.
+design_notes:
+  python/talos_ci/server/commits.py:
+  - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
+    blocked by the scratch workspace's local owner check.
+  python/talos_ci/server/uploads.py:
+  - Safely extract a zip archive into `dest_root`, rejecting escapes, symlinks, encrypted entries, and zip
+    bombs.

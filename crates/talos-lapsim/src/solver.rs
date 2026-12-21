@@ -42,10 +42,8 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
     vehicle.validate()?;
     let n = track.samples.len();
 
-    // 1. Compute drag/power/gear-limited straight-line top speed v_max.
     let v_max = solve_top_speed(vehicle, aero);
 
-    // 2. Compute maximum steady-state cornering speed v_lat(i) at every sample via bisection.
     let mut v_lat = vec![v_max; n];
     for i in 0..n {
         let s = track.samples[i];
@@ -55,24 +53,20 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
         }
     }
 
-    // 3. Forward integration (acceleration-limited along G-G-V envelope).
     let mut v_fwd = v_lat.clone();
     if track.standing_start {
         v_fwd[0] = 0.0;
         forward_pass(track, vehicle, aero, &v_lat, &mut v_fwd, 0);
     } else if track.closed_loop {
-        // Start from the slowest apex so closed-loop wrap-around converges in 2 passes.
         let apex_idx = find_min_index(&v_lat);
         v_fwd[apex_idx] = v_lat[apex_idx];
         forward_pass_closed(track, vehicle, aero, &v_lat, &mut v_fwd, apex_idx);
         forward_pass_closed(track, vehicle, aero, &v_lat, &mut v_fwd, apex_idx);
-        // Ensure terminal sample matches index 0 for closed loops.
         v_fwd[n - 1] = v_fwd[0];
     } else {
         forward_pass(track, vehicle, aero, &v_lat, &mut v_fwd, 0);
     }
 
-    // 4. Backward integration (braking-limited along G-G-V envelope).
     let mut v_prof = v_fwd;
     if track.closed_loop && !track.standing_start {
         let apex_idx = find_min_index(&v_lat);
@@ -83,7 +77,6 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
         backward_pass_open(track, vehicle, aero, &mut v_prof);
     }
 
-    // 5. Integrate exact lap & sector times and generate distance-aligned telemetry trace.
     let mut lap_time_s = 0.0f64;
     let mut sector_times_s = vec![0.0f64; track.sector_end_m.len()];
     let mut cur_sector = 0usize;
@@ -115,7 +108,6 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
         let ax_g = ax_ms2 / vehicle.g_ms2;
         let ay_g = ay_ms2 / vehicle.g_ms2;
 
-        // Estimate normalized throttle / brake pedal commands in [0, 1].
         let max_fwd = forward_accel(
             v,
             s.kappa_1_per_m.abs(),
@@ -186,7 +178,6 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
             let dt = if v_avg > 1e-6 {
                 ds / v_avg
             } else {
-                // Exact constant-accel fallback if starting from v=0
                 let a0 = max_fwd.max(0.1);
                 (2.0 * ds / a0).sqrt()
             };
@@ -227,7 +218,6 @@ pub fn simulate_lap(track: &Track, vehicle: &VehicleParams, aero: &AeroMap) -> R
 fn solve_top_speed(vehicle: &VehicleParams, aero: &AeroMap) -> f64 {
     let mut lo = 1.0f64;
     let mut hi = vehicle.v_max_gear_ms;
-    // Check if powertrain exceeds drag even at gear-limited v_max
     let ae_hi = aero.eval(hi, 0.0, vehicle.air_density_kg_m3);
     if vehicle.powertrain_force_n(hi) >= ae_hi.drag_n + vehicle.rolling_resistance_n(&ae_hi) {
         return hi;
@@ -378,7 +368,7 @@ fn forward_pass_closed(
     v_fwd: &mut [f64],
     start: usize,
 ) {
-    let m = track.samples.len() - 1; // periodic index count [0..m)
+    let m = track.samples.len() - 1;
     for step in 0..m {
         let i = (start + step) % m;
         let next = (i + 1) % m;

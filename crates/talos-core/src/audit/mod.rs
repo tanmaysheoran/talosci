@@ -9,19 +9,20 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use chrono::Utc;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
+
+mod append;
 
 pub const GENESIS_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const DOMAIN_TAG: &[u8] = b"talos-audit-v1\0";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NewAuditEvent {
-    pub event_kind: String, // "derivation" | "snapshot" | "remote_push" | "remote_pull"
-    pub actor_type: String, // "human" | "ci" | "agent"
+    pub event_kind: String,
+    pub actor_type: String,
     pub actor_id: String,
     pub snapshot_id: String,
     pub derivation_id: String,
@@ -154,7 +155,7 @@ impl AuditLedger {
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_millis(5000))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.pragma_update(None, "synchronous", "FULL")?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS audit_events (
                 seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -177,95 +178,13 @@ impl AuditLedger {
                 event_hash TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_events(actor_type);
-            CREATE INDEX IF NOT EXISTS idx_audit_kind ON audit_events(event_kind);",
+            CREATE INDEX IF NOT EXISTS idx_audit_kind ON audit_events(event_kind);
+            CREATE TABLE IF NOT EXISTS reference_receipts (
+                outbox_id TEXT PRIMARY KEY,
+                audit_seq INTEGER NOT NULL REFERENCES audit_events(seq)
+            );",
         )?;
         Ok(Self { conn })
-    }
-
-    pub fn append(&self, ev: &NewAuditEvent) -> Result<AuditEventRecord> {
-        let tx = rusqlite::Transaction::new_unchecked(
-            &self.conn,
-            rusqlite::TransactionBehavior::Immediate,
-        )?;
-        let timestamp = Utc::now().to_rfc3339();
-        let prev_hash: String = tx
-            .query_row(
-                "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?
-            .unwrap_or_else(|| GENESIS_HASH.to_string());
-
-        let event_hash = compute_event_hash(
-            &prev_hash,
-            &timestamp,
-            &ev.event_kind,
-            &ev.actor_type,
-            &ev.actor_id,
-            &ev.snapshot_id,
-            &ev.derivation_id,
-            &ev.derivation_key,
-            &ev.stage,
-            &ev.solver_digest,
-            ev.atr_units,
-            ev.cpu_core_hours,
-            ev.wall_seconds,
-            ev.mesh_cells,
-            &ev.compute_json,
-            &ev.gate_json,
-        );
-
-        tx.execute(
-            "INSERT INTO audit_events (
-                timestamp, event_kind, actor_type, actor_id,
-                snapshot_id, derivation_id, derivation_key, stage, solver_digest,
-                atr_units, cpu_core_hours, wall_seconds, mesh_cells,
-                compute_json, gate_json, prev_hash, event_hash
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
-            params![
-                timestamp,
-                ev.event_kind,
-                ev.actor_type,
-                ev.actor_id,
-                ev.snapshot_id,
-                ev.derivation_id,
-                ev.derivation_key,
-                ev.stage,
-                ev.solver_digest,
-                ev.atr_units,
-                ev.cpu_core_hours,
-                ev.wall_seconds,
-                ev.mesh_cells as i64,
-                ev.compute_json,
-                ev.gate_json,
-                prev_hash,
-                event_hash,
-            ],
-        )?;
-        let seq = tx.last_insert_rowid();
-        tx.commit()?;
-
-        Ok(AuditEventRecord {
-            seq,
-            timestamp,
-            event_kind: ev.event_kind.clone(),
-            actor_type: ev.actor_type.clone(),
-            actor_id: ev.actor_id.clone(),
-            snapshot_id: ev.snapshot_id.clone(),
-            derivation_id: ev.derivation_id.clone(),
-            derivation_key: ev.derivation_key.clone(),
-            stage: ev.stage.clone(),
-            solver_digest: ev.solver_digest.clone(),
-            atr_units: ev.atr_units,
-            cpu_core_hours: ev.cpu_core_hours,
-            wall_seconds: ev.wall_seconds,
-            mesh_cells: ev.mesh_cells,
-            compute_json: ev.compute_json.clone(),
-            gate_json: ev.gate_json.clone(),
-            prev_hash,
-            event_hash,
-        })
     }
 
     pub fn verify(&self) -> Result<AuditVerifyReport> {
@@ -479,7 +398,6 @@ mod tests {
         assert!((sum.total_atr_units - 0.17).abs() < 1e-9);
         assert_eq!(sum.by_actor["agent"].derivations, 1);
 
-        // Tamper with ATR units on row 2 directly in SQLite!
         {
             let raw = Connection::open(&db).unwrap();
             raw.execute(
@@ -493,7 +411,6 @@ mod tests {
         assert_eq!(v_tamper.first_corrupt_seq, Some(2));
         assert!(v_tamper.error.unwrap().contains("payload hash mismatch"));
 
-        // Restore row 2, then delete row 2 to test chain-link breakage detection!
         {
             let raw = Connection::open(&db).unwrap();
             raw.execute("DELETE FROM audit_events WHERE seq = 2", [])

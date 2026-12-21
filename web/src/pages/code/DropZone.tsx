@@ -42,7 +42,6 @@ export const DropZone: React.FC<{
       e.preventDefault();
       depth = 0;
       setDragging(false);
-      // Extract synchronously before awaiting so DataTransfer items remain valid
       const promise = extractDroppedFiles(e.dataTransfer);
       void promise.then((files) => {
         if (files.length > 0) onDropFiles(files);

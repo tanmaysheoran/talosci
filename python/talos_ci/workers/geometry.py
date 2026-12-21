@@ -29,21 +29,20 @@ SOLVER_NAME = "talos-geometry"
 SOLVER_VERSION = "0.1.0"
 SOLVER_DIGEST = "talos-geometry:v0.1.0:naca4-endplate-canon"
 
-# Regulation bounding box rules (min_mm, max_mm) along [X (chord), Y (span), Z (height)]
 LEGALITY_BOXES_MM: dict[str, dict[str, tuple[float, float]]] = {
     "fsae-2026": {
         "x": (-150.0, 750.0),
-        "y": (-700.0, 700.0),  # max 1400 mm span
-        "z": (50.0, 1200.0),   # max 1200 mm height above ground
+        "y": (-700.0, 700.0),
+        "z": (50.0, 1200.0),
     },
     "f1-2026": {
         "x": (-100.0, 600.0),
-        "y": (-525.0, 525.0),  # max 1050 mm rear wing span
+        "y": (-525.0, 525.0),
         "z": (450.0, 960.0),
     },
     "gt3": {
         "x": (-150.0, 650.0),
-        "y": (-950.0, 950.0),  # max 1900 mm GT3 wing span
+        "y": (-950.0, 950.0),
         "z": (200.0, 1350.0),
     },
 }
@@ -62,11 +61,9 @@ def naca4_section_xy(
     p = int(digits[1]) / 10.0
     t = int(digits[2:]) / 100.0
 
-    # Cosine spacing for smooth leading/trailing edge resolution; avoid duplicate LE/TE points
     beta = np.linspace(0.0, math.pi, n_per_side + 1)
     x = 0.5 * (1.0 - np.cos(beta))
 
-    # Closed trailing edge (-0.1036 instead of -0.1015 ensures exact watertight TE closure!)
     yt = 5.0 * t * (
         0.2969 * np.sqrt(np.clip(x, 0.0, 1.0))
         - 0.1260 * x
@@ -96,15 +93,11 @@ def naca4_section_xy(
     xl = x + yt * np.sin(theta)
     zl = yc - yt * np.cos(theta)
 
-    # Exact closed loop without duplicating LE (index 0) or TE (index -1)
-    # Upper surface LE -> TE (0..n), lower surface TE -> LE (n-1..1)
     xs = np.concatenate([xu, xl[-2:0:-1]])
     zs = np.concatenate([zu, zl[-2:0:-1]])
 
     if inverted:
-        # Invert camber for motorsport downforce (suction side underneath, positive AoA = nose-down)
         zs = -zs
-        # Reverse order so outward normal winding stays consistent after reflection
         xs = xs[::-1]
         zs = zs[::-1]
 
@@ -119,10 +112,8 @@ def _transform_airfoil(
     z_off_mm: float,
     inverted: bool = True,
 ) -> np.ndarray:
-    """Scale, rotate by AoA (for downforce wings, positive AoA pitches trailing edge UP), and translate."""
     lx = unit_ring[:, 0] * float(chord_mm)
     lz = unit_ring[:, 1] * float(chord_mm)
-    # Positive downforce AoA lifts trailing edge (+Z) around leading edge (0, 0)
     rad = math.radians(aoa_deg if inverted else -aoa_deg)
     c, s = math.cos(rad), math.sin(rad)
     rx = lx * c - lz * s + float(x_off_mm)
@@ -136,9 +127,7 @@ def _extrude_closed_profile(
     y_max: float,
     ny: int,
 ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """Extrude a 2D closed loop `(x, z)` along Y with watertight closed endcaps (outward CCW)."""
     m = len(ring_xz)
-    # Ensure consistent CCW orientation in (x, z) plane so extruded normals point outward
     signed_area2 = 0.0
     for i in range(m):
         j = (i + 1) % m
@@ -187,7 +176,6 @@ def _box_triangles(
     zmin: float,
     zmax: float,
 ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """Build a watertight 12-triangle closed box (used for wing endplates)."""
     v = [
         np.array([xmin, ymin, zmin], dtype=np.float32),
         np.array([xmax, ymin, zmin], dtype=np.float32),
@@ -199,12 +187,12 @@ def _box_triangles(
         np.array([xmin, ymax, zmax], dtype=np.float32),
     ]
     faces = [
-        (0, 2, 1), (0, 3, 2),  # -Z
-        (4, 5, 6), (4, 6, 7),  # +Z
-        (0, 1, 5), (0, 5, 4),  # -Y
-        (2, 3, 7), (2, 7, 6),  # +Y
-        (0, 4, 7), (0, 7, 3),  # -X
-        (1, 2, 6), (1, 6, 5),  # +X
+        (0, 2, 1), (0, 3, 2),
+        (4, 5, 6), (4, 6, 7),
+        (0, 1, 5), (0, 5, 4),
+        (2, 3, 7), (2, 7, 6),
+        (0, 4, 7), (0, 7, 3),
+        (1, 2, 6), (1, 6, 5),
     ]
     return [(v[a], v[b], v[c]) for a, b, c in faces]
 
@@ -242,7 +230,6 @@ def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dic
         slot_gap = float(flap_cfg.get("slot_gap_mm", 14.0))
         overlap = float(flap_cfg.get("overlap_mm", 18.0))
 
-        # Place flap leading edge relative to mainplane trailing edge
         te_rad = math.radians(main_aoa if inverted else -main_aoa)
         te_x = x0 + main_chord * math.cos(te_rad)
         te_z = z0 + main_chord * math.sin(te_rad)
@@ -257,7 +244,6 @@ def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dic
         )
         tris.extend(_extrude_closed_profile(flap_ring, -half_span, half_span, span_segs))
 
-    # Optional closed watertight endplates (offset 2mm outside wingtips so surfaces stay disjoint & manifold)
     has_endplates = bool(ep_cfg.get("enabled", True))
     if has_endplates:
         ep_thick = float(ep_cfg.get("thickness_mm", 6.0))
@@ -268,7 +254,6 @@ def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dic
         ep_zmin = z0 - 0.35 * ep_height
         ep_zmax = ep_zmin + ep_height
         gap = 1.0
-        # Left endplate (-Y) and Right endplate (+Y)
         tris.extend(
             _box_triangles(
                 ep_xmin, ep_xmax, -half_span - gap - ep_thick, -half_span - gap, ep_zmin, ep_zmax
@@ -282,7 +267,6 @@ def generate_multi_element_wing_stl(spec: dict[str, Any], out_path: Path) -> dic
 
     tmp_raw = out_path.with_suffix(".raw.stl")
     write_binary_stl(tmp_raw, tris, header_text="talos-multi-element-wing")
-    # Canonicalize via Rust so mesh-cells-v1 hits aux=trivial & ord=identity!
     canonicalize_stl(tmp_raw, out_path)
     tmp_raw.unlink(missing_ok=True)
 
@@ -507,7 +491,6 @@ def run_geometry_worker(ctx: WorkerContext) -> WorkerResult:
     else:
         raise ValueError("geometry stage requires either a 'spec' YAML or a 'cad'/'mesh' STL/STEP input")
 
-    # Ingest generated STL via Rust core so we get exact Rust semantic_meta!
     rel_mesh = str(mesh_out.resolve().relative_to(ctx.repo_root.resolve()))
     ingested = ctx.repo.ingest_file(rel_mesh)
     artifact = ctx.repo.get_artifact(ingested["artifact_id"])

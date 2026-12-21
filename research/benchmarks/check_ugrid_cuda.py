@@ -23,7 +23,7 @@ def check(library: Path) -> None:
                         words = rng.integers(1, points + 1, shape, dtype=np.uint32)
                     else:
                         words = rng.integers(0, 2**32, shape, dtype=np.uint32)
-                        words.flat[0] = 0xFFFFFFFF  # NaN payload or maximum boundary tag.
+                        words.flat[0] = 0xFFFFFFFF
                     original = words.astype(dtype).tobytes()
                     if kind == 0:
                         data = original

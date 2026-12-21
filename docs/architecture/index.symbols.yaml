@@ -1,0 +1,21 @@
+schema_version: 1
+subsystem: index
+modules:
+  crates/talos-core/src/index/branches.rs: {"symbols": ["BranchUpstream", "SqliteIndex::delete_branch", "SqliteIndex::get_branch_upstream", "SqliteIndex::rename_branch", "SqliteIndex::set_branch_upstream", "SqliteIndex::unset_branch_upstream"]}
+  crates/talos-core/src/index/conflicts.rs: {"symbols": ["SqliteIndex::clear_conflicts", "SqliteIndex::conflicts", "SqliteIndex::delete_conflict", "SqliteIndex::get_conflict", "SqliteIndex::list_conflicts", "SqliteIndex::upsert_conflict"]}
+  crates/talos-core/src/index/derivations.rs: {"symbols": ["DerivationEdgeRow", "SqliteIndex::delete_derivation_row", "SqliteIndex::edges_for_artifact", "SqliteIndex::edges_for_derivation", "SqliteIndex::list_derivation_ids", "SqliteIndex::lookup_derivation_by_key", "SqliteIndex::upsert_derivation"]}
+  crates/talos-core/src/index/layouts.rs: {"symbols": ["LayoutIndexRow", "SqliteIndex::delete_layout", "SqliteIndex::get_layout", "SqliteIndex::list_layouts", "SqliteIndex::upsert_layout"]}
+  crates/talos-core/src/index/locks.rs: {"symbols": ["SqliteIndex::delete_lock", "SqliteIndex::get_lock", "SqliteIndex::list_locks", "SqliteIndex::upsert_lock"]}
+  crates/talos-core/src/index/mod.rs: {"symbols": ["SqliteIndex", "SqliteIndex::backup_for_workspace", "SqliteIndex::connection", "SqliteIndex::open", "branches", "conflicts", "derivations", "layouts", "locks", "reflog", "refs", "retention", "schema", "snapshots", "staging", "tags", "tests", "working_stat"]}
+  crates/talos-core/src/index/reflog.rs: {"symbols": ["ReflogEntry", "ReflogRow", "SqliteIndex::finish_ref_audit", "SqliteIndex::list_reflog", "SqliteIndex::pending_ref_audit", "SqliteIndex::record_head", "SqliteIndex::record_recovery", "SqliteIndex::reflog_entry", "decode_row", "insert_reflog", "read_row"]}
+  crates/talos-core/src/index/refs.rs: {"symbols": ["RefRow", "SqliteIndex::atomic_ref_change", "SqliteIndex::compare_and_swap_ref", "SqliteIndex::compare_and_swap_ref_logged", "SqliteIndex::delete_ref", "SqliteIndex::delete_ref_logged", "SqliteIndex::get_ref", "SqliteIndex::list_refs", "SqliteIndex::set_ref", "SqliteIndex::set_ref_logged", "default_actor", "get_ref", "ref_operation", "update_ref"]}
+  crates/talos-core/src/index/retention.rs: {"symbols": ["GcPinKind", "GcPinKind::as_str", "SqliteIndex::gc_pins", "SqliteIndex::pin_gc", "SqliteIndex::remove_expired_stash", "SqliteIndex::remove_snapshot_retention", "SqliteIndex::retained_snapshots", "SqliteIndex::stash_gc_roots", "SqliteIndex::unpin_gc"]}
+  crates/talos-core/src/index/schema.rs: {"symbols": ["backup_legacy", "check_version", "open", "schema_version", "seed_history", "validate_legacy"]}
+  crates/talos-core/src/index/schema_v0.sql: {"symbols": []}
+  crates/talos-core/src/index/schema_v1.sql: {"symbols": []}
+  crates/talos-core/src/index/schema_v2.sql: {"symbols": []}
+  crates/talos-core/src/index/snapshots.rs: {"symbols": ["SqliteIndex::delete_snapshot_row", "SqliteIndex::insert_snapshot", "SqliteIndex::list_snapshot_ids", "SqliteIndex::resolve_snapshot_prefix"]}
+  crates/talos-core/src/index/staging.rs: {"symbols": ["SqliteIndex::clear_staging", "SqliteIndex::delete_staging", "SqliteIndex::list_staging", "SqliteIndex::upsert_staging", "StagingRow"]}
+  crates/talos-core/src/index/tags.rs: {"symbols": ["SqliteIndex::create_tag", "SqliteIndex::delete_tag", "SqliteIndex::import_tag", "SqliteIndex::list_tags", "TagAnnotation", "TagInfo"]}
+  crates/talos-core/src/index/tests.rs: {"symbols": ["migrate_wal_index_with_restorable_backup", "ref_and_recovery_rows_rollback_together", "sqlite_index_layouts_refs_locks_roundtrip", "unsupported_or_incomplete_legacy_index_fails_closed"]}
+  crates/talos-core/src/index/working_stat.rs: {"symbols": ["SqliteIndex::clear_working_stat", "SqliteIndex::delete_working_stat", "SqliteIndex::get_working_stat", "SqliteIndex::list_working_stats", "SqliteIndex::upsert_working_stat", "WorkingStatRow"]}

@@ -11,11 +11,10 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import RLock
 from typing import Annotated
 
-import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
+from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.server.accounts import NAME
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.settings import ServerSettings
@@ -216,12 +215,11 @@ def _summarize_project(item: Project, request: Request) -> dict:
             }
             summary["updated_at"] = head.get("timestamp")
             if not summary["regulation_profile"]:
-                try:
-                    raw = repo.read_snapshot_file(head["id"], "talos.yaml")
-                    cfg = PipelineConfig.model_validate(yaml.safe_load(raw.decode("utf-8")) or {})
+                from talos_ci.pipeline.schema import load_snapshot_pipeline_config
+
+                cfg = load_snapshot_pipeline_config(repo, head["id"])
+                if cfg is not None:
                     summary["regulation_profile"] = cfg.project.regulation_profile
-                except (RuntimeError, ValueError, OSError, UnicodeDecodeError):
-                    summary["regulation_profile"] = summary.get("regulation_profile")
         elif (item.path / "talos.yaml").is_file() and not summary["regulation_profile"]:
             try:
                 cfg = load_pipeline_config(item.path / "talos.yaml")

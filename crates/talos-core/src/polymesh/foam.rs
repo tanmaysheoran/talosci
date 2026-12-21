@@ -18,7 +18,6 @@ pub fn mmap(path: &Path) -> Result<Mmap> {
 }
 
 fn map_file(file: &File, path: &Path) -> Result<Mmap> {
-    // The experiment only reads completed input files; they must not be modified during the run.
     unsafe { Mmap::map(file) }.map_err(|error| bad(format!("{}: {error}", path.display())))
 }
 
@@ -224,7 +223,6 @@ fn path_error(path: &Path, error: io::Error) -> io::Error {
 }
 
 fn points_count(path: &Path) -> Result<usize> {
-    // Computing the payload range and reading the terminator does not touch the point data.
     let map = mmap(path)?;
     Ok(points_payload(&map, path)?.len() / 24)
 }
@@ -268,7 +266,6 @@ fn boundary(path: &Path) -> Result<Vec<Patch>> {
                     "startFace" => start = Some(tokens.count()?),
                     "nFaces" => n_faces = Some(tokens.count()?),
                     _ => {
-                        // Skip unused scalar/list entries, including e.g. inGroups.
                         while tokens.token()? != ";" {}
                         continue;
                     }
@@ -389,7 +386,6 @@ impl Faces {
             }
             let last = (first + count).min(self.len());
             let warm = |start: usize, end: usize| {
-                // WILLNEED can be capped by the kernel's device read-ahead window.
                 const WINDOW: usize = 256 << 10;
                 for offset in (start..end.min(start + (32 << 20))).step_by(WINDOW) {
                     let len = NonZeroU64::new((end - offset).min(WINDOW) as u64);
@@ -438,38 +434,8 @@ impl Faces {
     }
 }
 
-fn note_cells(note: Option<&str>) -> Result<Option<usize>> {
-    let mut pairs = note.unwrap_or("").split_ascii_whitespace();
-    while let Some(word) = pairs.next() {
-        if let Some(after) = word.strip_prefix("nCells:") {
-            let value = if after.is_empty() {
-                pairs.next().unwrap_or("")
-            } else {
-                after
-            };
-            return Ok(Some(value.trim_end_matches([',', ';']).parse().map_err(
-                |_| bad(format!("invalid nCells note value {value:?}")),
-            )?));
-        }
-    }
-    Ok(None)
-}
-
-fn labels(path: &Path, object: &str) -> Result<(Words, Option<usize>)> {
-    let map = mmap(path)?;
-    let parse = || {
-        let mut tokens = Tokens::new(&map);
-        let header = binary_header(&mut tokens, object, &["labelList", "labelIOList"])?;
-        let n_cells = note_cells(header.note)?;
-        let count = tokens.open_list()?;
-        let data = take_binary(&mut tokens, count, 4)?;
-        tokens.binary_end()?;
-        Ok((byte_range(&map, data), n_cells))
-    };
-    let (range, n_cells) = parse().map_err(|error| path_error(path, error))?;
-    Ok((Words { map, range }, n_cells))
-}
-
+mod incidence;
+use incidence::*;
 pub struct Incidence {
     owner: Words,
     neighbour: Words,
@@ -544,76 +510,8 @@ impl Incidence {
     }
 }
 
-fn validate_incidence(
-    owner: &Words,
-    neighbour: &Words,
-    n_faces: usize,
-    internal: usize,
-    declared: Option<usize>,
-    need_degrees: bool,
-) -> Result<(Vec<u32>, usize)> {
-    if owner.len() != n_faces
-        || internal > n_faces
-        || (neighbour.len() != internal && neighbour.len() != n_faces)
-    {
-        return Err(bad(format!("list counts disagree with mesh: faces={n_faces}, internal={internal}, owner={}, neighbour={}", owner.len(), neighbour.len())));
-    }
-    let cell_count = declared.unwrap_or_else(|| {
-        (0..n_faces)
-            .map(|face| owner.at(face))
-            .chain((0..internal).map(|face| neighbour.at(face)))
-            .max()
-            .map_or(0, |max| max as usize + 1)
-    });
-    if cell_count > n_faces + internal {
-        return Err(bad("cell count exceeds the number of face endpoints"));
-    }
-    let mut degree = if need_degrees {
-        vec![0_u32; cell_count]
-    } else {
-        Vec::new()
-    };
-    let mut seen = (!need_degrees).then(|| Bits::new(cell_count));
-    let mut observed = 0;
-    let mut register = |cell| {
-        if let Some(seen) = &mut seen {
-            observed += usize::from(!seen.insert(cell));
-        } else {
-            degree[cell] += 1;
-        }
-    };
-    for face in 0..n_faces {
-        let own = owner.at(face) as usize;
-        if own >= cell_count {
-            return Err(bad(format!("face {face}: invalid owner {own}")));
-        }
-        register(own);
-        if face < internal {
-            let nei = neighbour.at(face) as usize;
-            if nei >= cell_count || own == nei {
-                return Err(bad(format!(
-                    "face {face}: invalid neighbour {nei} for owner {own}"
-                )));
-            }
-            register(nei);
-        } else if neighbour.len() == n_faces && neighbour.at(face) != NONE {
-            return Err(bad(format!(
-                "face {face}: padded boundary neighbour must be -1"
-            )));
-        }
-    }
-    if if need_degrees {
-        degree.contains(&0)
-    } else {
-        observed != cell_count
-    } {
-        return Err(bad(
-            "cell labels are not dense or disagree with the declared cell count",
-        ));
-    }
-    Ok((degree, cell_count))
-}
-
+mod validation;
+use validation::*;
 pub struct Mesh {
     pub faces: Faces,
     pub patches: Vec<Patch>,

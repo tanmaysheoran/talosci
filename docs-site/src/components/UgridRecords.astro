@@ -22,7 +22,6 @@
 		const inverseEl = root.querySelector<HTMLElement>('[data-ugrid-inverse]');
 		if (!button || !idsEl || !deltasEl || !inverseEl) return;
 
-		// Align units down each column, including negative differences after shuffling.
 		const row = (values: number[]) => values.map((n) => String(n).padStart(3)).join('   ');
 		let shuffled = false;
 		const render = () => {
