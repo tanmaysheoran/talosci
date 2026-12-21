@@ -2359,7 +2359,7 @@ wheels = [
 
 [[package]]
 name = "talosci"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -2512,7 +2512,7 @@ dev = [
 
 [[package]]
 name = "talosci-lapsim"
-version = "0.2.0"
+version = "0.2.1"
 source = { directory = "crates/talos-lapsim-py" }
 
 [[package]]

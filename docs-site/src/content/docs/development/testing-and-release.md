@@ -76,10 +76,11 @@ Installed copies run the published `install.sh` whenever users update, so a chan
 
 ## Versioning
 
-Everything currently reports `0.2.0`: the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` and `talosci-lapsim` Python packages, the web package, the FastAPI app and the MCP server. The `lapsim` extra pins `talosci-lapsim==0.2.0`, so a LapSim version bump must update that pin. Releases use annotated `vX.Y.Z` tags, and the installer tracks a branch, tag or commit through `TALOS_REF`.
+TalosCI `0.2.1` coordinates the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` and `talosci-lapsim` Python packages, the web and docs packages, the FastAPI app, and the MCP server. The `lapsim` extra pins `talosci-lapsim==0.2.1`, so a LapSim version bump must update that pin. Releases use annotated `vX.Y.Z` tags, and the installer tracks a branch, tag or commit through `TALOS_REF`.
 
 Some compatibility contracts matter more than version numbers:
 
+- **Index schema v3** is required when writing repositories upgraded by TalosCI `0.2.1`. Back up the project and upgrade all writers; see [Upgrade and recovery](/handbook/restore/#upgrade-and-recovery).
 - **Encoding names** such as `mesh-cells-v1` decide whether a client can read stored data.
 - **Worker digests** decide whether cached derivations are reused.
 - **The audit domain tag** (`talos-audit-v1`) and the derivation-key inputs decide whether existing ledgers and caches still verify and match.

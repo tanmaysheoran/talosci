@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "talosci"
-version = "0.2.0"
+version = "0.2.1"
 description = "Version control for engineering models"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -28,7 +28,7 @@ aero = [
 ]
 lapsim = [
     "talosci[ci]",
-    "talosci-lapsim==0.2.0",
+    "talosci-lapsim==0.2.1",
 ]
 motorsport = ["talosci[aero,lapsim]"]
 server = [

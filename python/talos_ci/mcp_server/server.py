@@ -36,7 +36,7 @@ def create_mcp_server(
     )
     mcp = MCPServer(
         name="talos-ci",
-        version="0.2.0",
+        version="0.2.1",
         instructions=(
             "TalosCI Engineering VCS & Simulation CI/CD server. "
             "Use `talos_diff_snapshots`, `talos_explain_gate_failure`, and `talos_propose_sweep` "

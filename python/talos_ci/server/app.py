@@ -68,7 +68,7 @@ def create_app(
             reaper.cancel()
             await app.state.jobs.shutdown()
 
-    app = FastAPI(title="TalosCI Workbench API", version="0.2.0", lifespan=lifespan,
+    app = FastAPI(title="TalosCI Workbench API", version="0.2.1", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.accounts = None
     if settings.mode == "server":
