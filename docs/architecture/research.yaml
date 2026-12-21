@@ -68,6 +68,9 @@ sources:
   research/ugrid_figures.py: Build the v5 cover, cell-order figure and chart values from the pinned files.
   scripts/benchmark_polymesh_delta.py: Benchmark an experimental lossless delta for binary OpenFOAM points
     files.
+  site/research/codecs/index.html: Publish the interactive TalosCI codecs architecture and benchmark overview page.
+  site/research/codecs/study.css: Style the codecs overview architecture diagram, interactive explorer, and mutation comparison cards.
+  site/research/codecs/study.js: Drive the interactive codec pipeline explorer and re-export mutation comparisons from recorded measurements.
   site/research/compare.css: Style interactive cross-codec benchmark tables, filters, and chart panels.
   site/research/compare.js: Render interactive storage and throughput comparisons from published research datasets.
   site/research/index.html: Publish the research landing page linking storage, UGRID, and OpenFOAM CUDA studies.

@@ -31,6 +31,9 @@ modules:
   research/figures.py: {"symbols": ["bars", "lines", "main", "results", "save"]}
   research/ugrid_figures.py: {"symbols": ["cover", "cover.line", "main", "order_figure"]}
   scripts/benchmark_polymesh_delta.py: {"symbols": ["HashedOutput", "HashedOutput.__init__", "HashedOutput.identity", "HashedOutput.write", "Sizes", "Sizes.total", "benchmark", "coordinate_bits", "decode", "decode.read", "decode.read_frame", "decode.read_metadata", "encode", "encode.write_frame", "encode.write_metadata", "file_identity", "label_deltas", "main", "new_output", "read_exact", "shuffle", "unshuffle"]}
+  site/research/codecs/index.html: {"symbols": []}
+  site/research/codecs/study.css: {"symbols": []}
+  site/research/codecs/study.js: {"symbols": ["CODECS", "MUTATIONS", "codecGroup", "mutationGroup", "renderCodec", "renderMutation"]}
   site/research/compare.css: {"symbols": []}
   site/research/compare.js: {"symbols": ["bytes", "labelCosts", "meter", "plot", "plotRates", "size", "storageRow"]}
   site/research/index.html: {"symbols": []}
