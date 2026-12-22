@@ -4,25 +4,48 @@ on:
   workflow_call:
     inputs:
       repo_dir:
-        description: "Directory containing the Talos repository and talos.yaml"
+        description: "Directory relative to the caller's checkout containing the Talos repository and talos.yaml"
         required: false
         type: string
         default: "."
+      host_repository:
+        description: "TalosCI source repository (owner/repo)"
+        type: string
+        default: "tanmaysheoran/talosci"
+      host_ref:
+        description: "TalosCI commit, tag or branch matching the plugin packages"
+        type: string
+        default: ""
       base_ref:
         description: "Base Talos branch or snapshot ref for regression comparison"
         required: false
         type: string
         default: "main"
       profile:
-        description: "Pipeline profile in talos.yaml (fast or cfd)"
+        description: "Pipeline profile in talos.yaml"
         required: false
         type: string
         default: "fast"
       report_format:
-        description: "PR report format (markdown or fsae_design)"
+        description: "PR report format: markdown, or one from an installed plugin such as fsae_design"
         required: false
         type: string
         default: "markdown"
+      components:
+        description: "Space-separated TalosCI components to install, such as 'ci' or 'ci openfoam'"
+        required: false
+        type: string
+        default: "ci"
+      plugin_artifact:
+        description: "Artifact from an earlier job in the same run that holds the plugin packages. Needed for aero, lapsim, openfoam, motorsport and all."
+        required: false
+        type: string
+        default: ""
+      design_pack:
+        description: "Also upload the printable FSAE design evidence pack (needs aero in components)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,8 +55,19 @@ jobs:
   talos-gate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Check out the engineering project
         uses: actions/checkout@v7
+        with:
+          path: project
+          persist-credentials: false
+
+      - name: Check out the TalosCI host
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.host_repository }}
+          ref: ${{ inputs.host_ref || (inputs.host_repository == github.repository && github.sha) || 'main' }}
+          path: talosci
+          persist-credentials: false
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -41,44 +75,70 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
 
-      - name: Install TalosCI with all extras
+      - name: Download plugin packages
+        if: inputs.plugin_artifact != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.plugin_artifact }}
+          path: talosci/wheels
+
+      - name: Install TalosCI
+        working-directory: talosci
+        env:
+          COMPONENTS: ${{ inputs.components }}
         run: |
-          uv sync --locked --no-dev --extra all --python 3.13
+          read -ra components <<< "$COMPONENTS"
+          uv sync --locked --no-dev --python 3.13 "${components[@]/#/--extra=}"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Run Talos simulation DAG & evaluate regression gates
+      - name: Run the Talos pipeline and evaluate regression gates
         id: talos_run
-        working-directory: ${{ inputs.repo_dir }}
+        working-directory: project/${{ inputs.repo_dir }}
         continue-on-error: true
+        env:
+          PROFILE: ${{ inputs.profile }}
         run: |
-          talos run --profile "${{ inputs.profile }}" --actor ci --commit "ci: PR gate (${GITHUB_SHA:0:8})"
+          talos run --profile "$PROFILE" --actor ci --commit "ci: PR gate (${GITHUB_SHA:0:8})"
 
-      - name: Verify tamper-evident FIA ATR audit chain
-        working-directory: ${{ inputs.repo_dir }}
+      - name: Verify tamper-evident audit chain
+        working-directory: project/${{ inputs.repo_dir }}
         run: |
           talos audit verify
 
       - name: Generate engineering review report
-        working-directory: ${{ inputs.repo_dir }}
+        working-directory: project/${{ inputs.repo_dir }}
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+          REPORT_FORMAT: ${{ inputs.report_format }}
         run: |
-          talos report "${{ inputs.base_ref }}" HEAD --format "${{ inputs.report_format }}" --out talos-pr-report.md
-          talos report "${{ inputs.base_ref }}" HEAD --fsae-design --html --out talos-design-pack.html
+          talos report "$BASE_REF" HEAD --format "$REPORT_FORMAT" --out talos-pr-report.md
 
-      - name: Upload HTML Design Evidence Pack artifact
+      - name: Generate printable design evidence pack
+        if: inputs.design_pack
+        working-directory: project/${{ inputs.repo_dir }}
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          talos report "$BASE_REF" HEAD --fsae-design --html --out talos-design-pack.html
+
+      - name: Upload design evidence pack
+        if: inputs.design_pack
         uses: actions/upload-artifact@v7
         with:
           name: talos-design-evidence-pack
-          path: ${{ inputs.repo_dir }}/talos-design-pack.html
+          path: project/${{ inputs.repo_dir }}/talos-design-pack.html
 
       - name: Post or update PR engineering summary comment
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v9
+        env:
+          REPO_DIR: project/${{ inputs.repo_dir }}
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
             const marker = '<!-- talosci-pr-report -->';
-            const reportPath = path.join('${{ inputs.repo_dir }}', 'talos-pr-report.md');
+            const reportPath = path.join(process.env.REPO_DIR, 'talos-pr-report.md');
             const body = marker + '\n' + fs.readFileSync(reportPath, 'utf8');
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;

@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { actionsPath, blobPath, comparePath, runPath } from "../app/paths";
+import { usePlugin } from "../app/PluginsContext";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
-import { ConvergenceCharts, extractTelemetrySeries } from "../components/charts/ConvergenceCharts";
 import { DagGraph } from "../components/charts/DagGraph";
 import { GateStatus } from "../components/diff/GateStatus";
 import { Icon } from "../components/ui/Icon";
+import { PluginBoundary } from "../components/ui/PluginBoundary";
 import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { Viewport3D } from "../components/cad/Viewport3D";
 import { appRoot, eventSeq, type RunEvent } from "../core/api";
@@ -17,7 +18,6 @@ import {
   humanizeStage,
 } from "../core/formatLabel";
 import { useResource } from "../core/useResource";
-import type { ForceSample, ResidualSample, SurfaceFieldBundle } from "../types";
 
 interface StageReportItem {
   stage: string;
@@ -33,6 +33,7 @@ export const RunPage: React.FC = () => {
   const { client } = useSession();
   const { repo, canWrite, defaultBranch, refresh } = useRepo();
   const { theme } = useTheme();
+  const { RunResults } = usePlugin("openfoam");
   const { runId = "" } = useParams();
   const navigate = useNavigate();
 
@@ -55,11 +56,6 @@ export const RunPage: React.FC = () => {
   const [rerunning, setRerunning] = useState(false);
   const [showFullLog, setShowFullLog] = useState(false);
   const [fullLog, setFullLog] = useState<string | null>(null);
-  const [outputResiduals, setOutputResiduals] = useState<{
-    history: ResidualSample[];
-    forces_history: ForceSample[];
-  } | null>(null);
-  const [surfaceField, setSurfaceField] = useState<SurfaceFieldBundle | null>(null);
   const [fieldExpanded, setFieldExpanded] = useState(false);
   const lastSeqRef = useRef(-1);
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -71,8 +67,7 @@ export const RunPage: React.FC = () => {
     setStageStates({});
     setFullLog(null);
     setShowFullLog(false);
-    setOutputResiduals(null);
-    setSurfaceField(null);
+    setFieldExpanded(false);
     lastSeqRef.current = -1;
   }, [runId]);
 
@@ -170,71 +165,10 @@ export const RunPage: React.FC = () => {
     return cfg?.stages ?? {};
   }, [run?.config]);
 
-  const liveTelemetry = useMemo(() => extractTelemetrySeries(events), [events]);
   const visibleLogEvents = useMemo(
     () => events.filter((ev) => ev.type !== "telemetry"),
     [events],
   );
-
-  useEffect(() => {
-    if (!run || !reportObj?.stages?.length) return;
-    let cancelled = false;
-
-    const resStage = reportObj.stages.find((s) => s.outputs && "residuals" in s.outputs);
-    if (resStage) {
-      const url = new URL(
-        `api/repos/${encodeURIComponent(repo)}/runs/${encodeURIComponent(run.id)}/outputs/${encodeURIComponent(resStage.stage)}/residuals`,
-        appRoot(),
-      ).toString();
-      void fetch(url)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!cancelled && data && typeof data === "object") {
-            setOutputResiduals({
-              history: Array.isArray(data.history) ? (data.history as ResidualSample[]) : [],
-              forces_history: Array.isArray(data.forces_history)
-                ? (data.forces_history as ForceSample[])
-                : [],
-            });
-          }
-        })
-        .catch(() => {});
-    }
-
-    const sfStage = reportObj.stages.find((s) => s.outputs && "surface_field" in s.outputs);
-    if (sfStage) {
-      const url = new URL(
-        `api/repos/${encodeURIComponent(repo)}/runs/${encodeURIComponent(run.id)}/outputs/${encodeURIComponent(sfStage.stage)}/surface_field`,
-        appRoot(),
-      ).toString();
-      void fetch(url)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (
-            !cancelled &&
-            data &&
-            typeof data === "object" &&
-            (data.surface || (Array.isArray(data.slices) && data.slices.length > 0))
-          ) {
-            setSurfaceField(data as SurfaceFieldBundle);
-          }
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [repo, run?.id, run?.state, reportObj?.stages]);
-
-  const chartResiduals =
-    (outputResiduals?.history?.length ?? 0) >= liveTelemetry.residuals.length
-      ? (outputResiduals?.history ?? [])
-      : liveTelemetry.residuals;
-  const chartForces =
-    (outputResiduals?.forces_history?.length ?? 0) >= liveTelemetry.forces.length
-      ? (outputResiduals?.forces_history ?? [])
-      : liveTelemetry.forces;
 
   if (runRes.loading && !run) {
     return (
@@ -317,42 +251,31 @@ export const RunPage: React.FC = () => {
         </section>
       )}
 
-      {(chartResiduals.length > 0 || chartForces.length > 0) && (
-        <ConvergenceCharts
-          residuals={chartResiduals}
-          forces={chartForces}
-          live={isActive}
-        />
-      )}
-
-      {surfaceField && (surfaceField.surface || surfaceField.slices.length > 0) && (
-        <section className="section-panel">
-          <div className="section-panel-head">
-            <span className="section-panel-title">
-              3D CFD Surface Field &amp; Wake Slices
-            </span>
-            <span className="muted mono">
-              {surfaceField.surface ? `${surfaceField.surface.triangle_count.toLocaleString()} surface tris` : ""}
-              {surfaceField.slices.length > 0 ? ` · ${surfaceField.slices.length} slice plane(s)` : ""}
-            </span>
-          </div>
-          <div className="run-field-viewport">
-            <Viewport3D
-              baseMesh={null}
-              headMesh={null}
-              meshDiff={null}
-              geometryCheck={null}
-              meshPath={run.title || "CFD field"}
-              baseLabel=""
-              headLabel={run.branch || run.id.slice(0, 8)}
-              loading={false}
-              expanded={fieldExpanded}
-              onToggleExpand={() => setFieldExpanded((v) => !v)}
-              surfaceField={surfaceField}
-              theme={theme}
-            />
-          </div>
-        </section>
+      {RunResults && (
+        <PluginBoundary name="OpenFOAM results" key={`${repo}:${run.id}`}>
+          <RunResults
+            run={run}
+            stages={outputStages}
+            events={events}
+            live={isActive}
+            renderField={(field, label) => (
+              <Viewport3D
+                baseMesh={null}
+                headMesh={null}
+                meshDiff={null}
+                geometryCheck={null}
+                meshPath={label}
+                baseLabel=""
+                headLabel={run.branch || run.id.slice(0, 8)}
+                loading={false}
+                expanded={fieldExpanded}
+                onToggleExpand={() => setFieldExpanded((v) => !v)}
+                surfaceField={field}
+                theme={theme}
+              />
+            )}
+          />
+        </PluginBoundary>
       )}
 
       {outputStages.length > 0 && (

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from plugin_support import missing_components, needs
 from talos_ci import TalosRepository
 from talos_ci.cad_tools import (
     cad_capabilities,
@@ -14,7 +15,6 @@ from talos_ci.cad_tools import (
 )
 from talos_ci.server import ServerSettings, create_app
 from talos_ci.workers import WorkerContext
-from talos_ci.workers.geometry import run_geometry_worker
 
 WRITE = {"X-Talos-Request": "1"}
 
@@ -39,7 +39,7 @@ def test_step_tessellation_produces_mm_stl_and_named_parts(tmp_path: Path) -> No
     assert (out_dir / manifest["parts"][0]["stl_file"]).is_file()
 
 
-def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -> None:
+def test_step_upload_analysis_preview_and_export_stl(tmp_path: Path) -> None:
     app = create_app(ServerSettings(data_dir=tmp_path / "data"))
     step_bytes = make_step_box_bytes("WingAssembly", 0.0, -400.0, 550.0, 280.0, 400.0, 720.0)
 
@@ -68,7 +68,10 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert data["mesh"]["watertight"] is True
         assert data["dimensions"]["chord_mm"] == pytest.approx(280.0, abs=0.2)
         assert data["dimensions"]["span_mm"] == pytest.approx(800.0, abs=0.2)
-        assert data["legality"]["compliant"] is True
+        if missing_components("aero"):
+            assert data["legality"] is None
+        else:
+            assert data["legality"]["compliant"] is True
         assert data["cfd"]["ready"] is True
         assert len(data["parts"]) == 1
         part_id = data["parts"][0]["id"]
@@ -95,6 +98,20 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert exp.status_code == 201, exp.text
         assert exp.json()["path"] == "cad/wing.stl"
 
+
+@needs("openfoam")
+def test_step_model_runs_a_cfd_study(tmp_path: Path) -> None:
+    app = create_app(ServerSettings(data_dir=tmp_path / "data"))
+    step_bytes = make_step_box_bytes("WingAssembly", 0.0, -400.0, 550.0, 280.0, 400.0, 720.0)
+    with TestClient(app, base_url="https://talos.test") as client:
+        assert client.post("/api/projects", json={"name": "step-lab"}, headers=WRITE).status_code == 201
+        up = client.post(
+            "/api/repos/step-lab/uploads",
+            data={"branch": "main", "message": "Upload STEP CAD", "paths[]": ["cad/wing.step"]},
+            files=[("files[]", ("wing.step", step_bytes, "model/step"))],
+            headers=WRITE,
+        )
+        assert up.status_code == 201, up.text
         study = client.post(
             "/api/repos/step-lab/studies",
             json={
@@ -113,7 +130,10 @@ def test_step_upload_analysis_preview_export_stl_and_cfd_study(tmp_path: Path) -
         assert ev["type"] == "done", ev
 
 
+@needs("aero")
 def test_geometry_worker_accepts_step_input(tmp_path: Path) -> None:
+    from talos_ci.workers.geometry import run_geometry_worker
+
     repo = TalosRepository.init(tmp_path / "repo")
     step_path = repo.root / "cad" / "wing.step"
     step_path.parent.mkdir(parents=True)

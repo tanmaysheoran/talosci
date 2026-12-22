@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { selectCompareMode, selectRepoTab } from "./workspace";
+import { installedPlugins, selectCompareMode, selectRepoTab } from "./workspace";
 
-test("static demo redirects to replay, plays all circuits, and switches repo tabs", async ({ page }) => {
+test("static demo redirects to replay, plays all circuits, and switches repo tabs", async ({ page, request }) => {
+  const { ids } = await installedPlugins(request, "plugins/index.json");
+  test.skip(!ids.has("lapsim"), "Stage the lapsim plugin to test replay.");
   await page.goto("/");
   await expect(page).toHaveURL(/#\/demo\/compare\/.+\?view=replay/);
 
@@ -28,6 +30,24 @@ test("static demo redirects to replay, plays all circuits, and switches repo tab
 
   await selectRepoTab(page, "Audit");
   await expect(page).toHaveURL(/#\/demo\/audit/);
+  await expect(page.getByText("ATR compute budget", { exact: true })).toBeVisible();
+});
+
+test("static demo without plugins opens the review and explains missing replay", async ({ page }) => {
+  await page.route("**/plugins/index.json", (route) => route.fulfill({ status: 404 }));
+  await page.goto("/");
+  await expect(page).toHaveURL(/#\/demo\/compare\/[^?]+$/);
+  await expect(page.getByLabel("Diff Inspector")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Replay", exact: true })).toHaveCount(0);
+
+  await page.goto(`${page.url()}?view=replay`);
+  await expect(page.getByRole("heading", { name: "Lap replay is not installed" })).toBeVisible();
+  await page.getByRole("button", { name: "Open review" }).click();
+  await expect(page.getByLabel("Diff Inspector")).toBeVisible();
+
+  await selectRepoTab(page, "Branches");
+  await expect(page.locator(".status-dot")).toHaveCount(0);
+  await selectRepoTab(page, "Audit");
   await expect(page.getByText("ATR compute budget", { exact: true })).toBeVisible();
 });
 

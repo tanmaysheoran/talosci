@@ -73,7 +73,7 @@ def serve(
         False,
         "--allow-docker-workers",
         envvar="TALOS_ALLOW_DOCKER_WORKERS",
-        help="Opt-in: execute real OpenFOAM CFD containers on the server host Docker daemon (trusted team servers only).",
+        help="Opt-in: execute real CFD containers on the server host Docker daemon (trusted team servers only).",
     ),
     docker_image: list[str] | None = typer.Option(
         None,
@@ -99,18 +99,22 @@ def serve(
         help="Optional shared secret authenticating remote `talos worker` nodes.",
     ),
 ) -> None:
-    """Serve Workbench projects, with optional login (requires the server extra)."""
+    """Serve Workbench projects, with optional login (requires the server extra).
+
+    Install the plugins your pipelines use on the server and remote workers.
+    Restart the server after changing plugins.
+    """
     _require_cli_extra("server")
     import uvicorn
 
     from talos_ci.server import ServerSettings, create_app
+    from talos_ci.workers.docker_runner import DEFAULT_DOCKER_IMAGES
 
-    images = tuple(docker_image) if docker_image else ("opencfd/openfoam-default:2406",)
     settings = ServerSettings(
         data_dir=data,
         accounts_enabled=accounts,
         allow_docker_workers=allow_docker_workers,
-        docker_images=images,
+        docker_images=tuple(docker_image or DEFAULT_DOCKER_IMAGES),
         work_dir=work_dir,
         worker_execution_mode=worker_mode,
         worker_secret=worker_secret,
@@ -147,7 +151,7 @@ def worker_start(
         None, "--cache-dir", help="Local persistent CAS cache directory."
     ),
     docker_image: list[str] | None = typer.Option(
-        None, "--docker-image", help="Allowed OpenFOAM Docker image(s)."
+        None, "--docker-image", help="Allowed Docker image(s) for CFD workers."
     ),
     slurm_partition: str | None = typer.Option(
         None, "--slurm-partition", help="Slurm partition name (when --executor slurm)."
@@ -162,7 +166,10 @@ def worker_start(
     ),
     once: bool = typer.Option(False, "--once", help="Poll and execute at most one job, then exit."),
 ) -> None:
-    """Run a remote pipeline and CFD worker (requires the ci extra)."""
+    """Run a remote worker with the ci extra and the server's pipeline plugins.
+
+    Use talos login or TALOS_TOKEN for project transfers.
+    """
     _require_cli_extra("ci")
     from talos_ci.worker_agent import TalosWorkerAgent
 
@@ -175,7 +182,7 @@ def worker_start(
         executor=executor,
         cpus=cpus,
         memory_gb=memory_gb,
-        docker_images=list(docker_image) if docker_image else ["opencfd/openfoam-default:2406"],
+        docker_images=docker_image,
         slurm_config={
             "partition": slurm_partition,
             "account": slurm_account,

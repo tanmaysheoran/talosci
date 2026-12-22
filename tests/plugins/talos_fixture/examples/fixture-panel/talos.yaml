@@ -1,0 +1,58 @@
+version: 1
+project:
+  name: fixture-panel
+
+budgets:
+  run_max_atr_units: 1.0
+  agent_max_atr_units: 0.5
+
+profiles:
+  fast:
+    load_worker: fixture.load
+  container:
+    load_worker: fixture.container
+
+stages:
+  mesh:
+    worker: fixture.mesh
+    inputs:
+      spec: params/panel.yaml
+    outputs:
+      mesh: build/panel.stl
+      report: build/panel.json
+
+  load:
+    worker: "@profile.load_worker"
+    depends_on: [mesh]
+    inputs:
+      mesh: mesh.mesh
+      spec: params/panel.yaml
+    params:
+      pressure: 2.0
+    outputs:
+      result: build/load.json
+
+  score:
+    worker: fixture.score
+    inputs:
+      load: load.result
+      material: params/material.yaml
+    outputs:
+      result: build/score.json
+
+gates:
+  - name: load_limit
+    stage: load
+    assert: "metrics.load <= 3.0 and metrics.converged == true"
+    severity: fail
+
+  - name: score_change
+    stage: score
+    compare_to: main
+    assert: "delta.score <= 0.0"
+    severity: warn
+
+  - name: compute_budget
+    stage: pipeline
+    assert: "compute.atr_units <= budgets.run_max_atr_units"
+    severity: fail

@@ -6,12 +6,14 @@ import {
   splitRefPath,
   treePath,
 } from "../../app/paths";
+import { usePlugin } from "../../app/PluginsContext";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { Dialog } from "../../components/ui/Dialog";
 import { GateSummaryStatus } from "../../components/diff/GateStatus";
 import { Icon } from "../../components/ui/Icon";
 import { MarkdownDocument } from "../../components/ui/MarkdownDocument";
+import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import { RefPicker } from "../../components/ui/RefPicker";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/StatusMessage";
 import { parseAuthor } from "../../core/author";
@@ -19,7 +21,6 @@ import type { StagedUploadFile } from "../../core/dropFiles";
 import { listDirectory, pathBreadcrumbs } from "../../core/tree";
 import { useResource } from "../../core/useResource";
 import { AddFileMenu } from "./AddFileMenu";
-import { CaseSummaryCard } from "./CaseSummaryCard";
 import { ClonePopover } from "./ClonePopover";
 import { DropZone } from "./DropZone";
 import { UploadDialog } from "./UploadDialog";
@@ -27,6 +28,7 @@ import { UploadDialog } from "./UploadDialog";
 export const CodePage: React.FC = () => {
   const { client, mode, staticDemo } = useSession();
   const { repo, status, snapshots, branches, branchNames, defaultBranch, canWrite, version, refresh } = useRepo();
+  const { CaseSummaryCard } = usePlugin("openfoam");
   const params = useParams();
   const navigate = useNavigate();
 
@@ -196,8 +198,10 @@ export const CodePage: React.FC = () => {
 
       {treeRes.loading && !treeRes.data && <LoadingState message="Loading files…" />}
 
-      {treeRes.data && listing.isOpenFoamCase && treeRes.data.rev && (
-        <CaseSummaryCard rev={treeRes.data.rev} path={activePath} />
+      {treeRes.data && listing.isOpenFoamCase && treeRes.data.rev && CaseSummaryCard && (
+        <PluginBoundary name="OpenFOAM case">
+          <CaseSummaryCard rev={treeRes.data.rev} path={activePath} />
+        </PluginBoundary>
       )}
 
       {treeRes.data && (

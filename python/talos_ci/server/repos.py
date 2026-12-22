@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from talos_ci._optional import MissingExtraError
 from talos_ci.cad_tools import ensure_step_cache, is_step_path, stl_file_to_preview_dict
 from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.report.analysis import (
@@ -18,7 +19,7 @@ from talos_ci.report.analysis import (
     build_enriched_diff,
     explain_gate_failures,
 )
-from talos_ci.report.builder import generate_review_report
+from talos_ci.report.builder import generate_review_report, report_formats
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.collab_store import CollabStore
 from talos_ci.server.projects import Repository
@@ -177,9 +178,11 @@ def api_audit(
 def api_report(
     repository: Repository, base: str, head: str, format: str = "markdown"
 ) -> PlainTextResponse:
-    fmt = "fsae_design" if format == "fsae_design" else "markdown"
+    fmt = format if format in {"fsae_design", *report_formats()} else "markdown"
     try:
         report = generate_review_report(repository, base, head, format=fmt)
+    except MissingExtraError as exc:
+        raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(404, str(exc)) from exc
     return PlainTextResponse(report, media_type="text/markdown")

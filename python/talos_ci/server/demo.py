@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from talos_ci.report.analysis import build_audit_summary, build_dag_view, build_enriched_diff
-from talos_ci.report.builder import generate_review_report
+from talos_ci.report.builder import generate_review_report, report_formats
 from talos_ci.server.repos import pipeline_summary
 from talos_ci.vcs import TalosRepository
 
@@ -52,8 +52,11 @@ def export_static_demo_json(
         "dag": build_dag_view(repo, head_ref),
         "audit": build_audit_summary(repo, limit=100),
         "report_markdown": generate_review_report(repo, base_ref, head_ref, format="markdown"),
-        "report_fsae_design": generate_review_report(repo, base_ref, head_ref, format="fsae_design"),
     }
+    if "fsae_design" in report_formats():
+        bundle["report_fsae_design"] = generate_review_report(
+            repo, base_ref, head_ref, format="fsae_design"
+        )
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(bundle, separators=(",", ":")))

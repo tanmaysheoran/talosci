@@ -15,7 +15,7 @@ Most version control tools treat a CAD export or a volume mesh as an opaque bina
 - **Shape-aware diffs.** For binary STL, Talos separates file identity from canonical geometry. It reports whether a revision is only a re-export, and when the shape did change it estimates surface deviation in millimetres.
 - **Mesh-aware storage.** Spatial storage for binary STL is on by default. Opt-in codecs can store AFLR3 UGRID volume meshes and successive OpenFOAM `polyMesh` revisions more compactly, and fall back to ordinary chunks when they would not help.
 - **Traceable results.** A `talos.yaml` pipeline records each geometry, aero, aero-map and lap-sim result as a derivation keyed on its exact inputs, parameters and solver. Unchanged stages are reused, and any output can be traced back to its source.
-- **One place to review.** The Workbench shows two revisions side by side with deviation overlays, live CFD residuals, synchronized lap replays and pull requests with comments pinned to 3D coordinates.
+- **One place to review.** The Workbench shows two revisions side by side with deviation overlays, and pull requests with comments pinned to 3D coordinates. The simulation plugins add live CFD residuals and synchronized lap replays.
 
 ## Choose a starting path
 
@@ -23,14 +23,14 @@ Most version control tools treat a CAD export or a volume mesh as an opaque bina
 | --- | --- | --- |
 | Version CAD exports and meshes | Base VCS, plus `cad` for STEP/IGES previews | [Models and formats](/modelling/models-and-formats/) |
 | Review design changes with a team | `server` (Workbench) | [Geometry review](/modelling/geometry-review/) |
-| Run OpenFOAM from versioned geometry | `ci`, plus OpenFOAM 2406 | [CFD workflow](/modelling/cfd-workflow/) |
-| Turn aero results into lap time | `motorsport` (adds `aero` and `lapsim`) | [Aero to lap time](/modelling/aero-to-laptime/) |
-| Solve on a lab workstation or Slurm cluster | `server` on the host, `ci` on each worker | [Distributed compute](/modelling/distributed-compute/) |
+| Run OpenFOAM from versioned geometry | `openfoam`, plus OpenFOAM 2406 | [CFD workflow](/modelling/cfd-workflow/) |
+| Turn aero results into lap time | `motorsport` (adds `aero`, `lapsim` and `openfoam`) | [Aero to lap time](/modelling/aero-to-laptime/) |
+| Solve on a lab workstation or Slurm cluster | `server` and `openfoam` on the host, `openfoam` on each worker | [Distributed compute](/modelling/distributed-compute/) |
 
-[Installation](/start/installation/) explains how to select these components, and the [first repository guide](/start/first-repository/) covers `init`, `add` and `commit`. The guides below assume you have a repository.
+The `aero`, `lapsim`, `openfoam` and `motorsport` components are separate plugins that you [build once](/start/installation/#simulation-plugins) before installing. [Installation](/start/installation/) explains how to select components, and the [first repository guide](/start/first-repository/) covers `init`, `add` and `commit`. The guides below assume you have a repository.
 
 :::tip
-To see the whole chain without installing OpenFOAM, initialize the Formula Student example with `talos init ./my-wing --example fsae-rear-wing` and run `talos run --profile fast`. The fast profile uses NeuralFoil rather than CFD.
+To see the whole chain without installing OpenFOAM, install `motorsport`, initialize the Formula Student example with `talos init ./my-wing --example fsae-rear-wing` and run `talos run --profile fast`. The fast profile uses NeuralFoil rather than CFD.
 :::
 
 ## Guides in this section

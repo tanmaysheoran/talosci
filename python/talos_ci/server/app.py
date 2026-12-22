@@ -12,11 +12,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+from talos_ci import __version__
 from talos_ci.server import (
     admin,
     auth,
     files,
-    lapsim_api,
     models,
     projects,
     pulls,
@@ -25,12 +25,12 @@ from talos_ci.server import (
     runs,
     security,
     sso,
-    studies,
     sync,
     uploads,
     workers_api,
     writes,
 )
+from talos_ci.server.plugin_routes import mount_plugins
 from talos_ci.server.settings import ServerSettings
 from talos_ci.workers.docker_runner import cleanup_orphaned_containers, probe_docker
 
@@ -68,7 +68,7 @@ def create_app(
             reaper.cancel()
             await app.state.jobs.shutdown()
 
-    app = FastAPI(title="TalosCI Workbench API", version="0.2.1", lifespan=lifespan,
+    app = FastAPI(title="TalosCI Workbench API", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.accounts = None
     if settings.mode == "server":
@@ -160,14 +160,13 @@ def create_app(
     app.include_router(references.router)
     app.include_router(uploads.router)
     app.include_router(models.router)
-    app.include_router(studies.router)
     app.include_router(pulls.router)
     app.include_router(workers_api.router)
-    app.include_router(lapsim_api.router)
     if settings.mode == "server":
         app.include_router(auth.account_router)
         app.include_router(admin.router)
         app.include_router(sync.router)
+    mount_plugins(app)
 
     dist = Path(settings.static_dir or Path(__file__).resolve().parents[3] / "web" / "dist")
     if (dist / "index.html").is_file():

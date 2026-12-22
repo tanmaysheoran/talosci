@@ -118,9 +118,11 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
             <div className="kv-row">
               <span className="kv-key">Regulation box</span>
               <span className="kv-val">
-                {violations.length === 0 ? (
+                {!geometryCheck ? (
+                  <span className="muted">Not checked</span>
+                ) : violations.length === 0 ? (
                   <span className="delta-good">
-                    {geometryCheck?.regulation_profile
+                    {geometryCheck.regulation_profile
                       ? humanizeProfile(geometryCheck.regulation_profile)
                       : "Compliant"}{" "}
                     (0 violations)

@@ -64,6 +64,10 @@ talos checkout --no-gpu main
 
 `RAYON_NUM_THREADS` controls the CPU worker pool. Raw and UGRID batch sizes are capped separately.
 
+## Example projects
+
+`talos init --example` and the Workbench's New project page list the examples that installed plugins provide. To offer your own, set `TALOS_EXAMPLES_DIR` to a directory that holds one folder per example, each with a `talos.yaml`. Yours takes precedence when the names match.
+
 ## Repository files
 
 | File | Role |

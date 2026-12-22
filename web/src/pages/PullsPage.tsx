@@ -94,7 +94,7 @@ export const PullsPage: React.FC = () => {
         <div>
           <h1 className="gh-page-title">Pull requests</h1>
           <p className="gh-page-subtitle">
-            Review 3D CAD diffs, aero deltas, CI gates, and sign-offs before merging.
+            Review 3D CAD diffs, parameter changes, CI gates, and sign-offs before merging.
           </p>
         </div>
         <div className="gh-page-actions">
@@ -223,7 +223,7 @@ export const PullsPage: React.FC = () => {
             <input
               type="text"
               value={title}
-              placeholder="Increase rear wing flap AoA +4 deg"
+              placeholder="Increase bracket thickness to 4 mm"
               disabled={busy}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -234,7 +234,7 @@ export const PullsPage: React.FC = () => {
             <textarea
               rows={4}
               value={description}
-              placeholder="Summarize geometry changes, CFD findings, and legality margins…"
+              placeholder="Summarize geometry changes, simulation results, and open questions…"
               disabled={busy}
               onChange={(e) => setDescription(e.target.value)}
             />

@@ -68,17 +68,22 @@
     const base = output.textContent;
     const init = next.textContent;
     const intro = info.textContent;
-    const command = names => base + (names.length ? ' -s -- ' + names.join(' ') : '');
+    const plugins = ['aero', 'lapsim', 'openfoam', 'motorsport', 'all', 'lapsim-only'];
+    const pluginNote = 'Plugins have their own repositories. Run bash scripts/build-plugins.sh in a TalosCI checkout, then run this command there.';
+    const command = names => {
+      const shell = names.some(name => plugins.includes(name)) ? 'TALOS_PLUGIN_DIR="$PWD/wheels" sh' : 'sh';
+      return base.replace(/sh$/, () => shell) + (names.length ? ' -s -- ' + names.join(' ') : '');
+    };
     const includes = {
-      server: ['ci'], sso: ['server', 'ci'], aero: ['ci'], lapsim: ['ci'],
-      motorsport: ['ci', 'aero', 'lapsim'], mcp: ['ci'],
+      server: ['ci'], sso: ['server', 'ci'], aero: ['ci'], lapsim: ['ci'], openfoam: ['ci'],
+      motorsport: ['ci', 'aero', 'lapsim', 'openfoam'], mcp: ['ci'],
     };
     const requests = new Set();
     function select(profile) {
       profiles.forEach(btn => btn.setAttribute('aria-pressed', String(profile === btn.dataset.profile)));
       modules.hidden = profile === 'standalone';
       if (profile === 'standalone') {
-        info.textContent = 'Get the Rust lap simulator, its Python API and built-in circuits without the VCS.';
+        info.textContent = 'Get the Rust lap simulator, its Python API and built-in circuits without the VCS. ' + pluginNote;
         output.textContent = command(['lapsim-only']);
         next.textContent = 'talos-lapsim circuits';
         return;
@@ -90,8 +95,10 @@
       });
       const extras = [...requests].filter(k => !required.has(k));
       const web = requests.has('server') || requests.has('sso');
-      info.textContent = web
-        ? 'This includes the server, CI and browser interface. Install Node.js 22 or later and npm first.'
+      const notes = [];
+      if (web) notes.push('This includes the server, CI and browser interface. Install Node.js 22 or later and npm first.');
+      if (extras.some(name => plugins.includes(name))) notes.push(pluginNote);
+      info.textContent = notes.length ? notes.join(' ')
         : extras.length ? 'You can add more later with talos install, and get new versions with talos update.' : intro;
       output.textContent = command(profile === 'all' ? ['all'] : extras);
       next.textContent = web ? 'talos ui --open' : init;

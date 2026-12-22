@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { comparePath, newProjectPath, repoPath } from "../app/paths";
+import { usePlugin, usePlugins } from "../app/PluginsContext";
 import { useSession } from "../app/SessionContext";
 import { GateSummaryStatus } from "../components/diff/GateStatus";
 import { Icon } from "../components/ui/Icon";
@@ -23,6 +24,8 @@ function formatRelativeTime(iso?: string | null): string {
 
 export const DashboardPage: React.FC = () => {
   const { client, mode, staticDemo, projects, projectsLoading, projectsError, refreshProjects } = useSession();
+  const { loading: pluginsLoading, templates } = usePlugins();
+  const { ReplayViewer } = usePlugin("lapsim");
   const [filter, setFilter] = useState("");
 
   const filtered = useMemo(() => {
@@ -37,9 +40,10 @@ export const DashboardPage: React.FC = () => {
   }, [projects, filter]);
 
   if (staticDemo && client.demoRefs) {
+    if (pluginsLoading) return <LoadingState message="Loading demo…" />;
     return (
       <Navigate
-        to={comparePath("demo", client.demoRefs.base, client.demoRefs.head, "replay")}
+        to={comparePath("demo", client.demoRefs.base, client.demoRefs.head, ReplayViewer && "replay")}
         replace
       />
     );
@@ -86,7 +90,9 @@ export const DashboardPage: React.FC = () => {
           description={
             mode === "local"
               ? "Open an existing local TalosCI repository to inspect files, models, and simulation diffs."
-              : "Create your first project from a motorsport template or start empty and upload STL or OpenFOAM files."
+              : templates.length > 0
+                ? "Create your first project from a template or start empty and upload your own files."
+                : "Create your first project and upload your own files."
           }
           action={
             <Link to={newProjectPath()} className="btn btn-primary">

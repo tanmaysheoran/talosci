@@ -19,14 +19,6 @@
   .splitter-v {
     display: none;
   }
-  .charts-deck {
-    flex-direction: column;
-  }
-  .charts-deck > .chart-cell {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    border-bottom: 1px solid var(--hairline);
-  }
   .two-col-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -71,18 +63,3 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-
-.replay-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.replay-controls input {
-  flex: 1 1 180px;
-  accent-color: var(--accent);
-}
-

@@ -4,14 +4,20 @@ This guide covers running TalosCI in production with HTTPS (Caddy), SSO (OIDC / 
 
 ## 1. Quick Start — Hosted Server with Automatic HTTPS
 
+Run these commands from the `talosci` checkout. The default image contains the host alone. For a rear-wing project, place the three [plugin checkouts](../README.md#3-build-the-simulation-plugins) beside it and build their packages first:
+
 ```bash
+bash scripts/build-plugins.sh
+export TALOS_PLUGINS=motorsport
 export TALOS_DOMAIN=talos.yourteam.edu
 export TALOS_ACCOUNTS=true
 export TALOS_WORKER_MODE=hybrid
 export TALOS_WORKER_SECRET="$(openssl rand -hex 24)"
 
-docker compose -f deploy/compose.prod.yaml up -d
+docker compose -f deploy/compose.prod.yaml up --build -d
 ```
+
+For CFD alone, use `bash scripts/build-plugins.sh --only openfoam` and `TALOS_PLUGINS=openfoam`. For a plugin-free server, skip the package build and leave `TALOS_PLUGINS` unset. Compose passes this setting at build time. The image builder selects package filenames from `uv.lock`. Rebuild the image when the package selection or contents change. Installing a plugin leaves Docker execution disabled on the server by default.
 
 Create the initial admin account (or let the first SSO login provision the initial admin):
 
@@ -36,7 +42,15 @@ Set either or both sets of environment variables before launching `deploy/compos
 
 ## 3. Connecting Remote Lab / HPC Compute Workers
 
-Host the lightweight web UI on a cheap VPS (`TALOS_WORKER_MODE=remote` or `hybrid`), and run OpenFOAM CFD on your lab workstation or university Slurm cluster:
+The server resolves pipeline workers before queueing a job, even in `remote` mode. Install the same plugins on the server and each worker. Copy the trusted packages from `wheels/` into the matching TalosCI checkout on each worker, then run:
+
+```bash
+uv sync --locked --no-dev --extra motorsport
+source .venv/bin/activate
+talos login https://talos.yourteam.edu
+```
+
+Use `--extra openfoam` for CFD alone. Set `TALOS_WORKER_SECRET` to the server's value on the worker host through your secret manager. Registration uses that secret. Snapshot transfers use the account from `talos login` or a `TALOS_TOKEN` with access to the project. See [Distributed compute](../docs-site/src/content/docs/modelling/distributed-compute.md) for executor requirements.
 
 ### Lab Workstation (Docker OpenFOAM)
 

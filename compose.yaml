@@ -1,6 +1,9 @@
 services:
   talos:
-    build: .
+    build:
+      context: .
+      args:
+        TALOS_PLUGINS: "${TALOS_PLUGINS:-}"
     ports:
       - "127.0.0.1:8080:8080"
     environment:

@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
+import { usePlugin, useReportFormats } from "../app/PluginsContext";
 import type { ApiClient } from "../core/api";
 import { useMeshPair } from "../core/useMeshPair";
 import { ParameterDiffSection } from "../components/diff/ParameterDiffTable";
 import { ReportModal, type ReportFormat } from "../components/diff/ReportModal";
+import { PluginBoundary } from "../components/ui/PluginBoundary";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { Viewport3D } from "../components/cad/Viewport3D";
 import type { ThemeSpec } from "../themes";
 import type { EnrichedDiffPayload } from "../types";
-import { CircuitsBand } from "./review/CircuitsBand";
 import { InspectorRail, type RailTab } from "./review/InspectorRail";
 import { ReviewSummary } from "./review/ReviewSummary";
 
@@ -59,6 +60,8 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
   onFloatReport,
   onOpenModels,
 }) => {
+  const { CircuitsBand } = usePlugin("lapsim");
+  const reportFormats = useReportFormats(client);
   const [meshChoice, setMeshChoice] = useState("");
   const [circuitChoice, setCircuitChoice] = useState("");
   const [railTab, setRailTab] = useState<RailTab>("gates");
@@ -83,9 +86,9 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
   const selectedMeshPath = diff?.mesh_paths.includes(meshChoice)
     ? meshChoice
     : diff?.mesh_paths[0] ?? "";
-  const selectedCircuit = diff?.circuits.some(({ circuit }) => circuit === circuitChoice)
+  const selectedCircuit = diff?.circuits?.some(({ circuit }) => circuit === circuitChoice)
     ? circuitChoice
-    : diff?.circuits[0]?.circuit ?? "";
+    : diff?.circuits?.[0]?.circuit ?? "";
   const baseId = diff?.base_snapshot.id ?? baseRef;
   const headId = diff?.head_snapshot.id ?? headRef;
   const { baseMesh, headMesh, loading: meshLoading } = useMeshPair(
@@ -139,7 +142,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
   if (!diff) {
     return (
       <div className="page-container review-empty-note">
-        Select base and head snapshots to inspect 3D geometry, aerodynamic balance, and lap deltas.
+        Select base and head snapshots to inspect 3D geometry, parameters, and gates.
       </div>
     );
   }
@@ -148,8 +151,8 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
     (count, file) => count + (file.param_diffs?.length ?? 0),
     0,
   );
-  const geomHead = diff.geometry_check.head;
-  const activeTrace = selectedCircuit ? diff.traces[selectedCircuit] ?? [] : [];
+  const geomHead = diff.geometry_check?.head ?? null;
+  const activeTrace = selectedCircuit ? diff.traces?.[selectedCircuit] ?? [] : [];
 
   function handleJump(target: "params" | "gates" | "meshes" | "circuits") {
     if (target === "params") {
@@ -170,6 +173,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
         diff={diff}
         activeMeshDiff={activeMeshDiff}
         paramCount={paramCount}
+        reportFormats={reportFormats}
         loading={loading}
         onOpenReport={setReportFormat}
         onJump={handleJump}
@@ -250,15 +254,19 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
         loading={loading}
       />
 
-      <CircuitsBand
-        id="review-circuits"
-        circuits={diff.circuits}
-        weightedLap={diff.weighted_lap_time_s}
-        selectedCircuit={selectedCircuit}
-        onSelectCircuit={setCircuitChoice}
-        activeTrace={activeTrace}
-        loading={loading}
-      />
+      {CircuitsBand && (
+        <PluginBoundary name="lap simulation">
+          <CircuitsBand
+            id="review-circuits"
+            circuits={diff.circuits ?? []}
+            weightedLap={diff.weighted_lap_time_s ?? null}
+            selectedCircuit={selectedCircuit}
+            onSelectCircuit={setCircuitChoice}
+            activeTrace={activeTrace}
+            loading={loading}
+          />
+        </PluginBoundary>
+      )}
 
       {reportFormat && (
         <ReportModal

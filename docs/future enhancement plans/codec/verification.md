@@ -26,11 +26,11 @@ Run from the repository root. Select relevant jobs from [CI](../../../.github/wo
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --exclude talos-py --exclude talos-lapsim-py --all-targets -- -D warnings
+cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
 cargo test -p talos-core --test engineering_formats
 cargo test -p talos-core --test mesh_golden --test ugrid
-cargo test --workspace --exclude talos-py --exclude talos-lapsim-py
-uv sync --locked --extra all --python 3.13
+cargo test --workspace --exclude talos-py
+uv sync --locked --extra mcp --extra cad --extra sso --python 3.13
 uv run --no-sync pytest tests/test_model_file_kinds.py tests/integration/test_models.py tests/integration/test_step_cad.py tests/integration/test_server_api.py
 uv run --no-sync pytest
 npm ci --prefix web

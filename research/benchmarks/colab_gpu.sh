@@ -26,9 +26,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-git ls-files -- 'crates/*.rs' 'crates/*/Cargo.toml' 'crates/talos-lapsim/tracks/*.json' \
-    'python/talos_ci/*.py' | zip -q "$tmp/source.zip" -@
-zip -q "$tmp/source.zip" Cargo.toml Cargo.lock README.md LICENSE pyproject.toml \
+git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'crates/*/Cargo.toml' \
+    'python/talos_ci/*.py' | grep -vxFf <(git ls-files --deleted) | zip -q "$tmp/source.zip" -@
+zip -q "$tmp/source.zip" Cargo.toml Cargo.lock README.md LICENSE pyproject.toml wheels/README.md \
     crates/talos-core/cuda/{ugrid,polymesh,quads,replay}.cu crates/talos-core/src/polymesh/cuda.rs \
     scripts/fetch-corpus.py corpus/manifest.json research/datasets/scale.json research/results/full.json \
     research/benchmarks/{check_ugrid_cuda,ugrid_gpu,ugrid_large,ugrid,formats,workflows,geometry,scale,vehicles}.py

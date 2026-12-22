@@ -1,6 +1,8 @@
 import React from "react";
+import { usePlugin, usePlugins } from "../../app/PluginsContext";
 import { GateSummaryStatus } from "../../components/diff/GateStatus";
 import type { ReportFormat } from "../../components/diff/ReportModal";
+import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import { parseAuthor } from "../../core/author";
 import type { EnrichedDiffPayload, MeshGeomDiff, MetricDelta } from "../../types";
 
@@ -8,6 +10,7 @@ export interface ReviewSummaryProps {
   diff: EnrichedDiffPayload;
   activeMeshDiff: MeshGeomDiff | null;
   paramCount: number;
+  reportFormats: readonly ReportFormat[];
   loading: boolean;
   onOpenReport: (format: ReportFormat) => void;
   onJump: (target: "params" | "gates" | "meshes" | "circuits") => void;
@@ -69,10 +72,14 @@ export const ReviewSummary: React.FC<ReviewSummaryProps> = ({
   diff,
   activeMeshDiff,
   paramCount,
+  reportFormats,
   loading,
   onOpenReport,
   onJump,
 }) => {
+  const { installed } = usePlugins();
+  const { CircuitsBand } = usePlugin("lapsim");
+  const { AeroMetrics } = usePlugin("motorsport");
   const allChips: Array<{
     id: "params" | "gates" | "meshes" | "circuits";
     label: string;
@@ -81,7 +88,7 @@ export const ReviewSummary: React.FC<ReviewSummaryProps> = ({
     { id: "params", label: "Parameters", count: paramCount },
     { id: "gates", label: "Gates", count: diff.gates.length },
     { id: "meshes", label: "Meshes", count: diff.mesh_paths.length },
-    { id: "circuits", label: "Circuits", count: diff.circuits.length },
+    { id: "circuits", label: "Circuits", count: CircuitsBand ? diff.circuits?.length ?? 0 : 0 },
   ];
   const chips = allChips.filter((c) => c.count > 0);
 
@@ -129,50 +136,34 @@ export const ReviewSummary: React.FC<ReviewSummaryProps> = ({
             >
               PR Report
             </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onOpenReport("fsae_design")}
-            >
-              FSAE Brief
-            </button>
+            {reportFormats.includes("fsae_design") && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onOpenReport("fsae_design")}
+              >
+                FSAE Brief
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       <div className="kpi-strip">
-        <MetricCell
-          label="Weighted lap"
-          metric={diff.weighted_lap_time_s}
-          digits={3}
-          higherIsBetter={false}
-          suffix=" s"
-        />
-        <MetricCell
-          label="Full-car L/D"
-          metric={diff.aero_delta.full_car.l_over_d}
-          digits={3}
-          higherIsBetter={true}
-        />
-        <MetricCell
-          label="Full-car CL"
-          metric={diff.aero_delta.full_car.cl}
-          digits={3}
-          higherIsBetter={true}
-        />
-        <MetricCell
-          label="Full-car CD"
-          metric={diff.aero_delta.full_car.cd}
-          digits={3}
-          higherIsBetter={false}
-        />
-        <MetricCell
-          label="Front balance"
-          metric={diff.aero_delta.full_car.front_balance_pct}
-          digits={2}
-          higherIsBetter={null}
-          suffix="%"
-        />
+        {(installed.has("lapsim") || diff.weighted_lap_time_s) && (
+          <MetricCell
+            label="Weighted lap"
+            metric={diff.weighted_lap_time_s}
+            digits={3}
+            higherIsBetter={false}
+            suffix=" s"
+          />
+        )}
+        {AeroMetrics && (
+          <PluginBoundary name="aero metrics">
+            <AeroMetrics diff={diff} />
+          </PluginBoundary>
+        )}
         <div className="metric-cell">
           <div className="metric-label">Max Hausdorff</div>
           <div className="metric-value">

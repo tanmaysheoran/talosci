@@ -5,7 +5,7 @@ sidebar:
   order: 16
 ---
 
-To explore a complete example with the motorsport components installed, create the rear-wing project and record its baseline. The fast profile runs without an OpenFOAM installation.
+To explore a complete example with the [motorsport plugins](/start/installation/#simulation-plugins) installed, create the rear-wing project and record its baseline. The fast profile runs without an OpenFOAM installation.
 
 ```bash
 talos init ./my-wing --example fsae-rear-wing

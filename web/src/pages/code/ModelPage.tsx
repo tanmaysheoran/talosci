@@ -2,16 +2,16 @@ import React,{ useCallback,useMemo,useState } from "react";
 import { Link,useNavigate } from "react-router";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { blobPath,comparePath } from "../../app/paths";
+import { usePlugin } from "../../app/PluginsContext";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
 import { Icon } from "../../components/ui/Icon";
+import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import { ErrorState,LoadingState } from "../../components/ui/StatusMessage";
 import { Viewport3D } from "../../components/cad/Viewport3D";
 import { useResource } from "../../core/useResource";
 import type { GeometryCheckReport,PreviewMeshData } from "../../types";
-import { CfdStudyDialog } from "./CfdStudyDialog";
-
 import type { ModelAnalysis } from "./modelAnalysis";
 export type { CadPartSummary, ModelAnalysis } from "./modelAnalysis";
 function fmtBytes(bytes: number): string {
@@ -28,6 +28,7 @@ export const ModelPage: React.FC<{
   const { client, session, staticDemo } = useSession();
   const { repo, status, branches, defaultBase, canWrite, version, refresh } = useRepo();
   const { theme } = useTheme();
+  const { CfdStudyDialog } = usePlugin("openfoam");
   const navigate = useNavigate();
 
   const [expanded, setExpanded] = useState(false);
@@ -177,9 +178,10 @@ export const ModelPage: React.FC<{
     (dockerCap?.enabled && dockerCap?.available) ||
       (workersCap && (workersCap.docker_online > 0 || workersCap.mode === "remote")),
   );
-  const cfdEnabled = Boolean(canWrite && !staticDemo && analysis?.cfd.ready && dockerReady);
-  const cfdReason = !analysis?.cfd.ready
-    ? analysis?.cfd.blockers[0] || "Model is not ready for CFD."
+  const canOfferCfd = canWrite && !staticDemo && Boolean(CfdStudyDialog || onRunCfd);
+  const cfdEnabled = Boolean(canOfferCfd && analysis?.cfd?.ready && dockerReady);
+  const cfdReason = !analysis?.cfd?.ready
+    ? analysis?.cfd?.blockers[0] || "Model is not ready for CFD."
     : !dockerReady
       ? dockerCap?.reason || "Docker CFD workers are disabled (--allow-docker-workers)."
       : undefined;
@@ -300,12 +302,12 @@ export const ModelPage: React.FC<{
           )}
         </div>
         <div className="inline-actions">
-          {cfdReason && canWrite && !staticDemo && (
+          {cfdReason && canOfferCfd && (
             <span className="muted cfd-disabled-reason" title={cfdReason}>
               {cfdReason}
             </span>
           )}
-          {canWrite && !staticDemo && (
+          {canOfferCfd && (
             <button
               type="button"
               className="btn btn-sm btn-primary"
@@ -543,14 +545,18 @@ export const ModelPage: React.FC<{
           )}
         </aside>
       </div>
-      <CfdStudyDialog
-        open={cfdOpen}
-        kind="stl_cfd"
-        rev={analysis?.rev || rev}
-        path={path}
-        defaultUnits={analysis?.unit_hint === "meters" ? "m" : analysis?.unit_hint === "inches" ? "in" : "auto"}
-        onClose={() => setCfdOpen(false)}
-      />
+      {CfdStudyDialog && (
+        <PluginBoundary name="CFD study">
+          <CfdStudyDialog
+            open={cfdOpen}
+            kind="stl_cfd"
+            rev={analysis?.rev || rev}
+            path={path}
+            defaultUnits={analysis?.unit_hint === "meters" ? "m" : analysis?.unit_hint === "inches" ? "in" : "auto"}
+            onClose={() => setCfdOpen(false)}
+          />
+        </PluginBoundary>
+      )}
     </div>
   );
 };

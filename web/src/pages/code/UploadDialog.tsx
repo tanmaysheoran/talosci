@@ -191,7 +191,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
     <Dialog
       open={open}
       title="Upload files"
-      description={`Commit files, folders, STL models, or OpenFOAM .zip archives to ${branch}.`}
+      description={`Commit files, folders, STL models, or .zip archives to ${branch}.`}
       onClose={() => {
         abortRef.current?.abort();
         onClose();
@@ -297,7 +297,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
               disabled={busy}
               onChange={(e) => setExtractZip(e.target.checked)}
             />
-            <span>Extract .zip archives into the repository (great for OpenFOAM cases)</span>
+            <span>Extract .zip archives into the repository</span>
           </label>
         )}
 

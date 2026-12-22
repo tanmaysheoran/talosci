@@ -9,7 +9,7 @@
 set -eu
 
 REPO="https://github.com/tanmaysheoran/talosci"
-EXTRAS="ci aero lapsim motorsport server mcp cad sso all"
+EXTRAS="ci aero lapsim openfoam motorsport server mcp cad sso all"
 MIN_RUST=88
 MIN_NODE=22
 
@@ -25,9 +25,10 @@ With no components you get the VCS, the talos command and remote sync.
   ci           Simulation pipelines and reports
   server       Workbench server and browser UI (needs Node.js 22+ and npm)
   sso          OIDC single sign-on, includes server
-  aero         NeuralFoil aero worker, includes ci
-  lapsim       Lap-time worker, includes ci
-  motorsport   aero and lapsim
+  aero         Wing geometry, NeuralFoil aero and design reports, includes ci
+  lapsim       Lap-time worker and track tools, includes ci
+  openfoam     OpenFOAM CFD workers and studies, includes ci
+  motorsport   aero, lapsim and openfoam
   mcp          Agent tools, includes ci
   all          Every component
   lapsim-only  The standalone lap simulator, without the VCS
@@ -37,10 +38,18 @@ new versions. To remove components, run this again and name the ones to keep:
 the new install replaces the old one. lapsim-only is kept separately from the
 VCS, and updates when you run this again.
 
+aero, lapsim, openfoam, motorsport, all and lapsim-only need plugin packages,
+which are not published yet. Build them with scripts/build-plugins.sh in a
+TalosCI checkout and pass its wheels directory in TALOS_PLUGIN_DIR. Later runs
+reuse the packages from the install they replace.
+
 Environment:
   TALOS_REF      Branch, tag or commit to install (default: main)
   TALOS_HOME     Install directory (default: ~/.local/share/talosci)
   TALOS_BIN_DIR  Where to link the commands (default: ~/.local/bin)
+  TALOS_PLUGIN_DIR      Directory of plugin packages you built and trust
+  TALOS_SOURCE_ARCHIVE  TalosCI .tar.gz to install instead of downloading one,
+                        made with: git archive --prefix=talosci/
 EOF
 }
 
@@ -72,6 +81,43 @@ check_link() {
   die "$link already exists and was not created by this installer. Move it, or set TALOS_BIN_DIR."
 }
 
+plugin_packages() {
+  case "$1" in
+    aero) echo talosci_motorsport ;;
+    openfoam) echo talosci_openfoam ;;
+    lapsim) echo talosci_lapsim_plugin talosci_lapsim ;;
+    motorsport | all) echo talosci_motorsport talosci_openfoam talosci_lapsim_plugin talosci_lapsim ;;
+    lapsim-only) echo talosci_lapsim ;;
+  esac
+}
+
+stage_plugins() {
+  plugin_dir="${TALOS_PLUGIN_DIR:-}"
+  if [ -z "$plugin_dir" ]; then
+    for old in "$HOME_DIR/$kind".*/wheels; do
+      [ "$old" = "$app/wheels" ] || [ ! -d "$old" ] || plugin_dir=$old
+    done
+  fi
+  mkdir -p "$app/wheels"
+  for package in $packages; do
+    staged=""
+    for file in "$plugin_dir/$package"-*.whl "$plugin_dir/$package"-*.tar.gz; do
+      [ -n "$plugin_dir" ] && [ -f "$file" ] || continue
+      [ -z "$staged" ] || die "$plugin_dir has more than one $package package. Keep the one you want."
+      staged=$file
+    done
+    if [ -z "$staged" ] && [ -z "${TALOS_PLUGIN_DIR:-}" ]; then
+      die "This needs plugin packages, which are not published yet. In a TalosCI checkout, run 'bash scripts/build-plugins.sh', then set TALOS_PLUGIN_DIR to the absolute path of its wheels directory."
+    fi
+    [ -n "$staged" ] ||
+      die "TALOS_PLUGIN_DIR has no $package package: $plugin_dir. Run 'bash scripts/build-plugins.sh' and set TALOS_PLUGIN_DIR to the absolute path of its wheels directory."
+    if [ -z "$standalone" ] && ! grep -qF "path = \"${staged##*/}\"" "$app/uv.lock"; then
+      die "This version of TalosCI does not accept ${staged##*/}. Run 'bash scripts/build-plugins.sh' from the matching checkout and set TALOS_PLUGIN_DIR to the absolute path of its wheels directory."
+    fi
+    cp "$staged" "$app/wheels/"
+  done
+}
+
 cleanup() {
   status=$?
   trap - EXIT
@@ -83,11 +129,11 @@ cleanup() {
 }
 
 main() {
-  standalone="" web="" flags="" names="" kind=app
+  standalone="" web="" flags="" names="" packages="" kind=app
   for arg in "$@"; do
     case "$arg" in
       -h | --help) usage; exit 0 ;;
-      lapsim-only) standalone=1 kind=lapsim; continue ;;
+      lapsim-only) standalone=1 kind=lapsim packages=$(plugin_packages lapsim-only); continue ;;
     esac
     case " $EXTRAS " in
       *" $arg "*) ;;
@@ -96,6 +142,7 @@ main() {
     case "$arg" in server | sso | all) web=1 ;; esac
     flags="$flags --extra $arg"
     names="$names $arg"
+    packages="$packages $(plugin_packages "$arg")"
   done
   [ -z "$standalone" ] || [ -z "$names" ] ||
     die "lapsim-only installs LapSim without the VCS. To get both, use 'lapsim' instead."
@@ -106,6 +153,11 @@ main() {
   BIN_DIR="${TALOS_BIN_DIR:-$HOME/.local/bin}"
   case "$HOME_DIR" in /*) ;; *) die "TALOS_HOME must be an absolute path." ;; esac
   case "$BIN_DIR" in /*) ;; *) die "TALOS_BIN_DIR must be an absolute path." ;; esac
+  case "${TALOS_PLUGIN_DIR:-/}" in /*) ;; *) die "TALOS_PLUGIN_DIR must be an absolute path." ;; esac
+  [ -d "${TALOS_PLUGIN_DIR:-/}" ] || die "TALOS_PLUGIN_DIR is not a directory: $TALOS_PLUGIN_DIR"
+  archive="${TALOS_SOURCE_ARCHIVE:-}"
+  case "${archive:-/}" in /*) ;; *) die "TALOS_SOURCE_ARCHIVE must be an absolute path." ;; esac
+  [ -z "$archive" ] || [ -f "$archive" ] || die "TALOS_SOURCE_ARCHIVE does not exist: $archive"
 
   case "$(uname -s)" in
     Linux) cc_hint="On Debian or Ubuntu: sudo apt install build-essential. On Fedora: sudo dnf install gcc." ;;
@@ -126,6 +178,31 @@ main() {
   fi
 
   mkdir -p "$HOME_DIR" "$BIN_DIR"
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  app=$(mktemp -d "$HOME_DIR/$kind.XXXXXX")
+  if [ -n "$standalone" ]; then
+    stage_plugins
+    ref=${staged##*/} commit=""
+  else
+    if [ -n "$archive" ]; then
+      say "Reading TalosCI from $archive"
+      cp "$archive" "$app/source.tar.gz"
+    else
+      say "Downloading TalosCI ($ref)"
+      fetch "$REPO/archive/$ref.tar.gz" >"$app/source.tar.gz" ||
+        die "Could not download '$ref' from $REPO."
+    fi
+    tar -xzf "$app/source.tar.gz" -C "$app" --strip-components=1
+    [ -f "$app/uv.lock" ] ||
+      die "The source archive must hold TalosCI in one top-level directory."
+    commit=$(gzip -dc "$app/source.tar.gz" 2>/dev/null | dd bs=1024 count=1 2>/dev/null |
+      LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's/.*comment=\([0-9a-f]\{40,64\}\).*/\1/p')
+    rm -f "$app/source.tar.gz"
+    if grep -q 'registry = "wheels"' "$app/uv.lock"; then stage_plugins; fi
+  fi
+
   tools="$HOME_DIR/tools"
   PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:$tools/uv"
   export PATH
@@ -152,30 +229,20 @@ main() {
     fi
   fi
 
-  trap cleanup EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  app=$(mktemp -d "$HOME_DIR/$kind.XXXXXX")
-
-  say "Downloading TalosCI ($ref)"
-  fetch "$REPO/archive/$ref.tar.gz" >"$app/source.tar.gz" ||
-    die "Could not download '$ref' from $REPO."
-  tar -xzf "$app/source.tar.gz" -C "$app" --strip-components=1
-  commit=$(gzip -dc "$app/source.tar.gz" 2>/dev/null | dd bs=1024 count=1 2>/dev/null |
-    LC_ALL=C tr -d '\0' | LC_ALL=C sed -n 's/.*comment=\([0-9a-f]\{40,64\}\).*/\1/p')
-  rm -f "$app/source.tar.gz"
   cd "$app"
 
   if [ -n "$standalone" ]; then
     say "Building LapSim"
     uv venv --quiet --python 3.13 .venv
-    uv pip install --python .venv/bin/python --reinstall-package talosci-lapsim ./crates/talos-lapsim-py
+    uv pip install --python .venv/bin/python --reinstall-package talosci-lapsim "./wheels/$ref"
     .venv/bin/talos-lapsim --help >/dev/null
   else
     say "Building TalosCI${names:+ with$names}. The first build takes a few minutes."
     # shellcheck disable=SC2086 # flags is a list of validated extras
     uv sync --locked --no-dev --python 3.13 \
-      --reinstall-package talosci --reinstall-package talosci-lapsim $flags
+      --reinstall-package talosci --reinstall-package talosci-motorsport \
+      --reinstall-package talosci-openfoam --reinstall-package talosci-lapsim-plugin \
+      --reinstall-package talosci-lapsim $flags
     .venv/bin/talos --help >/dev/null
     if [ -n "$web" ]; then
       say "Building the Workbench UI"

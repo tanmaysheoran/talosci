@@ -24,7 +24,7 @@ def login(client: TestClient, user: str, password: str) -> None:
     assert "Secure" in response.headers["set-cookie"]
 
 
-def test_standalone_can_start_with_an_empty_or_seeded_project(tmp_path: Path):
+def test_standalone_can_start_with_an_empty_or_seeded_project(fixture_plugin, tmp_path: Path):
     data = tmp_path / "data"
     with TestClient(create_app(ServerSettings(data_dir=data))) as client:
         session = client.get("/api/session")
@@ -57,12 +57,12 @@ def test_standalone_can_start_with_an_empty_or_seeded_project(tmp_path: Path):
         assert client.get(tree_path).json()["rev"] == first.json()["snapshot_id"]
 
         seeded = client.post("/api/projects", json={
-            "name": "starter", "template": "fsae-rear-wing",
+            "name": "starter", "template": "fixture-panel",
         }, headers=WRITE)
         assert seeded.status_code == 201, seeded.text
-        response = client.get("/api/repos/starter/file", params={"path": "params/wing.yaml"})
+        response = client.get("/api/repos/starter/file", params={"path": "params/panel.yaml"})
         assert response.status_code == 200
-        assert b"aoa_deg" in response.content
+        assert b"tilt_deg" in response.content
         run = client.post("/api/repos/starter/runs", json={"rev": "main"}, headers=WRITE)
         assert run.status_code == 202, run.text
         run_id = run.json()["id"]
@@ -138,7 +138,9 @@ def test_workbench_commits_reject_stale_parents_and_merge(tmp_path: Path):
     assert repo.audit_verify()["valid"]
 
 
-def test_concurrent_jobs_use_private_workspaces_and_share_ledger(tmp_path: Path, monkeypatch):
+def test_concurrent_jobs_use_private_workspaces_and_share_ledger(
+    fixture_plugin, tmp_path: Path, monkeypatch
+):
     repo = _seed_two_branch_repo(tmp_path / "data" / "repos" / "wing")
     from talos_ci.server import runs
 
@@ -156,7 +158,7 @@ def test_concurrent_jobs_use_private_workspaces_and_share_ledger(tmp_path: Path,
     login(client, "maintainer", "a safe password")
     with client:
         results = [client.post("/api/repos/wing/runs", json={"rev": ref}, headers=WRITE)
-                   for ref in ("main", "feat/flap-up")]
+                   for ref in ("main", "feat/angle-up")]
         assert all(result.status_code == 202 for result in results), [result.text for result in results]
         for result in results:
             run_id = result.json()["id"]
@@ -165,7 +167,7 @@ def test_concurrent_jobs_use_private_workspaces_and_share_ledger(tmp_path: Path,
                 while not events or events[-1]["type"] not in {"done", "error"}:
                     events.append(ws.receive_json())
             assert events[-1]["type"] == "done", events
-            stages = [event for event in events if event["meta"].get("stage") == "geometry"]
+            stages = [event for event in events if event["meta"].get("stage") == "mesh"]
             assert [event["type"] for event in stages[:2]] == ["stage_started", "cache_hit"]
     assert len(set(roots)) == 2
     assert all(path != repo.root and not path.exists() for path in roots)

@@ -9,18 +9,32 @@ This page covers what CI checks, where each kind of test belongs, and how change
 
 ## CI workflows
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request. A newer run cancels an older one for the same ref, except on `main`.
+`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request. It tests the host without plugins or sibling checkouts. A newer run cancels an older one for the same ref, except on `main`.
 
 | Job | Runs on | What it checks |
 | --- | --- | --- |
-| `rust` | `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` | `cargo fmt` and Clippy with `-D warnings` (Ubuntu x86 only), then `cargo test` for the workspace without the PyO3 crates, including cross-platform mesh golden vectors |
-| `python` | Ubuntu | A bare `--no-dev` install must not contain optional modules and must run `talos init` and `talos status`. Then `uv sync --extra all`, Ruff, `pytest -v`, and a standalone LapSim install without `talos_ci` |
-| `web` | Ubuntu, Node 22.22 | `npm ci`, `npm run build`, Vitest, and Playwright on the static demo specs |
-| `site` | Ubuntu | `scripts/check-site.py`, `shellcheck site/install.sh`, and `docker compose config` for the root, production and Docker-worker Compose files |
-| `installer` | Ubuntu, macOS | Runs `site/install.sh` with `server cad` and with `lapsim-only` at the commit under test, runs the installed commands, and checks that `.talos-install` records the commit |
-| `workbench-server` | Ubuntu | Builds the container, creates an admin, syncs a demo repo with `tests/workbench_smoke.py`, and runs `hosted.spec.ts`, then restarts without accounts and runs `standalone.spec.ts` |
+| `quality` | Ubuntu, Node 24 | Architecture registry and source policy with `scripts/quality/check.py`, its unit tests, and the `docs-site/` build |
+| `rust` | `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` | `cargo fmt` and Clippy with `-D warnings` (Ubuntu x86 only), then `cargo test` for the workspace without the PyO3 crate, including cross-platform mesh golden vectors |
+| `python` | Ubuntu | A bare `--no-dev` install must not contain optional modules and must run `talos init` and `talos status`. Then a sync with the `mcp`, `cad` and `sso` extras, Ruff, and `pytest -v` |
+| `web` | Ubuntu, Node 22.22 | `npm ci`, `npm run build`, Vitest, and Playwright on the static demo and plugin-loading specs |
+| `site` | Ubuntu | `scripts/check-site.py`, ShellCheck on `site/install.sh` and `scripts/build-plugins.sh`, and `docker compose config` for the root, production and Docker-worker Compose files |
+| `installer` | Ubuntu, macOS | Runs `site/install.sh` with `server cad` at the commit under test, checks that asking for a plugin without its packages fails and keeps that install, runs the installed commands, and checks that `.talos-install` records the commit |
+| `workbench-server` | Ubuntu | Builds the container without plugins, creates an admin, pushes and clones a repository with the CLI, and runs `hosted.spec.ts`, then restarts without accounts and runs `standalone.spec.ts` |
 
-`.github/workflows/talos-pr-gate.yml` is a reusable `workflow_call` workflow for engineering repositories that use TalosCI. It runs `talos run`, `talos audit verify` and `talos report`, then posts the report on the pull request. It does not test this codebase.
+`.github/workflows/plugins.yml` tests the host with all three plugins. A manual run builds from `tanmaysheoran/talosci-motorsports`, `tanmaysheoran/talosci-openfoam` and `tanmaysheoran/talosci-lapsim` by default. Set `TALOS_MOTORSPORT_REPOSITORY`, `TALOS_OPENFOAM_REPOSITORY` and `TALOS_LAPSIM_REPOSITORY` to select other repositories. Push and pull request runs require all three variables.
+
+To reuse packages, dispatch the workflow with `artifact_run_id` set to a trusted run in this repository. The default `artifact_name` is `plugin-packages`, the artifact produced by the `packages` job. Override it for a differently named upload.
+
+| Job | What it checks |
+| --- | --- |
+| `packages` | Builds or downloads the packages and checks that `uv.lock` accepts them |
+| `python` | `pytest -v` with `--extra all`, and the lap simulator on its own without `talos_ci` |
+| `installer` | Installs `motorsport` and `lapsim-only` from local packages on Ubuntu and macOS, then runs the rear-wing example |
+| `workbench` | Builds the container with `TALOS_PLUGINS=motorsport`, checks `/api/plugins`, and runs `tests/workbench_smoke.py`, the standalone and hosted specs, and the static demo with lap replay |
+
+`.github/workflows/talos-pr-gate.yml` is a reusable `workflow_call` workflow for engineering repositories. It runs `talos run`, `talos audit verify` and `talos report`, then posts the report on the pull request. `repo_dir` points to an initialized Talos repository relative to the caller's checkout. The workflow installs TalosCI from a separate checkout of `host_repository` (default `tanmaysheoran/talosci`) using its own lockfile. Set `host_ref` to a compatible commit or tag. It defaults to the caller's commit when the host calls itself and `main` otherwise.
+
+By default the gate installs only `ci`. For solver stages, list the space-separated `components` and name a `plugin_artifact` uploaded by an earlier job in the same run. Set `design_pack: true` to upload the FSAE design pack, which needs `aero`.
 
 ## Test layout
 
@@ -29,18 +43,24 @@ This page covers what CI checks, where each kind of test belongs, and how change
 | Rust unit tests | `#[cfg(test)]` modules, plus `polymesh/tests.rs` and `polymesh/points/tests.rs` | Close to the code they cover |
 | Rust integration tests | `crates/talos-core/tests/` | `vcs_integration.rs`, `engineering_formats.rs`, `mesh_golden.rs`, `ugrid.rs`, `polymesh_vcs.rs`, `m6_measurements.rs` (ignored by default) |
 | Rust benchmarks and studies | `crates/talos-core/benches/mesh_codec.rs`, `crates/talos-core/examples/` | Criterion benchmark, and polyMesh and CDC study programs used by `research/` and `scripts/` |
-| Python unit tests | `tests/test_*.py` | Optional components, updater, GPU preferences, file kinds, STL tools, polyMesh pairing and deltas |
-| Python integration tests | `tests/integration/` | VCS end to end, pipelines, server API, hosted Workbench, pull requests, uploads, remote workers, MCP, OpenFOAM, STEP CAD |
-| Physics benchmarks | `tests/benchmarks/test_physics_benchmarks.py` | Analytical skidpad and acceleration checks, airfoil polars, deterministic lap times and derivation keys |
-| LapSim package | `crates/talos-lapsim-py/tests/` | Plain `unittest`, run without the VCS installed |
+| Python unit tests | `tests/test_*.py` | Optional components, plugin loading and conflicts, updater, GPU preferences, file kinds, STL tools, polyMesh pairing and deltas |
+| Python integration tests | `tests/integration/` | VCS end to end, pipelines, server API, plugin routes and assets, hosted Workbench, pull requests, uploads, remote workers, Docker runner, MCP, STEP CAD |
+| Fixture plugin | `tests/plugins/talos_fixture/`, `tests/plugin_support.py` | A small plugin with its own workers, routes, report, example and web files. Host tests use it in place of real solvers |
 | Web unit tests | `web/src/**/*.test.ts` | Vitest |
 | Browser tests | `web/e2e/*.spec.ts` | Playwright. See [Workbench and API](/development/workbench-and-api/#tests) |
 | Container smoke test | `tests/workbench_smoke.py` | Run against a live server in CI, not by pytest |
 
-Some tests are opt in:
+Solver tests live with the solvers:
 
-- Real Docker and OpenFOAM tests in `tests/integration/test_cfd_studies.py` and `test_openfoam_fields.py` run only with `TALOS_DOCKER_TESTS=1`.
-- `tests/test_polymesh_directory_delta.py` skips cases that need `target/release/examples/polymesh_delta`. Build it with `cargo build --release --locked -p talos-core --example polymesh_delta`.
+| Repository | Tests |
+| --- | --- |
+| `talosci-lapsim` | Analytical skidpad and acceleration checks, deterministic lap times, track import and replay. `crates/talos-lapsim-py/tests/` runs without TalosCI installed |
+| `talosci-motorsports` | Airfoil polars, wing geometry, reports, and the full rear-wing pipeline |
+| `talosci-openfoam` | Case generation, field parsing and CFD studies. Real container runs need `TALOS_DOCKER_TESTS=1` |
+
+A change to `WorkerSpec`, `talos_ci.plugins.v1` hooks, `globalThis.TalosWorkbench` or the diff helpers in `report/analysis.py` can break these plugins. Each plugin's CI pins a compatible TalosCI commit. Set `TALOS_HOST_REPOSITORY` and `TALOS_HOST_REF` in the plugin repository to test a different host. To test locally against your host checkout, follow each plugin's README.
+
+`tests/test_polymesh_directory_delta.py` skips cases that need `target/release/examples/polymesh_delta`. Build that with `cargo build --release --locked -p talos-core --example polymesh_delta`.
 
 ## Testing storage and codec changes
 
@@ -60,9 +80,19 @@ Storage bugs corrupt data silently, so storage changes need more tests than othe
 `site/install.sh` is published at `https://talosci.com/install.sh`. It runs these steps:
 
 1. Checks for `curl`, `tar`, `gzip` and a C compiler, plus Node.js 22 or later for `server`, `sso` or `all`. It refuses to replace a `talos` link it did not create.
-2. Downloads uv and Rust 1.88 or later into `$TALOS_HOME/tools` if they are missing. It never uses sudo.
-3. Downloads the GitHub source archive for `TALOS_REF` (default `main`) into a new directory under `TALOS_HOME` (default `~/.local/share/talosci`). It runs `uv sync --locked --no-dev --python 3.13` with one `--extra` per component and builds `web/` if needed. `lapsim-only` installs only `crates/talos-lapsim-py`.
+2. Downloads the GitHub source archive for `TALOS_REF` (default `main`) into a new directory under `TALOS_HOME` (default `~/.local/share/talosci`). For components with plugins, it copies the packages from `TALOS_PLUGIN_DIR`, or from the installation it is replacing, and accepts only the file names in `uv.lock`. `lapsim-only` needs just the solver package, not the source archive.
+3. Downloads uv and Rust 1.88 or later into `$TALOS_HOME/tools` if they are missing. It never uses sudo. Then it runs `uv sync --locked --no-dev --python 3.13` with one `--extra` per component and builds `web/` if needed.
 4. Writes `.talos-install` with `ref`, `commit`, `components` and `bin_dir`, links the commands into `TALOS_BIN_DIR` (default `~/.local/bin`), and only then removes the previous install.
+
+To try the installer on unpublished code, pack a commit and pass the file by absolute path. A separate `TALOS_HOME` and `TALOS_BIN_DIR` keep it away from your own installation:
+
+```bash
+bash scripts/build-plugins.sh
+git archive --prefix=talosci/ -o /tmp/talosci.tar.gz HEAD
+TALOS_SOURCE_ARCHIVE=/tmp/talosci.tar.gz TALOS_PLUGIN_DIR="$PWD/wheels" \
+  TALOS_HOME=/tmp/talos-home TALOS_BIN_DIR=/tmp/talos-bin \
+  sh site/install.sh server motorsport
+```
 
 `python/talos_ci/updates.py` reads `.talos-install`:
 
@@ -76,20 +106,32 @@ Installed copies run the published `install.sh` whenever users update, so a chan
 
 ## Versioning
 
-TalosCI `0.2.1` coordinates the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` and `talosci-lapsim` Python packages, the web and docs packages, the FastAPI app, and the MCP server. The `lapsim` extra pins `talosci-lapsim==0.2.1`, so a LapSim version bump must update that pin. Releases use annotated `vX.Y.Z` tags, and the installer tracks a branch, tag or commit through `TALOS_REF`.
+Host version `0.3.0` covers the Cargo workspace (`talos version` prints `talos-core`'s Cargo version), the `talosci` Python package, and the web and docs packages. The FastAPI app and the MCP server report the same version as the Rust core.
+
+Plugins have their own versions:
+
+| Package | Version | Requires |
+| --- | --- | --- |
+| `talosci-motorsport` | `0.3.0` | `talosci[ci]>=0.3,<0.4` |
+| `talosci-openfoam` | `0.3.0` | `talosci[ci]>=0.3,<0.4` |
+| `talosci-lapsim-plugin` | `0.3.0` | `talosci[ci]>=0.3,<0.4`, `talosci-lapsim==0.2.1` |
+| `talosci-lapsim` | `0.2.1` | Nothing. The standalone solver does not depend on TalosCI |
+
+The host extras pin exact plugin versions, and `uv.lock` records their file names. For a plugin release, update the pin in `pyproject.toml`, run `scripts/build-plugins.sh`, then `uv lock`. For a new host minor version, widen each plugin's range first. Releases use annotated `vX.Y.Z` tags, and the installer tracks a branch, tag or commit through `TALOS_REF`.
 
 Some compatibility contracts matter more than version numbers:
 
-- **Index schema v3** is required when writing repositories upgraded by TalosCI `0.2.1`. Back up the project and upgrade all writers; see [Upgrade and recovery](/handbook/restore/#upgrade-and-recovery).
+- **Index schema v3** is required when writing repositories upgraded by TalosCI `0.2.1` or later. Back up the project and upgrade all writers; see [Upgrade and recovery](/handbook/restore/#upgrade-and-recovery).
 - **Encoding names** such as `mesh-cells-v1` decide whether a client can read stored data.
-- **Worker digests** decide whether cached derivations are reused.
+- **Worker names and digests** decide whether cached derivations are reused. They now live in the plugin repositories and must stay the same there unless results change.
+- **The plugin entry-point group** `talos_ci.plugins.v1`, its manifest keys, and `globalThis.TalosWorkbench` are the plugin API. Add to them freely. Changing or removing something needs a new group version.
 - **The audit domain tag** (`talos-audit-v1`) and the derivation-key inputs decide whether existing ledgers and caches still verify and match.
 
 Call out changes to any of these in the pull request description.
 
 ## Documentation sites
 
-- `docs-site/` is a separate Astro Starlight project with its own `package.json`. Use `npm --prefix docs-site run dev` locally and `npm --prefix docs-site run build` for a static build in `docs-site/dist`. CI does not build it yet.
+- `docs-site/` is a separate Astro Starlight project with its own `package.json`. Use `npm --prefix docs-site run dev` locally and `npm --prefix docs-site run build` for a static build in `docs-site/dist`. The `quality` CI job builds it.
 - `site/` is the static showcase site, with research pages and the installer. CI checks it with `scripts/check-site.py`.
 
 Neither site has a deployment workflow in this repository.

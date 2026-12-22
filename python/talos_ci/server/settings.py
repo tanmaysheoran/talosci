@@ -5,6 +5,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def _default_docker_images() -> tuple[str, ...]:
+    from talos_ci.workers.docker_runner import DEFAULT_DOCKER_IMAGES
+
+    return DEFAULT_DOCKER_IMAGES
+
+
 def _env_csv(name: str) -> tuple[str, ...]:
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -33,7 +39,7 @@ class ServerSettings:
     max_expanded_bytes: int = 512 * 1024 * 1024
     work_dir: Path | None = None
     allow_docker_workers: bool = False
-    docker_images: tuple[str, ...] = ("opencfd/openfoam-default:2406",)
+    docker_images: tuple[str, ...] = field(default_factory=_default_docker_images)
     docker_max_cpus: int = 4
     docker_max_memory_gb: int = 8
     docker_max_minutes: int = 60

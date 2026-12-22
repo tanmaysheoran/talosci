@@ -24,6 +24,11 @@ web/.vite/
 web/test-results/
 web/playwright-report/
 
+# Locally built plugin packages
+/wheels/*.whl
+/wheels/*.tar.gz
+/wheels/.build.*/
+
 # Talos workspace state (for dogfooding / test repos)
 .talos/
 demo-mesh-repo/

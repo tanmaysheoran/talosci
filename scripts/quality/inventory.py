@@ -28,7 +28,9 @@ def sources():
     return sorted(
         p
         for p in names.decode().split("\0")
-        if p not in GENERATED and Path(p).suffix in JS.union(LANGS, {".py", ".sql"})
+        if p not in GENERATED
+        and Path(p).suffix in JS.union(LANGS, {".py", ".sql"})
+        and Path(p).is_file()
     )
 
 
@@ -182,6 +184,8 @@ def inventory():
         comments = []
         for start, end in sorted(info.pop("comments")):
             text = raw[start:end].decode().rstrip()
+            if suffix in JS and text == "/* @vite-ignore */":
+                continue
             if text.startswith(
                 (
                     "#!",

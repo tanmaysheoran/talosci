@@ -68,7 +68,9 @@ echo "CANCELLED" > "{state_file}"
     return bin_dir
 
 
-def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -> None:
+def test_remote_worker_pool_dispatch_execute_stream_and_cancel(
+    fixture_plugin, tmp_path: Path
+) -> None:
     settings = ServerSettings(
         data_dir=tmp_path / "data",
         worker_execution_mode="remote",
@@ -78,7 +80,7 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
     with TestClient(app, base_url="https://talos.test") as client:
         assert client.post(
             "/api/projects",
-            json={"name": "remote-aero", "template": "fsae-rear-wing"},
+            json={"name": "remote-aero", "template": "fixture-panel"},
             headers=WRITE,
         ).status_code == 201
 
@@ -94,6 +96,7 @@ def test_remote_worker_pool_dispatch_execute_stream_and_cancel(tmp_path: Path) -
         )
         reg = agent.register()
         assert reg["worker"]["online"] is True
+        assert {"docker", "fixture"} <= set(reg["worker"]["tags"])
 
         sess = client.get("/api/session").json()
         assert sess["capabilities"]["workers"]["online"] == 1

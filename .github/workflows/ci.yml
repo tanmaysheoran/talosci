@@ -24,6 +24,7 @@ jobs:
       - run: npm ci --prefix web
       - run: python -m pip install -r scripts/quality/requirements.txt
       - run: python scripts/quality/check.py
+      - run: python -m unittest discover -s scripts/quality
       - run: npm ci --prefix docs-site
       - run: npm run build --prefix docs-site
         env:
@@ -47,9 +48,9 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         if: matrix.os == 'ubuntu-latest'
-        run: cargo clippy --workspace --exclude talos-py --exclude talos-lapsim-py --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
       - name: Run Rust workspace tests (including cross-platform mesh golden vectors)
-        run: cargo test --workspace --exclude talos-py --exclude talos-lapsim-py
+        run: cargo test --workspace --exclude talos-py
 
       - name: Measure release codec throughput and reuse
         if: matrix.os == 'ubuntu-latest'
@@ -71,25 +72,38 @@ jobs:
           import talos_ci
 
           assert talos_ci.TalosRepository
-          for module in ("talos_lapsim", "neuralfoil", "numpy", "pyarrow", "fastapi"):
+          for module in (
+              "talos_motorsport", "talos_openfoam", "talos_lapsim_plugin", "talos_lapsim",
+              "neuralfoil", "numpy", "pyarrow", "fastapi",
+          ):
               assert importlib.util.find_spec(module) is None, module
           PY
           .venv/bin/talos init "$RUNNER_TEMP/bare-vcs" --offline
           (cd "$RUNNER_TEMP/bare-vcs" && "$GITHUB_WORKSPACE/.venv/bin/talos" status)
-      - name: Sync full extras and dev tools
-        run: uv sync --locked --extra all --python 3.13
+      - name: Sync host extras and dev tools
+        run: uv sync --locked --extra mcp --extra cad --extra sso --python 3.13
       - name: Lint Python
-        run: uv run --no-sync ruff check python tests crates/talos-lapsim-py/python crates/talos-lapsim-py/tests
-      - name: Run Python tests & physics benchmarks
+        run: uv run --no-sync ruff check python tests
+      - name: Run Python tests without plugins
         run: uv run --no-sync pytest -v
-      - name: Verify standalone lap simulator without VCS
+      - name: Check that the wheel leaves out cached bytecode
         run: |
-          standalone="$RUNNER_TEMP/talos-lapsim-only"
-          uv venv --python .venv/bin/python "$standalone"
-          uv pip install --python "$standalone/bin/python" --no-deps ./crates/talos-lapsim-py
-          "$standalone/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("talos_ci") is None'
-          "$standalone/bin/talos-lapsim" --help
-          "$standalone/bin/python" -m unittest discover -s crates/talos-lapsim-py/tests
+          mkdir -p python/talos_ci/workers/__pycache__
+          touch python/talos_ci/workers/removed.pyc
+          touch python/talos_ci/workers/__pycache__/removed.cpython-313.pyc
+          uv build --python 3.13 --wheel --out-dir "$RUNNER_TEMP/host-wheel"
+          python3 - "$RUNNER_TEMP"/host-wheel/*.whl <<'PY'
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+          cached = [name for name in names if "__pycache__" in name or name.endswith((".pyc", ".pyo"))]
+          assert not cached, cached
+          missing = {path.relative_to("python").as_posix() for path in Path("python").rglob("*.py")} - names
+          assert not missing, missing
+          assert any(name.startswith("talos_ci/_native.") and name.endswith(".so") for name in names)
+          PY
 
   web:
     name: Web UI
@@ -113,7 +127,7 @@ jobs:
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts
+          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
 
   site:
     name: Site & Deploy Configs
@@ -126,7 +140,7 @@ jobs:
       - name: Verify showcase site assets, JS syntax, installer, and README links
         run: |
           python3 scripts/check-site.py
-          shellcheck site/install.sh
+          shellcheck site/install.sh scripts/build-plugins.sh
       - name: Validate Docker Compose configurations
         run: |
           docker compose config --quiet
@@ -149,13 +163,15 @@ jobs:
           node-version: "22.22"
       - name: Install with components
         run: sh -s -- server cad < site/install.sh
-      - name: Install LapSim alongside it
-        run: sh -s -- lapsim-only < site/install.sh
+      - name: Name the packages a plugin needs and keep the current install
+        run: |
+          if sh -s -- openfoam < site/install.sh 2> "$RUNNER_TEMP/plugin.log"; then exit 1; fi
+          grep "scripts/build-plugins.sh" "$RUNNER_TEMP/plugin.log"
+          grep "Any earlier install is unchanged" "$RUNNER_TEMP/plugin.log"
       - name: Run the installed commands
         run: |
           "$HOME/.local/bin/talos" init "$RUNNER_TEMP/installed" --offline
           (cd "$RUNNER_TEMP/installed" && "$HOME/.local/bin/talos" status)
-          "$HOME/.local/bin/talos-lapsim" circuits
           "$HOME/.local/bin/talos" install
           grep -x "commit=$GITHUB_SHA" "$HOME"/.local/share/talosci/app.*/.talos-install
 
@@ -183,10 +199,26 @@ jobs:
             docker compose run --rm -T talos server user add smoke-admin --admin
           docker compose up -d
           curl --fail --retry 10 --retry-all-errors "$TALOS_E2E_URL/api/health"
-      - name: Sync a demo repo via CLI
+      - name: Sync a repository via CLI
         run: |
-          uv sync --locked --no-dev --extra all --python 3.13
-          uv run --no-sync python tests/workbench_smoke.py
+          uv sync --locked --no-dev --python 3.13
+          export PATH="$PWD/.venv/bin:$PATH" HOME="$RUNNER_TEMP/sync-home"
+          mkdir "$HOME"
+          cookies="$HOME/cookies"
+          curl --fail --silent --show-error --cookie-jar "$cookies" -H "X-Talos-Request: 1" \
+            --json "{\"username\": \"smoke-admin\", \"password\": \"$TALOS_E2E_PASSWORD\"}" \
+            --output /dev/null "$TALOS_E2E_URL/api/session"
+          curl --fail --silent --show-error --cookie "$cookies" -H "X-Talos-Request: 1" \
+            --json '{"name": "sync-smoke"}' "$TALOS_E2E_URL/api/projects"
+          echo "$TALOS_E2E_PASSWORD" | talos login "$TALOS_E2E_URL" --username smoke-admin
+          talos init "$HOME/model"
+          cd "$HOME/model"
+          printf 'span_mm: 1200\n' > panel.yaml
+          talos add panel.yaml
+          talos commit -m "Seed sync smoke"
+          talos push "$TALOS_E2E_URL/sync-smoke" main
+          talos clone "$TALOS_E2E_URL/sync-smoke" "$HOME/clone"
+          cmp panel.yaml "$HOME/clone/panel.yaml"
       - name: Verify hosted workflow in Chromium
         working-directory: web
         run: |

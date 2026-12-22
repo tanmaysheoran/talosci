@@ -166,7 +166,7 @@ Repository = Annotated[TalosRepository, Depends(open_repo)]
 class OpenProject(BaseModel):
     path: str | None = Field(default=None, min_length=1)
     name: str | None = Field(default=None, min_length=1)
-    template: Template | None = None
+    template: Template | None = Field(default=None, max_length=64)
     description: str | None = Field(default=None, max_length=280)
     regulation_profile: str | None = Field(default=None, max_length=64)
 

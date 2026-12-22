@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "talos-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -1210,26 +1210,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "talos-lapsim"
-version = "0.2.1"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "talos-lapsim-py"
-version = "0.2.1"
-dependencies = [
- "pyo3",
- "serde_json",
- "talos-lapsim",
-]
-
-[[package]]
 name = "talos-py"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "pyo3",
  "serde",

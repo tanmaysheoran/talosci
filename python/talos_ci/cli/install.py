@@ -7,7 +7,7 @@ from rich.table import Table
 from talos_ci import (
     updates,
 )
-from talos_ci._optional import COMPONENTS, missing_modules
+from talos_ci._optional import COMPONENTS, PLUGIN_EXTRAS, missing_modules
 
 from .application import app, console, err_console
 
@@ -28,7 +28,11 @@ def install(
         None, help="Components to add. Leave empty to list them.", show_default=False
     ),
 ) -> None:
-    """List optional components, or add them to this TalosCI install."""
+    """List optional components, or add them to this TalosCI install.
+
+    For local plugins, build the packages with `bash scripts/build-plugins.sh`
+    and set TALOS_PLUGIN_DIR to the absolute path of the wheels directory.
+    """
     if not components:
         table = Table(show_header=True, header_style="bold")
         table.add_column("Component")
@@ -54,10 +58,11 @@ def install(
     current = updates.find_installation()
     if current is None:
         extras = " ".join(f"--extra {name}" for name in new)
+        build = "  bash scripts/build-plugins.sh\n" if PLUGIN_EXTRAS.intersection(new) else ""
         err_console.print(
             "[red]error:[/red] This copy was not installed with the install script, so it cannot "
             "add components itself.\nFrom a source checkout, run this with any other extras you "
-            f"want to keep:\n\n  uv sync --no-dev {extras}\n"
+            f"want to keep:\n\n{build}  uv sync --no-dev {extras}\n"
         )
         raise typer.Exit(1)
     typer.echo(f"Adding {', '.join(new)}. This also updates TalosCI to the latest {current.ref}.")

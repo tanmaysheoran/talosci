@@ -11,23 +11,45 @@ This page follows a request through the codebase. The machine-checked subsystem 
 
 | Component | Path | Role |
 | --- | --- | --- |
-| Architecture registry | `docs/ARCHITECTURE.yaml`, `docs/architecture/*.yaml` | Machine-checked map of all 20 subsystems, dependency graph, key flows, invariants, module responsibilities, unsafe proofs, and derived `*.symbols.yaml` inventories |
+| Architecture registry | `docs/ARCHITECTURE.yaml`, `docs/architecture/*.yaml` | Machine-checked map of every subsystem, dependency graph, key flows, invariants, module responsibilities, unsafe proofs, and derived `*.symbols.yaml` inventories |
 | `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (modular SQLite schema, refs, reflog, tags, retention, locks, staging, linked-workspace tables), `repo/` (`workspace/` with sparse rules and file modes, `merge/` including graph rebase, `history/` with archaeology and bounded bisect, `storage/`, `sync/`, `config/`, `gc.rs`, `diff.rs`, `linked_trees.rs`, `integrity.rs`, `interchange/` for Git, patches, bundles, signing, submodules, hooks, shallow and filtered fetch, `remote/ssh.rs`), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
 | `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `workspace_history.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, `interchange.rs`, and `transport.rs` |
-| `talos-lapsim` | `crates/talos-lapsim/src/` | Lap-time solver, track and vehicle models |
-| `talos-lapsim-py` | `crates/talos-lapsim-py/` | `talosci-lapsim` package, `talos_lapsim` module, `talos-lapsim` command |
 | CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) split by command family (`workspace.py`, `workspace_history.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `interchange.py`, `simulation_bisect.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
 | Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, composing `References` (`references.py`), `WorkspaceChanges` (`changes.py`), `WorkspaceHistory` (`workspace_history.py`), and `Replay` (`replay.py`) over `NativeRepo` |
 | Pipeline | `python/talos_ci/pipeline/` | `schema.py` (`talos.yaml`), `runner.py` (DAG and caching), `gates.py` |
-| Workers | `python/talos_ci/workers/` | Stage workers plus `docker_runner.py` and `slurm_runner.py` |
+| Worker contracts | `python/talos_ci/workers/` | `WorkerSpec`, `WorkerContext`, entry-point lookup, `docker_runner.py` and `slurm_runner.py`. The stage workers themselves live in plugins |
+| Plugin loading | `python/talos_ci/plugins.py`, `server/plugin_routes.py` | Discover installed plugins, combine their hooks, mount their routes and serve their Workbench files |
 | Remote worker | `python/talos_ci/worker_agent.py` | `talos worker start` daemon |
 | Server | `python/talos_ci/server/` | FastAPI app for `talos ui` and `talos serve`, backed by shared WAL SQLite stores (`sqlite_store.py`) |
-| Reports | `python/talos_ci/report/` | Enriched diffs, gate explanations, Markdown and HTML packs |
+| Reports | `python/talos_ci/report/` | Engineering diffs, gate explanations, the generic Markdown review, and dispatch to plugin reports |
 | MCP | `python/talos_ci/mcp_server/` | `talos mcp serve` |
 | Remotes | `python/talos_ci/remote/` | `file`, `s3`, `http(s)` and OpenSSH-native sync backends, tag sync, transfer pinning, and lazy hydration |
-| Workbench | `web/src/` | React app, which calls the server API |
+| Workbench | `web/src/` | React app, which calls the server API and loads plugin views at runtime |
 | Showcase and installer | `site/`, `site-src/` | Static site assembled by `scripts/quality/assemble.py` and `site/install.sh` |
 | Docs | `docs-site/` | This site |
+
+Three independent repositories own the simulation code and maintain their own architecture registries.
+
+| Repository | Contents |
+| --- | --- |
+| [talosci-lapsim](https://github.com/tanmaysheoran/talosci-lapsim/blob/main/docs/ARCHITECTURE.yaml) | `talos-lapsim` Rust solver and track data, the standalone `talosci-lapsim` package, and `talosci-lapsim-plugin` |
+| [talosci-motorsports](https://github.com/tanmaysheoran/talosci-motorsports/blob/main/docs/ARCHITECTURE.yaml) | Wing geometry, NeuralFoil and aero-map workers, rear-wing examples, design reports |
+| [talosci-openfoam](https://github.com/tanmaysheoran/talosci-openfoam/blob/main/docs/ARCHITECTURE.yaml) | OpenFOAM workers, CFD studies and convergence views |
+
+The host keeps the OpenFOAM `polyMesh` codec, because it stores files rather than running a solver. It also keeps the parametric wing mesh in `crates/talos-core/src/mesh/`, which benchmarks and tests use as a fixture and `talos_ci.generate_wing_stl` exposes.
+
+## Checking the architecture map
+
+Start in the repository that owns the change. In `docs/ARCHITECTURE.yaml`, find the relevant flow and follow its subsystem to the hand-written `document` and generated `inventory`. For a change across a plugin boundary, also check the plugin's `host_contract` against the host entry points.
+
+Run these commands from that repository's root. The architecture check works independently in all four checkouts.
+
+```bash
+npm ci --prefix web
+uv run --no-project --python 3.13 --with-requirements scripts/quality/requirements.txt python scripts/quality/check.py
+```
+
+Update the subsystem document alongside the code, including source ownership, tests, invariants and any safety or length exceptions. After reviewing the affected symbols and routes, append `--refresh` to the check command to regenerate the inventories. Run the check again without the flag to verify the result. Each repository runs this verification in CI.
 
 ## From the CLI to Rust
 
@@ -54,6 +76,8 @@ The base install has only `typer`, `rich` and `httpx`. Every other dependency be
 - Import optional packages inside the function that needs them, never at module top level in code reachable from the base CLI.
 - Call `require_extra("<extra>")` from `talos_ci._optional` before using a feature. The CLI's `_require_cli_extra` turns a missing extra into a readable install hint.
 
+The `aero`, `lapsim` and `openfoam` extras install plugin packages rather than host code. `ci` contains none of them.
+
 CI syncs with `--no-dev` and asserts that `talos_lapsim`, `neuralfoil`, `numpy`, `pyarrow` and `fastapi` cannot be imported. `tests/test_optional_components.py` blocks optional modules and checks the base CLI.
 
 ## From `talos run` to workers
@@ -62,7 +86,7 @@ CI syncs with `--no-dev` and asserts that `talos_lapsim`, `neuralfoil`, `numpy`,
 
 1. Loads and validates `talos.yaml` with the Pydantic models in `schema.py`, then orders stages topologically.
 2. Resolves each stage's inputs to artifacts by ingesting them through `TalosRepository`.
-3. Computes a derivation key in Rust (`compute_derivation_key`) from the stage name, input identities, parameters and the worker's pinned digest.
+3. Computes a derivation key in Rust (`compute_derivation_key`) from the stage name, input identities, parameters and the worker's pinned digest. An installed plugin's `stage_params` hook can add values to the key.
 4. On a cache hit, restores the recorded outputs. On a miss, loads the worker through the `talos_ci.workers` entry-point group, calls it with a `WorkerContext`, ingests its outputs and records a derivation. Recording a derivation appends an audit ledger event in Rust.
 5. Evaluates gates, then optionally stages outputs and commits a snapshot.
 
@@ -90,9 +114,10 @@ The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (
 | New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py/src/`, then `vcs.py` / `references.py` / `changes.py` / `workspace_history.py` / `replay.py` |
 | New CLI command | The matching command module in `python/talos_ci/cli/` (registered in `cli/main.py`), calling `TalosRepository`, never `_native` directly |
 | New `talos.yaml` field or gate behavior | `pipeline/schema.py`, `pipeline/runner.py`, `pipeline/gates.py` |
-| New solver or analysis stage | A worker module plus a `talos_ci.workers` entry point, or a separate package |
-| New HTTP endpoint | A router module in `server/`, registered in `create_app` |
+| New solver, analysis stage or domain report | A plugin package (see [Plugins and MCP](/development/plugins-and-mcp/)) |
+| New HTTP endpoint | A router module in `server/`, registered in `create_app`, or a plugin `router` for domain features |
 | New UI page or file viewer | `web/src/pages/` with a route, or a viewer in `web/src/plugins/index.ts` |
+| New solver view | The plugin's own Workbench bundle |
 | New agent capability | `mcp_server/server.py` (see [Plugins and MCP](/development/plugins-and-mcp/)) |
 | Remote storage backend | A class registered under `talos_ci.remote_backends` |
 

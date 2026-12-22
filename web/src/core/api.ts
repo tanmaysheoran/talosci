@@ -2,6 +2,7 @@ import type {
   AuditPayload, DagPayload, EnrichedDiffPayload, PreviewMeshData, RepoStatusPayload,
   SnapshotsPayload, StaticDemoBundle,
 } from "../types";
+import type { PluginRegistry } from "./plugins";
 
 export interface ProjectSnapshotSummary {
   id: string;
@@ -106,7 +107,7 @@ export interface ProjectList {
   mode: Session["mode"] | "demo";
 }
 
-export type ProjectTemplate = "fsae-rear-wing" | "f1-rear-wing";
+export type ProjectTemplate = string;
 
 export interface RunEvent {
   seq?: number;
@@ -142,6 +143,9 @@ export interface CreateProjectOptions {
 
 export interface ApiClient {
   readonly demoRefs?: { base: string; head: string };
+  readonly pluginBase?: string;
+  readonly reportFormats?: readonly ReportFormat[];
+  plugins?(): Promise<PluginRegistry>;
   projects(summary?: boolean): Promise<ProjectList>;
   createProject?(name: string, template?: ProjectTemplate, options?: CreateProjectOptions): Promise<Project>;
   openProject(path: string): Promise<Project>;
@@ -223,6 +227,7 @@ export function createEventDeduper(initialLastSeq = -1): (event: RunEvent) => bo
 
 export class HttpApiClient implements ApiClient {
   readonly demoRefs = undefined;
+  readonly pluginBase = "api/plugins/";
   constructor(private readonly base = appRoot()) {}
 
   private url(path: string, query?: Record<string, string>): URL {
@@ -253,6 +258,7 @@ export class HttpApiClient implements ApiClient {
 
   projects = (summary = false) =>
     this.json<ProjectList>("api/projects", summary ? { summary: "1" } : undefined);
+  plugins = () => this.json<PluginRegistry>("api/plugins");
   session = () => this.json<Session>("api/session");
   authProviders = () => this.json<AuthProvidersResponse>("api/auth/providers");
   authLoginUrl = (loginUrl: string) => this.url(loginUrl.replace(/^\/+/, "")).toString();
@@ -385,10 +391,16 @@ export class HttpApiClient implements ApiClient {
 
 export class StaticBundleClient implements ApiClient {
   readonly demoRefs: { base: string; head: string };
+  readonly pluginBase = "plugins/";
+  readonly reportFormats: readonly ReportFormat[];
 
-  constructor(private readonly bundle: StaticDemoBundle) {
+  constructor(private readonly bundle: StaticDemoBundle, private readonly root = appRoot()) {
     this.demoRefs = { base: bundle.default_base, head: bundle.default_head };
+    this.reportFormats = bundle.report_fsae_design ? ["markdown", "fsae_design"] : ["markdown"];
   }
+
+  plugins = async (): Promise<PluginRegistry> =>
+    (await checked(await fetch(new URL("plugins/index.json", this.root)))).json();
 
   async projects(): Promise<ProjectList> {
     return {

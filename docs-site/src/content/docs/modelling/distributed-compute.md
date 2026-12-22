@@ -17,6 +17,8 @@ CFD rarely runs on the machine that hosts the team's web interface. In TalosCI, 
 
 ## 1. Serve the Workbench in remote or hybrid mode
 
+Install `server` and the plugins your pipelines use, such as `openfoam`. The server checks every stage's worker before it queues a run, so it needs the plugins even when it never solves anything itself.
+
 ```bash
 export TALOS_WORKER_SECRET="$(openssl rand -hex 24)"
 talos serve --data ./talos-data --accounts \
@@ -31,9 +33,11 @@ talos serve --data ./talos-data --accounts \
 
 `talos serve` binds to `127.0.0.1:8080` by default. Workers on other networks need an HTTPS address. The production stack in `deploy/compose.prod.yaml` adds Caddy TLS, accounts and single sign-on; the repository's `docs/DEPLOYMENT.md` walks through it.
 
+For Compose, [build the plugin packages](/development/local-setup/#build-the-plugins) first. Set `TALOS_PLUGINS=openfoam` for CFD alone or `TALOS_PLUGINS=motorsport` for the rear-wing workflow when you build the image. Rebuild the image after changing the selection or updating a package.
+
 ## 2. Prepare a worker host
 
-Install Talos with the `ci` extra on the worker. Then authenticate it twice:
+Install Talos on the worker with every plugin the pipeline uses: `openfoam` for CFD alone, or `motorsport` for the rear-wing example. Keep plugin versions the same as on the server. Then authenticate it twice:
 
 - The **worker secret** (`--worker-secret` or `TALOS_WORKER_SECRET`) lets it register and poll for jobs.
 - A **user token** lets it pull snapshots and push results. Run `talos login https://talos.yourteam.edu` on the worker host, or pass `--token` or `TALOS_TOKEN`. Without a token, a job fails with `Run talos login … first`.
@@ -76,6 +80,8 @@ Each OpenFOAM step, meshing and then solving, is a separate `sbatch` job. It req
 
 The case directory is created under the worker's cache directory, and the batch script changes into it on the compute node. Put `--cache-dir` on a filesystem that compute nodes can see. MPI ranks run inside a single task's CPU allocation, so one solve uses one node.
 
+The scheduler enforces resource limits on Slurm. The worker's direct Docker resource caps do not apply there. The Slurm Docker command disables networking; for Apptainer, Singularity or native execution, configure network isolation on the cluster.
+
 ## Security: Docker on the server
 
 ```bash
@@ -86,7 +92,7 @@ talos serve --data ./talos-data --accounts --allow-docker-workers
 `--allow-docker-workers` (or `TALOS_ALLOW_DOCKER_WORKERS`, or `deploy/compose.docker-workers.yaml`) lets the server start containers on its own Docker daemon. Docker daemon access is effectively administrative access to that host. Enable it only on trusted team servers. Otherwise, run CFD on isolated remote workers.
 :::
 
-Talos hardens every container it starts. Containers run without network access, with all Linux capabilities dropped, with `no-new-privileges` and a process limit, and under the UID and GID of the Talos process. CPU and memory are capped, and the image must be on the allow list. On the server, each container is limited to 4 CPUs, 8 GB and 60 minutes by default. Larger cases belong on a worker that advertises more resources.
+The direct Docker runner starts containers without network access, with all Linux capabilities dropped, with `no-new-privileges` and a process limit, and under the UID and GID of the Talos process. CPU and memory are capped, and the image must be on the allow list. On the server, each container is limited to 4 CPUs, 8 GB and 60 minutes by default. Larger cases belong on a worker that advertises more resources.
 
 ## Storage GPU versus solver compute
 

@@ -1,19 +1,21 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { blobPath, commitsPath, splitRefPath, treePath } from "../../app/paths";
+import { usePlugin } from "../../app/PluginsContext";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
 import { Icon } from "../../components/ui/Icon";
+import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import { pathBreadcrumbs } from "../../core/tree";
 import { FileTab } from "../../viewers/files/FileTab";
 import { ModelPage } from "./ModelPage";
-import { TrackVehiclePreview } from "./TrackVehiclePreview";
 
 export const BlobPage: React.FC = () => {
   const { client, session, mode } = useSession();
   const { repo, status, branchNames, defaultBranch, defaultBase, defaultHead, role, version, refresh } = useRepo();
   const { theme } = useTheme();
+  const { TrackVehiclePreview } = usePlugin("lapsim");
   const navigate = useNavigate();
   const params = useParams();
   const [, setDirty] = useState(false);
@@ -100,7 +102,11 @@ export const BlobPage: React.FC = () => {
         <ModelPage rev={activeRef} path={path} />
       ) : (
         <>
-          {isLapSimAsset && <TrackVehiclePreview rev={activeRef} path={path} />}
+          {isLapSimAsset && TrackVehiclePreview && (
+            <PluginBoundary name="track preview">
+              <TrackVehiclePreview rev={activeRef} path={path} />
+            </PluginBoundary>
+          )}
           <section className="section-panel blob-panel">
             <FileTab
               client={client}

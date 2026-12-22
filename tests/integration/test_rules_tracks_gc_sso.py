@@ -14,13 +14,13 @@ import jwt
 import yaml
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from plugin_support import needs
 from talos_ci.pipeline.runner import run_pipeline
 from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.server.app import create_app
 from talos_ci.server.settings import ServerSettings
 from talos_ci.vcs import TalosRepository
 from talos_ci.workers import WorkerContext
-from talos_ci.workers.lapsim import run_lapsim_worker
 
 WRITE_HEADERS = {"X-Talos-Request": "1"}
 
@@ -29,20 +29,21 @@ def _create_standalone_app(tmp_path: Path):
     return create_app(ServerSettings(data_dir=tmp_path / "data", rate_limit_enabled=False))
 
 
-def _init_project(client: TestClient, name: str) -> Path:
+def _init_project(client: TestClient, name: str, template: str = "fixture-panel") -> Path:
     r = client.post(
         "/api/projects",
         headers=WRITE_HEADERS,
-        json={"name": name, "template": "fsae-rear-wing"},
+        json={"name": name, "template": template},
     )
     assert r.status_code == 201, r.text
     assert client.app.state.projects.settings.data_dir is not None
     return Path(client.app.state.projects.settings.data_dir) / "repos" / name
 
 
+@needs("aero", "lapsim")
 def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
-        repo_dir = _init_project(client, "rules-car")
+        repo_dir = _init_project(client, "rules-car", "fsae-rear-wing")
         repo = TalosRepository.open(repo_dir)
         cfg = load_pipeline_config(repo_dir / "talos.yaml")
         res_ok = run_pipeline(repo, profile="fast", config=cfg, commit_message="Initial baseline")
@@ -86,9 +87,12 @@ def test_custom_regulation_rules_keepout_and_clearance(tmp_path: Path) -> None:
         assert geom_gates, f"Expected geometry gate failure, got {res_fail.gates}"
 
 
+@needs("aero", "lapsim")
 def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
+    from talos_ci.workers.lapsim import run_lapsim_worker
+
     with TestClient(_create_standalone_app(tmp_path)) as client:
-        repo_dir = _init_project(client, "track-car")
+        repo_dir = _init_project(client, "track-car", "fsae-rear-wing")
         main_tip = next(
             b["target"]
             for b in client.get("/api/repos/track-car/snapshots").json()["branches"]
@@ -203,7 +207,7 @@ def test_custom_track_imports_lapsim_preview_and_worker(tmp_path: Path) -> None:
         assert "fsae_skidpad_lap_time_s" in wres.metrics
 
 
-def test_project_mesh_settings_persist_and_inherit(tmp_path, monkeypatch):
+def test_project_mesh_settings_persist_and_inherit(fixture_plugin, tmp_path, monkeypatch):
     monkeypatch.setenv("TALOS_CONFIG_DIR", str(tmp_path / "global"))
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "mesh-car")
@@ -226,7 +230,9 @@ def test_project_mesh_settings_persist_and_inherit(tmp_path, monkeypatch):
         assert TalosRepository.open(repo_dir).local_gpu_preference() is None
 
 
-def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(tmp_path: Path) -> None:
+def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(
+    fixture_plugin, tmp_path: Path
+) -> None:
     with TestClient(_create_standalone_app(tmp_path)) as client:
         repo_dir = _init_project(client, "gc-car")
         policy = client.put("/api/repos/gc-car/settings/collab", headers=WRITE_HEADERS,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
@@ -15,6 +16,7 @@ from talos_ci.cad_tools import (
     ensure_step_cache,
     is_step_path,
 )
+from talos_ci.plugins import single_hook
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.commits import CommitPlan, commit_changes
 from talos_ci.server.projects import Repository, read_project_meta
@@ -26,12 +28,6 @@ from talos_ci.stl_tools import (
     sniff_stl,
 )
 from talos_ci.vcs import TalosRepository
-from talos_ci.workers.geometry import legality_margins
-from talos_ci.workers.openfoam_common import (
-    parse_control_dict,
-    parse_u_patches,
-    validate_solver_name,
-)
 
 router = APIRouter(prefix="/api/repos/{repo}/models", tags=["models"])
 
@@ -68,7 +64,8 @@ def _resolve_regulation_config(repo: TalosRepository, snapshot_id: str) -> tuple
 def _infer_unit_hint(
     bbox_min_mm: list[float],
     bbox_max_mm: list[float],
-    legality: dict[str, Any],
+    legality: dict[str, Any] | None,
+    legality_margins: Callable[..., dict[str, Any]] | None,
 ) -> str | None:
     extents = [
         float(bbox_max_mm[i]) - float(bbox_min_mm[i])
@@ -77,6 +74,8 @@ def _infer_unit_hint(
     largest = max(extents) if extents else 0.0
     if 0.0 < largest <= 10.0:
         return "meters"
+    if legality is None or legality_margins is None:
+        return None
     if legality.get("known") and legality.get("compliant") is False:
         scaled_min = [v * 25.4 for v in bbox_min_mm]
         scaled_max = [v * 25.4 for v in bbox_max_mm]
@@ -210,14 +209,16 @@ def analyze_model(
             "duplicate_count": int(sem.get("duplicate_count", 0)),
             "non_finite_count": non_finite,
         }
-        legality = legality_margins(
-            bbox_min,
-            bbox_max,
-            reg_profile,
-            custom_rules=custom_rules,
-            frontal_area_m2=float(sem.get("frontal_area_m2", 0.0)),
-        )
-        unit_hint = _infer_unit_hint(bbox_min, bbox_max, legality)
+        legality_margins = single_hook("legality_margins")
+        if legality_margins is not None:
+            legality = legality_margins(
+                bbox_min,
+                bbox_max,
+                reg_profile,
+                custom_rules=custom_rules,
+                frontal_area_m2=float(sem.get("frontal_area_m2", 0.0)),
+            )
+        unit_hint = _infer_unit_hint(bbox_min, bbox_max, legality, legality_margins)
 
         if tri_count <= 0:
             cfd_blockers.append("Model contains zero triangles.")
@@ -388,86 +389,4 @@ def export_step_to_stl(
         "path": out_path,
         "triangle_count": manifest["triangle_count"],
         "parts": manifest.get("parts", []),
-    }
-
-
-@router.get("/case-summary")
-def openfoam_case_summary(
-    repo: str,
-    repository: Repository,
-    path: str = "",
-    rev: str = "HEAD",
-) -> dict[str, Any]:
-    try:
-        snapshot = repository.get_snapshot(rev)["id"]
-        entries = repository.snapshot_tree(snapshot)["entries"]
-    except RuntimeError as exc:
-        raise HTTPException(404, str(exc)) from exc
-
-    prefix = path.strip("/")
-    def _join(rel: str) -> str:
-        return f"{prefix}/{rel}" if prefix else rel
-
-    entry_paths = {e["path"] for e in entries}
-    control_path = _join("system/controlDict")
-    if control_path not in entry_paths:
-        raise HTTPException(404, f"No OpenFOAM case (missing {control_path}) at {rev}.")
-
-    ctrl_text = repository.read_snapshot_file(snapshot, control_path).decode("utf-8", errors="replace")
-    ctrl = parse_control_dict(ctrl_text)
-
-    u_path = _join("0/U") if _join("0/U") in entry_paths else (
-        _join("0.orig/U") if _join("0.orig/U") in entry_paths else None
-    )
-    patches = (
-        parse_u_patches(repository.read_snapshot_file(snapshot, u_path).decode("utf-8", errors="replace"))
-        if u_path
-        else []
-    )
-
-    dicts = {
-        name: _join(f"system/{name}") in entry_paths
-        for name in (
-            "blockMeshDict",
-            "surfaceFeatureExtractDict",
-            "snappyHexMeshDict",
-            "decomposeParDict",
-            "fvSchemes",
-            "fvSolution",
-        )
-    }
-    has_allrun = _join("Allrun") in entry_paths
-    has_zero_orig = any(p.startswith(_join("0.orig/")) for p in entry_paths)
-    has_zero = any(p.startswith(_join("0/")) for p in entry_paths)
-
-    steps: list[str] = []
-    if has_allrun:
-        steps.append("bash ./Allrun")
-    else:
-        if has_zero_orig and not has_zero:
-            steps.append("cp -r 0.orig 0")
-        if dicts["blockMeshDict"]:
-            steps.append("blockMesh")
-        if dicts["surfaceFeatureExtractDict"]:
-            steps.append("surfaceFeatureExtract")
-        if dicts["snappyHexMeshDict"]:
-            steps.append("snappyHexMesh -overwrite")
-        steps.append("checkMesh")
-        try:
-            solver = validate_solver_name(ctrl.get("application"))
-            steps.append(solver)
-        except ValueError:
-            pass
-
-    return {
-        "rev": snapshot,
-        "path": prefix,
-        "solver": ctrl.get("application"),
-        "end_time": ctrl.get("end_time"),
-        "delta_t": ctrl.get("delta_t"),
-        "function_objects": ctrl.get("function_objects", []),
-        "patches": patches,
-        "dicts": dicts,
-        "has_allrun": has_allrun,
-        "steps": steps,
     }

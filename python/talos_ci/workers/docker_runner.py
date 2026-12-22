@@ -18,6 +18,7 @@ from talos_ci.workers import RunCancelledError
 if TYPE_CHECKING:
     from talos_ci.server.settings import ServerSettings
 
+DEFAULT_DOCKER_IMAGES = ("opencfd/openfoam-default:2406",)
 SENTINEL_NAME = ".talos-mount-sentinel"
 MOUNT_MISSING_RC = 86
 _SAFE_LABEL = re.compile(r"[^a-zA-Z0-9_.-]+")
@@ -26,7 +27,7 @@ _SAFE_LABEL = re.compile(r"[^a-zA-Z0-9_.-]+")
 def probe_docker(settings: ServerSettings) -> dict[str, Any]:
     """Probe local Docker availability when `--allow-docker-workers` is enabled."""
     images = list(settings.docker_images)
-    default_image = images[0] if images else "opencfd/openfoam-default:2406"
+    default_image = images[0] if images else DEFAULT_DOCKER_IMAGES[0]
     base = {
         "enabled": bool(settings.allow_docker_workers),
         "available": False,

@@ -10,6 +10,7 @@ import {
   repoPath,
   repoSettingsPath,
 } from "../app/paths";
+import { usePlugin } from "../app/PluginsContext";
 import { RepoProvider, useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { Icon, type IconName } from "../components/ui/Icon";
@@ -28,6 +29,7 @@ const RepoShell: React.FC = () => {
     loading,
     error,
   } = useRepo();
+  const { ReplayViewer } = usePlugin("lapsim");
   const location = useLocation();
 
   const repoName = project?.name ?? status?.pipeline?.project.name ?? repo;
@@ -36,7 +38,7 @@ const RepoShell: React.FC = () => {
     repo,
     defaultBase || "HEAD",
     defaultHead || "HEAD",
-    staticDemo ? "replay" : undefined,
+    staticDemo && ReplayViewer ? "replay" : undefined,
   );
 
   const prefix = repoPath(repo);

@@ -18,10 +18,20 @@ The server in `python/talos_ci/server/` provides the HTTP and WebSocket API. The
 | `runs.py`, `run_store.py` | `JobManager`, persistent run history and events, WebSocket streaming |
 | `workers_api.py` | Remote worker pool and leases |
 | `pulls.py`, `collab_store.py`, `webhooks.py` | Pull requests, reviews, comments, webhook delivery |
-| `models.py`, `studies.py`, `lapsim_api.py` | CAD model analysis, CFD studies, lap simulation preview |
+| `models.py` | CAD model analysis, unit conversion and STEP export |
+| `plugin_routes.py` | Mounts routers from installed plugins and serves `/api/plugins` and their Workbench files |
 | `sync.py` | `/v1/repos/{repo}` CAS sync protocol (accounts mode only) |
 | `workspaces.py` | Scratch workspaces, repository locks, branch protection helpers |
 | `security.py` | Sliding-window rate limiter and security headers |
+
+Domain endpoints come from [plugins](/development/plugins-and-mcp/) and exist only while the plugin is installed. Their paths under `/api/repos/{repo}` are:
+
+| Plugin | Endpoints |
+| --- | --- |
+| `lapsim` | `POST /lapsim/preview`, `POST /tracks/import` |
+| `openfoam` | `POST /studies`, `GET /models/case-summary` |
+
+Rulebook limits in model analysis and the `fsae_design` report come from the `motorsport` plugin. Without it, model analysis returns no legality result, and requesting that report returns 503 with an install hint.
 
 ## Modes
 
@@ -44,7 +54,7 @@ Every `/api` and `/v1` request except `/api/health` passes through the `authoriz
 
 ### Adding an endpoint
 
-1. Add the handler to the router that owns the resource. Repository routes use `APIRouter(prefix="/api/repos/{repo}")`. For a new area, create a module and register its router in `create_app`.
+1. Add the handler to the router that owns the resource. Repository routes use `APIRouter(prefix="/api/repos/{repo}")`. For a new area, create a module and register its router in `create_app`. Put solver-specific endpoints in a plugin's `router` instead.
 2. Take `user: CurrentUser` and call `require_repo_role(request, user, repo, "read" | "write" | "admin")`. Roles are ordered by `ROLE_LEVELS`. Outside accounts mode every user is `admin`.
 3. Route branch updates through `protection.check_branch_update` or `workspaces.protect_branch`. Only project admins can update `main` or `master`, and agents never can.
 4. For hosted writes, use `workspaces.workspace(...)` and hold `repo_lock(repo)` while publishing results back to the shared store.
@@ -70,21 +80,31 @@ The Workbench uses Vite, React 19, `react-router` 8, three.js and CodeMirror.
 | `src/main.tsx` | Bootstraps the client and router. Uses a hash router for the static demo |
 | `src/core/api.ts` | `ApiClient` interface, `HttpApiClient`, `StaticBundleClient`, `connectClient()` |
 | `src/core/registry.ts` | Viewer registry and `canWrite` |
+| `src/core/plugins.ts` | Reads `/api/plugins`, checks each asset URL and imports the bundles |
+| `src/app/PluginsContext.tsx` | `usePlugins()` and `usePlugin(id)`, with the component types each plugin exports |
+| `src/app/workbenchHost.ts` | `globalThis.TalosWorkbench`, the React instance, hooks and widgets shared with plugins |
 | `src/app/routes.tsx` | Route table (`/:repo/tree`, `blob`, `commits`, `compare`, `pulls`, `actions`, `branches`, `audit`, `settings`) |
 | `src/pages/` | One component per route |
 | `src/shell/` | Layouts, login, empty states |
-| `src/components/` | CAD viewports, charts, diff tables, dialogs |
-| `src/viewers/` | File, replay and review viewers |
+| `src/components/` | CAD viewports, diff tables, dialogs, `PluginBoundary` |
+| `src/viewers/` | File and review viewers |
 | `src/plugins/index.ts` | Registers the built-in file viewers |
 
 Where to add UI features:
 
 - A **page** goes in `src/pages/` with an entry in `routes.tsx`.
 - A **file viewer** is registered in `src/plugins/index.ts` with `registerViewer({ id, title, match, component })`. A viewer receives `{ client, repo, resource, theme }` and touches no global state.
-- **Shared widgets** go in `src/components/`.
+- A **solver-specific view**, such as lap replay or CFD charts, belongs in that plugin's bundle. Render it with `usePlugin(id)` inside a `PluginBoundary`, and handle the plugin being absent.
+- **Shared widgets** go in `src/components/`. Adding one to `workbenchHost.ts` makes it part of the plugin API, so keep it compatible.
 - **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works against both a server and the static demo.
 
 `connectClient()` tries `/api/health` first. If no server answers, it loads `demo-data.json` and returns a read-only `StaticBundleClient`. `talos export-demo BASE HEAD` regenerates `web/public/demo-data.json` and needs the `server` extra.
+
+The static demo has no server to list plugins, so it reads `plugins/index.json` beside the page. After building, stage the bundles it should show. Use absolute paths, because npm runs the script from `web/`:
+
+```bash
+npm --prefix web run stage-plugins -- lapsim=/path/to/talos_lapsim_plugin/web
+```
 
 ## Build and serve
 
@@ -95,19 +115,21 @@ npm --prefix web run build
 
 `build` runs `tsc` and then `vite build` into `web/dist`. The server serves `web/dist` from the checkout, or the directory in `TALOS_WEB_DIST`. The Docker image builds the web app in a Node 22 stage and sets `TALOS_WEB_DIST=/opt/talos/web`.
 
+Plugin views are not part of this build. They ship prebuilt in each plugin package, so after installing or removing a plugin you only restart the server.
+
 ## Tests
 
-- **Python API tests** build the app with `create_app(ServerSettings(...))` and use FastAPI's `TestClient`. Examples include `tests/integration/test_server_api.py`, `test_workbench_hosted.py`, `test_pulls_and_webhooks.py`, `test_run_history.py` and `test_remote_worker.py`.
+- **Python API tests** build the app with `create_app(ServerSettings(...))` and use FastAPI's `TestClient`. Examples include `tests/integration/test_server_api.py`, `test_plugin_server.py`, `test_workbench_hosted.py`, `test_pulls_and_webhooks.py`, `test_run_history.py` and `test_remote_worker.py`.
 - **Unit tests** are Vitest files (`*.test.ts`) next to the code under `web/src`. Run them with `npm --prefix web test`.
-- **Browser tests** live in `web/e2e/`. `demo.spec.ts`, `geometry.spec.ts` and `models.spec.ts` run against `vite preview` on port 4173, which Playwright starts. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
+- **Browser tests** live in `web/e2e/`. `demo.spec.ts`, `geometry.spec.ts`, `models.spec.ts` and `plugins.spec.ts` run against `vite preview` on port 4173, which Playwright starts. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
 
 ```bash
 cd web
 npx playwright install --with-deps chromium
-npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts
+npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
 ```
 
-The `workbench-server` CI job shows the full hosted flow: it builds the container, creates an admin user, runs `tests/workbench_smoke.py`, and then runs the hosted and standalone specs.
+The `workbench-server` CI job shows the full hosted flow without plugins: it builds the container, creates an admin user, pushes and clones a repository, and then runs the hosted and standalone specs. The `workbench` job in `plugins.yml` repeats it with all three plugins.
 
 ## Related
 

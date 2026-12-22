@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { selectRepoTab } from "./workspace";
+import { installedPlugins, selectRepoTab } from "./workspace";
 
 const server = process.env.TALOS_STANDALONE_E2E_URL;
 test.skip(!server, "Standalone server fixture is disabled.");
@@ -52,9 +52,20 @@ test("standalone opens without accounts, migrates legacy URL, creates file, and 
   await expect(page.getByRole("link", { name: "dropped.txt" })).toBeVisible();
 });
 
-test("standalone starter supports branch, edit, Actions run, compare, merge, delete, and narrow viewport", async ({ page }) => {
+test("standalone starter supports branch, edit, Actions run, compare, merge, delete, and narrow viewport", async ({ page, request }) => {
+  const { ids, templates } = await installedPlugins(request, `${server}/api/plugins`);
+  test.skip(!templates.has("fsae-rear-wing") || !ids.has("lapsim"), "Needs the motorsport and lapsim plugins.");
   test.setTimeout(120_000);
   const project = await createProject(page, "fsae-rear-wing");
+
+  const preview = page.waitForResponse(
+    (response) => response.url().endsWith(`/api/repos/${project}/lapsim/preview`) &&
+      response.request().method() === "POST",
+  );
+  await page.goto(`${server}/${project}/blob/main/params/vehicle.yaml`);
+  await expect(page.getByText("Instant Rust Lap-Sim Preview (Vehicle Setup)")).toBeVisible();
+  expect((await preview).status()).toBe(200);
+  await expect(page.getByRole("img", { name: "Track outline" })).toBeVisible();
 
   await selectRepoTab(page, "Branches");
   await page.getByLabel("Branch name").fill("angle-test");
@@ -84,6 +95,10 @@ test("standalone starter supports branch, edit, Actions run, compare, merge, del
 
   await page.goto(`${server}/${project}/compare/main...angle-test`);
   await expect(page.locator('.param-row[data-key="flap.aoa_deg"]')).toContainText("Flap · Angle of attack (°)");
+  await expect(page.getByRole("region", { name: "Lap simulation" })).toBeVisible();
+  await expect(page.locator(".kpi-strip")).toContainText("Full-car L/D");
+  await page.getByRole("tab", { name: "Replay", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Lap replay" })).toBeVisible();
 
   await selectRepoTab(page, "Branches");
   await page.getByLabel("Target branch").selectOption("main");
@@ -101,7 +116,14 @@ test("standalone starter supports branch, edit, Actions run, compare, merge, del
 });
 
 test("release tags and recovery history reflect branch operations", async ({ page }) => {
-  await createProject(page, "fsae-rear-wing");
+  const project = await createProject(page);
+  await page.getByRole("button", { name: "Create a file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create new file" });
+  await dialog.getByLabel("File path").fill("notes.txt");
+  await dialog.getByLabel("Contents").fill("Initial geometry\n");
+  await dialog.getByLabel("Commit message").fill("Seed notes");
+  await dialog.getByRole("button", { name: "Commit file" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${project}/blob/`));
   await selectRepoTab(page, "Branches");
   await page.getByLabel("Tag name").fill("design-v1");
   await page.getByLabel("Annotation").fill("Initial geometry");

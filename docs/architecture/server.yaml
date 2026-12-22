@@ -2,10 +2,21 @@ schema_version: 1
 subsystem: server
 purpose: Serve authenticated workspaces, review decisions, transfers and job status.
 invariants:
+- At application startup mount installed HTTP plugin routers under /api/repos/{repo}/ with the open_repo
+  dependency and existing authentication middleware. Reject conflicting host operations. Plugins must enforce
+  write permissions, branch protection and run quotas for mutations.
+- GET /api/plugins lists packaged assets and template slugs. Only the registered index.js and optional
+  style.css can be served per plugin. Resolve assets within the declared directory, never from a workspace.
 - Authorize access to the selected project and enforce branch policy before writes. Scratch workspaces use
   separate operation state. Reviews and runs are evaluated for the current head snapshot. Persist jobs before
   streaming events so reconnections can recover history.
 modules:
+- path: python/talos_ci/server/plugin_routes.py
+  responsibility: Integrate installed API routers and browser assets into the authenticated server.
+  functions:
+  - name: mount_plugins
+    visibility: public
+    purpose: Bind repository-scoped plugin operations and publish the validated Workbench manifest.
 - path: python/talos_ci/server/app.py
   responsibility: Assemble the FastAPI application, security middleware, project authorization, route mounts, and lifespan cleanup.
   functions:
@@ -63,8 +74,14 @@ modules:
       visibility: public
       purpose: Signal active local or remote worker cancellation and persist terminal cancelled run status.
 tests:
+- path: tests/integration/test_plugin_server.py
 - path: tests/integration/test_server_api.py
 sources:
+  tests/plugins/talos_fixture/web/style.css: Supply an optional stylesheet for asset delivery checks.
+  tests/plugins/talos_fixture/web/index.js: Supply a packaged test module for asset delivery checks.
+  tests/plugins/talos_fixture/routes.py: Provide a repository-scoped router for hosted access checks.
+  tests/integration/test_plugin_server.py: Exercise route validation, hosted project membership, container policy and asset isolation.
+  python/talos_ci/server/plugin_routes.py: Validate plugin route scopes and publish allowlisted browser assets.
   python/talos_ci/server/__init__.py: FastAPI + WebSocket backend for the `talos ui` Engineering Diff & Review
     Platform.
   python/talos_ci/server/accounts.py: SQLite-backed users, sessions, personal tokens, and repo membership.
@@ -75,10 +92,10 @@ sources:
   python/talos_ci/server/collab_store.py: Per-repository SQLite collaboration store (`.talos/workbench/collab.sqlite`)
     for PRs, reviews, policies, and webhooks.
   python/talos_ci/server/commits.py: Plan hosted commits with path collision and revision checks.
-  python/talos_ci/server/demo.py: Self-contained bundle for the GitHub Pages workbench.
+  python/talos_ci/server/demo.py: Export a read-only Workbench dataset with available report formats.
   python/talos_ci/server/files.py: Read immutable project files directly from the snapshot store.
-  python/talos_ci/server/lapsim_api.py: Interactive Rust lap-time preview and CSV/GPX track import endpoints.
-  python/talos_ci/server/models.py: 3D model analysis and STL normalization endpoints.
+  python/talos_ci/server/lapsim_api.py: Forward historical API imports to talos_lapsim_plugin.lapsim_api.
+  python/talos_ci/server/models.py: Analyze shared geometry and optionally obtain plugin legality margins.
   python/talos_ci/server/projects.py: Project discovery and repo-scoped dependencies.
   python/talos_ci/server/pulls.py: Evaluate reviews, validation runs and merge readiness against the current
     branch tip.
@@ -92,11 +109,10 @@ sources:
     files per repository.
   python/talos_ci/server/runs.py: Schedule, cancel and persist execution of project simulation jobs.
   python/talos_ci/server/security.py: Production HTTP security headers and sliding-window rate limiter.
-  python/talos_ci/server/settings.py: Configuration shared by the local workbench and the hosted server.
+  python/talos_ci/server/settings.py: Resolve Docker defaults at server configuration time so HTTP remotes can read config_dir without loading workers.
   python/talos_ci/server/sqlite_store.py: Provide shared WAL-mode SQLite connection and UTC timestamp helpers for server stores.
   python/talos_ci/server/sso.py: OIDC (PKCE + JWKS RS256/ES256) and GitHub OAuth2 single sign-on routes.
-  python/talos_ci/server/studies.py: Ad-hoc CFD study endpoint (`POST /api/repos/{repo}/studies`) for STLs
-    and OpenFOAM cases.
+  python/talos_ci/server/studies.py: Forward historical CFD study imports to talos_openfoam.studies.
   python/talos_ci/server/uploads.py: Multipart file, folder, and archive uploads with safe zip extraction and
     STL normalization.
   python/talos_ci/server/webhooks.py: Outbound Discord, Slack, and HMAC-signed JSON webhook dispatcher.
@@ -113,7 +129,7 @@ sources:
   tests/integration/test_server_api.py: Verify FastAPI review endpoints, 3D previews, WebSocket streams, and demo export.
   tests/integration/test_uploads.py: Verify folder upload conflicts, archive safety checks, and parent revision enforcement.
   tests/integration/test_workbench_hosted.py: Verify hosted workspace isolation, scratch merges, permissions, and audit attribution.
-  tests/workbench_smoke.py: Verify standalone Workbench server boot, API availability, and static bundle serving.
+  tests/workbench_smoke.py: Verify hosted CLI sync and guarded MCP execution with a zero-stage project or the installed racing example.
 length_exceptions:
   python/talos_ci/server/collab_store.py: Review persistence and migrations share a connection policy and closely
     coupled table definitions.

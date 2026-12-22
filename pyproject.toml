@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "talosci"
-version = "0.2.1"
+version = "0.3.0"
 description = "Version control for engineering models"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -24,13 +24,17 @@ ci = [
 ]
 aero = [
     "talosci[ci]",
-    "neuralfoil>=0.3.0",
+    "talosci-motorsport==0.3.0",
 ]
 lapsim = [
     "talosci[ci]",
-    "talosci-lapsim==0.2.1",
+    "talosci-lapsim-plugin==0.3.0",
 ]
-motorsport = ["talosci[aero,lapsim]"]
+openfoam = [
+    "talosci[ci]",
+    "talosci-openfoam==0.3.0",
+]
+motorsport = ["talosci[aero,lapsim,openfoam]"]
 server = [
     "talosci[ci]",
     "fastapi>=0.115.0",
@@ -68,18 +72,6 @@ https = "talos_ci.remote.http:HttpRemoteBackend"
 [project.entry-points."talos_ci.auth_providers"]
 password = "talos_ci.server.accounts:Accounts"
 
-[project.entry-points."talos_ci.workers"]
-"talos.workers.geometry" = "talos_ci.workers:GEOMETRY"
-neuralfoil_vlm = "talos_ci.workers:AERO_FAST"
-"talos.workers.aero_fast" = "talos_ci.workers:AERO_FAST"
-openfoam_simplefoam = "talos_ci.workers:AERO_OPENFOAM"
-"talos.workers.aero_openfoam" = "talos_ci.workers:AERO_OPENFOAM"
-openfoam_case = "talos_ci.workers:OPENFOAM_CASE"
-"talos.workers.openfoam_case" = "talos_ci.workers:OPENFOAM_CASE"
-"talos.workers.aero_map" = "talos_ci.workers:AERO_MAP"
-"talos.workers.lapsim_rust" = "talos_ci.workers:LAPSIM"
-"talos.workers.lapsim" = "talos_ci.workers:LAPSIM"
-
 [dependency-groups]
 dev = [
     "maturin>=1.7,<2.0",
@@ -88,14 +80,18 @@ dev = [
     "scipy>=1.11",
 ]
 
-[tool.uv.sources]
-talosci-lapsim = { path = "crates/talos-lapsim-py" }
+[tool.uv]
+find-links = ["wheels"]
 
 [tool.maturin]
 manifest-path = "crates/talos-py/Cargo.toml"
 python-source = "python"
 module-name = "talos_ci._native"
 features = ["pyo3/extension-module"]
+exclude = [
+    { path = "**/__pycache__/**", format = ["sdist", "wheel"] },
+    { path = "**/*.py[co]", format = ["sdist", "wheel"] },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

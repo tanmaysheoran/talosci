@@ -61,7 +61,7 @@ Start the Workbench with `talos ui`, or use your team's hosted server, then open
 
 - **Review** shows changed files, parameter deltas and gate results.
 - **Models** shows the two meshes as **Side by side**, **Swipe**, **Onion skin** or **Difference**. Difference colours the head surface by deviation. Stats show triangles, volume, frontal area, bounding-box change, deviation and cells reused.
-- **Replay** plays stored lap traces from both revisions; see [Aero to lap time](/modelling/aero-to-laptime/).
+- **Replay** plays stored lap traces from both revisions. It appears when the server has the `lapsim` plugin; see [Aero to lap time](/modelling/aero-to-laptime/).
 - **Report** generates a written review of the change.
 
 ![Side-by-side model comparison between two branches](/media/shot-models-diff.jpg)

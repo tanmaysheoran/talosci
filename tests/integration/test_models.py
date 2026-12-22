@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
+from plugin_support import missing_components, needs
 from talos_ci.server import ServerSettings, create_app
 from talos_ci.stl_tools import write_binary_stl
 
@@ -49,7 +50,7 @@ def _client(tmp_path: Path) -> TestClient:
     return TestClient(app, base_url="https://talos.test")
 
 
-def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) -> None:
+def test_model_analysis_binary_ascii_and_meters(tmp_path: Path) -> None:
     client = _client(tmp_path)
     assert client.post(
         "/api/projects",
@@ -94,8 +95,12 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
     assert d_good["mesh"]["watertight"] is True
     assert d_good["dimensions"] == {"chord_mm": 100.0, "span_mm": 100.0, "height_mm": 100.0}
     assert d_good["unit_hint"] is None
-    assert d_good["legality"]["known"] is True
-    assert d_good["legality"]["compliant"] is True
+    assert d_good["regulation_profile"] == "fsae-2026"
+    if missing_components("aero"):
+        assert d_good["legality"] is None
+    else:
+        assert d_good["legality"]["known"] is True
+        assert d_good["legality"]["compliant"] is True
     assert d_good["cfd"]["ready"] is True
 
     a_m = client.get("/api/repos/wing-lab/models/analysis", params={"rev": snap1, "path": "cad/hull_m.stl"})
@@ -122,6 +127,12 @@ def test_model_analysis_binary_ascii_meters_and_unknown_ruleset(tmp_path: Path) 
     assert a_converted.json()["missing_reason"] is None
     assert a_converted.json()["mesh"]["triangle_count"] == 12
 
+
+@needs("aero")
+def test_model_analysis_reports_an_unknown_ruleset(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    bin_mm = tmp_path / "good_mm.stl"
+    write_binary_stl(bin_mm, _cube_triangles(100.0))
     assert client.post(
         "/api/projects",
         json={"name": "custom-aero", "regulation_profile": "lmp2-experimental"},

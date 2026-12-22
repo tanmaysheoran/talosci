@@ -2,6 +2,7 @@ schema_version: 1
 subsystem: agents
 purpose: Expose scoped engineering operations over MCP.
 invariants:
+- Local prompt registration follows installed capabilities. Hosted clients retain the remote prompt interface.
 - Bind server tools to a repository service. Check actor permissions, destination branch and compute budget
   before proposals. Preserve callable documentation used by the protocol and return structured explanations
   from stored evidence.

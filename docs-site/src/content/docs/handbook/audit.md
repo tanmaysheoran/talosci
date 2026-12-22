@@ -11,7 +11,7 @@ Each ledger row includes a link to the previous hash. `talos audit verify` recom
 
 ## What an agent can do
 
-The Model Context Protocol server exposes engineering operations over stdio or HTTP. An assistant can inspect two snapshots, trace an output, explain failed gates, propose sweeps and generate reports. Protected branches restrict direct changes. A separate `budgets.agent_max_atr_units` limit bounds agent compute.
+The Model Context Protocol server exposes engineering operations over stdio or HTTP. An assistant can inspect two snapshots, trace an output, explain failed gates, propose sweeps and generate reports. Aero, legality and lap-time details appear when the matching plugins are installed. Protected branches restrict direct changes. A separate `budgets.agent_max_atr_units` limit bounds agent compute.
 
 ```bash
 talos audit summary

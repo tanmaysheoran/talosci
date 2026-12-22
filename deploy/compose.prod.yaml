@@ -6,9 +6,15 @@
 #   TALOS_WORKER_MODE=hybrid \
 #   TALOS_WORKER_SECRET=$(openssl rand -hex 24) \
 #     docker compose -f deploy/compose.prod.yaml up -d
+#
+# The image holds the TalosCI host only. To add plugins, run scripts/build-plugins.sh and set
+# TALOS_PLUGINS to aero, lapsim, openfoam or motorsport (all three) when you build.
 services:
   talos:
-    build: ..
+    build:
+      context: ..
+      args:
+        TALOS_PLUGINS: "${TALOS_PLUGINS:-}"
     restart: unless-stopped
     environment:
       TALOS_DATA_DIR: /data

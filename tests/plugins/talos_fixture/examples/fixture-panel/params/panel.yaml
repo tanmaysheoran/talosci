@@ -1,0 +1,4 @@
+panel:
+  span_mm: 600.0
+  tilt_deg: 10.0
+  segments: 6

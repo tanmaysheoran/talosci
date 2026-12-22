@@ -2,8 +2,12 @@
 # WARNING: Mounting /var/run/docker.sock grants root-equivalent privileges on the host.
 # Use ONLY on trusted team servers.
 #
+# The OpenFOAM workers come from the openfoam plugin, so stage it before building the image.
+#
 # Usage:
+#   bash scripts/build-plugins.sh --only openfoam
 #   mkdir -p /srv/talos-work
+#   TALOS_PLUGINS=openfoam \
 #   DOCKER_GID=$(stat -c '%g' /var/run/docker.sock) \
 #   TALOS_WORK_DIR=/srv/talos-work \
 #     docker compose -f compose.yaml -f deploy/compose.docker-workers.yaml up -d

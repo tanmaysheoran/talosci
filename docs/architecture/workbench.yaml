@@ -2,10 +2,27 @@ schema_version: 1
 subsystem: workbench
 purpose: Render repository history, review, comparisons, artifacts and run telemetry.
 invariants:
+- Install one frozen globalThis.TalosWorkbench bridge before loading the manifest. Restrict imports and
+  styles to exact application-relative plugin URLs. Keep the host React instance and session context.
+  Fetch the manifest on authenticated startup. Disable absent views and isolate module and render failures.
+- Live servers discover package assets after installation and restart. Static demos use an explicit local
+  plugins/index.json and packaged files staged by the demo publisher.
 - Session and repository contexts select access and revision. Route components fetch through the API client
   and refresh after mutations. Static demo controls remain read only. Viewport effects own camera listeners,
   buffers and disposal. Preserve CSS import order and responsive overrides.
+- Generic views use neutral engineering labels and examples, because they also appear when no plugin is installed.
+  Domain terms belong to plugin views, controls shown only with their plugin, and storage settings.
+- RunPage exposes events, stage descriptions and the shared 3D field renderer to the OpenFOAM RunResults view.
+  Only the plugin requests residuals and surface fields. The run log, metrics and download links work independently.
+- The server injects a base element so relative assets load on nested routes. Static preview does not, so the mocked
+  server in web/e2e/plugins.spec.ts injects the same element for each nested route it opens.
 modules:
+- path: web/src/core/plugins.ts
+  responsibility: Load trusted modules and styles from the server or a static demo manifest.
+  functions:
+  - name: loadPlugins
+    visibility: public
+    purpose: Validate each asset URL and isolate per-plugin load errors from the remaining views.
 - path: web/src/core/api.ts
   responsibility: Implement typed HTTP and static demo bundle clients for repository queries, mutations, and run streaming.
   types:
@@ -65,8 +82,20 @@ modules:
     visibility: public
     purpose: Edit repository collaboration settings and trigger dry-run or immediate storage pruning with confirmation.
 tests:
+- path: web/src/core/plugins.test.ts
+- path: web/src/app/plugins.test.ts
+- path: web/e2e/plugins.spec.ts
 - path: web/e2e/standalone.spec.ts
 sources:
+  web/src/core/templates.ts: Order installed templates and format project selector labels.
+  web/src/core/plugins.ts: Resolve and load modules, stylesheets and templates from the current client.
+  web/src/core/plugins.test.ts: Check manifest parsing, same-origin asset constraints and partial load failures.
+  web/src/components/ui/PluginBoundary.tsx: Contain plugin render failures within the affected view.
+  web/src/app/workbenchHost.ts: Expose shared React, navigation, hooks and components to installed views.
+  web/src/app/plugins.test.ts: Test shared React bindings and conditional project and review controls.
+  web/src/app/PluginsContext.tsx: Provide runtime capabilities, report formats and typed plugin views to React pages.
+  web/scripts/stage-plugins.mjs: Copy explicitly selected bundles and write the static demo plugin manifest.
+  web/e2e/plugins.spec.ts: Exercise plugin loading, authentication changes, project forms and run downloads without plugins.
   examples/workbench-plugin/MeshNotesViewer.tsx: Render a sample Workbench plugin tab displaying Markdown mesh notes.
   examples/workbench-plugin/mesh_notes.py: An example worker that writes a Markdown summary from a mesh artifact.
   tests/test_model_file_kinds.py: Verify Workbench model file kind classification across STL, STEP, OBJ, and VTK assets.
@@ -74,7 +103,7 @@ sources:
   web/e2e/geometry.spec.ts: Verify 3D CAD viewport, heatmap overlay, and model inspection interactions in Playwright.
   web/e2e/hosted.spec.ts: Verify hosted authentication, pull requests, branch merges, and admin settings in Playwright.
   web/e2e/models.spec.ts: Verify uploaded 3D model inspection, comparison modes, and legality overlays in Playwright.
-  web/e2e/standalone.spec.ts: Verify standalone Workbench navigation, diffs, history, releases, and branch workflows in Playwright.
+  web/e2e/standalone.spec.ts: Verify standalone navigation and history, and check the vehicle preview response and track rendering when plugins are present.
   web/e2e/workspace.ts: Provision temporary Talos repositories and live server helpers for Playwright E2E suites.
   web/index.html: Provide the root HTML shell and mount point for the React Workbench application.
   web/playwright.config.ts: Configure Playwright browser projects, timeouts, and artifact settings for Workbench E2E tests.
@@ -102,12 +131,9 @@ sources:
   web/src/components/cad/useComparisonGeometry.ts: Build, align, and dispose paired base and head meshes for 3D model comparison views.
   web/src/components/cad/useComparisonScene.ts: Keep both comparison cameras and render surfaces synchronized
     through viewport changes.
-  web/src/components/charts/ConvergenceCharts.tsx: Plot OpenFOAM solver residual histories and force coefficient convergence curves.
   web/src/components/charts/DagGraph.tsx: Render interactive pipeline stage DAG nodes with cache status and gate badges.
-  web/src/components/charts/LapCharts.tsx: Plot synchronized track map, speed, lap delta, and G-G friction diagrams across circuits.
-  web/src/components/charts/convergence.test.ts: Verify solver residual parsing and logarithmic scaling helpers for convergence charts.
   web/src/components/diff/GateStatus.tsx: Render pass, fail, and missing-baseline summaries for declarative regression gates.
-  web/src/components/diff/GridCharts.tsx: Plot 2D aerodynamic map heatmaps and delta grids across ride height and yaw sweeps.
+  web/src/components/diff/GridCharts.tsx: Plot 2D parameter matrices as base, head and delta heatmaps.
   web/src/components/diff/ParameterCharts.tsx: Render numeric parameter comparison charts and sensitivity plots for structured diffs.
   web/src/components/diff/ParameterDiffTable.tsx: Display structured YAML and JSON parameter changes grouped by file and section.
   web/src/components/diff/ParameterRow.tsx: Render expandable diff rows with inline editing, badges, and numeric deltas.
@@ -162,21 +188,17 @@ sources:
   web/src/pages/RepoAuditPage.tsx: Display per-repository audit receipt chains, verification state, and ATR budgets.
   web/src/pages/RepoBranchesPage.tsx: Create, rename, safely delete, and merge repository branches with conflict workflows.
   web/src/pages/RepoSettingsPage.tsx: Manage branch protection policies, members, mesh codecs, webhooks, and storage GC.
-  web/src/pages/RunPage.tsx: Inspect live pipeline DAG progress, streaming logs, telemetry charts, and stage outputs.
+  web/src/pages/RunPage.tsx: Inspect live DAG progress, streaming logs and outputs and mount optional run results.
   web/src/pages/code/AddFileMenu.tsx: Present file creation, upload, and ad-hoc CFD study actions in the repository browser.
   web/src/pages/code/BlobPage.tsx: View text, config, Markdown, or binary snapshot files with download and history links.
-  web/src/pages/code/CaseSummaryCard.tsx: Summarize detected OpenFOAM case directories, solvers, and boundary patches.
-  web/src/pages/code/CfdStudyDialog.tsx: Configure and launch ad-hoc OpenFOAM CFD studies on repository STL or case assets.
   web/src/pages/code/ClonePopover.tsx: Display authenticated HTTP and local clone commands with one-click clipboard copy.
   web/src/pages/code/CodePage.tsx: Browse repository directories, READMEs, locks, uploads, and quick study actions.
   web/src/pages/code/DropZone.tsx: Handle full-page drag-and-drop file and folder uploads inside the repository browser.
   web/src/pages/code/ModelPage.tsx: Inspect single 3D CAD/STL files with legality checks, CFD fields, and unit exports.
-  web/src/pages/code/TrackVehiclePreview.tsx: Preview custom track geometries and vehicle setups with interactive lap estimates.
   web/src/pages/code/UploadDialog.tsx: Review queued upload files, commit messages, and progress before publishing commits.
   web/src/pages/code/modelAnalysis.ts: Format 3D mesh statistics, legality margins, and unit scaling summaries for ModelPage.
-  web/src/pages/review/CircuitsBand.tsx: Display multi-circuit lap time deltas and selector pills in the review overview.
   web/src/pages/review/InspectorRail.tsx: Render the collapsible review sidebar for files, locks, 3D pins, and branch actions.
-  web/src/pages/review/ReviewSummary.tsx: Summarize key aerodynamic, lap-time, geometry, and gate deltas for a diff review.
+  web/src/pages/review/ReviewSummary.tsx: Combine mesh and gate comparisons with available plugin metrics.
   web/src/plugins/index.ts: Register external Workbench viewer plugins into the artifact viewer registry.
   web/src/shell/AppLayout.tsx: Render the top navigation chrome, project switcher, theme toggle, and route outlet.
   web/src/shell/Login.tsx: Render local password, OIDC, and GitHub OAuth sign-in views for hosted deployments.
@@ -199,7 +221,7 @@ sources:
   web/src/styles/responsive.css: Define responsive breakpoints and narrow-viewport overrides for all Workbench routes.
   web/src/styles/review.css: Style split diff review panes, unified text patches, and inspector sidebars.
   web/src/styles/shell.css: Style outer application shell layout, split panes, and login screen framing.
-  web/src/styles/studies.css: Style CFD study configuration dialogs, solver badges, and case summary cards.
+  web/src/styles/studies.css: Style shared study controls and raw log output.
   web/src/styles/tables.css: Style general data tables, sticky headers, monospace columns, and compact cells.
   web/src/styles/tokens.css: Define Workbench design tokens for colors, spacing, typography, radii, and elevation.
   web/src/styles/uploads.css: Style upload drop zones, file queue rows, progress bars, and conflict banners.
@@ -211,10 +233,6 @@ sources:
   web/src/viewers/files/Viewers.tsx: Implement built-in syntax-highlighted code, YAML, JSON, Markdown, and image viewers.
   web/src/viewers/files/modelGeometry.test.ts: Verify client-side OBJ surface filtering and Three.js mesh normalization helpers.
   web/src/viewers/files/modelGeometry.ts: Parse and normalize client-side STL and OBJ surface meshes for interactive previews.
-  web/src/viewers/replay/ReplayViewer.css: Style track replay telemetry canvas, scrubber controls, and sector comparison strips.
-  web/src/viewers/replay/ReplayViewer.tsx: Animate synchronized base and head lap telemetry playback along the circuit centerline.
-  web/src/viewers/replay/trace.test.ts: Verify lap trace interpolation, sector timing deltas, and playback cursor clamping.
-  web/src/viewers/replay/trace.ts: Interpolate paired distance-based lap telemetry streams for interactive circuit replay.
   web/src/viewers/review/BranchActions.tsx: Drive branch creation, strategy merges, text/binary conflict resolution, and completion.
   web/vite.config.ts: Configure Vite bundling, dev API proxying, and Vitest test settings for the Workbench.
 length_exceptions:
@@ -224,8 +242,6 @@ length_exceptions:
     controls and pointer ownership across both panes.
   web/src/components/cad/Viewport3D.tsx: The viewport binds camera, selection, overlays and controls to one
     canvas and one cleanup lifecycle.
-  web/src/components/charts/LapCharts.tsx: Map, lap delta and friction plots align their cursors against the
-    same trace distance.
   web/src/components/diff/GridCharts.tsx: Grid axis transforms, color ranges and hover handling are shared
     across both parameter surfaces.
   web/src/components/diff/ParameterCharts.tsx: Chart variants share a common numeric domain, sampling and pointer

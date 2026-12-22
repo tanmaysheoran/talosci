@@ -1,0 +1,215 @@
+name: Plugins
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run in this repository that uploaded the plugin packages. Leave empty to build from the official repositories or TALOS_*_REPOSITORY overrides."
+        required: false
+        type: string
+        default: ""
+      artifact_name:
+        description: "Name of the artifact in that run"
+        required: false
+        type: string
+        default: "plugin-packages"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  packages:
+    name: Plugin packages
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.TALOS_MOTORSPORT_REPOSITORY != '' && vars.TALOS_OPENFOAM_REPOSITORY != '' && vars.TALOS_LAPSIM_REPOSITORY != '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the packages from another run
+        if: inputs.artifact_run_id != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: wheels
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/checkout@v7
+        if: inputs.artifact_run_id == ''
+        with:
+          repository: ${{ vars.TALOS_MOTORSPORT_REPOSITORY || 'tanmaysheoran/talosci-motorsports' }}
+          ref: ${{ vars.TALOS_MOTORSPORT_REF || 'main' }}
+          token: ${{ secrets.TALOS_PLUGIN_TOKEN || github.token }}
+          path: checkouts/talosci-motorsports
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.artifact_run_id == ''
+        with:
+          repository: ${{ vars.TALOS_OPENFOAM_REPOSITORY || 'tanmaysheoran/talosci-openfoam' }}
+          ref: ${{ vars.TALOS_OPENFOAM_REF || 'main' }}
+          token: ${{ secrets.TALOS_PLUGIN_TOKEN || github.token }}
+          path: checkouts/talosci-openfoam
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.artifact_run_id == ''
+        with:
+          repository: ${{ vars.TALOS_LAPSIM_REPOSITORY || 'tanmaysheoran/talosci-lapsim' }}
+          ref: ${{ vars.TALOS_LAPSIM_REF || 'main' }}
+          token: ${{ secrets.TALOS_PLUGIN_TOKEN || github.token }}
+          path: checkouts/talosci-lapsim
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: inputs.artifact_run_id == ''
+        with:
+          node-version: "22.22"
+      - uses: dtolnay/rust-toolchain@stable
+        if: inputs.artifact_run_id == ''
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Build the packages
+        if: inputs.artifact_run_id == ''
+        run: |
+          mkdir "$RUNNER_TEMP/plugin-builds"
+          ln -s plugin-builds "$RUNNER_TEMP/linked"
+          TMPDIR="$RUNNER_TEMP/linked" bash scripts/build-plugins.sh --only openfoam --only openfoam checkouts
+          bash scripts/build-plugins.sh checkouts
+      - name: Check that the lockfile accepts the packages
+        run: |
+          grep -o 'path = "talosci_[^"]*"' uv.lock | cut -d '"' -f 2 | while read -r package; do
+            test -f "wheels/$package" || { echo "::error::Missing $package"; exit 1; }
+          done
+          uv lock --check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-packages
+          path: |
+            wheels/*.whl
+            wheels/*.tar.gz
+          if-no-files-found: error
+
+  python:
+    name: Python with every plugin
+    needs: packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-packages
+          path: wheels
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Sync every extra
+        run: uv sync --locked --extra all --python 3.13
+      - name: Run Python tests with the plugins
+        run: uv run --no-sync pytest -v
+      - name: Verify the standalone lap simulator without the VCS
+        run: |
+          standalone="$RUNNER_TEMP/talos-lapsim-only"
+          uv venv --python 3.13 "$standalone"
+          uv pip install --python "$standalone/bin/python" --no-deps wheels/talosci_lapsim-*.tar.gz
+          "$standalone/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("talos_ci") is None'
+          "$standalone/bin/talos-lapsim" circuits
+          mkdir "$RUNNER_TEMP/lapsim-source"
+          tar -xzf wheels/talosci_lapsim-*.tar.gz -C "$RUNNER_TEMP/lapsim-source" --strip-components=1
+          "$standalone/bin/python" -m unittest discover -s "$RUNNER_TEMP/lapsim-source/crates/talos-lapsim-py/tests"
+
+  installer:
+    name: Installer with plugins (${{ matrix.os }})
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      TALOS_SOURCE_ARCHIVE: ${{ github.workspace }}/talosci.tar.gz
+      TALOS_PLUGIN_DIR: ${{ github.workspace }}/wheels
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-packages
+          path: wheels
+      - name: Archive this commit
+        run: git archive --format=tar.gz --prefix=talosci/ --output="$TALOS_SOURCE_ARCHIVE" HEAD
+      - name: Install the plugins
+        run: sh -s -- motorsport < site/install.sh
+      - name: Install LapSim alongside them
+        run: sh -s -- lapsim-only < site/install.sh
+      - name: Run the installed commands
+        run: |
+          "$HOME/.local/bin/talos" init "$RUNNER_TEMP/installed" --example fsae-rear-wing
+          (cd "$RUNNER_TEMP/installed" && "$HOME/.local/bin/talos" run --profile fast)
+          "$HOME/.local/bin/talos-lapsim" circuits
+          grep -x "components=motorsport" "$HOME"/.local/share/talosci/app.*/.talos-install
+          grep -x "commit=$(git rev-parse HEAD)" "$HOME"/.local/share/talosci/app.*/.talos-install
+
+  workbench:
+    name: Workbench with every plugin
+    needs: packages
+    runs-on: ubuntu-latest
+    env:
+      TALOS_PLUGINS: motorsport
+      TALOS_E2E_PASSWORD: workbench smoke pass
+      SERVER: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-packages
+          path: wheels
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Build the image and start it without accounts
+        run: |
+          docker compose build
+          TALOS_ACCOUNTS=false docker compose up -d
+          curl --fail --retry 10 --retry-all-errors "$SERVER/api/health"
+          curl --fail --silent "$SERVER/api/plugins" |
+            jq -e '[.plugins[].id] == ["lapsim", "motorsport", "openfoam"]'
+      - name: Install the CLI and browser
+        run: |
+          uv sync --locked --no-dev --extra all --python 3.13
+          npm --prefix web ci
+          cd web && npx playwright install --with-deps chromium
+      - name: Verify the no-account Workbench in Chromium
+        working-directory: web
+        run: TALOS_STANDALONE_E2E_URL="$SERVER" npm run test:e2e -- e2e/standalone.spec.ts
+      - name: Turn on accounts and sync a demo repo via CLI
+        run: |
+          printf '%s\n%s\n' "$TALOS_E2E_PASSWORD" "$TALOS_E2E_PASSWORD" |
+            docker compose run --rm -T talos server user add smoke-admin --admin
+          TALOS_ACCOUNTS=true docker compose up -d --force-recreate
+          curl --fail --retry 10 --retry-all-errors "$SERVER/api/health"
+          TALOS_E2E_URL="$SERVER" uv run --no-sync python tests/workbench_smoke.py
+      - name: Verify hosted workflow in Chromium
+        working-directory: web
+        run: TALOS_E2E_URL="$SERVER" npm run test:e2e -- e2e/hosted.spec.ts
+      - name: Verify the static demo with the lap replay
+        run: |
+          assets=$(.venv/bin/python -c 'import talos_lapsim_plugin; print(talos_lapsim_plugin.PLUGIN["web"])')
+          cd web
+          npm run build
+          npm run stage-plugins -- "lapsim=$assets"
+          npm run test:e2e -- e2e/demo.spec.ts
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop the container
+        if: always()
+        run: docker compose down --volumes

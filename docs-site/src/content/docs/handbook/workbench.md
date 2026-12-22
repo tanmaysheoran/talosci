@@ -13,12 +13,18 @@ The browser puts snapshots, model views, runs and review comments together. Star
 
 1. Create a branch for the design and lock shared binary CAD paths when appropriate.
 2. Stage and commit the revision. Run the relevant pipeline profile and open a pull request against the baseline.
-3. Compare geometry side by side or as an overlay. Pin a comment to an XYZ location, then compare forces, lap traces and gate results.
+3. Compare geometry side by side or as an overlay. Pin a comment to an XYZ location, then compare gate results and any forces or lap traces the installed plugins provide.
 4. Resolve conflicts and meet project approval and CI rules. Merge the accepted revision. Configured webhooks can notify the team.
 
 A pinned review can keep old snapshots live during GC. A generated design report brings selected metrics, changes and provenance together for review outside Workbench.
 
 <span class="source-note">python/talos_ci/server/ · python/talos_ci/report/ · web/src/</span>
+
+## Views from plugins
+
+Lap replay, CFD studies, convergence charts and aero metrics come from plugins installed on the server. The Workbench asks the server which plugins it has, then loads their prebuilt views. Without a plugin, its views are hidden and the rest of the review works as usual. Restart the server after installing or removing one.
+
+These views come only from packages the server's operator installed. Files in a project cannot add code to the Workbench.
 
 ## Review a release
 

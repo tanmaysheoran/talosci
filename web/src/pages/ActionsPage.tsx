@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { runPath } from "../app/paths";
+import { usePlugin } from "../app/PluginsContext";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { Icon } from "../components/ui/Icon";
@@ -20,6 +21,7 @@ function fmtDuration(seconds?: number | null): string {
 export const ActionsPage: React.FC = () => {
   const { client, session } = useSession();
   const { repo, status, canWrite, defaultBranch, version } = useRepo();
+  const { CfdStudyDialog } = usePlugin("openfoam");
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const loadRuns = useCallback(async () => {
@@ -38,7 +40,7 @@ export const ActionsPage: React.FC = () => {
         <div>
           <h1 className="gh-page-title">Actions</h1>
           <p className="gh-page-subtitle">
-            Pipeline executions, CFD studies, and live stage logs.
+            {CfdStudyDialog ? "Pipeline executions, CFD studies, and live stage logs." : "Pipeline executions and live stage logs."}
             {dockerCap?.enabled && dockerCap?.available && (
               <> · <span className="pill">Local Docker ready</span></>
             )}
@@ -75,8 +77,10 @@ export const ActionsPage: React.FC = () => {
           title="No runs recorded yet"
           description={
             status?.pipeline
-              ? "Trigger a pipeline workflow to run geometry checks, aero, and lap simulation."
-              : "Add a talos.yaml pipeline configuration or run a CFD study from a 3D model."
+              ? "Trigger a pipeline workflow to run its stages and gates."
+              : CfdStudyDialog
+                ? "Add a talos.yaml pipeline configuration or run a CFD study from a 3D model."
+                : "Add a talos.yaml pipeline configuration to run workflows."
           }
           action={
             canWrite && status?.pipeline ? (

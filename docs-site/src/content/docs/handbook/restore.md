@@ -25,7 +25,7 @@ Before upgrading, stop writers and back up the entire project, including the hid
 
 The worktree and file-mode migration backs up existing v1 and v2 indexes at `.talos/index.sqlite.pre-v3.bak`. Restore that index with the corresponding original workspace and metadata backup if rolling back. Linked worktrees depend on the primary index: back up the primary repository and each linked worktree's local `.talos` recovery state together with their files.
 
-Use a client with **index schema v3** support. Older builds share the same package version and cannot safely write upgraded repositories. Upgrade every writer before sharing filesystem or object-store remotes. To roll back, stop all clients and restore the complete pre-upgrade backup into a separate directory. Mixing index, audit and object store generations risks losing dependencies.
+Use TalosCI 0.2.1 or later, which supports **index schema v3**. Earlier builds cannot safely write upgraded repositories. Upgrade every writer before sharing filesystem or object-store remotes. To roll back, stop all clients and restore the complete pre-upgrade backup into a separate directory. Mixing index, audit and object store generations risks losing dependencies.
 
 Checkout refuses untracked collisions and unsafe symlinks even with `--force`. That flag permits discarding tracked changes. Save them with `talos stash push -u` first. A transition needs space for changed files and a filesystem supporting local hard links. Reopen after an interruption. If Talos reports an external edit, copy or move that version somewhere safe, leave `.talos/transition` intact and reopen. For a pending merge, including a legacy `MERGE_HEAD`, resolve and continue or use `talos merge --abort`.
 

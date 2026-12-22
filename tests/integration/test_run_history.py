@@ -18,12 +18,14 @@ def _app(data_dir: Path):
     return create_app(ServerSettings(data_dir=data_dir))
 
 
-def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path) -> None:
+def test_runs_survive_restart_and_outputs_are_served_uncommitted(
+    fixture_plugin, tmp_path: Path
+) -> None:
     data = tmp_path / "data"
     with TestClient(_app(data)) as client:
         assert client.post(
             "/api/projects",
-            json={"name": "wing", "template": "fsae-rear-wing"},
+            json={"name": "wing", "template": "fixture-panel"},
             headers=WRITE,
         ).status_code == 201
 
@@ -50,10 +52,10 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
             except WebSocketDisconnect:
                 assert True
 
-        out_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/geometry/mesh")
+        out_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/mesh/mesh")
         assert out_resp.status_code == 200
         assert len(out_resp.content) > 84
-        prev_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/geometry/mesh/preview")
+        prev_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/mesh/mesh/preview")
         assert prev_resp.status_code == 200
         assert prev_resp.json()["original_triangle_count"] > 0
 
@@ -71,10 +73,10 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(tmp_path: Path)
         assert detail["report"]["passed"] is True
 
 
-def test_stale_running_rows_recovered_as_interrupted(tmp_path: Path) -> None:
+def test_stale_running_rows_recovered_as_interrupted(fixture_plugin, tmp_path: Path) -> None:
     data = tmp_path / "data"
     with TestClient(_app(data)) as client:
-        assert client.post("/api/projects", json={"name": "wing", "template": "fsae-rear-wing"}, headers=WRITE).status_code == 201
+        assert client.post("/api/projects", json={"name": "wing", "template": "fixture-panel"}, headers=WRITE).status_code == 201
 
     repo_root = data / "repos" / "wing"
     store = RunStore(repo_root)
@@ -87,12 +89,14 @@ def test_stale_running_rows_recovered_as_interrupted(tmp_path: Path) -> None:
         assert "restarted" in (rec["error"] or "").lower()
 
 
-def test_cancel_running_job_and_batched_worker_logs(tmp_path: Path, monkeypatch) -> None:
+def test_cancel_running_job_and_batched_worker_logs(
+    fixture_plugin, tmp_path: Path, monkeypatch
+) -> None:
     data = tmp_path / "data"
     entered = threading.Event()
     release = threading.Event()
 
-    def slow_geometry(ctx: WorkerContext) -> WorkerResult:
+    def slow_worker(ctx: WorkerContext) -> WorkerResult:
         if ctx.runtime:
             for i in range(6):
                 ctx.runtime.log(f"worker log line {i}")
@@ -116,10 +120,10 @@ def test_cancel_running_job_and_batched_worker_logs(tmp_path: Path, monkeypatch)
             solver_digest="fake:v1",
         )
 
-    monkeypatch.setattr("talos_ci.pipeline.runner.load_worker_fn", lambda _name: slow_geometry)
+    monkeypatch.setattr("talos_ci.pipeline.runner.load_worker_fn", lambda _name: slow_worker)
 
     with TestClient(_app(data)) as client:
-        assert client.post("/api/projects", json={"name": "wing", "template": "fsae-rear-wing"}, headers=WRITE).status_code == 201
+        assert client.post("/api/projects", json={"name": "wing", "template": "fixture-panel"}, headers=WRITE).status_code == 201
         started = client.post("/api/repos/wing/runs", json={"rev": "main", "profile": "fast"}, headers=WRITE)
         assert started.status_code == 202
         run_id = started.json()["id"]

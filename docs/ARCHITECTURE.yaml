@@ -11,6 +11,27 @@ planning_references:
     storage: future enhancement plans/codec/storage.md
     verification: future enhancement plans/codec/verification.md
     related_proposals: [P3-07, P3-08, P3-09, P3-10, P4-12, P4-13, P4-14]
+external_plugins:
+  discovery: python/talos_ci/plugins.py
+  workers: python/talos_ci/workers/__init__.py
+  build: scripts/build-plugins.sh
+  deployment: docs/DEPLOYMENT.md
+  integration: .github/workflows/plugins.yml
+  project_gate: .github/workflows/talos-pr-gate.yml
+  repositories:
+    talosci-motorsports:
+      registry: https://github.com/tanmaysheoran/talosci-motorsports/blob/main/docs/ARCHITECTURE.yaml
+      packages: [talosci-motorsport]
+      owns: Wing geometry, fast aerodynamics, example projects and design reports.
+    talosci-lapsim:
+      registry: https://github.com/tanmaysheoran/talosci-lapsim/blob/main/docs/ARCHITECTURE.yaml
+      packages: [talosci-lapsim, talosci-lapsim-plugin]
+      owns: Standalone solver, worker, track API and replay UI.
+    talosci-openfoam:
+      registry: https://github.com/tanmaysheoran/talosci-openfoam/blob/main/docs/ARCHITECTURE.yaml
+      packages: [talosci-openfoam]
+      owns: Case generation, CFD workers, study API, convergence and surface field views.
+  ownership: Each independent repository maintains its own docs/ARCHITECTURE.yaml.
 subsystems:
   repository:
     document: architecture/repository.yaml
@@ -111,11 +132,7 @@ subsystems:
     document: architecture/workers.yaml
     inventory: architecture/workers.symbols.yaml
     dependencies:
-    - lapsim
-  lapsim:
-    document: architecture/lapsim.yaml
-    inventory: architecture/lapsim.symbols.yaml
-    dependencies: []
+    - bindings
   agents:
     document: architecture/agents.yaml
     inventory: architecture/agents.symbols.yaml
@@ -191,9 +208,18 @@ flows:
   - agents
   - pipelines
   - workers
-  - lapsim
   - bindings
   - history
+  plugin_discovery:
+  - workbench
+  - server
+  - pipelines
+  - workers
+  plugin_deployment:
+  - tooling
+  - cli
+  - server
+  - workers
   accelerated_reconstruction:
   - storage
   - polymesh

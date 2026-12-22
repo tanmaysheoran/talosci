@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: cli
 purpose: Parse commands, render human and JSON results and report failures.
 invariants:
+- Resolve installed templates, workers and report formats lazily. Bare repository operations remain offline.
+- The serve and worker start commands require matching pipeline plugins. Worker registration and project
+  transfers use separate credentials; the latter use the account saved by login or a supplied token.
 - The console entry point registers command modules on one Typer application. TalosGroup separates paths after
   the argument separator and handles repository errors. Replay instructions come from the configured editor
   and are revalidated in Rust.
@@ -159,7 +162,7 @@ sources:
   python/talos_ci/cli/changes.py: Expose staged file operations, restore, stash and historical exports.
   python/talos_ci/cli/history.py: Register commit, amend, log, diff, merge, and conflict-resolution CLI commands.
   python/talos_ci/cli/identity.py: Register config, whoami, and global user identity CLI commands.
-  python/talos_ci/cli/install.py: Register self-update, CUDA plugin build, and optional component installation CLI commands.
+  python/talos_ci/cli/install.py: List components and explain local package preparation before installing plugin extras.
   python/talos_ci/cli/main.py: Register command families on the stable console script entry point.
   python/talos_ci/cli/mesh.py: Register mesh inspection, verification, preview, benchmark, and codec configuration commands.
   python/talos_ci/cli/references.py: Render branch tracking, tag and reflog commands through the repository
@@ -174,7 +177,8 @@ sources:
   python/talos_ci/cli/workspace_history.py: Expose linked checkout, sparse checkout, artifact blame,
     parameter history and historical text search.
   python/talos_ci/updates.py: Find and install updates for a copy of TalosCI made by site/install.sh.
-  tests/test_smoke.py: Verify basic PyO3 repository round-trip, CLI invocation, and version reporting.
+  tests/test_smoke.py: Verify native version reporting, BLAKE3 hashing and the derivation key recorded before
+    the plugin split, including parameter order independence and solver digest sensitivity.
   tests/test_updates.py: Verify daily update checks, version comparisons, and safe installer handoff behavior.
   tests/test_cli_worktree_history.py: Exercise concurrent worktree staging, historical queries, sparse
     exclusions, file modes, ordered ignore rules, bounded bisect and diamond graph replay through the console entry point.

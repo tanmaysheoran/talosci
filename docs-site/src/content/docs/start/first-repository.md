@@ -50,10 +50,12 @@ The diff separates byte identity from shape: a new STL header or reordered trian
 
 ## Run the rear-wing example
 
-The Formula Student example connects geometry, aero, an aero map and lap simulation. The `fast` profile uses NeuralFoil-style screening and does not need OpenFOAM.
+The Formula Student example connects geometry, aero, an aero map and lap simulation. The `fast` profile uses NeuralFoil screening and does not need OpenFOAM.
+
+The example and its solvers come from the simulation plugins. [Build the plugin packages](/start/installation/#simulation-plugins) once, then:
 
 ```bash
-# From a source checkout with the motorsport components:
+# From a source checkout:
 uv sync --locked --no-dev --extra motorsport
 
 talos init ./my-wing --example fsae-rear-wing
@@ -76,7 +78,7 @@ Use `--example f1-rear-wing` for the F1 starter. The `cfd` profile uses the Open
 
 ## Open the Workbench
 
-Install the `server` extra, build the React frontend, and launch the local UI:
+Install the `server` extra, build the React frontend, and launch the local UI. Add `--extra motorsport` to keep the rear-wing example's plugins, which also add lap replay and aero metrics to the Workbench:
 
 ```bash
 uv sync --locked --no-dev --extra server

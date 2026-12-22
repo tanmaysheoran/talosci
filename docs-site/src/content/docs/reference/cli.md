@@ -28,7 +28,7 @@ talos gpu
 
 | Command | Purpose |
 | --- | --- |
-| `talos init [path] [--example fsae-rear-wing\|f1-rear-wing] [--offline]` | Initialize a `.talos/` repository |
+| `talos init [path] [--example NAME] [--offline]` | Initialize a `.talos/` repository. `fsae-rear-wing` and `f1-rear-wing` come with the `motorsport` component |
 | `talos status [--json]` | Show workspace state, active CAD locks and lazy or sparse-excluded artifacts |
 | `talos add <paths...>` | Chunk, classify, encode and stage workspace files |
 | `talos commit -m "message"` | Record staged changes as an immutable snapshot |
@@ -139,13 +139,15 @@ See [Moving and verifying releases](/handbook/interchange/) for examples, compat
 
 | Command | Purpose |
 | --- | --- |
-| `talos run [--profile fast\|cfd] [--commit "message"]` | Execute the `talos.yaml` pipeline |
+| `talos run [--profile NAME] [--commit "message"]` | Execute the `talos.yaml` pipeline |
 | `talos bisect start\|run\|status\|reset` | Find a first failing snapshot with a bounded simulation or command probe; see the [Workspace and history guide](/handbook/workspace-history/) |
 | `talos lineage <artifact_or_hash>` | Trace provenance backward and forward through derivations |
-| `talos circuits` | List built-in F1 and Formula Student circuits |
-| `talos report <base> <head>` | Generate a Markdown or HTML engineering report |
+| `talos circuits` | List the lap simulator's F1 and Formula Student circuits. Needs the `lapsim` extra |
+| `talos report <base> <head> [--format NAME]` | Generate an engineering report. `--fsae-design` and `--html` need the `aero` extra |
 | `talos audit verify` | Recompute the audit ledger hash chain |
 | `talos audit summary` | Inspect compute attribution and event totals |
+
+`run` and `report` need the `ci` extra. Workers come from [plugins](/start/installation/#simulation-plugins). If a stage's worker is not installed, `run` stops before the first stage and names the component to add.
 
 `run` options include `--actor human|ci|agent` for attribution and `--max-atr <units>` to override the run compute budget for one invocation.
 
@@ -168,7 +170,7 @@ talos audit verify
 | `talos worker start --server <url>` | Run a Docker or Slurm compute worker |
 | `talos server user add <name>` | Create a hosted server user |
 
-Workbench, `serve`, `export-demo` and host user management require the `server` extra. `worker start` requires `ci`. See [Distributed compute](/modelling/distributed-compute/) and [Workbench & API](/development/workbench-and-api/).
+Workbench, `serve`, `export-demo` and host user management require the `server` extra. `worker start` requires `ci` and the plugins its jobs use. See [Distributed compute](/modelling/distributed-compute/) and [Workbench & API](/development/workbench-and-api/).
 
 ## AI agents
 

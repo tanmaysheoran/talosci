@@ -1,15 +1,16 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { comparePath, parseRange, pullsPath, treePath, type CompareView } from "../app/paths";
+import { usePlugin, usePlugins } from "../app/PluginsContext";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
 import { Icon } from "../components/ui/Icon";
 import { RefPicker } from "../components/ui/RefPicker";
 import { ReportViewer } from "../components/diff/ReportModal";
-import { EmptyState, ErrorState } from "../components/ui/StatusMessage";
+import { PluginBoundary } from "../components/ui/PluginBoundary";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
-import { ReplayViewer } from "../viewers/replay/ReplayViewer";
 import { BranchActions } from "../viewers/review/BranchActions";
 import { DiffReviewPage } from "./DiffReviewPage";
 import { ModelComparePage } from "./ModelComparePage";
@@ -17,6 +18,8 @@ import { ModelComparePage } from "./ModelComparePage";
 export const ComparePage: React.FC = () => {
   const { client, mode, staticDemo } = useSession();
   const { theme } = useTheme();
+  const { loading: pluginsLoading } = usePlugins();
+  const { ReplayViewer } = usePlugin("lapsim");
   const {
     repo,
     status,
@@ -117,7 +120,7 @@ export const ComparePage: React.FC = () => {
                   ["replay", "Replay"],
                   ["report", "Report"],
                 ] as const
-              ).map(([id, label]) => (
+              ).filter(([id]) => id !== "replay" || ReplayViewer).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -179,13 +182,29 @@ export const ComparePage: React.FC = () => {
             description="Create or upload a file in the Code tab before comparing revisions."
           />
         </div>
+      ) : view === "replay" && ReplayViewer ? (
+        <PluginBoundary name="lap replay">
+          <ReplayViewer
+            client={client}
+            repo={repo}
+            comparison={{ base: baseRef, head: headRef }}
+            version={version}
+          />
+        </PluginBoundary>
       ) : view === "replay" ? (
-        <ReplayViewer
-          client={client}
-          repo={repo}
-          comparison={{ base: baseRef, head: headRef }}
-          version={version}
-        />
+        <div className="page-container">
+          {pluginsLoading ? <LoadingState message="Loading lap replay…" /> : (
+            <EmptyState
+              title="Lap replay is not installed"
+              description="Add the lapsim component to this server to replay stored laps."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => setView("review")}>
+                  Open review
+                </button>
+              }
+            />
+          )}
+        </div>
       ) : view === "report" ? (
         <div className="page-container">
           <section className="section-panel compare-report-section">

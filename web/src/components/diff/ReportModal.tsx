@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { ApiClient } from "../../core/api";
+import { useReportFormats } from "../../app/PluginsContext";
+import type { ApiClient, ReportFormat } from "../../core/api";
 import { copyText } from "../../core/clipboard";
 import { useResource } from "../../core/useResource";
 import { Icon } from "../ui/Icon";
 import { MarkdownDocument } from "../ui/MarkdownDocument";
 
-export type ReportFormat = "markdown" | "fsae_design";
+export type { ReportFormat } from "../../core/api";
 
 interface ReportViewerProps {
   client: ApiClient;
@@ -18,7 +19,9 @@ interface ReportViewerProps {
 }
 
 export function ReportViewer({ client, repo, baseRef, headRef, initialFormat, headerActions }: ReportViewerProps) {
-  const [format, setFormat] = useState<ReportFormat>(initialFormat);
+  const formats = useReportFormats(client);
+  const [choice, setFormat] = useState<ReportFormat>(initialFormat);
+  const format = formats.includes(choice) ? choice : "markdown";
   const [raw, setRaw] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const load = useCallback(() => client.report(repo, baseRef, headRef, format), [client, repo, baseRef, headRef, format]);
@@ -44,7 +47,7 @@ export function ReportViewer({ client, repo, baseRef, headRef, initialFormat, he
     <div className="report-sheet">
       <header className="report-toolbar">
         <div className="cad-seg-bar" role="group" aria-label="Report format">
-          {(["markdown", "fsae_design"] as const).map((id) => (
+          {formats.map((id) => (
             <button key={id} type="button" aria-pressed={format === id}
               className={`cad-seg-btn ${format === id ? "is-active" : ""}`}
               onClick={() => { setFormat(id); setCopyStatus(""); }}>

@@ -14,9 +14,11 @@ import httpx
 
 from talos_ci.pipeline.runner import run_pipeline
 from talos_ci.pipeline.schema import PipelineConfig
+from talos_ci.plugins import load_plugins
 from talos_ci.remote.http import HttpRemoteBackend, credentials, server_origin
 from talos_ci.vcs import TalosRepository
 from talos_ci.workers import RunCancelledError, WorkerRuntime
+from talos_ci.workers.docker_runner import DEFAULT_DOCKER_IMAGES
 
 
 def _now_iso() -> str:
@@ -50,10 +52,11 @@ class TalosWorkerAgent:
         self.cache_dir = Path(cache_dir or (Path.home() / ".cache" / "talos-worker")).resolve()
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.executor = executor
-        self.tags = tags or ([executor, "openfoam"] if executor in {"docker", "slurm"} else ["local"])
+        installed = [plugin.id for plugin in load_plugins()]
+        self.tags = tags or ([executor, *installed] if executor in {"docker", "slurm"} else ["local"])
         self.cpus = max(1, int(cpus))
         self.memory_gb = max(1, int(memory_gb))
-        self.docker_images = docker_images or ["opencfd/openfoam-default:2406"]
+        self.docker_images = docker_images or list(DEFAULT_DOCKER_IMAGES)
         self.slurm_config = slurm_config or {}
         self.poll_interval_s = max(0.2, float(poll_interval_s))
         self._external_client = client

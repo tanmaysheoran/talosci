@@ -23,6 +23,8 @@ sidebar:
 
 **Layout** — The recipe that maps an artifact to its chunks and decoder. Different layouts can reconstruct the same file bytes.
 
+**Plugin** — A Python package installed next to TalosCI that adds workers, server routes, reports, examples or Workbench views. The first-party plugins are `lapsim`, `motorsport` and `openfoam`.
+
 **Profile** — A named set of pipeline values in `talos.yaml` resolved through `@profile.<key>` references when `talos run --profile` is used.
 
 **Raw CDC** — The universal content-defined chunking storage path (`raw-cdc`) that needs no format knowledge.
@@ -32,5 +34,7 @@ sidebar:
 **Snapshot** — An immutable revision with parents, a tree, author, message and references to derivations and gates. Branches point to snapshots.
 
 **Tree** — The map from repository paths to artifacts for one snapshot.
+
+**Worker** — The code that runs a pipeline stage. Plugins register workers by name, and each has a pinned digest that forms part of the cache key.
 
 **Working tree** — Your ordinary files on disk. Editing a file does not change a staged snapshot until you run `talos add` again.

@@ -15,7 +15,7 @@ Talos commits files, not interpretations of them. Every committed file has an id
 | ASCII STL | `raw-cdc` (the mesh codec needs binary STL) | Workbench can convert it to binary as a new commit |
 | STEP / IGES | `raw-cdc` | Workbench tessellation and part tree with the `cad` extra; pipeline and CFD input |
 | OBJ / PLY | `raw-cdc` | Workbench preview of polygonal meshes |
-| OpenFOAM `polyMesh` | `raw-cdc`, or `polymesh-delta-v1` when enabled | Compact storage of successive revisions; Workbench case summary and runs |
+| OpenFOAM `polyMesh` | `raw-cdc`, or `polymesh-delta-v1` when enabled | Compact storage of successive revisions; Workbench case summary and runs with the `openfoam` plugin |
 | AFLR3 UGRID | `raw-cdc`, or `ugrid-v1` when enabled | `talos mesh inspect`, boundary preview |
 
 Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender, FBX, glTF/GLB, CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy `.msh`), Gmsh and VTK files. They get typed artifacts and explicit conflict resolution on merge. Recognition alone does not mean Talos parses the CAD content.
@@ -92,7 +92,7 @@ Talos stores coordinates as they are. Its geometry metrics follow these conventi
 - **Watertight** means every edge is shared by exactly two oppositely oriented triangles, with no degenerate triangles or non-finite vertices. Treat the reported volume as meaningful only for a watertight mesh.
 - **STEP tessellation** is returned in millimetres and keeps the CAD Z-up orientation.
 
-The Workbench model analysis warns when a model's bounding box is 10 units or smaller (probably metres) or when the geometry fits the regulation envelope only after scaling from inches. It also warns when a model is not watertight. A model with no triangles or non-finite coordinates cannot be sent to CFD.
+The Workbench model analysis warns when a model's bounding box is 10 units or smaller (probably metres) and when a model is not watertight. With the motorsport plugin, it also checks the regulation envelope and warns when the geometry fits only after scaling from inches. A model with no triangles or non-finite coordinates cannot be sent to CFD.
 
 :::caution[Scaling changes the committed file]
 The Workbench upload dialog can scale an STL from m, cm or in to mm and convert ASCII to binary. The model page can do the same for a committed STL as a new commit. In both cases, Talos stores the converted bytes, not your original export. Keep the original file in the repository if you need it.

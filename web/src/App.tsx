@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { RouterProvider, type DataRouter } from "react-router";
+import { PluginsProvider } from "./app/PluginsContext";
 import { SessionProvider } from "./app/SessionContext";
 import { ThemeProvider } from "./app/ThemeContext";
 import { ConfirmProvider } from "./components/ui/Dialog";
@@ -33,7 +34,9 @@ export const App: React.FC<{
                   : undefined
               }
             >
-              <RouterProvider router={router} />
+              <PluginsProvider client={client}>
+                <RouterProvider router={router} />
+              </PluginsProvider>
             </SessionProvider>
           )}
         </ApiContext.Provider>

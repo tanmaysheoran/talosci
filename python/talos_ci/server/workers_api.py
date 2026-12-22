@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from talos_ci.server.auth import authenticate
 from talos_ci.server.webhooks import schedule_repo_webhooks
+from talos_ci.workers.docker_runner import DEFAULT_DOCKER_IMAGES
 
 from .worker_pool import ONLINE_WINDOW_SECONDS, WorkerPoolStore, _now_iso, _now_ts  # noqa: F401
 
@@ -37,7 +38,7 @@ class RegisterWorkerRequest(BaseModel):
     tags: list[str] = Field(default_factory=lambda: ["docker", "openfoam"])
     cpus: int = Field(default=4, ge=1, le=512)
     memory_gb: int = Field(default=8, ge=1, le=4096)
-    docker_images: list[str] = Field(default_factory=lambda: ["opencfd/openfoam-default:2406"])
+    docker_images: list[str] = Field(default_factory=lambda: list(DEFAULT_DOCKER_IMAGES))
 
 
 class PollJobRequest(BaseModel):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import yaml
 
@@ -333,6 +333,7 @@ class TalosMcpService:
                     "cd": aero_map_m.get("cd"),
                     "l_over_d": aero_map_m.get("l_over_d"),
                     "front_balance_pct": aero_map_m.get("front_balance_pct"),
+                    "stage_metrics": st_map,
                     "atr_units": round(report.total_atr_units, 6),
                     "cache_hits": report.cache_hits,
                 }
@@ -383,7 +384,7 @@ class TalosMcpService:
         self,
         base_ref: str,
         head_ref: str,
-        format: Literal["markdown", "fsae_design"] = "markdown",
+        format: str = "markdown",
     ) -> str:
         repo = self._open_repo()
         return generate_review_report(repo, base_ref, head_ref, format=format)

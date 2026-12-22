@@ -61,14 +61,16 @@ def test_webhook_validation_and_provider_payloads() -> None:
     assert "blocks" in slk and "pr.merged" in slk["text"]
 
 
-def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path: Path) -> None:
+def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(
+    fixture_plugin, tmp_path: Path
+) -> None:
     sink_server, sink_url, received = _start_webhook_sink()
     try:
         app = create_app(ServerSettings(data_dir=tmp_path / "data"))
         with TestClient(app, base_url="https://talos.test") as client:
             r = client.post(
                 "/api/projects",
-                json={"name": "fsae-pr", "template": "fsae-rear-wing"},
+                json={"name": "fsae-pr", "template": "fixture-panel"},
                 headers=WRITE,
             )
             assert r.status_code == 201, r.text
@@ -149,7 +151,7 @@ def test_pull_request_lifecycle_policy_3d_pins_auto_ci_and_hmac_webhook(tmp_path
                 f"/api/repos/fsae-pr/pulls/{pr_num}/comments",
                 json={
                     "body": "Check suction peak near endplate slot.",
-                    "path": "build/rear_wing.stl",
+                    "path": "build/panel.stl",
                     "anchor": {"kind": "3d", "point_mm": [240.0, 0.0, 620.0]},
                 },
                 headers=WRITE,

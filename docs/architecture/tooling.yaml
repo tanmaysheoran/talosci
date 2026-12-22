@@ -2,6 +2,30 @@ schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
 invariants:
+- README.md links to the registry and docs-site/src/content/docs/development/architecture.md explains the
+  shared check and refresh workflow. Each plugin owns its registry, host contract and architecture CI.
+  Plugin CI builds a pinned host revision unless TALOS_HOST_REPOSITORY or TALOS_HOST_REF overrides the
+  defaults. Host checks must work without plugin checkouts or prebuilt wheels.
+- Use the current working tree for inventories, including untracked sources and excluding unstaged deletions.
+  Preserve the Vite compiler directive on dynamic imports of validated plugin URLs.
+- The host builds independently. Explicit plugin builds use temporary copies of local checkouts, package
+  browser assets with each plugin and place distributions under wheels/ for optional installation.
+  Keep solver and plugin distributions out of the base VCS and generic CI dependency sets.
+- Keep wheels/README.md under version control. uv checks the find-links directory even on a bare sync,
+  and Docker copies it into the builder. Only the LapSim build requires the Rust toolchain.
+- Dockerfile selects installed plugins at build time via TALOS_PLUGINS. deploy/compose.prod.yaml forwards
+  the selection even for remote execution because the server resolves workers before dispatch. Follow
+  docs/DEPLOYMENT.md to install matching packages on worker hosts. Resolve each local package by its
+  filename in uv.lock so stale packages never enter the image.
+- .github/workflows/talos-pr-gate.yml installs the selected host ref and optional packages in a separate
+  checkout. Run and report paths stay relative to the caller's engineering project. The host lockfile
+  determines which local packages are installed. .github/workflows/plugins.yml publishes plugin-packages
+  as a workflow artifact and accepts it from a trusted run by ID. Manual runs default to the official
+  repositories. Automatic runs require the three repository variables.
+- Host wheels and sdists never contain cached bytecode, which could carry modules that have left this repository.
+  maturin packages files that .gitignore covers, so exclude under [tool.maturin] in pyproject.toml drops
+  __pycache__ directories, .pyc and .pyo files. The python job in .github/workflows/ci.yml plants stale bytecode,
+  builds the wheel and checks that it holds every Python source and the _native extension but no bytecode.
 - AGENTS.md requires an architecture YAML update with every change. Use docs/ARCHITECTURE.yaml to find the
   owning subsystem and its entry points. Review responsibilities, invariants, tests and documentation links
   against the final diff. scripts/quality/check.py validates structure and inventories; reviewers verify
@@ -39,8 +63,14 @@ modules:
     visibility: public
     purpose: Run all static showcase, installer, and documentation link checks and exit non-zero on failure.
 tests:
+- path: scripts/quality/test_inventory.py
+- path: scripts/quality/test_plugin_workflows.py
 - path: scripts/check-site.py
 sources:
+  scripts/build-plugins.sh: Prepare trusted optional plugin wheels and the standalone LapSim source archive from local checkouts.
+  scripts/quality/test_inventory.py: Check that source discovery follows an unstaged move in an isolated Git repository.
+  scripts/quality/test_plugin_workflows.py: Match manual CI checkouts to the registered GitHub repositories and verify
+    package reuse, host isolation, extra selection and errors before plugin builds.
   docs-site/astro.config.mjs: Register Starlight, site routes and overrides for the documentation build.
   docs-site/scripts/build-markdown.mjs: Convert rendered documentation into Markdown mirrors and ordered machine-readable
     indexes.
@@ -102,6 +132,15 @@ length_exceptions:
     block.
   site/styles/workbench.css: The showcase panes and floating controls depend on a single ordered layout cascade.
 design_notes:
+  scripts/build-plugins.sh:
+  - The GitHub repository is talosci-motorsports. Keep accepting the original talosci-motorsport checkout
+    first so existing local builds select the same source. The distribution remains talosci-motorsport.
+  - Validate checkout names before checking build tools. This lets the host quality job exercise selection
+    errors with no plugin repositories, Rust or uv installed.
+  - npm ci rejects a valid lockfile when --prefix passes through a symlink, so builds use the absolute physical
+    path of the temporary directory. TMPDIR can be a symlink, as on macOS, or a relative path.
+  - Each plugin builds once, even when --only repeats it, because its job owns a source copy and log named after
+    the plugin. .github/workflows/plugins.yml covers both cases before the full build.
   docs-site/scripts/build-markdown.mjs:
   - Expressive Code wraps highlighted lines in spans. Rebuild plain <pre><code> blocks before Turndown so code
     fences survive with their original text.

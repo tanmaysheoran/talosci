@@ -7,7 +7,7 @@ sidebar:
 
 TalosCI is version control built for engineering files. It keeps your working directory ordinary, stores revisions in a local `.talos/` repository, and understands the formats where line-based diffs stop being useful: binary STL, AFLR3 UGRID meshes and OpenFOAM `polyMesh` directories.
 
-You can use the VCS on its own, add simulation pipelines and workers when you need them, or open the browser Workbench for model views and review.
+You can use the VCS on its own, add simulation pipelines and solver plugins when you need them, or open the browser Workbench for model views and review.
 
 ## Three ideas to keep in mind
 

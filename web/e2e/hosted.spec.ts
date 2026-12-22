@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { selectRepoTab } from "./workspace";
+import { installedPlugins, selectRepoTab } from "./workspace";
 
 const server = process.env.TALOS_E2E_URL;
 const password = process.env.TALOS_E2E_PASSWORD || "workbench smoke pass";
@@ -10,11 +10,52 @@ async function signIn(page: Page) {
   await page.getByLabel("Username", { exact: true }).fill("smoke-admin");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+}
+
+async function requireStarter(page: Page) {
+  const { ids } = await installedPlugins(page.request, `${server}/api/plugins`);
+  test.skip(!ids.has("motorsport") || !ids.has("lapsim"), "Needs the motorsport and lapsim plugins.");
   await expect(page.getByRole("link", { name: "workbench-demo" })).toBeVisible();
 }
 
+async function createProject(page: Page) {
+  const name = `hosted-${Date.now()}`;
+  await page.goto(`${server}/new`);
+  await page.getByLabel("Project name").fill(name);
+  await page.getByLabel("Template").selectOption("");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${name}$`));
+  return name;
+}
+
+test("signing in discovers plugins and a plain project supports commits and storage GC", async ({ page }) => {
+  const registry: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith("/api/plugins")) registry.push(response.status());
+  });
+  await signIn(page);
+  await expect.poll(() => registry).toEqual([200]);
+
+  const project = await createProject(page);
+  await page.getByRole("button", { name: "Create a file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create new file" });
+  await dialog.getByLabel("File path").fill("params/setup.yaml");
+  await dialog.getByLabel("Contents").fill("mass_kg: 240\n");
+  await dialog.getByLabel("Commit message").fill("Add setup");
+  await dialog.getByRole("button", { name: "Commit file" }).click();
+  await expect(page.locator(".cm-editor")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".cm-editor")).toBeVisible();
+
+  await page.goto(`${server}/${project}/settings`);
+  await page.getByRole("button", { name: "Run CAS GC" }).click();
+  await expect(page.locator(".form-notice")).toContainText(/GC reclaimed/i);
+});
+
 test("nested URLs load cold and survive reload, including YAML and Parquet viewers", async ({ page }) => {
   await signIn(page);
+  await requireStarter(page);
   await page.goto(`${server}/workbench-demo/blob/main/params/wing.yaml`);
   await expect(page.locator(".cm-editor")).toBeVisible();
   await page.reload();
@@ -40,6 +81,7 @@ test("administrators sign in, update profile, inspect account usage, and sign ou
 test("branch, edit AoA, run in Actions, compare, and merge", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);
+  await requireStarter(page);
   await page.getByRole("link", { name: "workbench-demo" }).click();
   await page.getByRole("button", { name: "Clone", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Clone repository" })).toContainText("talos clone");
@@ -94,6 +136,7 @@ test("branch, edit AoA, run in Actions, compare, and merge", async ({ page }) =>
 
 test("admin can run storage GC and confirmed immediate prune from settings", async ({ page }) => {
   await signIn(page);
+  await requireStarter(page);
   await page.goto(`${server}/workbench-demo/settings`);
   await expect(page.getByRole("heading", { name: "Storage & Garbage Collection" })).toBeVisible();
   await page.getByRole("button", { name: "Run CAS GC" }).click();

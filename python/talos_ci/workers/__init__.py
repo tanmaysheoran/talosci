@@ -1,4 +1,4 @@
-"""Motorsport physics & geometry workers for Talos CI pipelines."""
+"""Worker contracts and discovery for Talos CI pipelines."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
-from talos_ci._optional import require_extra
+from talos_ci._optional import import_component, install_hint, require_extra
 from talos_ci.vcs import TalosRepository
 
 
@@ -64,6 +64,7 @@ class WorkerResult:
 
 WorkerFn = Callable[[WorkerContext], WorkerResult]
 
+
 @dataclass(frozen=True)
 class WorkerSpec:
     target: str
@@ -78,44 +79,43 @@ class WorkerSpec:
         return getattr(importlib.import_module(module), name)
 
 
-GEOMETRY = WorkerSpec(
-    "talos_ci.workers.geometry:run_geometry_worker",
-    "talos-geometry:v0.1.0:naca4-endplate-canon",
-    extra="ci",
-)
-AERO_FAST = WorkerSpec(
-    "talos_ci.workers.aero_fast:run_aero_fast_worker",
-    "neuralfoil_vlm:v0.3.3:prandtl-hoerner-slot-ge-v1",
-    extra="aero",
-)
-AERO_OPENFOAM = WorkerSpec(
-    "talos_ci.workers.aero_openfoam:run_openfoam_worker",
-    "openfoam-simplefoam:v2406:komega-sst-v3",
-    hosted=False,
-    extra="ci",
-)
-OPENFOAM_CASE = WorkerSpec(
-    "talos_ci.workers.openfoam_case:run_openfoam_case_worker",
-    "openfoam-case:v2406:v1",
-    hosted=False,
-    extra="ci",
-)
-AERO_MAP = WorkerSpec(
-    "talos_ci.workers.aero_map:run_aero_map_worker",
-    "talos-aero-map:v0.1.0:full-car-balance",
-    extra="ci",
-)
-LAPSIM = WorkerSpec(
-    "talos_ci.workers.lapsim:run_lapsim_worker",
-    "talos-lapsim-rust:v0.1.0:qss-ggv-rk2",
-    extra="lapsim",
-)
+_MOVED_SPECS = {
+    "GEOMETRY": ("talos_motorsport", "aero"),
+    "AERO_FAST": ("talos_motorsport", "aero"),
+    "AERO_MAP": ("talos_motorsport", "aero"),
+    "AERO_OPENFOAM": ("talos_openfoam", "openfoam"),
+    "OPENFOAM_CASE": ("talos_openfoam", "openfoam"),
+    "LAPSIM": ("talos_lapsim_plugin", "lapsim"),
+}
+_WORKER_COMPONENTS = {
+    "talos.workers.geometry": "aero",
+    "neuralfoil_vlm": "aero",
+    "talos.workers.aero_fast": "aero",
+    "talos.workers.aero_map": "aero",
+    "openfoam_simplefoam": "openfoam",
+    "talos.workers.aero_openfoam": "openfoam",
+    "openfoam_case": "openfoam",
+    "talos.workers.openfoam_case": "openfoam",
+    "talos.workers.lapsim_rust": "lapsim",
+    "talos.workers.lapsim": "lapsim",
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _MOVED_SPECS:
+        return getattr(import_component(*_MOVED_SPECS[name]), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def get_worker_spec(worker_name: str) -> WorkerSpec:
     workers = entry_points(group="talos_ci.workers")
     matches = workers.select(name=worker_name)
     if not matches:
+        if component := _WORKER_COMPONENTS.get(worker_name):
+            raise ValueError(
+                f"Worker '{worker_name}' needs the '{component}' component.\n"
+                + install_hint(component)
+            )
         available = sorted(worker.name for worker in workers)
         raise ValueError(f"Unknown worker '{worker_name}'. Available workers: {available}")
     if len(matches) > 1:

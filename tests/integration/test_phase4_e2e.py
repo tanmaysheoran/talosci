@@ -8,67 +8,49 @@
 from __future__ import annotations
 
 import hashlib
-import shutil
 import sqlite3
 from pathlib import Path
 
 import httpx
 import pytest
 import yaml
-from talos_ci import TalosRepository, run_pipeline
+from plugin_support import needs, seed_template
+from talos_ci import TalosRepository, generate_wing_stl, run_pipeline
 from talos_ci.mcp_server import TalosMcpService
 from talos_ci.remote import clone_remote, pull_remote, push_remote
 from talos_ci.report import generate_fsae_design_html
 from talos_ci.workers import WorkerContext
-from talos_ci.workers.aero_openfoam import (
-    generate_openfoam_case,
-    parse_checkmesh_output,
-    parse_force_coeffs,
-    parse_simplefoam_residuals,
-    run_openfoam_worker,
-)
-
-EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "assets" / "examples"
 
 
-def _seed_fsae_repo(tmp_path: Path) -> TalosRepository:
-    src = EXAMPLES_DIR / "fsae-rear-wing"
-    repo = TalosRepository.init(tmp_path)
-    for item in src.rglob("*"):
-        if item.is_file():
-            dest = tmp_path / item.relative_to(src)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(item, dest)
-    return repo
-
-
-def test_audit_ledger_hash_chain_verifies_and_detects_tampering(tmp_path: Path) -> None:
-    repo = _seed_fsae_repo(tmp_path)
+def test_audit_ledger_hash_chain_verifies_and_detects_tampering(
+    fixture_plugin, tmp_path: Path
+) -> None:
+    repo = seed_template(tmp_path / "repo", "fixture-panel")
     run_pipeline(
         repo,
         profile="fast",
         actor_type="human",
         actor_id="lead-aero",
-        commit_message="baseline fsae wing",
+        commit_message="baseline panel",
     )
 
     svc = TalosMcpService(repo.root)
     svc.propose_sweep(
         base_ref="main",
         branch_prefix="agent/audit-test",
-        param_overrides_list=[{"params/wing.yaml": {"flap.aoa_deg": 24.0}}],
+        param_overrides_list=[{"params/panel.yaml": {"panel.tilt_deg": 12.0}}],
         profile="fast",
     )
 
     v = repo.audit_verify()
     assert v["valid"] is True
-    assert v["total_events"] >= 10
+    assert v["total_events"] >= 8
     assert len(v["head_hash"]) == 64
 
     summary = repo.audit_summary()
     assert summary["verification"]["valid"] is True
-    assert summary["by_actor"]["human"]["derivations"] == 4
-    assert summary["by_actor"]["agent"]["derivations"] >= 4
+    assert summary["by_actor"]["human"]["derivations"] == 3
+    assert summary["by_actor"]["agent"]["derivations"] >= 3
     assert summary["total_atr_units"] > 0.0
 
     ledger_db = repo.root / ".talos" / "audit" / "ledger.sqlite"
@@ -82,12 +64,14 @@ def test_audit_ledger_hash_chain_verifies_and_detects_tampering(tmp_path: Path) 
     assert "mismatch" in (v_corrupt["error"] or "")
 
 
-def test_local_fs_remote_push_deduplication_pull_and_clone(tmp_path: Path) -> None:
+def test_local_fs_remote_push_deduplication_pull_and_clone(
+    fixture_plugin, tmp_path: Path
+) -> None:
     src_dir = tmp_path / "src_repo"
     remote_dir = tmp_path / "nas_remote"
     clone_dir = tmp_path / "cloned_repo"
 
-    repo = _seed_fsae_repo(src_dir)
+    repo = seed_template(src_dir, "fixture-panel")
     run_pipeline(repo, profile="fast", commit_message="baseline on main")
 
     repo.remote_add("origin", f"file://{remote_dir}")
@@ -98,35 +82,37 @@ def test_local_fs_remote_push_deduplication_pull_and_clone(tmp_path: Path) -> No
     assert p1["chunks_transferred"] > 0
     assert p1["chunks_skipped"] == 0
 
-    repo.branch_create("feat/tire-grip")
-    repo.checkout("feat/tire-grip")
-    veh_path = src_dir / "params" / "vehicle.yaml"
-    veh = yaml.safe_load(veh_path.read_text())
-    veh["tires"]["mu0"] = 1.72
-    veh_path.write_text(yaml.safe_dump(veh, sort_keys=False))
-    run_pipeline(repo, profile="fast", commit_message="feat: higher tire grip")
+    repo.branch_create("feat/stronger")
+    repo.checkout("feat/stronger")
+    material_path = src_dir / "params" / "material.yaml"
+    material = yaml.safe_load(material_path.read_text())
+    material["material"]["strength"] = 2.5
+    material_path.write_text(yaml.safe_dump(material, sort_keys=False))
+    run_pipeline(repo, profile="fast", commit_message="feat: stronger material")
 
-    p2 = push_remote(repo, "origin", branch="feat/tire-grip")
+    p2 = push_remote(repo, "origin", branch="feat/stronger")
     assert p2["chunks_skipped"] > 0
     assert p2["bytes_deduplicated"] > 0
 
     cloned, cl_rep = clone_remote(f"file://{remote_dir}", clone_dir, branch="main")
     assert cl_rep["snapshot_id"] == p1["snapshot_id"]
-    assert (clone_dir / "build" / "rear_wing.stl").is_file()
+    assert (clone_dir / "build" / "panel.stl").is_file()
 
-    pull_rep = pull_remote(cloned, "origin", branch="feat/tire-grip")
+    pull_rep = pull_remote(cloned, "origin", branch="feat/stronger")
     assert pull_rep["snapshot_id"] == p2["snapshot_id"]
     assert pull_rep["chunks_skipped"] > 0
 
-    diff = cloned.diff("main", "feat/tire-grip")
-    assert any(f["path"] == "params/vehicle.yaml" for f in diff["files"])
+    diff = cloned.diff("main", "feat/stronger")
+    assert any(f["path"] == "params/material.yaml" for f in diff["files"])
 
 
-def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
+def test_s3_sigv4_remote_sync_and_offline_mode_guard(
+    fixture_plugin, tmp_path: Path
+) -> None:
     src_dir = tmp_path / "s3_src"
     clone_dir = tmp_path / "s3_clone"
 
-    repo = _seed_fsae_repo(src_dir)
+    repo = seed_template(src_dir, "fixture-panel")
     run_pipeline(repo, profile="fast", commit_message="s3 baseline")
 
     store: dict[str, bytes] = {}
@@ -183,8 +169,8 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
         s3_client=client,
     )
     assert cl_rep["snapshot_id"] == p1["snapshot_id"]
-    assert (clone_dir / "build" / "rear_wing.stl").read_bytes() == (
-        src_dir / "build" / "rear_wing.stl"
+    assert (clone_dir / "build" / "panel.stl").read_bytes() == (
+        src_dir / "build" / "panel.stl"
     ).read_bytes()
 
     offline_dir = tmp_path / "offline_repo"
@@ -194,11 +180,20 @@ def test_s3_sigv4_remote_sync_and_offline_mode_guard(tmp_path: Path) -> None:
         push_remote(off_repo, "r2", branch="main", s3_client=client)
 
 
+@needs("openfoam")
 def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> None:
-    repo = _seed_fsae_repo(tmp_path)
-    run_pipeline(repo, profile="fast", commit_message="gen stl for openfoam")
+    from talos_ci.workers.aero_openfoam import (
+        generate_openfoam_case,
+        parse_checkmesh_output,
+        parse_force_coeffs,
+        parse_simplefoam_residuals,
+        run_openfoam_worker,
+    )
+
+    repo = TalosRepository.init(tmp_path)
     stl_path = tmp_path / "build" / "rear_wing.stl"
-    assert stl_path.is_file()
+    stl_path.parent.mkdir()
+    stl_path.write_bytes(generate_wing_stl())
 
     case_dir = tmp_path / "foam_case"
     meta = generate_openfoam_case(stl_path, case_dir, {"freestream_ms": 40.0, "max_iterations": 600})
@@ -293,8 +288,9 @@ def test_openfoam_case_generation_parsers_and_dry_run_worker(tmp_path: Path) -> 
     assert (tmp_path / "build" / "cfd_residuals.json").is_file()
 
 
+@needs("aero", "lapsim")
 def test_printable_fsae_design_html_pack(tmp_path: Path) -> None:
-    repo = _seed_fsae_repo(tmp_path)
+    repo = seed_template(tmp_path, "fsae-rear-wing")
     run_pipeline(repo, profile="fast", commit_message="baseline")
 
     repo.branch_create("feat/flap-pack")

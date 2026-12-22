@@ -7,6 +7,8 @@ sidebar:
 
 A downforce gain matters only if it makes the car faster on the circuits you race. The example pipeline connects four stages, `geometry → aero → aero_map → lap_sim`, so that every change to the wing or vehicle produces lap times you can compare against the baseline.
 
+The first three stages come from the motorsport plugin and the last from the lap simulation plugin. [Build the plugin packages](/start/installation/#simulation-plugins), then install and run the example:
+
 ```bash
 uv sync --locked --no-dev --extra motorsport
 talos init ./my-wing --example fsae-rear-wing     # or --example f1-rear-wing
@@ -52,7 +54,7 @@ The geometry, aero and aero map stages report `CACHE HIT`. [Pipelines & caching]
 
 ## Choose circuits
 
-Built-in circuits are compiled into the simulator: `fsae_skidpad`, `fsae_accel_75m` (alias `fsae_accel`), `fsae_autocross`, `fsae_endurance`, `monza`, `spa` and `monaco`. List them with `talos circuits`, and select them per profile:
+Built-in circuits are compiled into the lap simulator: `fsae_skidpad`, `fsae_accel_75m` (alias `fsae_accel`), `fsae_autocross`, `fsae_endurance`, `monza`, `spa` and `monaco`. List them with `talos circuits`, and select them per profile:
 
 ```yaml
 profiles:
@@ -100,7 +102,7 @@ talos diff main feat/high-df
 
 The example's `weighted_lap_improvement` gate compares against `main` and fails when the weighted lap time gets worse. The gate is skipped until `main` has a lap-sim result.
 
-In the Workbench, open **Compare → Replay** to play both revisions together on any circuit that has stored traces. The view offers playback from 0.25× to 8×, a scrubber, and the time gap at the same distance. A track map coloured by gain and loss, a chart of speed with cumulative time delta, and the G-G envelope follow the playback position. Traces are aligned by distance, so the replay shows where on the lap each design gains or loses time.
+In the Workbench, with the `lapsim` plugin on the server, open **Compare → Replay** to play both revisions together on any circuit that has stored traces. The view offers playback from 0.25× to 8×, a scrubber, and the time gap at the same distance. A track map coloured by gain and loss, a chart of speed with cumulative time delta, and the G-G envelope follow the playback position. Traces are aligned by distance, so the replay shows where on the lap each design gains or loses time.
 
 ![Two-branch synchronized lap replay with track map, speed trace and G-G envelope](/media/shot-replay.jpg)
 
@@ -114,6 +116,8 @@ talos report main feat/high-df --fsae-design                      # FSAE design 
 talos report main feat/high-df --fsae-design --html --out fsae-design-pack.html
 ```
 
+These come from the `aero` extra. Without it, `talos report` writes a generic review of parameters, geometry, gates and stage metrics, and `--fsae-design` and `--html` report the missing component.
+
 The HTML pack is self-contained and printable. The **Report** view on the Workbench compare page shows the engineering review and FSAE brief for the selected revisions, and can download either as Markdown.
 
 ## Run LapSim on its own
@@ -125,7 +129,7 @@ talos-lapsim circuits
 talos-lapsim simulate request.json        # or "-" to read standard input
 ```
 
-A request contains exactly one of `circuit`, `circuits` (a list) or `track_spec`, a flat `vehicle` object (for example `mass_kg`, `tire_mu0`, `power_kw`, `max_wheel_force_n`, `v_max_gear_ms`) and an `aero_map` object, which may be empty. The Python API exports `builtin_circuits`, `simulate_lap`, `simulate_suite` and `simulate_custom_track`. [Installation](/start/installation/) covers the standalone install.
+A request contains exactly one of `circuit`, `circuits` (a list) or `track_spec`, a flat `vehicle` object (for example `mass_kg`, `tire_mu0`, `power_kw`, `max_wheel_force_n`, `v_max_gear_ms`) and an `aero_map` object, which may be empty. The Python API exports `builtin_circuits`, `simulate_lap`, `simulate_suite` and `simulate_custom_track`. [Installation](/start/installation/#lap-simulator-only) covers the standalone install.
 
 ## Related
 

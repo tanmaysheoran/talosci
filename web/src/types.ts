@@ -206,7 +206,7 @@ export interface EnrichedDiffPayload {
   head_snapshot: SnapshotRecord;
   mesh_paths: string[];
   files: FileDiff[];
-  aero_delta: {
+  aero_delta?: {
     wing: {
       cl: MetricDelta | null;
       cd: MetricDelta | null;
@@ -219,14 +219,14 @@ export interface EnrichedDiffPayload {
       front_balance_pct: MetricDelta | null;
       rear_balance_pct: MetricDelta | null;
     };
-  };
-  geometry_check: {
+  } | null;
+  geometry_check?: {
     base: GeometryCheckReport | null;
     head: GeometryCheckReport | null;
-  };
-  weighted_lap_time_s: MetricDelta | null;
-  circuits: CircuitDiffRow[];
-  traces: Record<string, TraceDiffPoint[]>;
+  } | null;
+  weighted_lap_time_s?: MetricDelta | null;
+  circuits?: CircuitDiffRow[];
+  traces?: Record<string, TraceDiffPoint[]>;
   gates: GateEval[];
   gate_summary: GateSummary;
 }

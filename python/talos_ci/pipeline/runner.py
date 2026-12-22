@@ -18,6 +18,7 @@ import yaml
 from talos_ci._native import blake3_hex
 from talos_ci.pipeline.gates import GateEvalResult, evaluate_gates
 from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
+from talos_ci.plugins import load_plugins, stage_params
 from talos_ci.vcs import TalosRepository, derivation_key
 from talos_ci.workers import (
     RunCancelledError,
@@ -237,6 +238,13 @@ def run_pipeline(
             else config.budgets.run_max_atr_units
         )
 
+    stage_workers = {
+        name: str(config.resolve_profile_value(config.stages[name].worker, profile))
+        for name in order
+    }
+    solver_digests = {worker: get_worker_digest(worker) for worker in set(stage_workers.values())}
+    plugins = load_plugins()
+
     stage_reports: list[StageRunReport] = []
     stage_metrics: dict[str, dict[str, Any]] = {}
     stage_outputs_artifacts: dict[str, dict[str, str]] = {}
@@ -256,9 +264,9 @@ def run_pipeline(
         if on_event:
             on_event("stage_started", {"stage": stage_name})
         st_cfg = config.stages[stage_name]
-        worker_name = str(config.resolve_profile_value(st_cfg.worker, profile))
+        worker_name = stage_workers[stage_name]
         resolved_params = config.resolve_profile_value(st_cfg.params, profile)
-        solver_digest = get_worker_digest(worker_name)
+        solver_digest = solver_digests[worker_name]
 
         input_paths: dict[str, Path] = {}
         input_artifact_ids: dict[str, str] = {}
@@ -274,13 +282,11 @@ def run_pipeline(
                 input_artifact_ids[f"{in_name}/{rel_member}"] = member_aid
             key_inputs[in_name] = resolved.key_hash if resolved.key_hash is not None else resolved.artifact_id
 
-        key_params = dict(resolved_params)
-        if stage_name == "geometry":
-            key_params["_regulation_profile"] = config.project.regulation_profile
-            if config.project.regulations is not None:
-                reg_dict = config.project.regulations.model_dump(exclude_none=True)
-                key_params["_project_regulations"] = reg_dict
-                resolved_params = {**resolved_params, "_project_regulations": reg_dict}
+        extra_key, extra_worker = stage_params(
+            plugins, worker_name, config.project, resolved_params
+        )
+        key_params = {**resolved_params, **extra_key}
+        resolved_params = {**resolved_params, **extra_worker}
 
         dkey = derivation_key(stage_name, key_inputs, key_params, solver_digest)
         output_paths: dict[str, Path] = {

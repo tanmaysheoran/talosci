@@ -2,12 +2,38 @@ schema_version: 1
 subsystem: pipelines
 purpose: Validate pipeline graphs, reuse derivations, evaluate gates and produce reports.
 invariants:
+- Discover trusted installed talos_ci.plugins.v1 mappings in ID order. Reject duplicate identities and
+  conflicting contributions. No repository file can register an extension. Resolve hook references on use.
+- Plugin.absolute_path requires absolute paths for both packaged examples and Workbench assets. A caller's
+  working directory must never select a plugin's data. TALOS_EXAMPLES_DIR remains an explicit operator
+  override for templates. Reject malformed template and report mappings even when empty.
+- Before executing a stage, resolve its worker and include plugin contributions to the derivation key.
+  Preserve project defaults. Missing plugins leave generic Markdown and CI available.
+- Key encoding is unchanged, so identical stage names, inputs, parameters and solver digests keep their
+  historical derivation keys. Regulation data now follows the talos.workers.geometry worker instead of the stage
+  name geometry. A stage that has both that name and that worker keeps its key.
+- Two kinds of custom stage get a new key and are evaluated once more. A talos.workers.geometry stage with another
+  name now includes the regulation profile and custom rules. Its old key could reuse a result from a different
+  profile, and the worker never received the custom rules, which now apply. A stage named geometry with another worker no longer includes regulation data that the
+  worker never declared. Earlier derivations stay in history, and later runs reuse the new key.
 - Pipeline provenance ingests actual resolved input bytes, so a safe workspace link to a file cannot
   hide changes to that file from the derivation key.
 - Resolve declared inputs to immutable identities before cache lookup. Include the solver and configuration
   in the computation key. Keep the execution receipt distinct from cache reuse. Reports compare aligned outputs
   from explicit snapshots.
 modules:
+- path: python/talos_ci/plugins.py
+  responsibility: Discover optional workers' companion integrations without importing solver libraries.
+  functions:
+  - name: load_plugins
+    visibility: public
+    purpose: Validate versioned plugin identities and return their installed definitions in deterministic order.
+  - name: stage_params
+    visibility: public
+    purpose: Collect worker parameters and the corresponding contributions to the cache key.
+  - name: enrich_diff
+    visibility: public
+    purpose: Combine plugin comparisons for the requested pair of immutable snapshots.
 - path: python/talos_ci/pipeline/schema.py
   responsibility: Validate talos.yaml pipeline definitions, resolve @profile references, and load configs from snapshots.
   types:
@@ -35,17 +61,25 @@ modules:
     visibility: public
     purpose: Execute restricted AST assertions over stage metrics and deltas to produce pass/fail gate verdicts.
 - path: python/talos_ci/report/analysis.py
-  responsibility: Build enriched engineering diffs, DAG views, sector telemetry deltas, and audit summaries between snapshots.
+  responsibility: Build engineering diffs, DAG views and audit summaries with optional plugin contributions.
   functions:
   - name: build_enriched_diff
     visibility: public
-    purpose: Align geometry, parameter, aerodynamic, lap telemetry, and gate comparisons between base and head revisions.
+    purpose: Combine geometry, parameter and gate comparisons with installed domain analyses between revisions.
   - name: build_dag_view
     visibility: public
     purpose: Summarize stage execution status, cache reuse, and gate results for Workbench DAG rendering.
 tests:
-- path: tests/integration/test_pipeline_e2e.py
+- path: tests/test_plugins.py
+- path: tests/integration/test_phase4_e2e.py
 sources:
+  tests/plugins/talos_fixture/workers.py: Execute deterministic fixture stages for pipeline and cache tests.
+  tests/plugins/talos_fixture/hooks.py: Provide stage parameters, comparison data and a fixture report.
+  tests/plugins/talos_fixture/__init__.py: Declare a domain-independent test plugin and worker specifications.
+  tests/test_plugins.py: Test worker discovery, derivation keys, manifest paths and conflicts, gates and report defaults.
+  tests/plugin_support.py: Install test entry points and select component-dependent tests.
+  tests/conftest.py: Provide temporary plugin distributions to host tests.
+  python/talos_ci/plugins.py: Discover installed plugin definitions and compose lazy hooks for stages, templates, reports and comparisons.
   python/talos_ci/pipeline/__init__.py: Declarative DAG pipeline engine, content-addressed memoization, and
     gate evaluator.
   python/talos_ci/pipeline/gates.py: Safe AST-based declarative regression gate evaluator (PLAN.md §2.1 & §2.2).
@@ -53,16 +87,13 @@ sources:
     runner
   python/talos_ci/pipeline/schema.py: Pydantic schema & `@profile.*` resolver for `talos.yaml` (PLAN.md §2.1).
   python/talos_ci/protection.py: Branch update rules shared by repository API callers and MCP.
-  python/talos_ci/report/__init__.py: Engineering diff analysis, gate diagnosis, and Markdown/FSAE review report
-    builder.
-  python/talos_ci/report/analysis.py: Shared physics, geometry, telemetry trace, DAG, and audit analysis helpers.
-  python/talos_ci/report/builder.py: Structured Engineering PR Review & FSAE Design Event Report generator.
-  python/talos_ci/report/html_pack.py: Self-contained, print-ready HTML/PDF Formula Student Design Event &
-    Engineering Evidence Pack
-  python/talos_ci/report/traces.py: Interpolate paired lap telemetry onto a common circuit distance for comparison.
-  python/talos_ci/templates.py: Built-in project templates used by the CLI and Workbench.
+  python/talos_ci/report/__init__.py: Expose engineering comparisons, gate diagnosis and report generation.
+  python/talos_ci/report/analysis.py: Combine artifact comparisons, plugin fields, gate evidence and audit summaries.
+  python/talos_ci/report/builder.py: Select a registered report or generate a generic Markdown review.
+  python/talos_ci/report/html_pack.py: Dispatch design HTML through the optional Motorsport report provider.
+  python/talos_ci/report/traces.py: Forward historical trace imports to talos_lapsim_plugin.traces.
+  python/talos_ci/templates.py: Resolve packaged project templates and operator overrides by slug.
   tests/integration/test_phase4_e2e.py: Verify BLAKE3 audit hash chain integrity, tamper detection, and ATR budget enforcement.
-  tests/integration/test_pipeline_e2e.py: Verify F1 rear-wing pipeline memoization, GPS lap simulation, and regression gate verdicts.
 length_exceptions:
   python/talos_ci/pipeline/runner.py: Scheduling, input hashing, cache lookup and receipt emission share a
     single stage execution lifecycle.
@@ -75,4 +106,3 @@ design_notes:
     \ file path: `params/wing.yaml`\n    - Workspace file section selector: `params/vehicle.yaml#chassis_aero`\n\
     \    - Workspace folder path (e.g. `cases/motorbike` or `cases/motorbike/`): ingests each member\n    \
     \  file and a canonical `talos.directory.v1` manifest for content-addressed caching & lineage."
-  - Include regulation_profile & custom regulations in geometry cache key so rulebook switches invalidate cleanly

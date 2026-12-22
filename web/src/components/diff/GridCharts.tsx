@@ -348,7 +348,7 @@ export const GridExplorerCard: React.FC<GridExplorerCardProps> = ({
     <div className="param-chart-card">
       <div className="param-chart-head">
         <div className="param-chart-title-wrap">
-          <h3 className="param-chart-title">Aero map matrices</h3>
+          <h3 className="param-chart-title">Parameter matrices</h3>
           <span className="param-badge mono">
             {active.newGrid.length} × {active.newGrid[0]?.length ?? 0}
           </span>

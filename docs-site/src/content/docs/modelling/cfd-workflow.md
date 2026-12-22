@@ -9,7 +9,7 @@ A Talos pipeline turns versioned geometry into an OpenFOAM case, meshes and solv
 
 ## Prerequisites
 
-- **Components:** pipelines and the OpenFOAM worker are in the `ci` extra. The example's aero map and lap-time stages also need NeuralFoil and LapSim, so install `motorsport`.
+- **Components:** the OpenFOAM workers and CFD studies are in the `openfoam` extra. The rear-wing example also uses the geometry, aero-map and lap-time stages, so install `motorsport`. Both are plugins that you [build once](/start/installation/#simulation-plugins).
 - **OpenFOAM 2406:** `talos run` on a workstation executes every OpenFOAM step in Docker using `opencfd/openfoam-default:2406`. Docker must be on your `PATH`. A Slurm worker can instead use Apptainer, Singularity, Docker or a native OpenFOAM installation; see [Distributed compute](/modelling/distributed-compute/).
 
 ```bash
@@ -103,7 +103,7 @@ The Workbench shows a 3D surface coloured by Cp, p, |U| or wall shear stress, wi
 
 Runs started from the Workbench stream the solver log, a log-scale residual chart and Cl/Cd histories over a WebSocket as the solver iterates.
 
-You can also run CFD without editing `talos.yaml`:
+You can also run CFD without editing `talos.yaml`. These options appear when the server has the `openfoam` plugin:
 
 - On an STL or STEP model page, **Run CFD on this model** sets speed, iterations, resources, mesh preset, symmetry and units. Results, including `surface_field.json`, go to `results/cfd/<model name>/`.
 - On an OpenFOAM case directory, **Run this case** runs `Allrun` if present. Otherwise it runs the detected sequence from the case's dictionaries and the `application` in `controlDict`, using MPI when `decomposeParDict` exists and more than one process is requested.

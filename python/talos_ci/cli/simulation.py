@@ -1,12 +1,28 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.markup import escape
 from rich.table import Table
 
 from .application import _emit_json, _open_repo, _require_cli_extra, app, console, err_console
+
+if TYPE_CHECKING:
+    from talos_ci.pipeline.gates import GateEvalResult
+
+
+def _metric_summary(stage: str, metrics: dict[str, Any], gates: list[GateEvalResult]) -> str:
+    expressions = " ".join(gate.expression for gate in gates if gate.stage == stage)
+    gated = re.findall(r"\b(?:metrics|delta|baseline)\.(\w+)", expressions)
+    scalars = {k: v for k, v in metrics.items() if isinstance(v, (bool, int, float, str))}
+    names = [name for name in dict.fromkeys([*gated, *scalars]) if name in scalars]
+    return ", ".join(
+        f"{name}={scalars[name]:.4g}" if isinstance(scalars[name], float) else f"{name}={scalars[name]}"
+        for name in names[:6]
+    )
 
 
 @app.command()
@@ -63,36 +79,7 @@ def run(
             "[bold green]CACHE HIT[/bold green]" if s.cache_hit else "[cyan]COMPUTED[/cyan]"
         )
         t_str = f"{s.wall_seconds * 1000.0:.1f} ms"
-        m = s.metrics
-        if s.stage == "geometry":
-            summary = (
-                f"watertight={m.get('watertight')}, violations={m.get('legality_violations')}, "
-                f"tris={m.get('triangle_count')}, {m.get('encoding')}"
-            )
-        elif s.stage == "aero":
-            summary = (
-                f"CL={m.get('cl', 0.0):.3f}, CD={m.get('cd', 0.0):.3f}, "
-                f"L/D={m.get('l_over_d', 0.0):.2f}, conv={m.get('converged')}"
-            )
-        elif s.stage == "aero_map":
-            summary = (
-                f"CL={m.get('cl', 0.0):.3f}, CD={m.get('cd', 0.0):.3f}, "
-                f"L/D={m.get('l_over_d', 0.0):.2f}, front_bal={m.get('front_balance_pct', 0.0):.1f}%"
-            )
-        elif s.stage == "lap_sim":
-            summary = f"weighted_lap={m.get('weighted_lap_time_s', 0.0):.3f}s"
-            for ck in (
-                "fsae_autocross",
-                "fsae_skidpad",
-                "fsae_accel_75m",
-                "monza",
-                "spa",
-                "monaco",
-            ):
-                if f"{ck}_lap_time_s" in m:
-                    summary += f", {ck}={m[f'{ck}_lap_time_s']:.2f}s"
-        else:
-            summary = ", ".join(f"{k}={v}" for k, v in list(m.items())[:4])
+        summary = _metric_summary(s.stage, s.metrics, report.gates)
         st_table.add_row(s.stage, s.worker, cache_badge, t_str, summary)
     console.print(st_table)
 
@@ -146,7 +133,7 @@ def report(
         "markdown",
         "--format",
         "-f",
-        help="Report format: 'markdown' (engineering PR review) or 'fsae_design' (FSAE design brief).",
+        help="Report format: 'markdown', or one from a plugin such as 'fsae_design' (motorsport).",
     ),
     fsae_design: bool = typer.Option(
         False,
@@ -168,11 +155,14 @@ def report(
     """Generate an engineering report in Markdown or HTML (requires the ci extra)."""
     _require_cli_extra("ci")
     from talos_ci.report import generate_fsae_design_html, generate_review_report
+    from talos_ci.report.builder import report_formats
 
     eff_fmt = "fsae_design" if fsae_design else fmt
-    if eff_fmt not in ("markdown", "fsae_design"):
+    formats = sorted({"fsae_design", *report_formats()})
+    if eff_fmt not in formats:
+        choices = " or ".join(f"'{name}'" for name in formats)
         err_console.print(
-            f"[red]error:[/red] unknown format '{eff_fmt}' (use 'markdown' or 'fsae_design')"
+            f"[red]error:[/red] unknown format '{escape(eff_fmt)}' (use {choices})"
         )
         raise typer.Exit(2)
 
@@ -181,12 +171,7 @@ def report(
     if want_html:
         content = generate_fsae_design_html(repo, base_ref, head_ref)
     else:
-        content = generate_review_report(
-            repo,
-            base_ref,
-            head_ref,
-            format="fsae_design" if eff_fmt == "fsae_design" else "markdown",
-        )
+        content = generate_review_report(repo, base_ref, head_ref, format=eff_fmt)
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(content)

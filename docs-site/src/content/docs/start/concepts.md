@@ -42,12 +42,12 @@ A file hash changes when a header byte changes. Shape comparison asks a differen
 
 ## Pipelines and derivations
 
-`talos.yaml` describes stages with inputs, parameters, a worker and outputs. Running a profile evaluates those stages in dependency order. Each stage gets a cache key derived from the stage name, declared inputs, canonical parameters and solver digest. A cache hit can restore existing outputs; a miss runs the worker and records a **derivation** with metrics, actor and compute cost.
+`talos.yaml` describes stages with inputs, parameters, a worker and outputs. Workers come from installed plugins, such as the OpenFOAM or lap simulation plugin, or from a package you write. Running a profile evaluates those stages in dependency order. Each stage gets a cache key derived from the stage name, declared inputs, canonical parameters and solver digest. A cache hit can restore existing outputs; a miss runs the worker and records a **derivation** with metrics, actor and compute cost.
 
 Declare every input that affects a stage’s answer. A selector such as `params/vehicle.yaml#chassis_aero` hashes just that section for lookup while keeping the complete input artifact for provenance. Regression **gates** evaluate metrics against expressions and baselines. See [Pipelines & caching](/handbook/pipelines/) and [CFD & LapSim](/handbook/solvers/).
 
 ## Review, provenance and agents
 
-The Workbench puts snapshots, 3D views, pipeline runs and review comments in one place. Reviewers can compare geometry, pin a comment to a 3D location, inspect force histories and lap traces, and check merge readiness. The audit ledger records events in a hash chain, and `talos audit verify` checks its internal consistency.
+The Workbench puts snapshots, 3D views, pipeline runs and review comments in one place. Reviewers can compare geometry, pin a comment to a 3D location and check merge readiness. Plugins add force histories, aero metrics and lap traces. The audit ledger records events in a hash chain, and `talos audit verify` checks its internal consistency.
 
 The MCP server exposes guarded engineering operations to compatible AI agents: inspect snapshots, explain gate failures, trace lineage and propose sweeps, within protected-branch and compute-budget limits. See [Workbench & review](/handbook/workbench/) and [Audit & agents](/handbook/audit/).

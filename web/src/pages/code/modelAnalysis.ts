@@ -70,7 +70,7 @@ export interface ModelAnalysis {
     violations: string[];
     compliant: boolean | null;
   } | null;
-  cfd: {
+  cfd?: {
     ready: boolean;
     blockers: string[];
     warnings: string[];

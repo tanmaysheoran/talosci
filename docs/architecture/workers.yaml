@@ -1,35 +1,25 @@
 schema_version: 1
 subsystem: workers
-purpose: Run engineering solvers and translate their outputs into versioned artifacts.
+purpose: Resolve worker contracts and execute isolated local and distributed jobs.
 invariants:
-- Isolate each execution and carry cancellation through the executor. Normalize CAD dimensions to solver units,
-  choose a fluid point outside geometry and convert fields back to viewer units. Log progress independently
-  of final artifact registration.
+- Only installed talos_ci.workers entry points supply WorkerSpec values. Resolve each solver digest before
+  execution and defer importing the implementation until a cache miss. Reject duplicate worker aliases.
+- A worker's hosted flag, operator opt-in and image allowlist constrain container execution. Carry cancellation
+  through Docker, Slurm, remote leases and cleanup. Preserve worker identities, digests and telemetry schemas.
+- Slurm requests CPU, memory and time through sbatch. The cluster enforces caps. Docker under Slurm uses
+  --network none; the other Slurm runtimes rely on the cluster for network isolation.
+- The old worker module paths and spec constants resolve to the independently installed implementations.
+  A missing component reports installation instructions. CAD, STL and generic executors stay in the host.
 modules:
-- path: python/talos_ci/workers/geometry.py
-  responsibility: Inspect STL geometry, check legality and keepout rules, and generate watertight parametric multi-element wings.
+- path: python/talos_ci/workers/__init__.py
+  responsibility: Define the worker context, runtime services, result and solver registration contract.
   functions:
-  - name: run_geometry_worker
+  - name: get_worker_spec
     visibility: public
-    purpose: Generate or inspect geometry artifacts, verify regulation legality margins, and emit surface metadata.
-- path: python/talos_ci/workers/aero_fast.py
-  responsibility: Run rapid NeuralFoil multi-element airfoil surrogate aerodynamics sweeps and emit polar metrics.
-  functions:
-  - name: run_aero_fast_worker
+    purpose: Select exactly one installed worker by its stable pipeline name.
+  - name: load_worker_fn
     visibility: public
-    purpose: Evaluate wing aerodynamic coefficients and downforce-to-drag ratios via the NeuralFoil surrogate model.
-- path: python/talos_ci/workers/aero_openfoam.py
-  responsibility: Generate OpenFOAM meshes and cases, run steady-RANS CFD via Docker or Slurm, and collect force and field artifacts.
-  functions:
-  - name: run_openfoam_worker
-    visibility: public
-    purpose: Execute steady-RANS simpleFoam simulations with live convergence telemetry and cancellation propagation.
-- path: python/talos_ci/workers/lapsim.py
-  responsibility: Translate vehicle and aerodynamic maps into Rust QSS lap-time simulations and Parquet telemetry traces.
-  functions:
-  - name: run_lapsim_worker
-    visibility: public
-    purpose: Run multi-circuit lap simulations through talos-lapsim and persist distance-indexed trace artifacts.
+    purpose: Import the selected implementation after checking component availability.
 - path: python/talos_ci/worker_agent.py
   responsibility: Run the distributed compute daemon polling hosted job leases, executing pipelines, and streaming heartbeats.
   types:
@@ -41,37 +31,31 @@ modules:
       visibility: public
       purpose: Materialize the leased job snapshot, run the pipeline locally, stream telemetry, and upload results.
 tests:
-- path: tests/integration/test_openfoam_case.py
+- path: tests/integration/test_docker_runner.py
+- path: tests/integration/test_remote_worker.py
 sources:
+  tests/integration/test_docker_runner.py: Verify container opt-in, limits, allowlist enforcement and cancellation with a fake Docker command.
   python/talos_ci/cad_tools.py: First-class CAD STEP/IGES tessellation, assembly part extraction, and content-addressed
     disk cache.
   python/talos_ci/stl_tools.py: STL format detection, ASCII-to-binary conversion, and unit scaling (NumPy).
-  python/talos_ci/track_tools.py: Custom track parsers converting GPS CSV, XY CSV, MoTeC/OptimumLap distance+curvature
-    CSV, and GPX into `TrackSpec` JSON.
+  python/talos_ci/track_tools.py: Forward historical imports to the installed talos_lapsim_plugin.track_tools module.
   python/talos_ci/worker_agent.py: Remote TalosCI compute worker daemon (`talos worker start`) supporting Docker
     and Slurm executors.
-  python/talos_ci/workers/__init__.py: Motorsport physics & geometry workers for Talos CI pipelines.
-  python/talos_ci/workers/aero_fast.py: 'Fast-fidelity aerodynamics worker (`neuralfoil_vlm`): NeuralFoil XFoil
-    neural-net surrogate'
-  python/talos_ci/workers/aero_map.py: Build multi-condition aerodynamic response surfaces across speed, ride height, and yaw.
-  python/talos_ci/workers/aero_openfoam.py: Dockerized OpenFOAM steady-RANS (`simpleFoam` / k-omega SST) CFD
-    worker
+  python/talos_ci/workers/__init__.py: Resolve installed WorkerSpec declarations, preserve compatibility imports and load worker functions lazily.
+  python/talos_ci/workers/aero_fast.py: Forward historical imports to the installed talos_motorsport.aero_fast module.
+  python/talos_ci/workers/aero_map.py: Forward historical imports to the installed talos_motorsport.aero_map module.
+  python/talos_ci/workers/aero_openfoam.py: Forward historical imports to the installed talos_openfoam.aero_openfoam module.
   python/talos_ci/workers/docker_runner.py: Hardened Docker container runner for opt-in CFD workers with sentinel
     check, allowlist, and kill-on-cancel.
-  python/talos_ci/workers/geometry.py: Geometry inspector & watertight parametric multi-element motorsport
-    wing generator.
-  python/talos_ci/workers/lapsim.py: Rust QSS Lap-Time Simulator worker (`talos.workers.lapsim_rust`).
-  python/talos_ci/workers/openfoam_case.py: Bring-your-own OpenFOAM case directory worker (`openfoam_case`
-    / `talos.workers.openfoam_case`).
-  python/talos_ci/workers/openfoam_common.py: Shared OpenFOAM dictionary, force-coefficient, and residual parsers.
-  python/talos_ci/workers/openfoam_fields.py: Convert OpenFOAM VTK surface pressure and shear datasets into viewer-ready mesh fields.
-  python/talos_ci/workers/openfoam_geometry.py: Normalize CAD/STL inputs to SI meters and select exterior fluid-domain seed points.
-  python/talos_ci/workers/openfoam_metrics.py: Parse OpenFOAM force histories and convergence residuals into structured aerodynamic metrics.
-  python/talos_ci/workers/openfoam_templates.py: Generate consistent blockMesh, snappyHexMesh, fvSchemes, fvSolution, and controlDict files.
-  python/talos_ci/workers/slurm_runner.py: Slurm HPC batch executor for OpenFOAM workers (`--executor slurm`).
-  tests/integration/test_cfd_studies.py: Verify dry-run CFD study execution creates study branches and records metrics.
-  tests/integration/test_openfoam_case.py: Verify OpenFOAM case detection, Allrun steps, parallel execution, and solver checks.
-  tests/integration/test_openfoam_fields.py: Verify dry-run OpenFOAM execution emits live telemetry and surface field outputs.
+  python/talos_ci/workers/geometry.py: Forward historical imports to the installed talos_motorsport.geometry module.
+  python/talos_ci/workers/lapsim.py: Forward historical imports to the installed talos_lapsim_plugin.lapsim module.
+  python/talos_ci/workers/openfoam_case.py: Forward historical imports to the installed talos_openfoam.openfoam_case module.
+  python/talos_ci/workers/openfoam_common.py: Forward historical imports to the installed talos_openfoam.openfoam_common module.
+  python/talos_ci/workers/openfoam_fields.py: Forward historical imports to the installed talos_openfoam.openfoam_fields module.
+  python/talos_ci/workers/openfoam_geometry.py: Forward historical imports to the installed talos_openfoam.openfoam_geometry module.
+  python/talos_ci/workers/openfoam_metrics.py: Forward historical imports to the installed talos_openfoam.openfoam_metrics module.
+  python/talos_ci/workers/openfoam_templates.py: Forward historical imports to the installed talos_openfoam.openfoam_templates module.
+  python/talos_ci/workers/slurm_runner.py: Submit batch jobs, monitor progress and propagate cancellation through Slurm.
   tests/integration/test_remote_worker.py: Verify remote worker pool dispatch, lease execution, log streaming, and cancellation.
   tests/integration/test_step_cad.py: Verify geometry worker accepts STEP CAD inputs and caches tessellated outputs.
   tests/test_stl_tools.py: Verify ASCII-to-binary STL conversion, unit scaling, and mesh metadata parity.
@@ -80,28 +64,3 @@ length_exceptions:
     assumptions.
   python/talos_ci/worker_agent.py: Polling, heartbeat and job cleanup share daemon lifetime and cancellation
     signals.
-  python/talos_ci/workers/aero_openfoam.py: Case setup, solver invocation and cancellation share one working
-    directory and process lifetime.
-  python/talos_ci/workers/geometry.py: Profile orientation, extrusion and endplate placement share the same
-    coordinate frame and winding rules.
-  python/talos_ci/workers/openfoam_fields.py: The field parser validates topology and scalar counts against
-    one VTK dataset before conversion.
-  python/talos_ci/workers/openfoam_templates.py: The generated solver dictionaries cross-reference the same
-    patches, field names and boundary conditions.
-design_notes:
-  python/talos_ci/workers/aero_fast.py:
-  - 1. Mainplane 2D section aerodynamics via NeuralFoil For an inverted downforce airfoil, pitching TE up corresponds
-    to positive aerodynamic alpha
-  - Effective local inflow angle seen by flap is reduced by mainplane downwash (~45% of deflection) while the
-    high-energy slot jet delays flap separation up to ~36 deg geometric AoA.
-  python/talos_ci/workers/geometry.py:
-  - Exact closed loop without duplicating LE (index 0) or TE (index -1) Upper surface LE -> TE (0..n), lower
-    surface TE -> LE (n-1..1)
-  - Optional closed watertight endplates (offset 2mm outside wingtips so surfaces stay disjoint & manifold)
-  python/talos_ci/workers/lapsim.py:
-  - Warm PyArrow's internal C++ type registry once on module load so stage execution timings reflect actual
-    Rust lap-sim + Parquet I/O rather than one-time library init.
-  python/talos_ci/workers/openfoam_geometry.py:
-  - Select a fluid-domain `locationInMesh` guaranteed strictly outside the geometry bbox and domain walls.
-  - "Write a binary STL scaled into SI meters at `dest_stl` and return `(bmin_m, bmax_m, scale)`.\n\n    Accepts\
-    \ binary STL, ASCII STL, or STEP/IGES CAD files (auto-tessellated via `cad_tools`)."

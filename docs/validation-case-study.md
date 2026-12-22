@@ -1,12 +1,12 @@
 # TalosCI Engineering Validation Case Study
 
-This document records the measured verification benchmarks across **Talos VCS (`mesh-cells-v1`)**, **Talos Physics (`talos-lapsim` + NeuralFoil aero)**, and the **FIA ATR Hash-Chained Audit Ledger**. Every number below is reproduced deterministically by automated tests in `crates/` and `tests/`.
+This document records the measured verification benchmarks across **Talos VCS (`mesh-cells-v1`)**, **Talos Physics (`talos-lapsim` + NeuralFoil aero)**, and the **FIA ATR Hash-Chained Audit Ledger**. The physics results come from the TalosCI plugins, which live in their own repositories. Paths below starting with `talosci-lapsim` or `talosci-motorsport` refer to those repositories. All other paths are in this one.
 
 ---
 
 ## 1. Closed-Form Vehicle Dynamics Parity (`talos-lapsim`)
 
-Pure Rust QSS G-G-V RK2 solver verified directly against exact analytical motorsport benchmarks (`crates/talos-lapsim/src/lib.rs` & `tests/benchmarks/test_physics_benchmarks.py`):
+Pure Rust QSS G-G-V RK2 solver verified directly against exact analytical motorsport benchmarks (`talosci-lapsim/crates/talos-lapsim/src/lib.rs` & `talosci-lapsim/tests/benchmarks/test_physics_benchmarks.py`):
 
 | Benchmark | Physics Target | Analytical Formula | Talos LapSim | Error |
 | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Pure Rust QSS G-G-V RK2 solver verified directly against exact analytical motors
 
 ## 2. Airfoil Polar Verification (`neuralfoil_vlm`)
 
-Component aerodynamic worker verified against NASA NACA 4-digit reference data (Abbott & von Doenhoff, $Re = 3 \times 10^6$, `tests/benchmarks/test_physics_benchmarks.py`):
+Component aerodynamic worker verified against NASA NACA 4-digit reference data (Abbott & von Doenhoff, $Re = 3 \times 10^6$, `talosci-motorsport/tests/benchmarks/test_physics_benchmarks.py`):
 
 - **NACA 0012 (Symmetric):** Zero-lift angle $\alpha_{L0} = 0^\circ$ ($|C_L(0^\circ)| < 0.02$), attached lift slope within thin-airfoil/NASA tolerance ($C_L(6^\circ) \in [0.55, 0.78]$), physically realistic drag polar ($C_D(0^\circ) < 0.012$).
 - **NACA 2412 (Cambered):** Positive zero-AoA lift ($C_L(0^\circ) \in [0.16, 0.34]$), peak $L/D > 50$, smooth post-stall drop.
@@ -29,7 +29,7 @@ Component aerodynamic worker verified against NASA NACA 4-digit reference data (
 
 ## 3. F1 Rear-Wing Case Study: Monza vs. Spa vs. Monaco
 
-Measured directly via `talos run --profile fast` on the real MIT-licensed GPS F1 circuits (`crates/talos-lapsim/tracks/{monza,spa,monaco}.json`, sourced from `bacinger/f1-circuits`) comparing a low-drag baseline (`flap.aoa_deg = 10°`, `slot_gap_mm = 15 mm`) against a high-downforce upgrade (`flap.aoa_deg = 26°`, `slot_gap_mm = 11.5 mm`):
+Measured directly via `talos run --profile fast` with the `motorsport` component on the real MIT-licensed GPS F1 circuits (`talosci-lapsim/crates/talos-lapsim/tracks/{monza,spa,monaco}.json`, sourced from `bacinger/f1-circuits`) comparing a low-drag baseline (`flap.aoa_deg = 10°`, `slot_gap_mm = 15 mm`) against a high-downforce upgrade (`flap.aoa_deg = 26°`, `slot_gap_mm = 11.5 mm`):
 
 | Circuit | Track Character | Base (s) | Head (s) | Δ Lap (s) | Δ Top Speed | Engineering Diagnosis |
 | --- | --- | ---: | ---: | ---: | ---: | --- |

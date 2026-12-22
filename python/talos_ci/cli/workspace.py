@@ -18,7 +18,7 @@ def init(
     example: str | None = typer.Option(
         None,
         "--example",
-        help="Seed starter template: 'fsae-rear-wing' or 'f1-rear-wing'.",
+        help="Seed an example from an installed plugin, such as 'fsae-rear-wing' (motorsport).",
     ),
 ) -> None:
     """Initialize a new standalone .talos/ repository."""

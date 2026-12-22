@@ -1,4 +1,4 @@
-"""Shared physics, geometry, telemetry trace, DAG, and audit analysis helpers.
+"""Shared engineering diff, DAG, gate, and audit analysis helpers.
 
 Used consistently by the FastAPI server (`talos ui`), MCP server (`talos mcp`),
 Markdown/FSAE report builder (`talos report`), and static demo exporter.
@@ -20,11 +20,10 @@ from talos_ci.pipeline.schema import (
     load_pipeline_config,
     load_snapshot_pipeline_config,
 )
+from talos_ci.plugins import PluginError, enrich_diff
 from talos_ci.vcs import TalosRepository
 
 logger = logging.getLogger(__name__)
-
-from .traces import _align_circuit_trace_diff, _cumulative_time, _load_parquet_traces_by_circuit  # noqa: F401
 
 
 def _read_snapshot_json(repo: TalosRepository, rev: str, rel_path: str) -> dict[str, Any] | None:
@@ -72,13 +71,19 @@ def _metric_delta(
     return {"base": bf, "head": hf, "delta": delta, "pct": pct}
 
 
-def _sector_deltas(base_circuit: dict[str, Any], head_circuit: dict[str, Any]) -> list[float]:
-    b_sec = base_circuit.get("sector_times_s", [])
-    h_sec = head_circuit.get("sector_times_s", [])
-    return [
-        round(float(h_sec[i]) - float(b_sec[i]), 4)
-        for i in range(min(len(b_sec), len(h_sec)))
-    ]
+def _domain_fields() -> dict[str, Any]:
+    return {
+        "aero_delta": {
+            "wing": dict.fromkeys(("cl", "cd", "l_over_d")),
+            "full_car": dict.fromkeys(
+                ("cl", "cd", "l_over_d", "front_balance_pct", "rear_balance_pct")
+            ),
+        },
+        "geometry_check": {"base": None, "head": None},
+        "weighted_lap_time_s": None,
+        "circuits": [],
+        "traces": {},
+    }
 
 
 def _evaluate_snapshot_gates(
@@ -161,7 +166,6 @@ def build_enriched_diff(
     base_derivs_list = repo.snapshot_derivations(base_ref)
     head_derivs_list = repo.snapshot_derivations(head_ref)
 
-    base_by_stage = _derivs_by_stage(base_derivs_list)
     head_by_stage = _derivs_by_stage(head_derivs_list)
 
     base_tree = repo.snapshot_tree(base_ref)
@@ -175,94 +179,6 @@ def build_enriched_diff(
         }
     )
 
-    base_aero_m = base_by_stage.get("aero", {}).get("derivation", {}).get("metrics", {})
-    head_aero_m = head_by_stage.get("aero", {}).get("derivation", {}).get("metrics", {})
-    base_map_m = base_by_stage.get("aero_map", {}).get("derivation", {}).get("metrics", {})
-    head_map_m = head_by_stage.get("aero_map", {}).get("derivation", {}).get("metrics", {})
-
-    aero_delta = {
-        "wing": {
-            "cl": _metric_delta(base_aero_m, head_aero_m, "cl"),
-            "cd": _metric_delta(base_aero_m, head_aero_m, "cd"),
-            "l_over_d": _metric_delta(base_aero_m, head_aero_m, "l_over_d"),
-        },
-        "full_car": {
-            "cl": _metric_delta(base_map_m, head_map_m, "cl"),
-            "cd": _metric_delta(base_map_m, head_map_m, "cd"),
-            "l_over_d": _metric_delta(base_map_m, head_map_m, "l_over_d"),
-            "front_balance_pct": _metric_delta(base_map_m, head_map_m, "front_balance_pct"),
-            "rear_balance_pct": _metric_delta(base_map_m, head_map_m, "rear_balance_pct"),
-        },
-    }
-
-    base_geom_check = _read_snapshot_json(repo, base_ref, "build/geometry_check.json")
-    head_geom_check = _read_snapshot_json(repo, head_ref, "build/geometry_check.json")
-
-    base_laps = _read_snapshot_json(repo, base_ref, "build/lap_results.json") or {}
-    head_laps = _read_snapshot_json(repo, head_ref, "build/lap_results.json") or {}
-    base_circuits = base_laps.get("circuits", {})
-    head_circuits = head_laps.get("circuits", {})
-
-    all_circuit_names: list[str] = []
-    for name in list(head_circuits.keys()) + list(base_circuits.keys()):
-        if name not in all_circuit_names:
-            all_circuit_names.append(name)
-
-    circuits_diff: list[dict[str, Any]] = []
-    for cname in all_circuit_names:
-        bc = base_circuits.get(cname, {})
-        hc = head_circuits.get(cname, {})
-        b_lap = bc.get("lap_time_s")
-        h_lap = hc.get("lap_time_s")
-        d_lap = round(float(h_lap) - float(b_lap), 4) if (b_lap is not None and h_lap is not None) else None
-        pct_lap = (
-            round((d_lap / float(b_lap)) * 100.0, 3)
-            if (d_lap is not None and b_lap is not None and abs(float(b_lap)) > 1e-9)
-            else None
-        )
-        b_sec = bc.get("sector_times_s", [])
-        h_sec = hc.get("sector_times_s", [])
-        d_sec = _sector_deltas(bc, hc)
-        b_top = bc.get("top_speed_kmh")
-        h_top = hc.get("top_speed_kmh")
-        d_top = round(float(h_top) - float(b_top), 2) if (b_top is not None and h_top is not None) else None
-        circuits_diff.append(
-            {
-                "circuit": cname,
-                "category": hc.get("category") or bc.get("category") or "custom",
-                "track_length_m": hc.get("track_length_m") or bc.get("track_length_m"),
-                "base_lap_time_s": b_lap,
-                "head_lap_time_s": h_lap,
-                "delta_lap_time_s": d_lap,
-                "delta_pct": pct_lap,
-                "base_sectors_s": b_sec,
-                "head_sectors_s": h_sec,
-                "delta_sectors_s": d_sec,
-                "base_top_speed_kmh": b_top,
-                "head_top_speed_kmh": h_top,
-                "delta_top_speed_kmh": d_top,
-                "base_max_lat_g": bc.get("max_lat_g"),
-                "head_max_lat_g": hc.get("max_lat_g"),
-            }
-        )
-
-    weighted_lap_delta = _metric_delta(
-        {"weighted_lap_time_s": base_laps.get("weighted_lap_time_s")},
-        {"weighted_lap_time_s": head_laps.get("weighted_lap_time_s")},
-        "weighted_lap_time_s",
-    )
-
-    traces_diff: dict[str, list[dict[str, float]]] = {}
-    if include_traces:
-        base_traces = _load_parquet_traces_by_circuit(repo, base_ref)
-        head_traces = _load_parquet_traces_by_circuit(repo, head_ref)
-        for cname in all_circuit_names:
-            aligned = _align_circuit_trace_diff(
-                base_traces.get(cname), head_traces.get(cname), max_points=max_trace_points
-            )
-            if aligned:
-                traces_diff[cname] = aligned
-
     gates_eval: list[dict[str, Any]] = []
     gate_summary = head_snap_wrap["snapshot"].get("gate_summary", {"passed": 0, "warned": 0, "failed": 0})
     cfg = _read_snapshot_pipeline_config(repo, head_ref)
@@ -272,21 +188,13 @@ def build_enriched_diff(
         )
         gates_eval = [g.to_dict() for g in eval_res]
 
-    return {
+    core = {
         "base_rev": base_ref,
         "head_rev": head_ref,
         "base_snapshot": base_snap_wrap,
         "head_snapshot": head_snap_wrap,
         "mesh_paths": mesh_paths,
         "files": vcs_diff.get("files", []),
-        "aero_delta": aero_delta,
-        "geometry_check": {
-            "base": base_geom_check,
-            "head": head_geom_check,
-        },
-        "weighted_lap_time_s": weighted_lap_delta,
-        "circuits": circuits_diff,
-        "traces": traces_diff,
         "gates": gates_eval,
         "gate_summary": gate_summary,
         "derivations": {
@@ -294,6 +202,16 @@ def build_enriched_diff(
             "head": head_derivs_list,
         },
     }
+    enriched = enrich_diff(
+        repo,
+        base_ref,
+        head_ref,
+        include_traces=include_traces,
+        max_trace_points=max_trace_points,
+    )
+    if reserved := sorted(core.keys() & enriched.keys()):
+        raise PluginError(f"Plugins cannot replace engineering diff fields {reserved}.")
+    return {**core, **_domain_fields(), **enriched}
 
 
 def build_dag_view(repo: TalosRepository, rev: str = "HEAD") -> dict[str, Any]:
@@ -456,9 +374,6 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
 
     stage_metrics, gate_results, summary = _evaluate_snapshot_gates(repo, derivs, by_stage, cfg)
 
-    geom_check = _read_snapshot_json(repo, ref, "build/geometry_check.json") or {}
-    lap_results = _read_snapshot_json(repo, ref, "build/lap_results.json") or {}
-
     failing: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
 
@@ -478,25 +393,25 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
         elif g.status == "warn":
             warnings.append(gd)
 
-    circuit_regressions: list[dict[str, Any]] = []
-    compare_refs = sorted({g.compare_to for g in cfg.gates if g.compare_to})
-    if compare_refs:
-        base_laps = _read_snapshot_json(repo, compare_refs[0], "build/lap_results.json") or {}
-        b_circs = base_laps.get("circuits", {})
-        h_circs = lap_results.get("circuits", {})
-        for cname, hc in h_circs.items():
-            bc = b_circs.get(cname)
-            if bc and hc.get("lap_time_s") is not None and bc.get("lap_time_s") is not None:
-                dt = round(float(hc["lap_time_s"]) - float(bc["lap_time_s"]), 4)
-                if dt > 0.0:
-                    circuit_regressions.append(
-                        {
-                            "circuit": cname,
-                            "baseline_ref": compare_refs[0],
-                            "delta_lap_time_s": dt,
-                            "sector_deltas_s": _sector_deltas(bc, hc),
-                        }
-                    )
+    baseline_ref = min((g.compare_to for g in cfg.gates if g.compare_to), default=ref)
+    try:
+        repo.get_snapshot(baseline_ref)
+    except RuntimeError:
+        baseline_ref = ref
+    domain = {
+        **_domain_fields(),
+        **enrich_diff(repo, baseline_ref, ref, include_traces=False),
+    }
+    circuit_regressions = [
+        {
+            "circuit": row["circuit"],
+            "baseline_ref": baseline_ref,
+            "delta_lap_time_s": row["delta_lap_time_s"],
+            "sector_deltas_s": row["delta_sectors_s"],
+        }
+        for row in domain["circuits"]
+        if row["delta_lap_time_s"] is not None and row["delta_lap_time_s"] > 0.0
+    ]
 
     return {
         "ref": ref,
@@ -508,7 +423,7 @@ def explain_gate_failures(repo: TalosRepository, ref: str = "HEAD") -> dict[str,
         "gates": [g.to_dict() for g in gate_results],
         "failing_gates": failing,
         "warning_gates": warnings,
-        "legality_violations": geom_check.get("violations", []),
+        "legality_violations": (domain["geometry_check"]["head"] or {}).get("violations", []),
         "aero_converged": stage_metrics.get("aero", {}).get("converged"),
         "circuit_regressions": circuit_regressions,
     }

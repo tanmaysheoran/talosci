@@ -85,14 +85,14 @@ gates:
     severity: fail
 ```
 
-Inspect the shipped starters at `assets/examples/fsae-rear-wing/talos.yaml` and `assets/examples/f1-rear-wing/talos.yaml` in the repository.
+This is a shortened version of the Formula Student example. Its workers come from the simulation plugins. To get the complete file, install the `motorsport` component and run `talos init ./my-wing --example fsae-rear-wing`, or use `f1-rear-wing` for the F1 version.
 
 ## Top-level fields
 
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `version` | No (defaults to `1`) | Pipeline format version |
-| `project` | No | Project name, regulation profile and optional custom regulation rules |
+| `project` | No | Project name, regulation profile and optional custom regulation rules. The motorsport plugin applies the regulations |
 | `budgets` | No | Compute caps for runs, agents and the month |
 | `profiles` | No | Named sets of values substituted with `@profile.<key>` |
 | `stages` | Yes | Map of stage name to stage definition |
@@ -102,7 +102,7 @@ Inspect the shipped starters at `assets/examples/fsae-rear-wing/talos.yaml` and 
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `worker` | Yes | Worker identifier, for example `talos.workers.geometry` or `@profile.aero_worker` |
+| `worker` | Yes | Name of a worker registered by an installed plugin, for example `talos.workers.geometry` or `@profile.aero_worker` |
 | `depends_on` | No | Explicit stage dependencies |
 | `inputs` | No | Map of input name to a repository path or `<stage>.<output>` reference |
 | `params` | No | Parameters passed to the worker and included in the cache key |
@@ -121,7 +121,7 @@ talos run --profile fast
 talos run --profile cfd
 ```
 
-Any string value beginning with `@profile.` is replaced by the matching key from the selected profile, including inside lists and maps. `--profile` defaults to `fast`. Selecting a profile whose worker is not installed produces a missing-component error.
+Any string value beginning with `@profile.` is replaced by the matching key from the selected profile, including inside lists and maps. `--profile` defaults to `fast`. Selecting a profile whose worker is not installed fails before any stage runs, with the component to add.
 
 ## Budgets
 

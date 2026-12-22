@@ -1,15 +1,16 @@
 import React, { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { comparePath, pullsPath, runPath } from "../app/paths";
+import { usePlugin } from "../app/PluginsContext";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useTheme } from "../app/ThemeContext";
 import { Icon } from "../components/ui/Icon";
 import { ReportViewer } from "../components/diff/ReportModal";
+import { PluginBoundary } from "../components/ui/PluginBoundary";
 import { ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useAsyncAction } from "../core/useAsyncAction";
 import { useResource } from "../core/useResource";
-import { ReplayViewer } from "../viewers/replay/ReplayViewer";
 import { DiffReviewPage } from "./DiffReviewPage";
 import { ModelComparePage } from "./ModelComparePage";
 import type { PullSummary } from "./PullsPage";
@@ -56,6 +57,7 @@ export const PullDetailPage: React.FC = () => {
   const { client, staticDemo } = useSession();
   const { repo, canWrite, isRepoAdmin, version, refresh } = useRepo();
   const { theme } = useTheme();
+  const { ReplayViewer } = usePlugin("lapsim");
   const { prNumber = "" } = useParams();
 
   const [tab, setTab] = useState<PrTab>("conversation");
@@ -201,7 +203,7 @@ export const PullDetailPage: React.FC = () => {
                 ["replay", "Lap replay"],
                 ["report", "Design report"],
               ] as const
-            ).map(([id, label]) => (
+            ).filter(([id]) => id !== "replay" || ReplayViewer).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -335,7 +337,7 @@ export const PullDetailPage: React.FC = () => {
                       <input
                         type="text"
                         value={pinPath}
-                        placeholder="build/rear_wing.stl"
+                        placeholder="cad/bracket.stl"
                         disabled={busy}
                         onChange={(e) => setPinPath(e.target.value)}
                       />
@@ -393,7 +395,7 @@ export const PullDetailPage: React.FC = () => {
                     <textarea
                       rows={3}
                       value={reviewBody}
-                      placeholder="LGTM — downforce gain validated and within FSAE box."
+                      placeholder="LGTM — geometry checked and all gates pass."
                       disabled={busy}
                       onChange={(e) => setReviewBody(e.target.value)}
                     />
@@ -432,13 +434,15 @@ export const PullDetailPage: React.FC = () => {
         />
       )}
 
-      {tab === "replay" && (
-        <ReplayViewer
-          client={client}
-          repo={repo}
-          comparison={{ base: baseRef, head: headRef }}
-          version={version}
-        />
+      {tab === "replay" && ReplayViewer && (
+        <PluginBoundary name="lap replay">
+          <ReplayViewer
+            client={client}
+            repo={repo}
+            comparison={{ base: baseRef, head: headRef }}
+            version={version}
+          />
+        </PluginBoundary>
       )}
 
       {tab === "report" && (

@@ -146,28 +146,6 @@
   padding-top: 12px;
 }
 
-.lapsim-preview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px;
-  gap: 16px;
-  align-items: center;
-}
-
-@media (max-width: 780px) {
-  .lapsim-preview-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.lapsim-mini-map {
-  width: 220px;
-  height: 220px;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: var(--bg-canvas);
-  justify-self: center;
-}
-
 .sso-divider {
   display: flex;
   align-items: center;

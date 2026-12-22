@@ -1,6 +1,6 @@
 """First-class TalosCI MCP Server (`talos mcp serve`, PLAN.md §2.6).
 
-Exposes 9 engineering tools, 4 read-only resources, and 3 domain prompt templates over
+Exposes 9 engineering tools, 4 read-only resources, and prompts for the installed plugins over
 standard MCP (`stdio` or `streamable-http`), with hard safety guardrails:
   - AI agents are strictly forbidden from committing directly onto protected branches (`main`).
   - AI agents cannot exceed `budgets.agent_max_atr_units` in `talos.yaml`.
@@ -10,11 +10,13 @@ standard MCP (`stdio` or `streamable-http`), with hard safety guardrails:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from mcp.server import MCPServer
 
+from talos_ci import __version__
 from talos_ci.mcp_server.hosted import HostedMcpService
+from talos_ci.plugins import load_plugins
 from talos_ci.protection import DEFAULT_PROTECTED_BRANCHES
 
 from .service import TalosMcpService, _apply_nested_override, _normalize_candidate_overrides  # noqa: F401
@@ -29,25 +31,25 @@ def create_mcp_server(
     server_repo: str | None = None,
     server_ref: str = "HEAD",
 ) -> MCPServer:
-    """Construct the official `MCPServer` instance with all 9 tools, 4 resources & 3 prompts."""
+    """Construct the `MCPServer` with its tools, resources and the prompts installed plugins support."""
     service = (
         HostedMcpService(server_repo, server_ref)
         if server_repo else TalosMcpService(repo_path, protected_branches=protected_branches)
     )
     mcp = MCPServer(
         name="talos-ci",
-        version="0.2.1",
+        version=__version__,
         instructions=(
             "TalosCI Engineering VCS & Simulation CI/CD server. "
             "Use `talos_diff_snapshots`, `talos_explain_gate_failure`, and `talos_propose_sweep` "
-            "to diagnose aerodynamic/lap-time regressions and explore setups on isolated branches. "
+            "to diagnose engineering regressions and explore setups on isolated branches. "
             "Never attempt to commit directly to protected branches like `main`."
         ),
     )
     mcp._talos_service = service  # type: ignore[attr-defined]
     mcp._talos_http_host = host  # type: ignore[attr-defined]
     mcp._talos_http_port = port  # type: ignore[attr-defined]
-
+    domains = {"lapsim", "motorsport"} if server_repo else {plugin.id for plugin in load_plugins()}
 
     @mcp.tool(
         name="talos_repo_status",
@@ -68,7 +70,7 @@ def create_mcp_server(
 
     @mcp.tool(
         name="talos_diff_snapshots",
-        description="Compute semantic YAML % diff, Rust 3D STL geometry diff (Hausdorff + cell reuse), aero balance deltas, and multi-circuit lap/sector deltas.",
+        description="Compute semantic YAML % diff, Rust 3D STL geometry diff (Hausdorff + cell reuse), gate results, and the aero, legality and lap deltas supplied by installed plugins.",
     )
     def talos_diff_snapshots(base_ref: str, head_ref: str) -> dict[str, Any]:
         return service.diff_snapshots(base_ref, head_ref)
@@ -82,7 +84,7 @@ def create_mcp_server(
 
     @mcp.tool(
         name="talos_explain_gate_failure",
-        description="Diagnose failing or warning regression gates on `ref`, returning expressions, actual vs baseline values, legality box violations, and regressed circuits/sectors.",
+        description="Diagnose failing or warning regression gates on `ref`, returning expressions, actual vs baseline values, and any legality violations or regressed circuits reported by plugins.",
     )
     def talos_explain_gate_failure(ref: str = "HEAD") -> dict[str, Any]:
         return service.explain_gate_failure(ref)
@@ -139,12 +141,12 @@ def create_mcp_server(
 
     @mcp.tool(
         name="talos_generate_report",
-        description="Generate a structured Markdown engineering PR review or Formula Student Design Event justification report.",
+        description="Generate a structured Markdown engineering PR review (`markdown`) or a report format added by a plugin, such as `fsae_design`.",
     )
     def talos_generate_report(
         base_ref: str,
         head_ref: str,
-        format: Literal["markdown", "fsae_design"] = "markdown",
+        format: str = "markdown",
     ) -> str:
         return service.generate_report(base_ref, head_ref, format=format)
 
@@ -186,52 +188,56 @@ def create_mcp_server(
         return service.resource_snapshot_summary(snapshot_id)
 
 
-    @mcp.prompt(
-        name="diagnose_lap_regression",
-        description="Structured physics diagnosis workflow for a lap-time regression on a specific circuit.",
-    )
-    def prompt_diagnose_lap_regression(
-        base_ref: str,
-        head_ref: str,
-        circuit: str,
-    ) -> str:
-        return (
-            f"Diagnose the lap-time change between `{base_ref}` and `{head_ref}` on circuit `{circuit}`:\n"
-            f"1. Call `talos_diff_snapshots(base_ref='{base_ref}', head_ref='{head_ref}')` and inspect "
-            f"YAML parameter deltas, 3D STL Hausdorff max deviation, ΔCL/ΔCD/ΔL/D, front balance shift, "
-            f"and `{circuit}` sector deltas (S1/S2/S3) + top speed delta.\n"
-            f"2. Call `talos_explain_gate_failure(ref='{head_ref}')` to check legality or balance gates.\n"
-            f"3. Separate straight-line drag losses from cornering downforce/balance effects, and propose "
-            f"2-3 targeted parameter adjustments to test via `talos_propose_sweep`."
-        )
+    if "lapsim" in domains:
 
-    @mcp.prompt(
-        name="review_aero_branch",
-        description="Complete aerodynamic engineering pull-request review checklist comparing two branches.",
-    )
-    def prompt_review_aero_branch(base_ref: str, head_ref: str) -> str:
-        return (
-            f"Perform a rigorous motorsport aerodynamic PR review comparing `{base_ref}` → `{head_ref}`:\n"
-            f"1. Call `talos_diff_snapshots(base_ref='{base_ref}', head_ref='{head_ref}')`.\n"
-            f"2. Verify geometry watertightness, FIA/FSAE legality box compliance, and 3D Hausdorff max deviation.\n"
-            f"3. Quantify wing & full-car ΔCL, ΔCD, ΔL/D, and aerodynamic front balance shift (%).\n"
-            f"4. Evaluate multi-circuit lap-time trade-offs (high-speed vs high-downforce tracks).\n"
-            f"5. Call `talos_generate_report(base_ref='{base_ref}', head_ref='{head_ref}', format='markdown')` "
-            f"and provide a clear MERGE / REVISE recommendation."
+        @mcp.prompt(
+            name="diagnose_lap_regression",
+            description="Structured physics diagnosis workflow for a lap-time regression on a specific circuit.",
         )
+        def prompt_diagnose_lap_regression(
+            base_ref: str,
+            head_ref: str,
+            circuit: str,
+        ) -> str:
+            return (
+                f"Diagnose the lap-time change between `{base_ref}` and `{head_ref}` on circuit `{circuit}`:\n"
+                f"1. Call `talos_diff_snapshots(base_ref='{base_ref}', head_ref='{head_ref}')` and inspect "
+                f"YAML parameter deltas, 3D STL Hausdorff max deviation, ΔCL/ΔCD/ΔL/D, front balance shift, "
+                f"and `{circuit}` sector deltas (S1/S2/S3) + top speed delta.\n"
+                f"2. Call `talos_explain_gate_failure(ref='{head_ref}')` to check legality or balance gates.\n"
+                f"3. Separate straight-line drag losses from cornering downforce/balance effects, and propose "
+                f"2-3 targeted parameter adjustments to test via `talos_propose_sweep`."
+            )
 
-    @mcp.prompt(
-        name="prepare_fsae_design_defense",
-        description="Build a Formula Student / FSAE Design Event judge-ready engineering defense brief.",
-    )
-    def prompt_prepare_fsae_design_defense(base_ref: str, head_ref: str) -> str:
-        return (
-            f"Prepare a Formula Student / FSAE Design Event defense justifying `{head_ref}` over `{base_ref}`:\n"
-            f"1. Call `talos_generate_report(base_ref='{base_ref}', head_ref='{head_ref}', format='fsae_design')`.\n"
-            f"2. Call `talos_trace_lineage(ref='{head_ref}', target='build/lap_results.json')` to cite exact "
-            f"cryptographic derivation hashes connecting wing CAD parameters → aero polars → dynamic event lap times.\n"
-            f"3. Highlight rulebook legality box margin, Skidpad/Autocross/Accel trade-offs, and manufacturing "
-            f"validation tolerances based on the 3D Hausdorff deviation metrics."
+    if "motorsport" in domains:
+
+        @mcp.prompt(
+            name="review_aero_branch",
+            description="Complete aerodynamic engineering pull-request review checklist comparing two branches.",
         )
+        def prompt_review_aero_branch(base_ref: str, head_ref: str) -> str:
+            return (
+                f"Perform a rigorous motorsport aerodynamic PR review comparing `{base_ref}` → `{head_ref}`:\n"
+                f"1. Call `talos_diff_snapshots(base_ref='{base_ref}', head_ref='{head_ref}')`.\n"
+                f"2. Verify geometry watertightness, FIA/FSAE legality box compliance, and 3D Hausdorff max deviation.\n"
+                f"3. Quantify wing & full-car ΔCL, ΔCD, ΔL/D, and aerodynamic front balance shift (%).\n"
+                f"4. Evaluate multi-circuit lap-time trade-offs (high-speed vs high-downforce tracks).\n"
+                f"5. Call `talos_generate_report(base_ref='{base_ref}', head_ref='{head_ref}', format='markdown')` "
+                f"and provide a clear MERGE / REVISE recommendation."
+            )
+
+        @mcp.prompt(
+            name="prepare_fsae_design_defense",
+            description="Build a Formula Student / FSAE Design Event judge-ready engineering defense brief.",
+        )
+        def prompt_prepare_fsae_design_defense(base_ref: str, head_ref: str) -> str:
+            return (
+                f"Prepare a Formula Student / FSAE Design Event defense justifying `{head_ref}` over `{base_ref}`:\n"
+                f"1. Call `talos_generate_report(base_ref='{base_ref}', head_ref='{head_ref}', format='fsae_design')`.\n"
+                f"2. Call `talos_trace_lineage(ref='{head_ref}', target='build/lap_results.json')` to cite exact "
+                f"cryptographic derivation hashes connecting wing CAD parameters → aero polars → dynamic event lap times.\n"
+                f"3. Highlight rulebook legality box margin, Skidpad/Autocross/Accel trade-offs, and manufacturing "
+                f"validation tolerances based on the 3D Hausdorff deviation metrics."
+            )
 
     return mcp
