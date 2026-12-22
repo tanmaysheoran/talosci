@@ -103,14 +103,15 @@ sources:
   scripts/quality/inventory.py: Parse source syntax, collecting declarations, route bindings, comments and
     unsafe sites.
   scripts/quality/symbols.cjs: Use the TypeScript compiler to locate named declarations and comment spans.
-  site-src/comparison.html: Provide the showcase storage and workflow comparison section fragment for site/index.html.
+  site-src/comparison.html: Provide the showcase 3D geometry comparison section fragment for site/index.html.
   site-src/header.html: Provide the showcase document head, navigation bar, and hero markup fragment.
-  site-src/installation.html: Provide the showcase installation commands, extras guide, and footer markup fragment.
+  site-src/installation.html: Provide the showcase storage benchmark, installation selector, FAQ, and footer markup fragment.
+  site-src/plugins.html: Provide the showcase modular host and independent simulation plugin repositories section fragment.
   site-src/tour.html: Provide the interactive product tour section markup fragment for site/index.html.
   site-src/workbench.html: Provide the interactive parameter and review workbench showcase section fragment.
   site/install.sh: Build selected components in an isolated directory and replace only owned command links.
   site/scripts/motion.js: Synchronize the comparison reveal and native range controls with pointer gestures.
-  site/scripts/nav.js: Manage mobile navigation and clipboard actions on the showcase.
+  site/scripts/nav.js: Manage mobile navigation, clipboard actions, and host or plugin installation commands on the showcase.
   site/scripts/param-workbench.js: Update interactive parameter controls and their associated aerodynamic map.
   site/scripts/runtime.js: Share animation scheduling and reduced motion preferences across the showcase.
   site/scripts/tour.js: Switch interactive product demonstrations and manage the active simulation view.
@@ -118,7 +119,7 @@ sources:
   site/styles/base.css: Define showcase design tokens, typography, resets, and shared button and card styles.
   site/styles/hero.css: Style the showcase hero layout, wing canvas overlay, and callout annotations.
   site/styles/responsive.css: Define responsive breakpoints and mobile layout adjustments for the showcase homepage.
-  site/styles/sections.css: Style showcase feature sections, benchmark tables, and installation panels.
+  site/styles/sections.css: Style showcase plugin cards, benchmark tables, installation panels, FAQ, and footer layout.
   site/styles/tour.css: Style the interactive showcase product tour tabs, terminal frames, and transitions.
   site/styles/workbench.css: Style the interactive showcase parameter workbench panes and floating controls.
 length_exceptions:

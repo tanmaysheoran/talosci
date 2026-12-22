@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FRAGMENTS = ("header", "comparison", "workbench", "tour", "installation")
+FRAGMENTS = ("header", "comparison", "workbench", "tour", "plugins", "installation")
 
 
 def assemble():

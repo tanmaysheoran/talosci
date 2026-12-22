@@ -69,7 +69,12 @@
     const init = next.textContent;
     const intro = info.textContent;
     const plugins = ['aero', 'lapsim', 'openfoam', 'motorsport', 'all', 'lapsim-only'];
-    const pluginNote = 'Plugins have their own repositories. Run bash scripts/build-plugins.sh in a TalosCI checkout, then run this command there.';
+    const pluginFlag = { aero: 'motorsport', openfoam: 'openfoam', lapsim: 'lapsim' };
+    const pluginHint = selected => {
+      const only = selected.length === 1 && pluginFlag[selected[0]];
+      const build = 'bash scripts/build-plugins.sh' + (only ? ' --only ' + only : '');
+      return 'Plugins live in their own repositories. Run ' + build + ' in a TalosCI checkout, then run this command there.';
+    };
     const command = names => {
       const shell = names.some(name => plugins.includes(name)) ? 'TALOS_PLUGIN_DIR="$PWD/wheels" sh' : 'sh';
       return base.replace(/sh$/, () => shell) + (names.length ? ' -s -- ' + names.join(' ') : '');
@@ -83,7 +88,7 @@
       profiles.forEach(btn => btn.setAttribute('aria-pressed', String(profile === btn.dataset.profile)));
       modules.hidden = profile === 'standalone';
       if (profile === 'standalone') {
-        info.textContent = 'Get the Rust lap simulator, its Python API and built-in circuits without the VCS. ' + pluginNote;
+        info.textContent = 'Get the standalone Rust lap simulator, Python API and built-in circuits without the VCS. Build with bash scripts/build-plugins.sh --only lapsim, or install directly from talosci-lapsim.';
         output.textContent = command(['lapsim-only']);
         next.textContent = 'talos-lapsim circuits';
         return;
@@ -95,13 +100,15 @@
       });
       const extras = [...requests].filter(k => !required.has(k));
       const web = requests.has('server') || requests.has('sso');
+      const selectedPlugins = extras.filter(name => plugins.includes(name));
       const notes = [];
       if (web) notes.push('This includes the server, CI and browser interface. Install Node.js 22 or later and npm first.');
-      if (extras.some(name => plugins.includes(name))) notes.push(pluginNote);
+      if (selectedPlugins.length) notes.push(pluginHint(profile === 'all' ? ['all'] : selectedPlugins));
       info.textContent = notes.length ? notes.join(' ')
         : extras.length ? 'You can add more later with talos install, and get new versions with talos update.' : intro;
       output.textContent = command(profile === 'all' ? ['all'] : extras);
-      next.textContent = web ? 'talos ui --open' : init;
+      const hasAero = requests.has('aero') || requests.has('motorsport');
+      next.textContent = web ? 'talos ui --open' : hasAero ? 'talos init ./my-wing --example fsae-rear-wing' : init;
     }
     profiles.forEach(btn => btn.addEventListener('click', () => {
       const profile = btn.dataset.profile;

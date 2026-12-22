@@ -1,4 +1,4 @@
-  <section class="sec sec--alt" id="engines" aria-labelledby="engines-h">
+  <section class="sec" id="engines" aria-labelledby="engines-h">
     <div class="wrap">
       <div class="bench-grid">
         <div>
@@ -26,7 +26,7 @@
     </div>
   </section>
 
-  <section class="sec" id="install" aria-labelledby="install-h">
+  <section class="sec sec--alt" id="install" aria-labelledby="install-h">
     <div class="wrap qs-grid">
       <div>
         <h2 class="sec-h2" id="install-h">Choose your installation</h2>
@@ -35,8 +35,9 @@
         <ul class="requirements">
           <li><img class="icon-inv" src="icons/rust.svg" width="20" height="20" loading="lazy" alt="">Rust compiles the native tools. The script downloads it if needed.</li>
           <li><img src="icons/python.svg" width="20" height="20" loading="lazy" alt="">uv manages Python. The script downloads it if needed.</li>
-          <li><img src="icons/docker.svg" width="20" height="20" loading="lazy" alt="">OpenFOAM runs separately, locally or in Docker.</li>
-          <li><img src="icons/linux-tux.svg" width="20" height="20" loading="lazy" alt="">You need a C compiler: gcc on Linux, Xcode tools on macOS.</li>
+          <li><img src="icons/docker.svg" width="20" height="20" loading="lazy" alt="">OpenFOAM 2406 runs separately, locally, in Docker or on Slurm.</li>
+          <li><img class="icon-inv" src="icons/github.svg" width="20" height="20" loading="lazy" alt="">Simulation plugins build from their own repositories before install.</li>
+          <li><img src="icons/linux-tux.svg" width="20" height="20" loading="lazy" alt="">You need a C compiler; Workbench and plugin builds also need Node.js 22+.</li>
         </ul>
       </div>
       <div class="qs-stack">
@@ -47,15 +48,17 @@
           <button type="button" data-profile="standalone" aria-pressed="false">LapSim only</button>
         </div>
         <div class="modules" role="group" aria-label="Optional components for the VCS">
+          <div class="modules__group mono">Host components</div>
           <label><input type="checkbox" value="cad">CAD tools <small>STEP and IGES</small></label>
-          <label><input type="checkbox" value="ci">Simulation CI <small>Pipelines and reports</small></label>
-          <label><input type="checkbox" value="server">Workbench <small>Server and API</small></label>
+          <label><input type="checkbox" value="ci">Pipelines (CI) <small>DAG, gates and reports</small></label>
+          <label><input type="checkbox" value="server">Workbench <small>Browser UI and API</small></label>
           <label><input type="checkbox" value="sso">Single sign-on <small>OIDC</small></label>
-          <label><input type="checkbox" value="aero">Aero <small>Wings and NeuralFoil</small></label>
-          <label><input type="checkbox" value="lapsim">LapSim <small>Lap-time worker</small></label>
-          <label><input type="checkbox" value="openfoam">OpenFOAM <small>CFD workers</small></label>
-          <label><input type="checkbox" value="motorsport">Motorsport <small>All three plugins</small></label>
-          <label><input type="checkbox" value="mcp">MCP <small>Agent tools</small></label>
+          <label><input type="checkbox" value="mcp">MCP <small>Guarded agent tools</small></label>
+          <div class="modules__group mono">Simulation plugins · separate repos</div>
+          <label><input type="checkbox" value="aero">Aero <small>Wings, NeuralFoil, reports</small></label>
+          <label><input type="checkbox" value="openfoam">OpenFOAM <small>CFD workers and studies</small></label>
+          <label><input type="checkbox" value="lapsim">LapSim <small>Lap-time worker and replay</small></label>
+          <label><input type="checkbox" value="motorsport">Motorsport <small>Aero, OpenFOAM and LapSim</small></label>
         </div>
         <p id="profile-info">The VCS includes local history, branching, diffs and remote sync. Select a component to add it.</p>
         <div class="qs-block">
@@ -73,7 +76,7 @@
     </div>
   </section>
 
-  <section class="sec sec--alt" id="questions" aria-labelledby="questions-h">
+  <section class="sec" id="questions" aria-labelledby="questions-h">
     <div class="wrap faq-grid">
       <div>
         <h2 class="sec-h2" id="questions-h">Common questions</h2>
@@ -85,6 +88,10 @@
             <p>TalosCI runs locally with its own Rust version control engine. You can work offline, share a filesystem remote or sync to <img src="icons/aws.svg" width="20" height="14" loading="lazy" style="display:inline-block" alt="Amazon"> S3 and compatible storage.</p>
         </div>
         <div class="faq-item">
+          <h3>Do I have to install motorsport or CFD tools?</h3>
+          <p>No. The base VCS and <code>ci</code> extra ship with no solvers. Add Motorsport, OpenFOAM or LapSim individually, or register your own Python entry-point plugins.</p>
+        </div>
+        <div class="faq-item">
           <h3>Do I have to convert my CAD files?</h3>
           <p>Keep the originals. TalosCI compares STL geometry directly. The CAD tools use OpenCASCADE to make previews of STEP and IGES files. Your CAD editor still owns the feature tree.</p>
         </div>
@@ -94,11 +101,11 @@
         </div>
         <div class="faq-item">
           <h3>How do I enable Geometry-aware delta for OpenFOAM?</h3>
-          <p>Set <code>polymesh_delta = true</code> under <code>[codec]</code> in <code>.talos/config.toml</code> and stage the complete <code>polyMesh</code> folder. This opt-in codec uses a compatible raw parent. Unsupported revisions use standard chunk storage.</p>
+          <p>Set <code>polymesh_delta = true</code> under <code>[codec]</code> in <code>.talos/config.toml</code> and stage <code>polyMesh</code>. Mesh storage lives in the core VCS; CFD workers and study views live in <code>talosci-openfoam</code>.</p>
         </div>
         <div class="faq-item">
           <h3>Can I run LapSim independently?</h3>
-          <p>Yes. The standalone package provides a Python API and the <code>talos-lapsim</code> command. You can also add it to a project as a CI worker.</p>
+          <p>Yes. <code>talosci-lapsim</code> installs from its own repo without TalosCI, providing the Rust solver, Python API and <code>talos-lapsim</code> CLI. Add <code>talosci-lapsim-plugin</code> for the CI worker and replay view.</p>
         </div>
         <div class="faq-item">
           <h3>Can commercial teams use TalosCI?</h3>
@@ -141,27 +148,28 @@
         <p style="margin:12px 0 0;font-size:14px;color:var(--ink-3);max-width:30ch">Version control for engineering models.</p>
       </div>
       <div class="footer-col">
-        <h3>Workbench</h3>
+        <h3>Product</h3>
         <ul>
           <li><a href="#compare">Model diff</a></li>
           <li><a href="#workbench">Parameter graphs</a></li>
-          <li><a href="#tour">Lap replay &amp; CFD</a></li>
+          <li><a href="#tour">Workbench tour</a></li>
+          <li><a href="#engines">Storage benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h3>Architecture</h3>
+        <h3>Plugins</h3>
         <ul>
-          <li><a href="#engines">Storage benchmark</a></li>
-          <li><a href="research/">Research</a></li>
-          <li><a href="https://github.com/tanmaysheoran/talosci#cli-reference">CLI reference</a></li>
-          <li><a href="#questions">FAQ</a></li>
+          <li><a href="#plugins">Plugin architecture</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci-motorsports">Motorsport</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci-openfoam">OpenFOAM</a></li>
+          <li><a href="https://github.com/tanmaysheoran/talosci-lapsim">LapSim</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h3>Docs</h3>
         <ul>
           <li><a href="https://docs.talosci.com/">Documentation</a></li>
-          <li><a href="#install">Quickstart</a></li>
+          <li><a href="https://docs.talosci.com/development/plugins-and-mcp/">Plugin guide</a></li>
           <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Deployment guide</a></li>
           <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/mesh-cells-v1.md">mesh-cells-v1 spec</a></li>
         </ul>
@@ -170,6 +178,8 @@
         <h3>Project</h3>
         <ul>
           <li><a href="https://github.com/tanmaysheoran/talosci">GitHub</a></li>
+          <li><a href="research/">Research</a></li>
+          <li><a href="#questions">FAQ</a></li>
           <li><a href="https://github.com/tanmaysheoran/talosci/blob/main/LICENSE">Apache 2.0</a></li>
           <li><a href="https://arp244.dev">arp244.dev</a></li>
         </ul>

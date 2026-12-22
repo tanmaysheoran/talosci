@@ -1,0 +1,70 @@
+  <section class="sec sec--alt" id="plugins" aria-labelledby="plugins-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-head__copy">
+          <h2 class="sec-h2" id="plugins-h">Optional simulation plugins</h2>
+          <p class="sec-p">Install the Rust VCS and Workbench on their own. Add Motorsport, OpenFOAM or LapSim as separate packages, or register your own workers through Python entry points.</p>
+        </div>
+        <a class="text-link" href="https://docs.talosci.com/development/plugins-and-mcp/">Read the plugin guide <span aria-hidden="true">&#8599;</span></a>
+      </div>
+
+      <div class="plugin-host">
+        <div class="plugin-host__main">
+          <span class="wb-tag">Host · tanmaysheoran/talosci</span>
+          <h3>TalosCI core</h3>
+          <p>Standalone Rust VCS, lossless STL, UGRID and OpenFOAM polyMesh storage, generic <code>talos.yaml</code> pipelines, Workbench UI and guarded MCP server with no built-in solver dependencies.</p>
+        </div>
+        <div class="plugin-host__hooks mono">
+          <span>talos_ci.workers</span>
+          <span>talos_ci.plugins.v1</span>
+          <span>Server restart only</span>
+        </div>
+      </div>
+
+      <div class="plugin-grid">
+        <a class="plugin-card" href="https://github.com/tanmaysheoran/talosci-motorsports">
+          <div class="plugin-card__head">
+            <h3>Motorsport</h3>
+            <span class="wb-tag">extra: aero</span>
+          </div>
+          <div class="plugin-card__pkg mono">talosci-motorsport</div>
+          <p>Parametric wing geometry, NeuralFoil aero, full-car aero maps, FSAE and F1 starter projects, rulebook checks and design reports.</p>
+          <div class="plugin-card__foot mono">
+            <span>Workers · Reports</span>
+            <span class="plugin-card__repo">talosci-motorsports <span aria-hidden="true">&#8599;</span></span>
+          </div>
+        </a>
+
+        <a class="plugin-card" href="https://github.com/tanmaysheoran/talosci-openfoam">
+          <div class="plugin-card__head">
+            <h3>OpenFOAM</h3>
+            <span class="wb-tag">extra: openfoam</span>
+          </div>
+          <div class="plugin-card__pkg mono">talosci-openfoam</div>
+          <p>Case setup and OpenFOAM 2406 MPI workers for Docker or Slurm, CFD study routes, live residual charts and 3D surface field views.</p>
+          <div class="plugin-card__foot mono">
+            <span>Study API · Field views</span>
+            <span class="plugin-card__repo">talosci-openfoam <span aria-hidden="true">&#8599;</span></span>
+          </div>
+        </a>
+
+        <a class="plugin-card" href="https://github.com/tanmaysheoran/talosci-lapsim">
+          <div class="plugin-card__head">
+            <h3>LapSim</h3>
+            <span class="wb-tag">extra: lapsim</span>
+          </div>
+          <div class="plugin-card__pkg mono">talosci-lapsim · talosci-lapsim-plugin</div>
+          <p>Standalone Rust quasi-steady lap simulator with built-in F1 and FSAE circuits, plus an optional CI worker, track importer and replay view.</p>
+          <div class="plugin-card__foot mono">
+            <span>Standalone CLI · Replay</span>
+            <span class="plugin-card__repo">talosci-lapsim <span aria-hidden="true">&#8599;</span></span>
+          </div>
+        </a>
+      </div>
+
+      <div class="plugin-foot">
+        <p>Historical worker names and cache keys stay compatible across the split. Install all three packages together with the <code>motorsport</code> extra, or build a custom plugin for another solver domain.</p>
+        <a class="text-link" href="https://docs.talosci.com/development/plugins-and-mcp/#write-a-plugin">Write your own plugin <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </div>
+  </section>

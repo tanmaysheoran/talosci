@@ -2,7 +2,7 @@
     <div class="wrap">
       <div class="sec-head">
         <h2 class="sec-h2" id="compare-h">Review a geometry change</h2>
-        <p class="sec-p">In this Formula Student demo, the flap angle changes by 6°. Rotate the wing to see where the surfaces diverge.</p>
+        <p class="sec-p">The VCS compares STL surfaces on its own. Optional Motorsport, OpenFOAM and LapSim plugins add aero and lap metrics to this 6&deg; flap edit.</p>
       </div>
       <div class="wb-shell app-frame" id="hero-wb">
         <div class="wb-topbar">
@@ -117,25 +117,25 @@
               <div id="rail-gates" role="tabpanel" aria-labelledby="rail-tab-gates">
                 <div class="gate-item">
                   <div class="gate-item__head"><span class="gate-item__name">Watertight geometry</span><span class="badge-pass">Passed</span></div>
-                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__meta"><span>Geometry · Motorsport</span><span class="gate-sev">Blocking</span></div>
                   <div class="gate-item__expr">metrics.watertight == true</div>
                   <div class="gate-item__detail">Assertion satisfied</div>
                 </div>
                 <div class="gate-item">
                   <div class="gate-item__head"><span class="gate-item__name">Legality box compliance</span><span class="badge-pass">Passed</span></div>
-                  <div class="gate-item__meta"><span>Geometry</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__meta"><span>Geometry · Motorsport</span><span class="gate-sev">Blocking</span></div>
                   <div class="gate-item__expr">metrics.legality_violations == 0</div>
                   <div class="gate-item__detail">Assertion satisfied</div>
                 </div>
                 <div class="gate-item">
                   <div class="gate-item__head"><span class="gate-item__name">Solver convergence</span><span class="badge-pass">Passed</span></div>
-                  <div class="gate-item__meta"><span>Aero</span><span class="gate-sev">Blocking</span></div>
+                  <div class="gate-item__meta"><span>Aero · OpenFOAM</span><span class="gate-sev">Blocking</span></div>
                   <div class="gate-item__expr">metrics.converged == true and metrics.residual_p_final &lt; 1e-4</div>
                   <div class="gate-item__detail">Assertion satisfied</div>
                 </div>
                 <div class="gate-item">
                   <div class="gate-item__head"><span class="gate-item__name">Aero balance window</span><span class="badge-pass">Passed</span></div>
-                  <div class="gate-item__meta"><span>Aero map</span><span class="gate-sev gate-sev--adv">Advisory</span></div>
+                  <div class="gate-item__meta"><span>Aero map · Motorsport</span><span class="gate-sev gate-sev--adv">Advisory</span></div>
                   <div class="gate-item__expr">43.0 &lt;= metrics.front_balance_pct &lt;= 47.0</div>
                   <div class="gate-item__detail">Assertion satisfied</div>
                 </div>

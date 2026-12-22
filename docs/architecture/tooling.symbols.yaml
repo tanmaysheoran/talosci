@@ -36,11 +36,12 @@ modules:
   site-src/comparison.html: {"symbols": []}
   site-src/header.html: {"symbols": []}
   site-src/installation.html: {"symbols": []}
+  site-src/plugins.html: {"symbols": []}
   site-src/tour.html: {"symbols": []}
   site-src/workbench.html: {"symbols": []}
   site/install.sh: {"symbols": ["check_link", "cleanup", "die", "fetch", "have", "main", "node_ok", "plugin_packages", "rust_ok", "say", "stage_plugins", "usage"]}
   site/scripts/motion.js: {"symbols": ["reveal"]}
-  site/scripts/nav.js: {"symbols": ["initCopyButtons", "initInstall", "initInstall.command", "initInstall.select", "initNav", "initNav.close", "initNav.setOpen"]}
+  site/scripts/nav.js: {"symbols": ["initCopyButtons", "initInstall", "initInstall.command", "initInstall.pluginHint", "initInstall.select", "initNav", "initNav.close", "initNav.setOpen"]}
   site/scripts/param-workbench.js: {"symbols": ["initParamWorkbench", "initParamWorkbench.fmt", "initParamWorkbench.fmtSigned", "initParamWorkbench.highlightTableRow", "initParamWorkbench.impactText", "initParamWorkbench.renderImpacts", "initParamWorkbench.renderMatrix", "initParamWorkbench.renderMatrix.inspectCell", "initParamWorkbench.renderMatrix.xR", "initParamWorkbench.renderMatrix.yD", "initParamWorkbench.renderMatrix.yV", "initParamWorkbench.selectMatrix"]}
   site/scripts/runtime.js: {"symbols": ["onCleanup", "onReady"]}
   site/scripts/tour.js: {"symbols": ["initTour", "initTour.renderReplay", "initTour.renderReplay.sx", "initTour.renderReplay.syD", "initTour.renderReplay.syS", "initTour.renderStage", "initTour.stepReplay", "initTour.xIt", "initTour.yLog"]}

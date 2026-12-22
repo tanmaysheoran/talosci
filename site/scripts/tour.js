@@ -151,6 +151,7 @@
         title: "Stage metrics · Geometry",
         hash: "derivation 26c39bfd456b",
         rows: [
+          ["Plugin", "talosci-motorsport (aero)"],
           ["Watertight manifold", "Valid (0 open edges)", true],
           ["Legality violations", "0 (FSAE 2026)", true],
           ["Frontal area (m²)", "0.1304 (+12.8%)"],
@@ -162,6 +163,7 @@
         title: "Stage metrics · Aero (OpenFOAM)",
         hash: "derivation 439e073c0b1f",
         rows: [
+          ["Plugin", "talosci-openfoam (openfoam)"],
           ["Solver converged", "Yes (400 iters)", true],
           ["Final pressure residual", "6.4e-5 (< 1e-4)", true],
           ["Wing CL / CD", "−0.8617 / 0.1097"],
@@ -173,6 +175,7 @@
         title: "Stage metrics · Aero map",
         hash: "derivation 3a3bf45ea255",
         rows: [
+          ["Plugin", "talosci-motorsport (aero)"],
           ["Full-car CL / CD", "−2.5332 / 0.6624"],
           ["Efficiency (L/D)", "3.8242"],
           ["Front balance (%)", "45.003%", true],
@@ -184,6 +187,7 @@
         title: "Stage metrics · Lap simulation",
         hash: "derivation 9e569f8af658",
         rows: [
+          ["Plugin", "talosci-lapsim-plugin (lapsim)"],
           ["Weighted lap time (s)", "12.016 (−0.003 s)", true],
           ["FSAE Autocross", "15.524 s (101.5 km/h)"],
           ["FSAE Endurance", "16.257 s (88.2 km/h)"],
