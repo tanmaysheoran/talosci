@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from rich.table import Table
 
 from .application import _emit_json, _open_repo, app, audit_app, console, err_console
 
@@ -92,6 +91,8 @@ def audit_summary(
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
     """Show ATR compute utilization by actor and hash-chain verification status."""
+    from rich.table import Table
+
     repo = _open_repo(repo_path)
     rep = repo.audit_summary(actor_type=actor_type, limit=limit)
     if as_json:

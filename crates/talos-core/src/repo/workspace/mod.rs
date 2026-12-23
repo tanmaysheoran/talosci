@@ -14,3 +14,4 @@ pub use stash::Stash;
 pub(in crate::repo) mod file_mode;
 mod patch;
 mod sparse;
+mod sparse_file;

@@ -31,12 +31,18 @@ modules:
     kind: struct
     purpose: Prepare target files in a private transition directory and apply removals before creations cleanly.
   functions:
-  - name: "Workspace<'_>::prepare"
-    visibility: crate
-    purpose: Validate path safety, untracked collisions, file/directory transitions, locks, and local edits before decoding.
   - name: "Workspace<'_>::apply"
     visibility: crate
-    purpose: Persist journal.json, move removed files aside with empty-parent pruning, and hard-link prepared targets.
+    purpose: Persist journal.json, check actual bytes and mode against the recorded fingerprint before moving each original, and hard-link prepared targets.
+- path: crates/talos-core/src/repo/workspace/preflight.rs
+  responsibility: Inspect outgoing paths, check collisions and locks, derive guarded expectations, and decode targets into the journal staging area.
+  functions:
+  - name: "Workspace<'_>::prepare"
+    visibility: crate
+    purpose: Inspect the workspace before staging a target when no outgoing tree entry is supplied.
+  - name: "Workspace<'_>::prepare_replacing"
+    visibility: crate
+    purpose: Stage a replacement or removal with an expected outgoing fingerprint when the tracked file qualifies.
 - path: crates/talos-core/src/repo/workspace/checkout.rs
   responsibility: Switch branches or revisions safely and integrate fast-forward updates through transactional workspace transitions.
   functions:
@@ -100,19 +106,32 @@ tests:
 - path: tests/test_workspace_history.py
 - path: tests/test_cli_worktree_history.py
 - path: tests/test_cli_workspace_regressions.py
+- path: crates/talos-core/tests/sparse_materialization.rs
+  scenarios:
+  - Exercise byte-exact sparse checkout and clone, including trailing holes and corrupt or missing chunks that leave the previous checkout intact.
+- path: crates/talos-core/tests/transition_identity.rs
+  scenarios:
+  - Exercise checkout races, fallback inspection, force, locks, mode changes, sparse and lazy removals, linked worktrees and journal recovery.
+- path: tests/test_transition_edits.py
+  scenarios:
+  - Exercise checkout in a separate process, preserving outside edits across preparation, recovery, and pull integration.
 sources:
+  tests/test_transition_edits.py: Exercise checkout in a separate process, preserving outside edits across preparation, recovery, and pull integration.
+  crates/talos-core/tests/transition_identity.rs: Exercise checkout races, fallback inspection, force, locks, mode changes, sparse and lazy removals, linked worktrees and journal recovery.
+  crates/talos-core/tests/sparse_materialization.rs: Exercise byte-exact sparse checkout and clone, including trailing holes and corrupt or missing chunks that leave the previous checkout intact.
+  crates/talos-core/src/repo/workspace/sparse_file.rs: Stage Unix raw CDC data with zero holes and exact logical size; delegate other layouts and platforms to the normal decoder.
+  crates/talos-core/src/repo/workspace/preflight.rs: Choose guarded expectations or inspect paths, cache artifact identities, and stage replacements before journal application.
   crates/talos-core/src/repo/ignore.rs: Match ordered `.talosignore` glob and negation rules by directory scope,
     always excluding `.talos` and `.git` metadata; retain traversal for reinclusions.
   crates/talos-core/src/repo/paths.rs: Normalize repository-relative paths and enumerate eligible files within
     the workspace.
-  crates/talos-core/src/repo/workspace/checkout.rs: Preflight workspace changes, publish HEAD and integrate
+  crates/talos-core/src/repo/workspace/checkout.rs: Select tracked replacements, publish HEAD and integrate
     fast-forward pulls.
   crates/talos-core/src/repo/workspace/file_mode.rs: Validate link targets and provide type-aware identity,
     executable permissions and recovery inode comparisons without following links.
   crates/talos-core/src/repo/workspace/hydrate.rs: Resolve lazy dependencies and materialize only absent lazy
     or unchanged tracked files.
-  crates/talos-core/src/repo/workspace/mod.rs: Share the private transition and tree types across workspace
-    operations.
+  crates/talos-core/src/repo/workspace/mod.rs: Connect sparse raw staging to workspace operations and share private transition and tree types.
   crates/talos-core/src/repo/workspace/patch.rs: Compute read-only workspace/index/revision diffs with rename detection and stage selected text hunks.
   crates/talos-core/src/repo/workspace/restore.rs: Apply selective restore, index reset with recovery backup, and safe move or removal operations.
   crates/talos-core/src/repo/workspace/staging.rs: Expand tracked paths and directory deletions, filter untracked
@@ -121,12 +140,26 @@ sources:
   crates/talos-core/src/repo/workspace/stash.rs: Capture private staged and working snapshots and reapply changes with 3-way merge fallback.
   crates/talos-core/src/repo/workspace/status.rs: Compare the overlay with disk and distinguish deferred hydration
     from deletion.
-  crates/talos-core/src/repo/workspace/transaction.rs: Journal changed files, coordinate writers, handle file/directory replacements, and recover incomplete publications on open.
+  crates/talos-core/src/repo/workspace/transaction.rs: Journal changed files, recheck actual outgoing fingerprints at apply time, and recover incomplete publications on open.
   crates/talos-core/src/repo/workspace/tree.rs: Overlay staged entries on immutable trees and refresh working
     file identities.
   tests/test_vcs_regressions.py: Verify core VCS, CLI, merge, sequencer, stash, STL diff, and clone regressions.
   tests/test_workspace_history.py: Verify checkout, merge, hunk staging, reset, restore, stash, replay, and crash recovery.
 length_exceptions:
-  crates/talos-core/src/repo/workspace/transaction.rs: Write locking, two-phase file/directory replacement, collision checks, and crash recovery must uphold one atomic journal contract.
+  crates/talos-core/tests/transition_identity.rs: Timed edits, recovery assertions and branch identity checks share one transition fixture and hook setup.
+  crates/talos-core/src/repo/workspace/transaction.rs: Writer locking, guarded application and crash recovery share the workspace journal and commit marker.
   crates/talos-core/src/repo/workspace/patch.rs: Hunk selection and the unified comparison share workspace identity,
     text limits and historical materialization rules.
+design_notes:
+  crates/talos-core/src/repo/workspace/preflight.rs:
+  - A non-forced tree replacement or removal may derive its expected fingerprint from the outgoing artifact
+    only for a tracked regular or executable file whose mode, hydrated stat row, artifact ID, size, mtime
+    and content identity agree. Preparation metadata selects an expectation; application still reads the
+    actual bytes and mode immediately before moving the original.
+  - Forced operations, callers without an outgoing entry, unchanged targets and other nonqualifying paths
+    use the existing inspection path with its untracked, lock and collision rules. Force can discard tracked
+    edits present at inspection; journal application still checks the inspected fingerprint.
+  crates/talos-core/src/repo/workspace/sparse_file.rs:
+  - The verified raw decoder writes staged Unix files through a zero-block sink; trailing holes set the
+    final logical length explicitly. Extent savings depend on filesystem support. The prepared file is
+    synced and published by the normal journal, preserving its bytes, mode and recovery behavior.

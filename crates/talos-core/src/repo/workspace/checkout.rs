@@ -53,12 +53,19 @@ impl TalosRepo {
         force: bool,
         wanted: impl Fn(&TreeEntry) -> bool,
     ) -> Result<()> {
-        let head = self.entries(self.read_head()?.1)?;
-        let current = self.staged_entries()?;
+        let head_id = self.read_head()?.1;
+        let head = self.entries(head_id)?;
+        let staged = self.index.list_staging()?;
+        let overlaid = if staged.is_empty() {
+            None
+        } else {
+            Some(self.overlay(head_id, staged)?)
+        };
+        let current = overlaid.as_ref().unwrap_or(&head);
         let promises = self.promises()?;
         let mut deferred = BTreeSet::new();
-        for path in current.keys().filter(|p| !target.contains_key(*p)) {
-            work.prepare(path, None, true, force)?;
+        for (path, entry) in current.iter().filter(|(p, _)| !target.contains_key(*p)) {
+            work.prepare_replacing(path, None, Some(entry), true, force)?;
         }
         for (path, e) in target {
             let materialize = wanted(e) && !self.is_filtered(e, &promises)?;
@@ -68,9 +75,10 @@ impl TalosRepo {
             if !materialize && !current.contains_key(path) && !head.contains_key(path) {
                 continue;
             }
-            work.prepare(
+            work.prepare_replacing(
                 path,
                 materialize.then_some(e),
+                current.get(path),
                 current.contains_key(path) || head.contains_key(path),
                 force,
             )?;
@@ -80,13 +88,24 @@ impl TalosRepo {
         self.index.clear_staging()?;
         self.index.clear_conflicts()?;
         for e in target.values() {
-            if e.mode == workspace::file_mode::LINK && !deferred.contains(&e.path) {
-                self.validate_link(
-                    &e.path,
-                    &workspace::file_mode::link_bytes(&self.checked_leaf(&e.path)?)?,
-                )?;
+            let hydrated = !deferred.contains(&e.path);
+            let mut mtime_ns = 0;
+            if hydrated {
+                let path = self.checked_leaf(&e.path)?;
+                if e.mode == workspace::file_mode::LINK {
+                    self.validate_link(&e.path, &workspace::file_mode::link_bytes(&path)?)?;
+                }
+                mtime_ns = file_mtime_ns(&fs::symlink_metadata(&path)?);
             }
-            self.refresh_stat(e, !deferred.contains(&e.path))?;
+            let (content_hash, size_bytes) = work.content(&e.artifact_id)?;
+            self.index.upsert_working_stat(&WorkingStatRow {
+                path: e.path.clone(),
+                artifact_id: e.artifact_id,
+                hydrated,
+                content_hash,
+                size_bytes,
+                mtime_ns,
+            })?;
         }
         Ok(())
     }

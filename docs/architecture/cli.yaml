@@ -6,12 +6,12 @@ invariants:
 - Resolve installed templates, workers and report formats lazily. Bare repository operations remain offline.
 - The serve and worker start commands require matching pipeline plugins. Worker registration and project
   transfers use separate credentials; the latter use the account saved by login or a supplied token.
-- The console entry point registers command modules on one Typer application. TalosGroup separates paths after
-  the argument separator and handles repository errors. Replay instructions come from the configured editor
+- The console entry point exposes one Typer app and resolves command families on demand. TalosGroup handles
+  repository errors, path separators and push lease syntax. Replay instructions come from the configured editor
   and are revalidated in Rust.
 modules:
 - path: python/talos_ci/cli/application.py
-  responsibility: Host the shared Typer app, TalosGroup error and separator handling, JSON output helpers, and update notices.
+  responsibility: Host the shared Typer app, deferred root group, error and argument handling, JSON helpers, and update notices.
   types:
   - name: TalosGroup
     kind: class
@@ -20,6 +20,12 @@ modules:
     - name: invoke
       visibility: public
       purpose: Propagate Click and Typer exits directly while reporting repository RuntimeError, ValueError, and OSError cleanly.
+- path: python/talos_ci/cli/dispatch.py
+  responsibility: Resolve command families on demand and assemble the corresponding Typer registrations in their declared order.
+  types:
+  - name: CommandTable
+    kind: class
+    purpose: Expose command names before loading their implementations and retain ordinary mapping behavior.
 - path: python/talos_ci/cli/workspace.py
   responsibility: Register init, status, add, checkout, hydrate, lock, and unlock workspace CLI commands.
   functions:
@@ -76,7 +82,7 @@ modules:
   functions:
   - name: fsck
     visibility: public
-    purpose: Print accumulated native integrity errors and return a failure status without opening a writable repository.
+    purpose: Print native integrity errors without opening a writable repository and explain how to use TMPDIR on Unix to select a temporary root outside the main repository tree and current worktree.
   - name: git_import
     visibility: public
     purpose: Convert a Git repository into a new offline Talos repository with a mapping report.
@@ -156,16 +162,21 @@ tests:
 - path: tests/test_cli_workspace_regressions.py
 - path: tests/test_cli_simulation_bisect.py
 - path: tests/integration/test_interchange_cli.py
+- path: tests/test_command_startup.py
+  scenarios:
+  - Compare deferred help, command ordering, imports, completion and argument handling with eager Typer registration, including custom commands and mapping changes.
 sources:
+  tests/test_command_startup.py: Compare deferred help, command ordering, imports, completion and argument handling with eager Typer registration, including custom commands and mapping changes.
+  python/talos_ci/cli/dispatch.py: Map names to module families, preserve registration order and apply version-gated scalar parameter handling.
   python/talos_ci/cli/interchange.py: Register and render portable repository operations and the OpenSSH helper entry point.
-  python/talos_ci/cli/__init__.py: Re-export the Typer application and console entry point for package consumers.
-  python/talos_ci/cli/application.py: Parse shared options and map repository exceptions to CLI exit codes.
-  python/talos_ci/cli/audit.py: Register audit verification, ATR usage, and garbage-collection CLI commands.
+  python/talos_ci/cli/__init__.py: Identify the CLI package with a module docstring.
+  python/talos_ci/cli/application.py: Configure the deferred root group, shared options, consoles and repository error handling.
+  python/talos_ci/cli/audit.py: Register lineage, audit verification, ATR usage and garbage collection; load table rendering for the summary.
   python/talos_ci/cli/changes.py: Expose staged file operations, restore, stash and historical exports.
   python/talos_ci/cli/history.py: Register commit, amend, log, diff, merge, and conflict-resolution CLI commands.
   python/talos_ci/cli/identity.py: Register config, whoami, and global user identity CLI commands.
   python/talos_ci/cli/install.py: List components and explain local package preparation before installing plugin extras.
-  python/talos_ci/cli/main.py: Register command families on the stable console script entry point.
+  python/talos_ci/cli/main.py: Expose the stable console and module entry points and resolve command module attributes on access.
   python/talos_ci/cli/mesh.py: Register mesh inspection, verification, preview, benchmark, and codec configuration commands.
   python/talos_ci/cli/mesh_merge_render.py: Render grouped OpenFOAM mesh merge summaries, regions, approval prompts, and regeneration dispatch.
   python/talos_ci/cli/references.py: Render branch tracking, tag and reflog commands through the repository
@@ -190,3 +201,13 @@ sources:
     branch, and merge-preserving rebase recovery from unresolved or unstaged conflict edits.
   tests/test_cli_simulation_bisect.py: Bisect a geometry gate with the real simulation CLI in isolated probe repositories.
   tests/test_polymesh_merge_cli.py: Exercise OpenFOAM polyMesh merge bindings, CLI preview, region resolution, export, and pull merge workflows.
+design_notes:
+  python/talos_ci/cli/dispatch.py:
+  - Declare built-in names and owning command families in the dispatch table. A command lookup imports the
+    required family or families; root help resolves the whole table and completion can resolve the matching
+    commands. Build filtered views of normal Typer registrations and preserve later registrations.
+  - Only Typer 0.29.3 uses the parameter shortcut. It handles a missing optional scalar str, bool or Path
+    on eligible built-in parameters when the original callback is unchanged and no runtime parameter has
+    been built. Callback cases are limited to generated help and root completion. Other versions, custom
+    dispatch and parameter behavior, explicit values, required or repeated values, parsers, files and prompts
+    use standard Typer processing.

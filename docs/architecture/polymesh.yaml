@@ -11,15 +11,21 @@ invariants:
   an existing directory.
 modules:
 - path: crates/talos-core/src/cas/polymesh_delta.rs
-  responsibility: Materialize flat polymesh-delta-v1 layouts or raw chunk streams to disk with BLAKE3 verification.
+  responsibility: Verify raw and delta content and materialize flat polymesh-delta-v1 layouts with reusable topology scratch.
   types:
   - name: PolyMeshDecoder
     kind: struct
-    purpose: Cache shared decoded base points and topology across multi-file polyMesh materialization.
+    purpose: Reuse verified base points and topology across compatible polyMesh verification and materialization.
     methods:
     - name: decode_file
       visibility: public
       purpose: Reconstruct and hash-verify a target polyMesh member file from its stored delta layout.
+- path: crates/talos-core/src/cas/polymesh_delta/scratch.rs
+  responsibility: Verify points and topology outputs and diagnose scratch capacity failures.
+  functions:
+  - name: PolyMeshDecoder::verify
+    visibility: crate
+    purpose: Check the exact decoded length and content hash for the requested polyMesh layout member.
 - path: crates/talos-core/src/polymesh/points.rs
   responsibility: Pair reciprocal nearest points and encode or decode lossless binary OpenFOAM point coordinate deltas.
   functions:
@@ -53,8 +59,8 @@ modules:
 tests:
 - path: crates/talos-core/tests/polymesh_vcs.rs
 sources:
-  crates/talos-core/src/cas/polymesh_delta.rs: Materialize a flat polyMesh delta, or a raw chunk stream, into
-    a file.
+  crates/talos-core/src/cas/polymesh_delta/scratch.rs: Check scratch capacity, report space failures and verify points deltas without a decoded output file.
+  crates/talos-core/src/cas/polymesh_delta.rs: Verify raw streams and materialize flat polyMesh deltas using reusable topology scratch.
   crates/talos-core/src/cas/polymesh_delta/tests.rs: Verify polyMesh delta decoding, corrupt chunk rejection, and atomic file publication.
   crates/talos-core/src/polymesh/cell_match.rs: Cell matching from an injective face map.
   crates/talos-core/src/polymesh/changes.rs: Compute exact 24-byte coordinate diffs and framing conflicts across mapped base, ours, and theirs vertices.
@@ -62,7 +68,7 @@ sources:
   crates/talos-core/src/polymesh/compose/mod.rs: Expose point coordinate and disjoint interior cavity mesh composition helpers.
   crates/talos-core/src/polymesh/compose/points.rs: Compose merged OpenFOAM points preserving bit-exact raw framing and base coordinates.
   crates/talos-core/src/polymesh/compose/topology.rs: Assemble disjoint interior cavity topology replacements and independently verify re-read counts.
-  crates/talos-core/src/polymesh/container.rs: Define versioned binary patch container headers, stream bounds, and BLAKE3 trailers.
+  crates/talos-core/src/polymesh/container.rs: Define versioned patch framing and checksums, and read a bounded identity prefix to estimate topology output sizes.
   crates/talos-core/src/polymesh/correspondence.rs: Verify stable-label point, face, owner, neighbour, and boundary correspondence between mesh revisions.
   crates/talos-core/src/polymesh/domain_tests.rs: Exercise analytic geometry, inversion, SAT intersection, quality, permutation, and checkMesh parser oracles.
   crates/talos-core/src/polymesh/face_match.rs: Exact face matching through disk buckets of canonical polygon
@@ -73,7 +79,7 @@ sources:
   crates/talos-core/src/polymesh/foam.rs: Memory-map and parse binary OpenFOAM polyMesh points, faces, owner, and neighbour headers.
   crates/talos-core/src/polymesh/foam/incidence.rs: Build borrowed cell-to-face incidence views over parsed OpenFOAM owner and neighbour arrays.
   crates/talos-core/src/polymesh/foam/validation.rs: Validate OpenFOAM binary list headers, offsets, and label ranges before matching.
-  crates/talos-core/src/polymesh/mod.rs: Expose public OpenFOAM polyMesh delta codecs, parsers, and profiling helpers.
+  crates/talos-core/src/polymesh/mod.rs: Expose public OpenFOAM polyMesh codecs and parsers and share the topology scratch estimator internally.
   crates/talos-core/src/polymesh/payload.rs: Encode and replay block-framed face codes, vertex residuals, and incident cell streams.
   crates/talos-core/src/polymesh/permutation.rs: Verify deterministic point, face, cycle, orientation, and cell bijections while rejecting symmetric ambiguity.
   crates/talos-core/src/polymesh/points.rs: Versioned, lossless binary OpenFOAM point deltas and reciprocal
@@ -185,6 +191,16 @@ length_exceptions:
   scripts/polymesh_delta.py: The command coordinates paired input validation and staged output checks for one
     delta experiment.
 design_notes:
+  crates/talos-core/src/cas/polymesh_delta/scratch.rs:
+  - Points verification streams reconstructed bytes to the size and BLAKE3 verifier. Scratch still holds
+    the patch and any base points that cannot be reused from verified topology work.
+  - Topology verification needs peak space for the base and patch inputs and all sibling outputs. Reuse
+    decoded siblings only for matching base, patch and chunk identities; validate each requested output
+    against its own layout. Report insufficient space against the scratch directory.
+  crates/talos-core/src/polymesh/container.rs:
+  - Read the untrusted short topology identity prefix solely for sizing preflight, including comparing
+    the requested member's advertised size to its layout. The full decoder verifies framing, checksums
+    and output identities independently.
   crates/talos-core/src/cas/polymesh_delta.rs:
   - Every chunk must match its declared length, so checking the declared total up front also fixes the final
     size before anything is written.

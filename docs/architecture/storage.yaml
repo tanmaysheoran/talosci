@@ -10,8 +10,9 @@ invariants:
   that already published history required. A visible name is not proof.
 - A failed synchronization is always an error. Never skip it, retry it silently, treat it as a codec fallback,
   or accept a visible key as a concurrent winner. The caller must confirm the key again.
-- Reads, presence checks, integrity inspection, pricing and diffs never create directories or synchronize
-  files.
+- Reads, presence checks, stored-length accounting, integrity inspection, pricing and diffs do not create
+  directories or write or synchronize files in the repository store. Integrity reconstruction may use
+  scratch outside the checked tree.
 modules:
 - path: crates/talos-core/src/cas/durability.rs
   responsibility: Write, install, replace and confirm files with the directory synchronization that makes each name durable.
@@ -190,6 +191,9 @@ length_exceptions:
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
+  crates/talos-core/src/cas/store.rs:
+  - Transfer counters use the byte length of the stored export. Logical size measures the decoded artifact.
+    The stored length supplies no proof of chunk identity, durability or publication eligibility.
   crates/talos-core/src/cas/durability.rs:
   - The order for new content is temporary write, file sync, no-replace install, then a sync of each directory
     from the parent to the root. A failure after install leaves the complete file visible and reports

@@ -24,6 +24,12 @@ modules:
     - name: call_hex
       visibility: crate
       purpose: Acquire the repository guard, run a hash-returning operation, and encode the digest as hex.
+- path: crates/talos-py/src/blob_sizes.rs
+  responsibility: Expose stored CAS lengths as a bounded native call for transfer accounting.
+  functions:
+  - name: NativeRepo::_stored_lengths
+    visibility: private
+    purpose: Take a blob kind and a list of lowercase hexadecimal hashes and return optional stored byte lengths.
 - path: python/talos_ci/vcs.py
   responsibility: Provide the typed TalosRepository Python facade composing workspace, reference, change, and replay mixins.
   types:
@@ -117,10 +123,11 @@ modules:
 tests:
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/blob_sizes.rs: Validate typed length batches at the Python boundary and return native results as integers or None in request order.
   crates/talos-py/src/interchange.rs: Expose native integrity, transfer and release interchange reports and own the SSH byte buffers passed across the PyO3 boundary.
   crates/talos-py/src/changes.rs: Bind reset, restore, rm, mv, compare, hunk staging, stash, and sequencer operations to PyO3.
   crates/talos-py/src/history.rs: Bind commit, branch, log, snapshot, derivation, and lineage queries to PyO3.
-  crates/talos-py/src/lib.rs: Define NativeRepo mutex helpers, error mapping, global config, and top-level PyO3 exports.
+  crates/talos-py/src/lib.rs: Define NativeRepo guard and error mapping, global configuration, and native module registration including blob sizes.
   crates/talos-py/src/mesh_merge.rs: Bind grouped OpenFOAM mesh merge, preview, region resolution, and approval methods to PyO3.
   crates/talos-py/src/recovery.rs: Bind revision resolution, tags, reflog, branch tracking, and strategy merges to PyO3.
   crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, and audit ledger methods to PyO3.
@@ -133,7 +140,7 @@ sources:
   python/talos_ci/_optional.py: Check optional modules lazily and distinguish local plugin setup from host-only installs.
   python/talos_ci/changes.py: Wrap workspace diff, patch staging, reset, restore, rm, mv, and stash native bindings.
   python/talos_ci/mesh_merge.py: Wrap grouped OpenFOAM mesh merge review, preview, region resolution, and export bindings.
-  python/talos_ci/references.py: Branch, release, recovery and remote operations on a native repository.
+  python/talos_ci/references.py: Wrap branch, release, recovery and remote operations, exposing the length lookup only when the native wheel provides it.
   python/talos_ci/replay.py: Expose ordered replay plans, history replacement and restart controls to Python.
   python/talos_ci/vcs.py: Own NativeRepo and expose typed Python repository operations.
   python/talos_ci/workspace_history.py: Expose the workspace and historical queries plus durable probe
@@ -142,3 +149,10 @@ sources:
 length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
+design_notes:
+  crates/talos-py/src/blob_sizes.rs:
+  - Require a list of at most 1024 lowercase 64-digit hexadecimal hashes before taking the repository guard.
+    Rust validates the kind and uniqueness. Return a typed list of integers or None; propagate lookup errors.
+  python/talos_ci/references.py:
+  - The facade forwards the native method when present and returns None for older wheels. The adapter then
+    uses its existing accounting path; it does not treat a native lookup failure as a missing binding.

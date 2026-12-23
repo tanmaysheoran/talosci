@@ -68,6 +68,8 @@ modules:
     purpose: Inspect a copied index and shared CAS without opening a mutable repository handle.
     invariants:
     - The existing writer lock is acquired shared without creating it, and the index and WAL are copied without triggering migration, recovery, or SQLite sidecar writes in the original.
+    - Resolve the system temporary root and refuse it inside either the current worktree or the main repository tree.
+      Copy the index and WAL and keep codec reconstruction in separate operation-local temporary directories.
     - The graph starts at indexed snapshots, refs, staging, hydrated entries in every worktree, and retention roots; every stored object and chunk is also checked.
     - Only explicit partial-transfer promises or lazy-only history reachable from a configured, permitted legacy tracking remote can defer a missing chunk. Staging, hydrated worktrees, and newly introduced local lazy artifacts require their bytes even when a remote contains the history.
     - A symbolic HEAD must name a valid local branch. A primary HEAD without any local branch or recorded HEAD movement may be unborn, including during bundle validation before refs are published.
@@ -81,7 +83,11 @@ tests:
   scenarios:
   - Distinguish lazy workspace flags from known partial transfers, including locally published chunks and hydration in linked worktrees
   - Validate symbolic HEAD targets and missing snapshot refs while permitting an unborn HEAD
+- path: tests/integration/test_mesh_scratch.py
+  scenarios:
+  - Exercise raw verification under a scratch limit, topology against a read-only store, scratch failure cleanup, protected worktrees and partial-transfer promises.
 sources:
+  tests/integration/test_mesh_scratch.py: Exercise raw verification under a scratch limit, topology against a read-only store, scratch failure cleanup, protected worktrees and partial-transfer promises.
   crates/talos-core/src/error.rs: Define recoverable repository, storage, merge and transport error variants.
   crates/talos-core/src/lib.rs: Export repository, storage, index and solver-independent codec APIs.
   crates/talos-core/src/repo/config.rs: Repository configuration (`.talos/config.toml`) and global user configuration
@@ -93,7 +99,7 @@ sources:
   crates/talos-core/src/repo/config/tests.rs: Verify config precedence, lock owner migration, and validation edge cases.
   crates/talos-core/src/repo/lifecycle.rs: Initialize or locate repository metadata and reconcile interrupted
     writes on opening.
-  crates/talos-core/src/repo/integrity.rs: Check connectivity and reconstruct verified layout bytes in an independent read-only integrity pass.
+  crates/talos-core/src/repo/integrity.rs: Check graph connectivity and verify complete layouts using an operation-local directory outside the checked repository.
   crates/talos-core/src/repo/integrity/metadata.rs: Enumerate index and workspace roots, validate HEAD and ref targets, and read legacy tracking and local publication evidence.
   crates/talos-core/src/repo/linked_trees.rs: Register workspaces, route shared metadata and check branch
     occupancy under the writer lock.
@@ -115,6 +121,7 @@ safety:
     - Map only nonempty regular files. Ingestion requires no concurrent writes or truncation during the borrowed
       byte access.
 length_exceptions:
+  crates/talos-core/src/repo/integrity.rs: Graph traversal, access classification and layout verification share the read-only check state and one error report.
   crates/talos-core/src/repo/config.rs: Local configuration loading, saving, key validation and mesh merge policy routing share one typed config facade.
 design_notes:
   crates/talos-core/src/repo/config.rs:

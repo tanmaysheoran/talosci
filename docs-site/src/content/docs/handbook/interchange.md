@@ -7,6 +7,13 @@ description: Check repository integrity, move Git and Talos histories, exchange 
 
 `talos fsck` checks refs and HEAD, stored objects, index relationships, reconstructed layout bytes and chunk frames. It exits nonzero when it finds corruption. `--json` separates `errors` from `deferred` dependencies: recorded shallow or filtered data and lazy-only history from a configured legacy remote. Marking a local file lazy does not excuse a missing chunk, and hydrated files in linked worktrees still require their chunks. The checker uses a temporary copy of the SQLite index; it does not perform recovery, repair or network requests.
 
+On Unix, use `TMPDIR` to choose a writable temporary filesystem outside both
+the current worktree and the main repository tree. Raw layouts are verified
+without writing a reconstructed file, and points deltas need scratch for inputs
+only. OpenFOAM topology deltas still need peak space for the base files, patch,
+and all sibling outputs (faces, owner and neighbour). If `fsck` reports
+insufficient scratch space, use a larger temporary filesystem and rerun it.
+
 ## Convert a Git repository
 
 ```sh

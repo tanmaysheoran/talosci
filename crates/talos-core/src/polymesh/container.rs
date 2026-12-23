@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 
 use super::foam::{bad, mmap, Mesh, Result};
@@ -110,6 +110,8 @@ pub struct Identity {
 }
 
 impl Identity {
+    const WIRE_SIZE: usize = 8 + 32;
+
     pub(super) fn measured(len: u64, hash: blake3::Hash) -> Self {
         Self {
             len,
@@ -153,6 +155,29 @@ impl Identity {
         }
         Ok(())
     }
+}
+
+pub(crate) fn scratch_output_lengths(
+    mut patch: impl Read,
+) -> Result<Option<[(&'static str, u64); OUTPUT_FILES.len()]>> {
+    let mut header =
+        [0; MAGIC.len() + (BASE_FILES.len() + OUTPUT_FILES.len()) * Identity::WIRE_SIZE];
+    match patch.read_exact(&mut header) {
+        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+        result => result?,
+    }
+    let Some(rest) = header.strip_prefix(MAGIC.as_slice()) else {
+        return Ok(None);
+    };
+    let mut input = Reader { rest };
+    for _ in BASE_FILES {
+        Identity::read(&mut input)?;
+    }
+    let mut outputs = OUTPUT_FILES.map(|name| (name, 0));
+    for (_, length) in &mut outputs {
+        *length = Identity::read(&mut input)?.len;
+    }
+    Ok(Some(outputs))
 }
 
 #[derive(Clone, Copy)]
@@ -390,5 +415,45 @@ impl Unpack {
             self.words(input, &mut result, (len - start).min(MAP_BLOCK), true)?;
         }
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TARGET_SIZES: [u64; OUTPUT_FILES.len()] = [12, (1 << 32) + 7, 0];
+
+    fn identity_prefix() -> Vec<u8> {
+        let mut header = Vec::new();
+        let mut output = Writer::new(&mut header);
+        output.raw(MAGIC).unwrap();
+        let hash = blake3::hash(b"identity");
+        for length in [9; BASE_FILES.len()].into_iter().chain(TARGET_SIZES) {
+            Identity::measured(length, hash).write(&mut output).unwrap();
+        }
+        header
+    }
+
+    #[test]
+    fn scratch_estimator_reads_only_the_unverified_identity_prefix() {
+        let mut bytes = identity_prefix();
+        let prefix_len = bytes.len();
+        bytes.extend_from_slice(&[0; 32]);
+        let mut input = io::Cursor::new(bytes.as_slice());
+        let expected = [("faces", 12), ("owner", (1 << 32) + 7), ("neighbour", 0)];
+        assert_eq!(scratch_output_lengths(&mut input).unwrap(), Some(expected));
+        assert_eq!(input.position(), prefix_len as u64);
+        assert!(Reader::verified(&bytes).is_err());
+    }
+
+    #[test]
+    fn scratch_estimator_ignores_short_or_unrecognized_headers() {
+        let mut bytes = identity_prefix();
+        for length in 0..bytes.len() {
+            assert_eq!(scratch_output_lengths(&bytes[..length]).unwrap(), None);
+        }
+        bytes[0] ^= 1;
+        assert_eq!(scratch_output_lengths(bytes.as_slice()).unwrap(), None);
     }
 }

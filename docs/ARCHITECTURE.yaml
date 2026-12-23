@@ -57,6 +57,7 @@ subsystems:
     dependencies:
     - storage
     - index
+    - mesh
   storage:
     document: architecture/storage.yaml
     inventory: architecture/storage.symbols.yaml
@@ -196,6 +197,21 @@ flows:
   - index
   - storage
   - mesh
+  - polymesh
+  integrity_check:
+  - cli
+  - bindings
+  - repository
+  - index
+  - storage
+  - mesh
+  - polymesh
+  remote_transfer_accounting:
+  - cli
+  - remotes
+  - bindings
+  - storage
+  - index
   replay:
   - cli
   - bindings

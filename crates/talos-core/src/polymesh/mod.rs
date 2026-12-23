@@ -35,6 +35,7 @@ pub mod view;
 
 use std::io::{self, Read, Write};
 
+pub(crate) use container::scratch_output_lengths;
 pub(crate) use topology::{decode as decode_with_gpu, encode as encode_with_gpu, verify_topology};
 pub use topology::{
     decode_topology, decode_topology_with_report, encode_topology, encode_topology_with_report,

@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "provenance": "CAS bytes exported by the native repository from the two UTF-8 files below. Wire bytes assembled independently from the v1 fixed-width field table.",
+  "source_files_utf8": {
+    "notes.txt": "wing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\nwing span 1200 mm\n",
+    "scale.txt": "wing span 900 mm\n"
+  },
+  "layout_serialized_blake3": "5f14d74fc484677df45456ac191944e509be322bcf17a45e69c4c7376f20b950",
+  "inputs": {
+    "artifact": {
+      "kind": "object",
+      "key": "47a55438484f9db58f474ea04f5b58e566ee3586ec7909446922f7bf7a5562c4",
+      "payload_hex": "7b2274797065223a226172746966616374222c22736368656d615f76657273696f6e223a312c226b696e64223a2267656e657269632e74657874222c226d656469615f74797065223a22746578742f706c61696e222c2273697a655f6279746573223a3238382c22636f6e74656e745f68617368223a2263393133646532386237333966306435326563363636373534363036643638663730353662643533383933326462373331653931313130386562386466356364227d"
+    },
+    "selected_layout": {
+      "kind": "layout",
+      "key": "c913de28b739f0d52ec666754606d68f7056bd538932db731e911108eb8df5cd",
+      "payload_hex": "7b2274797065223a226c61796f7574222c22736368656d615f76657273696f6e223a312c22636f6e74656e745f68617368223a2263393133646532386237333966306435326563363636373534363036643638663730353662643533383933326462373331653931313130386562386466356364222c2273697a655f6279746573223a3238382c22656e636f64696e67223a227261772d636463222c226368756e6b73223a5b7b2268617368223a2263393133646532386237333966306435326563363636373534363036643638663730353662643533383933326462373331653931313130386562386466356364222c226f6666736574223a302c2273697a65223a3238387d5d7d"
+    },
+    "encoded_chunk": {
+      "kind": "chunk",
+      "key": "c913de28b739f0d52ec666754606d68f7056bd538932db731e911108eb8df5cd",
+      "payload_hex": "0128b52ffd602000cd00009077696e67207370616e2031323030206d6d0a0100164a9d61"
+    },
+    "other_chunk": {
+      "kind": "chunk",
+      "key": "f48f5d10788c903bf7923119e5da89f2489cb33922c9c76f589896c57d49ef49",
+      "payload_hex": "0077696e67207370616e20393030206d6d0a"
+    },
+    "structural_object": {
+      "kind": "object",
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "payload_hex": "616263"
+    }
+  },
+  "pages": {
+    "read": {
+      "operation": "read",
+      "records": [
+        "artifact",
+        "selected_layout",
+        "encoded_chunk"
+      ],
+      "request": [
+        "artifact",
+        "selected_layout",
+        "encoded_chunk"
+      ],
+      "more": false,
+      "file": "read.hex",
+      "wire_bytes": 625,
+      "wire_sha256": "45521bcc7ef44026e73d0d6d2955a536968326b3d877222349b900d83534bf06"
+    },
+    "write_chunks": {
+      "operation": "write",
+      "records": [
+        "encoded_chunk",
+        "other_chunk"
+      ],
+      "request": null,
+      "more": false,
+      "file": "write_chunks.hex",
+      "wire_bytes": 152,
+      "wire_sha256": "be47f11eae677e1602cec98ca65be024cc9dfb9f1738e65caf3dbd542758e1b3"
+    },
+    "continuation": {
+      "operation": "read",
+      "records": [
+        "artifact",
+        "selected_layout"
+      ],
+      "request": [
+        "artifact",
+        "selected_layout",
+        "encoded_chunk"
+      ],
+      "more": true,
+      "file": "continuation.hex",
+      "wire_bytes": 548,
+      "wire_sha256": "5b89d262810bf945a04dc1426f557856058d3541f0df41d5f734ca58f259036b"
+    },
+    "continuation_tail": {
+      "operation": "read",
+      "records": [
+        "encoded_chunk"
+      ],
+      "request": [
+        "encoded_chunk"
+      ],
+      "more": false,
+      "file": "continuation_tail.hex",
+      "wire_bytes": 93,
+      "wire_sha256": "fa42630a3152f9a250ae5708fb22afbd86eb72be46d2111cf3705ca172fb5888"
+    },
+    "singleton": {
+      "operation": "read",
+      "records": [
+        "other_chunk"
+      ],
+      "request": [
+        "other_chunk"
+      ],
+      "more": false,
+      "file": "singleton.hex",
+      "wire_bytes": 75,
+      "wire_sha256": "4c1524344fd09b6c31b6b72cc4d5eebdf4d4490cfb4243267a2ca06826739c28"
+    },
+    "structural_only": {
+      "operation": "read",
+      "records": [
+        "structural_object"
+      ],
+      "request": [
+        "structural_object"
+      ],
+      "more": false,
+      "file": "structural_only.hex",
+      "wire_bytes": 60,
+      "wire_sha256": "9250df8d2511d5fdfcc8d77907273f04326ef641dbdfbf2d5b2a4d62c4a3948a"
+    }
+  },
+  "legacy_singleton": {
+    "record": "other_chunk",
+    "file": "legacy_singleton.hex",
+    "wire_bytes": 18,
+    "wire_sha256": "c241b1eab6339e92eb9d055690266d8e0c01cc73a4c39cafaad288aebad29dcc"
+  }
+}

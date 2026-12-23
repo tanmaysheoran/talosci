@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Self
 
@@ -169,6 +169,10 @@ class References:
 
     def export_raw_blob(self, kind: str, hash_hex: str) -> bytes:
         return bytes(self._native.export_raw_blob(kind, hash_hex))
+
+    @property
+    def _stored_lengths(self) -> Callable[[str, list[str]], list[int | None]] | None:
+        return getattr(self._native, "_stored_lengths", None)
 
     def import_raw_blob(self, kind: str, hash_hex: str, data: bytes) -> None:
         self._native.import_raw_blob(kind, hash_hex, data)

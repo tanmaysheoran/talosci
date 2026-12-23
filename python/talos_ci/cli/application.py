@@ -1,26 +1,32 @@
 from __future__ import annotations
 
-import json
 import os
-import shlex
-import subprocess
 import sys
-import tempfile
+from functools import cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
-from rich.console import Console
-from rich.markup import escape
 
-from talos_ci import (
-    TalosRepository,
-    core_version,
-    updates,
-)
-from talos_ci._optional import MissingExtraError, require_extra
+from .dispatch import CommandTable, registration_order, streamline_params
 
-console = Console()
-err_console = Console(stderr=True)
+if TYPE_CHECKING:
+    from rich.console import Console
+
+    from talos_ci import TalosRepository
+
+
+@cache
+def _shared_console(name: str) -> Console:
+    from rich.console import Console
+
+    return Console(stderr=name == "err_console")
+
+
+def __getattr__(name: str):
+    if name in {"console", "err_console"}:
+        return _shared_console(name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class TalosGroup(typer.core.TyperGroup):
@@ -48,7 +54,29 @@ class TalosGroup(typer.core.TyperGroup):
             raise typer.Exit(1) from exc
 
 
+class _DeferredTalosGroup(TalosGroup):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.commands = CommandTable(app, self.commands)
+
+    def list_commands(self, ctx):
+        if registration_order():
+            return list(self.commands)
+        return super().list_commands(ctx)
+
+    def get_params(self, ctx):
+        return streamline_params(self, super().get_params(ctx), root=True)
+
+    def format_help(self, ctx, formatter):
+        self.commands.load()
+        return super().format_help(ctx, formatter)
+
+
 def edit_text(text: str, *, repo=None, editor: str | None = None) -> str | None:
+    import shlex
+    import subprocess
+    import tempfile
+
     cmd_str = (
         editor
         or (repo.config_get("core.editor") if repo is not None else None)
@@ -56,7 +84,9 @@ def edit_text(text: str, *, repo=None, editor: str | None = None) -> str | None:
         or os.getenv("EDITOR")
         or ("notepad" if os.name == "nt" else "vi")
     )
-    with tempfile.NamedTemporaryFile(mode="w+", encoding="utf-8", suffix=".txt", delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(
+        mode="w+", encoding="utf-8", suffix=".txt", delete=False
+    ) as tmp:
         tmp.write(text)
         tmp_path = Path(tmp.name)
     try:
@@ -70,7 +100,7 @@ def edit_text(text: str, *, repo=None, editor: str | None = None) -> str | None:
 
 
 app = typer.Typer(
-    cls=TalosGroup,
+    cls=_DeferredTalosGroup,
     name="talos",
     help="TalosCI — Version control for engineering models.",
     no_args_is_help=True,
@@ -112,26 +142,38 @@ app.add_typer(worker_app, name="worker")
 
 
 def _open_repo(repo_path: Path | None = None) -> TalosRepository:
+    from talos_ci import TalosRepository
+
     return TalosRepository.open(repo_path or Path.cwd())
 
 
 def _emit_json(data: object) -> None:
+    import json
+
     typer.echo(json.dumps(data, indent=2))
 
 
 def _require_cli_extra(extra: str) -> None:
+    from talos_ci._optional import MissingExtraError, require_extra
+
     try:
         require_extra(extra)
     except MissingExtraError as exc:
-        err_console.print(f"[red]error:[/red] {escape(str(exc))}")
+        from rich.markup import escape
+
+        _shared_console("err_console").print(f"[red]error:[/red] {escape(str(exc))}")
         raise typer.Exit(1) from exc
 
 
 def _show_update_notice() -> None:
     if not sys.stderr.isatty() or os.environ.get("CI") or os.environ.get("TALOS_NO_UPDATE_CHECK"):
         return
+    from talos_ci import updates
+
     if updates.update_available():
-        err_console.print("\nA TalosCI update is available. Run `talos update` to install it.")
+        _shared_console("err_console").print(
+            "\nA TalosCI update is available. Run `talos update` to install it."
+        )
 
 
 @app.callback()
@@ -144,6 +186,8 @@ def main(ctx: typer.Context) -> None:
 @app.command()
 def version() -> None:
     """Print TalosCI and Rust core versions."""
+    from talos_ci import core_version
+
     typer.echo(f"talos {core_version()}")
 
 
@@ -154,7 +198,7 @@ def gpu_status(
     """Show GPU preference and CUDA build status on this machine."""
     import shutil
 
-    from talos_ci import _native
+    from talos_ci import TalosRepository, _native
     from talos_ci.vcs import global_config_get
 
     try:

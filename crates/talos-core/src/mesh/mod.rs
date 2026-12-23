@@ -231,6 +231,7 @@ pub fn inspect_layout(layout: &Layout, fallback_reason: Option<String>) -> MeshI
 mod encode;
 pub use encode::*;
 mod decode;
+pub(crate) mod verify;
 pub use decode::*;
 mod geometry;
 pub use geometry::*;

@@ -87,7 +87,7 @@ pub(crate) fn upload_inventory(
     inventory: &SyncInventory,
 ) -> Result<SyncReport> {
     use crate::cas::Layout;
-    use std::collections::BTreeSet;
+    use std::collections::{btree_map::Entry, BTreeSet};
 
     let mut report = SyncReport {
         direction: "push".into(),
@@ -106,12 +106,14 @@ pub(crate) fn upload_inventory(
     };
 
     let mut chunks_needed = BTreeSet::new();
-    let mut skipped_chunks = BTreeSet::new();
+    let mut skipped_chunks = BTreeMap::<Hash, u8>::new();
     let mut reused = BTreeSet::new();
     let mut layouts_to_upload = Vec::new();
 
     for content_hash in &inventory.layouts {
-        let local_layout = repo.load_layout(content_hash)?;
+        let (local_layout, local_length) = repo
+            .load_transfer_layout(content_hash)?
+            .ok_or_else(|| TalosError::LayoutNotFound(content_hash.to_hex()))?;
         let remote_key = layout_key(content_hash);
         if backend.exists(&remote_key)? {
             let raw = backend.get(&remote_key)?;
@@ -126,13 +128,10 @@ pub(crate) fn upload_inventory(
             remote_layout.validate()?;
             for chunk in remote_layout.referenced_chunks() {
                 if backend.exists(&chunk_key(&chunk))? {
-                    if skipped_chunks.insert(chunk) {
+                    if let Entry::Vacant(count) = skipped_chunks.entry(chunk) {
+                        count.insert(1);
                         reused.insert(chunk_key(&chunk));
                         report.chunks_skipped += 1;
-                        if repo.has_raw_blob("chunk", &chunk)? {
-                            report.bytes_deduplicated +=
-                                repo.export_raw_blob("chunk", &chunk)?.len() as u64;
-                        }
                     }
                 } else if repo.has_raw_blob("chunk", &chunk)? {
                     chunks_needed.insert(chunk);
@@ -144,10 +143,10 @@ pub(crate) fn upload_inventory(
             }
             reused.insert(remote_key);
             report.layouts_skipped += 1;
-            report.bytes_deduplicated += repo.export_raw_blob("layout", content_hash)?.len() as u64;
+            add_bytes(&mut report.bytes_deduplicated, local_length)?;
         } else {
             for chunk in local_layout.referenced_chunks() {
-                if !skipped_chunks.contains(&chunk) {
+                if !skipped_chunks.contains_key(&chunk) {
                     chunks_needed.insert(chunk);
                 }
             }
@@ -160,9 +159,7 @@ pub(crate) fn upload_inventory(
         if backend.exists(&remote_key)? {
             reused.insert(remote_key);
             report.chunks_skipped += 1;
-            if repo.has_raw_blob("chunk", hash)? {
-                report.bytes_deduplicated += repo.export_raw_blob("chunk", hash)?.len() as u64;
-            }
+            *skipped_chunks.entry(*hash).or_default() += 1;
             continue;
         }
         if !repo.has_raw_blob("chunk", hash)? {
@@ -173,7 +170,15 @@ pub(crate) fn upload_inventory(
         let raw = repo.export_raw_blob("chunk", hash)?;
         backend.put(&remote_key, &raw)?;
         report.chunks_transferred += 1;
-        report.bytes_transferred += raw.len() as u64;
+        add_bytes(&mut report.bytes_transferred, raw.len() as u64)?;
+    }
+
+    for (hash, count) in skipped_chunks {
+        if let Some(length) = repo.stored_chunk_length(&hash)? {
+            for _ in 0..count {
+                add_bytes(&mut report.bytes_deduplicated, length)?;
+            }
+        }
     }
 
     for content_hash in layouts_to_upload {
@@ -181,7 +186,7 @@ pub(crate) fn upload_inventory(
         let raw = repo.export_raw_blob("layout", &content_hash)?;
         backend.put(&remote_key, &raw)?;
         report.layouts_transferred += 1;
-        report.bytes_transferred += raw.len() as u64;
+        add_bytes(&mut report.bytes_transferred, raw.len() as u64)?;
     }
 
     for hash in &inventory.objects {
@@ -189,8 +194,8 @@ pub(crate) fn upload_inventory(
         if backend.exists(&remote_key)? {
             reused.insert(remote_key);
             report.objects_skipped += 1;
-            if repo.has_raw_blob("object", hash)? {
-                report.bytes_deduplicated += repo.export_raw_blob("object", hash)?.len() as u64;
+            if let Some(length) = repo.stored_object_length(hash)? {
+                add_bytes(&mut report.bytes_deduplicated, length)?;
             }
             continue;
         }
@@ -202,9 +207,29 @@ pub(crate) fn upload_inventory(
         let raw = repo.export_raw_blob("object", hash)?;
         backend.put(&remote_key, &raw)?;
         report.objects_transferred += 1;
-        report.bytes_transferred += raw.len() as u64;
+        add_bytes(&mut report.bytes_transferred, raw.len() as u64)?;
     }
 
     backend.confirm_all_for_publication(&reused.into_iter().collect::<Vec<_>>())?;
     Ok(report)
+}
+
+pub(super) fn add_bytes(total: &mut u64, length: u64) -> Result<()> {
+    *total = total
+        .checked_add(length)
+        .ok_or_else(|| TalosError::InvalidOperation("transfer byte count overflows".into()))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_byte_count_overflow_is_an_error_that_keeps_the_total() {
+        let mut total = u64::MAX - 1;
+        add_bytes(&mut total, 1).unwrap();
+        assert!(add_bytes(&mut total, 1).is_err());
+        assert_eq!(total, u64::MAX);
+    }
 }

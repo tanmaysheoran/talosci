@@ -291,8 +291,23 @@ tests:
 - path: tests/integration/test_storage_durability.py
   scenarios:
   - SSH rereads an ambiguous reply, handles a competing writer, and preserves stale-lease and explicit-error behavior
+- path: crates/talos-core/tests/transfer_sizes.rs
+  scenarios:
+  - Check stored length ordering, selected layouts, missing and invalid storage paths, batch bounds, and native byte accounting with reuse confirmation.
+- path: tests/test_blob_sizes.py
+  scenarios:
+  - Check typed binding input, mixed-wheel fallback, counters, continued confirmation and failure before leased publication.
+- path: tests/test_transfer_frames.py
+  scenarios:
+  - Check pinned wire vectors, native payload identities, incremental reads, malformed frames, continuation, control limits and memory credits.
 sources:
-  crates/talos-core/src/remote/download.rs: Select history and transfer verified dependencies without rewriting snapshots.
+  tests/test_transfer_frames.py: Check pinned wire vectors, native payload identities, incremental reads, malformed frames, continuation, control limits and memory credits.
+  tests/test_blob_sizes.py: Check typed binding input, mixed-wheel fallback, counters, continued confirmation and failure before leased publication.
+  crates/talos-core/tests/transfer_sizes.rs: Check stored length ordering, selected layouts, missing and invalid storage paths, batch bounds, and native byte accounting with reuse confirmation.
+  python/talos_ci/remote/negotiation.py: Validate typed CAS keys and bounded control messages and intersect advertised batch capabilities and limits.
+  python/talos_ci/remote/frames.py: Encode and incrementally decode bounded framed CAS pages with ordered keys and memory credits.
+  crates/talos-core/src/repo/sync/sizes.rs: Measure stored byte lengths for typed CAS keys and load verified selected layout bytes for native transfer.
+  crates/talos-core/src/remote/download.rs: Select history, verify dependency graphs and account for reused chunks and layouts using stored lengths where applicable.
   crates/talos-core/src/remote/ssh.rs: Map the native backend contract to OpenSSH and validate server-side publication requests.
   crates/talos-core/src/repo/interchange/mod.rs: Compose portable operations and share path, symbolic link and destination publication checks.
   crates/talos-core/src/repo/interchange/git.rs: Convert regular Git content and translate commit and release identities.
@@ -308,10 +323,10 @@ sources:
     namespace.
   crates/talos-core/src/remote/mod.rs: Define backend capabilities and import reachable snapshot data before
     updating tracking refs.
-  crates/talos-core/src/remote/push.rs: Validate branch ancestry and transfer dependencies before publication.
+  crates/talos-core/src/remote/push.rs: Validate ancestry, account for transferred and reused bytes with checked totals, and confirm dependencies before publication.
   crates/talos-core/src/repo/sync/fetch.rs: Handle filesystem transfer and record tracking updates only against
     observed tips.
-  crates/talos-core/src/repo/sync/mod.rs: Connect configured remote selection and blob transfer to repository
+  crates/talos-core/src/repo/sync/mod.rs: Connect configured remotes, blob transfer and stored-length lookup to repository
     operations.
   crates/talos-core/src/repo/sync/remotes.rs: Apply offline policy to configured remotes and guard empty clone
     destinations.
@@ -328,8 +343,7 @@ sources:
   python/talos_ci/remote/s3_backend.py: Map the remote contract to S3 object storage.
   python/talos_ci/remote/sync.py: Coordinate backend selection, fetch, pull, clone, and force-with-lease.
   python/talos_ci/remote/tags.py: Synchronize lightweight and annotated tags independently of branch state.
-  python/talos_ci/remote/transfer.py: Transfer complete snapshot graphs and keep network transfers visible
-    to local garbage collection.
+  python/talos_ci/remote/transfer.py: Transfer and confirm snapshot graphs, batch stored-length accounting for reused blobs, and pin active network transfers for GC.
   python/talos_ci/server/sync.py: Authorize and validate hosted HTTP sync and enforce database-level reference
     compare-and-swap.
   tests/integration/test_identity_and_sync.py: Verify clone default-branch tracking refs, pull safety, push error mapping, and author attribution.
@@ -341,3 +355,29 @@ length_exceptions:
     confirmation enforce one filesystem publication order.
   crates/talos-core/src/remote/ssh.rs: Keep the client codec, server decoder, and conditional publication policy for one SSH protocol together.
   tests/integration/test_interchange_cli.py: Keep conversion, signed offline releases and authenticated SSH transfer together as CLI interchange acceptance tests.
+  tests/test_transfer_frames.py: Framing, control messages, negotiation and incremental memory-credit tests share fixed protocol vectors and helpers.
+design_notes:
+  crates/talos-core/src/repo/sync/sizes.rs:
+  - Length lookups take a single kind (chunk, object or layout) and at most 1024 unique hashes. Results
+    are in request order; a missing key has no length. A layout key is a content hash and measures the
+    selected backing object. Invalid storage entries, lookup failures and detected selection changes are
+    errors. Lengths match the stored bytes exported by the legacy transfer path.
+  python/talos_ci/remote/transfer.py:
+  - Use typed length batches for eligible reused blobs. Continue reading graph metadata and actual transfer
+    payloads when needed. Adapters or older wheels without the length binding keep the presence-and-export
+    accounting path; a lookup error from a present binding propagates.
+  - Stored lengths drive report counters only. Keep payload, layout-winner, durability and reference
+    confirmation at the existing verification and publication boundaries.
+  python/talos_ci/remote/frames.py:
+  - The framed codec and its control and negotiation helpers are standalone. Native and Python remote
+    operations still use their existing transport; there is no server switch for the framed codec.
+  - Frame records carry unchanged CAS payloads. Validate keys, frame lengths and limits before consuming
+    payload bytes; reads must follow the requested key order and writes cannot repeat keys. Hold shared
+    memory credits until the reader closes. A continuation starts from the remaining requested keys.
+  tests/test_transfer_frames.py:
+  - The manifest and pinned byte vectors in tests/fixtures/transfer_v1 describe framing, continuation and
+    legacy payload identity checks. They are test data for the standalone codec.
+  python/talos_ci/remote/negotiation.py:
+  - Track advertised probe, read, write and subset capabilities independently; subset requires probe and
+    read. Intersect valid limits with local limits. Bound control messages, reject duplicate keys and
+    require responses to match the request positions.

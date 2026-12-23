@@ -41,6 +41,9 @@ def fsck(
     """Check stored objects, layouts, chunks and graph connectivity without recovery or writes.
 
     The report covers what is present now. It does not sync files to disk.
+
+    Temporary space must be outside the checked and main worktrees.
+    On Unix, set TMPDIR to use a larger filesystem for mesh reconstruction.
     """
     report = json.loads(NativeRepo.fsck_json(str(repo)))
     if as_json:

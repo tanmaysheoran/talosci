@@ -41,7 +41,12 @@ modules:
     purpose: Price raw versus transformed UGRID blocks and emit a byte-exact ugrid-v1 layout when gainful.
 tests:
 - path: crates/talos-core/tests/mesh_golden.rs
+- path: crates/talos-core/tests/verify_streams.rs
+  scenarios:
+  - Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
 sources:
+  crates/talos-core/tests/verify_streams.rs: Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
+  crates/talos-core/src/mesh/verify.rs: Verify complete layouts through bounded streams or operation-owned temporary reconstruction and reuse compatible polyMesh scratch.
   crates/talos-core/src/geom/distance.rs: Compute exact point-to-triangle and AABB squared distance bounds for BVH queries.
   crates/talos-core/src/geom/mod.rs: 3D geometric diff & Cell-BVH sampled symmetric Hausdorff surface deviation
     (PLAN.md §1.5 & MESH_CODEC_PLAN.md §10.4).
@@ -64,8 +69,7 @@ sources:
     §5.1–§5.2).
   crates/talos-core/src/mesh/meta.rs: Semantic geometry metadata computed from welded binary STL data (MESH_CODEC_PLAN.md
     §10.3 & PLAN.md §1.3).
-  crates/talos-core/src/mesh/mod.rs: Talos Mesh Codec (`mesh-cells-v1`) — lossless, byte-exact, spatially chunked
-    triangle mesh storage & diff engine (MESH_CODEC_PLAN.md).
+  crates/talos-core/src/mesh/mod.rs: Expose byte-exact mesh codecs, layout inspection, and file decoding and verification entry points.
   crates/talos-core/src/mesh/normals.rs: Deterministic IEEE-754 scalar normal predictors (MESH_CODEC_PLAN.md
     §8).
   crates/talos-core/src/mesh/ord.rs: ORD section encoder and hardened decoder (MESH_CODEC_PLAN.md §7.3 & §9.3).
@@ -82,6 +86,7 @@ sources:
   crates/talos-core/tests/mesh_golden.rs: Verify historical mesh-cells-v1 golden codec fixtures remain byte-compatible across upgrades.
   crates/talos-core/tests/ugrid.rs: Verify UGRID repository ingestion, checkout reconstruction, and fallback storage paths.
 length_exceptions:
+  crates/talos-core/tests/verify_streams.rs: All representation, stream corruption and scratch refusal cases share one fixture for constructing and checking stored layouts.
   crates/talos-core/src/geom/mod.rs: Lazy cell traversal and distance bounds share cached geometry and spatial
     search state.
   crates/talos-core/src/mesh/cell.rs: Geometry tables, index bounds and validation mirror the same binary cell
@@ -93,6 +98,10 @@ length_exceptions:
   crates/talos-core/src/mesh/ugrid.rs: Variant detection and reversible block transforms need a consistent
     width, endianness and connectivity contract.
 design_notes:
+  crates/talos-core/src/mesh/verify.rs:
+  - Raw CDC streams to a sink after checking the declared total; verification checks chunk and final logical
+    identities. UGRID and STL use the verified file decoder in private scratch. Group complete polyMesh deltas
+    by base points and prefer topology before points so related layouts can reuse verified scratch inputs.
   crates/talos-core/src/mesh/canon.rs:
   - 'Two equal minimums: (a, b, a) -> rotations: r=0: (a, b, a), r=1: (b, a, a), r=2: (a, a, b) -> r=2 is smallest!'
   crates/talos-core/src/mesh/cell.rs:

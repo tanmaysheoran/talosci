@@ -191,20 +191,10 @@ impl PolyMeshDecoder {
         source: &S,
     ) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
-        self.with_decoded(layout, source, |path, _| {
+        self.with_decoded(layout, source, false, |path, _| {
             copy_verified(layout, path, &mut bytes)
         })?;
         Ok(bytes)
-    }
-
-    pub(crate) fn verify<S: ChunkSource + ?Sized>(
-        &mut self,
-        layout: &Layout,
-        source: &S,
-    ) -> Result<()> {
-        self.with_decoded(layout, source, |path, _| {
-            copy_verified(layout, path, &mut io::sink())
-        })
     }
 
     pub(crate) fn decode_file<S: ChunkSource + ?Sized>(
@@ -213,7 +203,7 @@ impl PolyMeshDecoder {
         source: &S,
         dest: &Path,
     ) -> Result<()> {
-        self.with_decoded(layout, source, |path, movable| {
+        self.with_decoded(layout, source, false, |path, movable| {
             if movable {
                 publish_move(layout, path, dest)
             } else {
@@ -227,6 +217,7 @@ impl PolyMeshDecoder {
         &mut self,
         layout: &Layout,
         source: &S,
+        check_space: bool,
         use_output: impl FnOnce(&Path, bool) -> Result<T>,
     ) -> Result<T> {
         let LayoutBody::PolyMeshDeltaV1 {
@@ -263,10 +254,12 @@ impl PolyMeshDecoder {
         }
 
         let mut timing = Timer::start();
-        let scratch = match source.scratch_directory() {
-            Some(directory) => tempfile::tempdir_in(directory)?,
-            None => tempfile::tempdir()?,
-        };
+        let scratch = scratch::create(source)?;
+        if check_space {
+            let mut sizes: Vec<_> = base.iter().map(|stream| stream.size).collect();
+            sizes.extend([patch.size, layout.size_bytes]);
+            scratch::require(scratch.path(), "polyMesh inputs and output", &sizes)?;
+        }
         let inputs = tempfile::tempdir_in(scratch.path())?;
         let base_dir = inputs.path().join("base");
         fs::create_dir(&base_dir)?;
@@ -285,6 +278,9 @@ impl PolyMeshDecoder {
         let decoded = scratch.path().join("decoded");
 
         if topology {
+            if check_space {
+                scratch::require_outputs(layout, *role, &patch_path)?;
+            }
             decode_with_gpu(
                 &base_dir,
                 &patch_path,
@@ -319,5 +315,6 @@ impl PolyMeshDecoder {
     }
 }
 
+pub(crate) mod scratch;
 #[cfg(test)]
 mod tests;

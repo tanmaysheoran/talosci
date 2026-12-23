@@ -13,8 +13,8 @@ This page follows a request through the codebase. The machine-checked subsystem 
 | --- | --- | --- |
 | Architecture registry | `docs/ARCHITECTURE.yaml`, `docs/architecture/*.yaml` | Machine-checked map of every subsystem, dependency graph, key flows, invariants, module responsibilities, unsafe proofs, and derived `*.symbols.yaml` inventories |
 | `talos-core` | `crates/talos-core/src/` | VCS engine. `cas/` (chunking, hashes, chunk and object stores, `Layout`), `mesh/` (`mesh-cells-v1`, `ugrid-v1`, previews, mesh diffs), `polymesh/` (OpenFOAM matching and deltas), `objects/` (artifacts, snapshots, derivations), `index/` (modular SQLite schema, refs, reflog, tags, retention, locks, staging, linked-workspace tables), `repo/` (`workspace/` with sparse rules and file modes, `merge/` including graph rebase, `history/` with archaeology and bounded bisect, `storage/`, `sync/`, `config/`, `gc.rs`, `diff.rs`, `linked_trees.rs`, `integrity.rs`, `interchange/` for Git, patches, bundles, signing, submodules, hooks, shallow and filtered fetch, `remote/ssh.rs`), `diff/` (structured YAML/JSON diff and merge), `geom/` (Hausdorff surface deviation), `audit/` (hash-chained ledger), `remote/`, `cuda.rs` |
-| `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `workspace_history.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, `interchange.rs`, and `transport.rs` |
-| CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) split by command family (`workspace.py`, `workspace_history.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `interchange.py`, `simulation_bisect.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
+| `talos-py` | `crates/talos-py/src/` | `talos_ci._native`: `NativeRepo` split across `lib.rs`, `workspace.rs`, `workspace_history.rs`, `history.rs`, `changes.rs`, `recovery.rs`, `storage.rs`, `sync.rs`, `blob_sizes.rs`, `interchange.rs`, and `transport.rs` |
+| CLI | `python/talos_ci/cli/` | Typer app `talos` (`application.py`, `main.py`) with deferred loading of command families in `dispatch.py` (`workspace.py`, `workspace_history.py`, `history.py`, `changes.py`, `references.py`, `replay.py`, `remotes.py`, `interchange.py`, `simulation_bisect.py`, `mesh.py`, `audit.py`, `identity.py`, `simulation.py`, `server.py`, `install.py`) |
 | Repository API | `python/talos_ci/vcs.py` | `TalosRepository`, composing `References` (`references.py`), `WorkspaceChanges` (`changes.py`), `WorkspaceHistory` (`workspace_history.py`), and `Replay` (`replay.py`) over `NativeRepo` |
 | Pipeline | `python/talos_ci/pipeline/` | `schema.py` (`talos.yaml`), `runner.py` (DAG and caching), `gates.py` |
 | Worker contracts | `python/talos_ci/workers/` | `WorkerSpec`, `WorkerContext`, entry-point lookup, `docker_runner.py` and `slurm_runner.py`. The stage workers themselves live in plugins |
@@ -38,6 +38,26 @@ Three independent repositories own the simulation code and maintain their own ar
 
 The host keeps the OpenFOAM `polyMesh` codec, because it stores files rather than running a solver. It also keeps the parametric wing mesh in `crates/talos-core/src/mesh/`, which benchmarks and tests use as a fixture and `talos_ci.generate_wing_stl` exposes.
 
+## Command dispatch, transfer and verification
+
+The CLI dispatch table resolves command families on lookup. Root help loads the
+full table, while completion can resolve only matching commands. Typer 0.29.3
+has a shortcut for missing optional built-in scalar parameters; custom dispatch
+and other value processing use Typer's normal path.
+
+Transfer reports use bounded, typed stored-length lookups for eligible reused
+CAS keys. The result counts exported bytes; payload and durability confirmation
+still govern publication. `remote/frames.py` and `remote/negotiation.py` implement
+a standalone framed codec and its controls. The client and server transports
+continue to use their existing protocol.
+
+Workspace transitions prepare replacements before journal application, then
+compare the actual outgoing bytes and mode with the recorded expectation
+before moving the original. On Unix, raw staging can preserve zero blocks as
+holes without changing logical size. The same journal governs publication and
+recovery. The read-only `fsck` path uses separate operation-local scratch outside
+the current and main worktrees; see [scratch sizing](/handbook/interchange/#check-stored-data).
+
 ## Checking the architecture map
 
 Start in the repository that owns the change. In `docs/ARCHITECTURE.yaml`, find the relevant flow and follow its subsystem to the hand-written `document` and generated `inventory`. For a change across a plugin boundary, also check the plugin's `host_contract` against the host entry points.
@@ -55,7 +75,7 @@ Update the subsystem document alongside the code, including source ownership, te
 
 Most VCS commands take the same path. For example, `talos add`:
 
-1. `cli/workspace.py` (mounted by `cli/main.py` on `TalosGroup` in `cli/application.py`) parses arguments, opens the repository with `TalosRepository.open()`, and calls `repo.add(paths, ...)`.
+1. The console entry point in `cli/main.py` exposes the shared app. `cli/dispatch.py` maps `add` to `cli/workspace.py`, which registers it on the app from `cli/application.py`. The command parses arguments, opens the repository with `TalosRepository.open()`, and calls `repo.add(paths, ...)`.
 2. `vcs.py` calls `NativeRepo.add_json(...)` and decodes the JSON result with `json.loads`.
 3. `crates/talos-py/src/workspace.rs` acquires the mutex guard through `NativeRepo::call_json` (releasing the GIL with `py.allow_threads` for heavy operations) and calls `TalosRepo::add` in `talos-core`.
 4. `crates/talos-core/src/repo/workspace/staging.rs` and `repo/storage/ingest.rs` hash each file, pick a storage layout through `mesh::encode_file` (or the polyMesh prepass), write chunks and objects, and update the SQLite index.
@@ -112,7 +132,7 @@ The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (
 | --- | --- |
 | New storage encoding, chunking or restore behavior | `crates/talos-core/src/` (see [Extending storage](/development/extending-storage/)) |
 | New repository operation exposed to Python | `talos-core` `repo/`, then `talos-py/src/`, then `vcs.py` / `references.py` / `changes.py` / `workspace_history.py` / `replay.py` |
-| New CLI command | The matching command module in `python/talos_ci/cli/` (registered in `cli/main.py`), calling `TalosRepository`, never `_native` directly |
+| New CLI command | Register the command in its family module on the app or group from `cli/application.py`. Add new top-level command or group names to `cli/dispatch.py`. Call `TalosRepository`, never `_native` directly. |
 | New `talos.yaml` field or gate behavior | `pipeline/schema.py`, `pipeline/runner.py`, `pipeline/gates.py` |
 | New solver, analysis stage or domain report | A plugin package (see [Plugins and MCP](/development/plugins-and-mcp/)) |
 | New HTTP endpoint | A router module in `server/`, registered in `create_app`, or a plugin `router` for domain features |

@@ -1,4 +1,5 @@
 use super::*;
+use crate::mesh::verify::{layout_order, scratch_root, LayoutOrder, LayoutVerifier};
 mod metadata;
 
 #[derive(Default, Serialize)]
@@ -61,7 +62,8 @@ impl TalosRepo {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),
         };
-        let scratch = tempfile::tempdir()?;
+        let temporary = scratch_root(&[&root, common.parent().unwrap_or(&common)])?;
+        let scratch = tempfile::tempdir_in(&temporary)?;
         fs::copy(common.join(INDEX_FILE), scratch.path().join(INDEX_FILE))?;
         let wal = format!("{INDEX_FILE}-wal");
         match fs::copy(common.join(&wal), scratch.path().join(wal)) {
@@ -109,7 +111,9 @@ impl TalosRepo {
             check.workspace_roots(&index, &Path::new(&path).join(TALOS_DIR))?;
         }
         index.use_worktree(0);
-        check.graph(&index)?;
+        let reconstruction = tempfile::tempdir_in(&temporary)?;
+        check.graph(&index, reconstruction.path())?;
+        reconstruction.close()?;
         drop(lock);
         Ok(check.report)
     }
@@ -130,7 +134,7 @@ impl Check {
         }
     }
 
-    fn graph(&mut self, index: &SqliteIndex) -> Result<()> {
+    fn graph(&mut self, index: &SqliteIndex, scratch: &Path) -> Result<()> {
         let mut visited = BTreeSet::new();
         let mut objects = BTreeSet::new();
         for id in self.objects.list_all()? {
@@ -146,11 +150,23 @@ impl Check {
             self.note(format_args!("object {id}"), result);
         }
         let mut layouts = BTreeSet::new();
+        let mut complete = BTreeMap::new();
         for row in index.list_layouts()? {
             layouts.insert(row.content_hash);
             let result = self.layout(&row);
-            self.note(format_args!("layout {}", row.content_hash), result);
+            if let Some(Some(order)) =
+                self.note(format_args!("layout {}", row.content_hash), result)
+            {
+                complete.insert((order, row.content_hash), row.layout_id);
+            }
         }
+        let source = self.chunks.clone();
+        let mut verifier = LayoutVerifier::new(&source, scratch);
+        for ((_, content), id) in complete {
+            let result = self.objects.get(&id).and_then(|row| verifier.verify(&row));
+            self.note(format_args!("layout {content}"), result);
+        }
+        drop(verifier);
         self.report.layouts = layouts.len();
         for id in self.contents.keys().filter(|id| !layouts.contains(id)) {
             self.report.errors.insert(format!("missing layout {id}"));
@@ -310,7 +326,7 @@ impl Check {
         Ok(())
     }
 
-    fn layout(&mut self, row: &crate::index::LayoutIndexRow) -> Result<()> {
+    fn layout(&mut self, row: &crate::index::LayoutIndexRow) -> Result<Option<LayoutOrder>> {
         let layout: Layout = self.objects.get(&row.layout_id)?;
         layout.validate()?;
         let (size, access) = self
@@ -337,10 +353,6 @@ impl Check {
                 Access::Eager | Access::Orphan => self.eager.insert(chunk),
             };
         }
-        if !missing {
-            let scratch = tempfile::tempdir()?;
-            decode_layout_to_file(&layout, &self.chunks, &scratch.path().join("decoded"))?;
-        }
-        Ok(())
+        Ok((!missing).then(|| layout_order(&layout)))
     }
 }

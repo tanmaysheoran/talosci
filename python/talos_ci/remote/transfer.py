@@ -2,10 +2,13 @@
 
 import json
 from contextlib import contextmanager
+from itertools import islice
 from uuid import uuid4
 
 from talos_ci.remote.http import RemoteHttpError
 from talos_ci.remote.protocol import blob_key, checked_hash
+
+_LENGTH_BATCH = 1024
 
 
 def transfer_report(direction, remote, branch, snapshot_id) -> dict:
@@ -29,8 +32,36 @@ def transfer_report(direction, remote, branch, snapshot_id) -> dict:
 def upload_inventory(repo, backend, inventory, report):
     chunks_needed = []
     seen_chunks = set()
-    skipped_chunks = set()
+    skipped_chunks: dict[str, int] = {}
     layouts_to_upload = []
+    stored_lengths = getattr(repo, "_stored_lengths", None)
+    pending_lengths: dict[str, int] = {}
+
+    def count_pending(kind):
+        if pending_lengths:
+            hashes = list(pending_lengths)
+            lengths = stored_lengths(kind, hashes)
+            report["bytes_deduplicated"] += sum(
+                size * pending_lengths[hash_id]
+                for hash_id, size in zip(hashes, lengths, strict=True)
+                if size is not None
+            )
+            pending_lengths.clear()
+
+    def count_skipped(kind, hash_id, count=1):
+        if stored_lengths is None:
+            if repo.has_raw_blob(kind, hash_id):
+                report["bytes_deduplicated"] += len(repo.export_raw_blob(kind, hash_id))
+        else:
+            pending_lengths[hash_id] = pending_lengths.get(hash_id, 0) + count
+            if len(pending_lengths) == _LENGTH_BATCH:
+                count_pending(kind)
+
+    def skip_chunk(hash_id):
+        skipped_chunks[hash_id] = skipped_chunks.get(hash_id, 0) + 1
+        report["chunks_skipped"] += 1
+        if stored_lengths is None:
+            count_skipped("chunk", hash_id)
 
     for content_hash in inventory["layouts"]:
         local_raw = repo.export_raw_blob("layout", content_hash)
@@ -46,10 +77,7 @@ def upload_inventory(repo, backend, inventory, report):
             for chunk in layout_chunk_hashes(remote_layout):
                 if backend.exists(blob_key("chunk", chunk)):
                     if chunk not in skipped_chunks:
-                        skipped_chunks.add(chunk)
-                        report["chunks_skipped"] += 1
-                        if repo.has_raw_blob("chunk", chunk):
-                            report["bytes_deduplicated"] += len(repo.export_raw_blob("chunk", chunk))
+                        skip_chunk(chunk)
                 elif repo.has_raw_blob("chunk", chunk):
                     if chunk not in seen_chunks:
                         seen_chunks.add(chunk)
@@ -74,13 +102,10 @@ def upload_inventory(repo, backend, inventory, report):
     for hash_id in chunks_needed:
         key = blob_key("chunk", hash_id)
         present = key not in missing_chunks if missing_chunks is not None else backend.exists(key)
-        local = repo.has_raw_blob("chunk", hash_id)
         if present:
-            report["chunks_skipped"] += 1
-            if local:
-                report["bytes_deduplicated"] += len(repo.export_raw_blob("chunk", hash_id))
+            skip_chunk(hash_id)
             continue
-        if not local:
+        if not repo.has_raw_blob("chunk", hash_id):
             raise RuntimeError(
                 f"Required chunk {hash_id} is unavailable locally and on the remote."
             )
@@ -88,6 +113,11 @@ def upload_inventory(repo, backend, inventory, report):
         backend.put(key, raw)
         report["chunks_transferred"] += 1
         report["bytes_transferred"] += len(raw)
+
+    if stored_lengths is not None:
+        for hash_id, count in skipped_chunks.items():
+            count_skipped("chunk", hash_id, count)
+        count_pending("chunk")
 
     for content_hash, expected_size, raw in layouts_to_upload:
         key = blob_key("layout", content_hash)
@@ -114,13 +144,11 @@ def upload_inventory(repo, backend, inventory, report):
 
     for hash_id in inventory["objects"]:
         key = blob_key("object", hash_id)
-        local = repo.has_raw_blob("object", hash_id)
         if backend.exists(key):
             report["objects_skipped"] += 1
-            if local:
-                report["bytes_deduplicated"] += len(repo.export_raw_blob("object", hash_id))
+            count_skipped("object", hash_id)
             continue
-        if not local:
+        if not repo.has_raw_blob("object", hash_id):
             raise RuntimeError(
                 f"Required object {hash_id} is unavailable locally and on the remote."
             )
@@ -128,6 +156,8 @@ def upload_inventory(repo, backend, inventory, report):
         backend.put(key, raw)
         report["objects_transferred"] += 1
         report["bytes_transferred"] += len(raw)
+
+    count_pending("object")
 
 
 def layout_chunk_hashes(layout: dict) -> list[str]:
@@ -146,26 +176,40 @@ def layout_chunk_hashes(layout: dict) -> list[str]:
 
 def download_revision(repo, backend, tip, lazy, report):
     reused = {"chunk": set(), "layout": set(), "object": set()}
+    stored_lengths = getattr(repo, "_stored_lengths", None)
 
-    def ensure(kind, hash_id):
-        if repo.has_raw_blob(kind, hash_id):
-            reused[kind].add(hash_id)
-            raw = repo.export_raw_blob(kind, hash_id)
-            report[kind + "s_skipped"] += 1
+    def ensure_object(hash_id):
+        if repo.has_raw_blob("object", hash_id):
+            reused["object"].add(hash_id)
+            raw = repo.export_raw_blob("object", hash_id)
+            report["objects_skipped"] += 1
             report["bytes_deduplicated"] += len(raw)
             return raw
-        raw = backend.get(blob_key(kind, hash_id))
-        repo.import_raw_blob(kind, hash_id, raw)
-        report[kind + "s_transferred"] += 1
+        raw = backend.get(blob_key("object", hash_id))
+        repo.import_raw_blob("object", hash_id, raw)
+        report["objects_transferred"] += 1
         report["bytes_transferred"] += len(raw)
         return raw
+
+    def accept_chunk(hash_id, length, defer):
+        if length is not None:
+            reused["chunk"].add(hash_id)
+            report["chunks_skipped"] += 1
+            report["bytes_deduplicated"] += length
+        elif defer:
+            report["lazy_chunks_deferred"] += 1
+        else:
+            raw = backend.get(blob_key("chunk", hash_id))
+            repo.import_raw_blob("chunk", hash_id, raw)
+            report["chunks_transferred"] += 1
+            report["bytes_transferred"] += len(raw)
 
     visited, derivations = set(), set()
     layouts = {}
     pending = [checked_hash(tip)]
 
     def register(artifact_id, defer):
-        artifact = json.loads(ensure("object", artifact_id))
+        artifact = json.loads(ensure_object(artifact_id))
         content = checked_hash(artifact["content_hash"])
         layouts[content] = layouts.get(content, True) and defer
 
@@ -173,48 +217,59 @@ def download_revision(repo, backend, tip, lazy, report):
         snapshot_id = checked_hash(pending.pop())
         if snapshot_id in visited:
             continue
-        snapshot = json.loads(ensure("object", snapshot_id))
+        snapshot = json.loads(ensure_object(snapshot_id))
         visited.add(snapshot_id)
         pending.extend(snapshot["parents"])
-        tree = json.loads(ensure("object", snapshot["tree_id"]))
+        tree = json.loads(ensure_object(snapshot["tree_id"]))
         for entry in tree["entries"]:
             register(entry["artifact_id"], lazy and entry["hydration"] == "lazy")
         for derivation_id in snapshot["derivations"]:
             if derivation_id in derivations:
                 continue
-            derivation = json.loads(ensure("object", derivation_id))
+            derivation = json.loads(ensure_object(derivation_id))
             derivations.add(derivation_id)
             for artifact_id in (*derivation["inputs"].values(), *derivation["outputs"].values()):
                 register(artifact_id, False)
 
     seen_chunks = set()
+
+    def unseen_chunks(chunks):
+        for chunk in chunks:
+            if chunk not in seen_chunks:
+                seen_chunks.add(chunk)
+                yield checked_hash(chunk)
+
     for content, defer in sorted(layouts.items(), key=lambda item: item[1]):
         pending_layout_raw = None
         if repo.has_raw_blob("layout", content):
             local_raw = repo.export_raw_blob("layout", content)
-            layout = json.loads(local_raw)
+            chunks = layout_chunk_hashes(json.loads(local_raw))
             local_ok = defer or all(
                 repo.has_raw_blob("chunk", ch) or backend.exists(blob_key("chunk", ch))
-                for ch in layout_chunk_hashes(layout)
+                for ch in chunks
             )
             if local_ok:
                 reused["layout"].add(content)
                 report["layouts_skipped"] += 1
                 report["bytes_deduplicated"] += len(local_raw)
-            else:
-                pending_layout_raw = backend.get(blob_key("layout", content))
-                layout = json.loads(pending_layout_raw)
         else:
+            local_ok = False
+        if not local_ok:
             pending_layout_raw = backend.get(blob_key("layout", content))
-            layout = json.loads(pending_layout_raw)
-        for chunk in layout_chunk_hashes(layout):
-            if chunk in seen_chunks:
-                continue
-            seen_chunks.add(chunk)
-            if defer and not repo.has_raw_blob("chunk", chunk):
-                report["lazy_chunks_deferred"] += 1
+            chunks = layout_chunk_hashes(json.loads(pending_layout_raw))
+        pending_chunks = unseen_chunks(chunks)
+        while batch := list(islice(pending_chunks, _LENGTH_BATCH)):
+            if stored_lengths is None:
+                for chunk in batch:
+                    length = (
+                        len(repo.export_raw_blob("chunk", chunk))
+                        if repo.has_raw_blob("chunk", chunk)
+                        else None
+                    )
+                    accept_chunk(chunk, length, defer)
             else:
-                ensure("chunk", chunk)
+                for chunk, length in zip(batch, stored_lengths("chunk", batch), strict=True):
+                    accept_chunk(chunk, length, defer)
         if pending_layout_raw is not None:
             repo.import_raw_blob("layout", content, pending_layout_raw)
             report["layouts_transferred"] += 1

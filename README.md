@@ -394,6 +394,12 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos ui` / `talos serve --data DIR [--accounts] [--allow-docker-workers]` | Launch local or self-hosted GitHub-style workbench, API &amp; SSO server |
 | `talos worker start --server URL [--executor docker\|slurm]` / `talos mcp serve` | Connect Docker/Slurm compute workers or run the guarded MCP server for AI agents |
 
+On Unix, checkout and clone can materialize raw files with holes for zero blocks
+when the filesystem supports sparse allocation. File contents and logical sizes
+stay the same. For `talos fsck`, set `TMPDIR` outside the repository if needed;
+verifying OpenFOAM topology deltas still requires space for the base files,
+patch and sibling outputs.
+
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
 mesh files together with `talos add <case>/constant/polyMesh`. Consecutive

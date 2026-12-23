@@ -4,6 +4,9 @@ use crate::cas::durability::{checkpoint, Event};
 use rusqlite::TransactionBehavior;
 use std::io::ErrorKind;
 
+#[path = "preflight.rs"]
+mod preflight;
+
 const STATE: &[&str] = &[
     HEAD_FILE,
     MERGE_HEAD_FILE,
@@ -33,6 +36,7 @@ pub(in crate::repo) struct Workspace<'a> {
     dir: PathBuf,
     journal: Journal,
     planned_removals: HashSet<String>,
+    contents: HashMap<Hash, (Hash, u64)>,
     decoder: PolyMeshDecoder,
 }
 
@@ -321,6 +325,7 @@ impl TalosRepo {
                 state,
             },
             planned_removals: HashSet::new(),
+            contents: HashMap::new(),
             decoder: PolyMeshDecoder::default(),
         };
         work.persist()?;
@@ -375,178 +380,6 @@ impl Workspace<'_> {
             &serde_json::to_vec(&self.journal)?,
         )?;
         durability::sync_directory(&self.repo.talos_dir)
-    }
-
-    fn inspect_target(&self, rel: &str, path: &Path, has_target: bool) -> Result<Option<Hash>> {
-        if let Some(prefix) = blocking_file_prefix(&self.repo.root, rel)? {
-            if has_target && self.planned_removals.contains(&prefix) {
-                return Ok(None);
-            }
-            return Err(TalosError::InvalidOperation(format!(
-                "path collision at {rel}"
-            )));
-        }
-        match fs::symlink_metadata(path) {
-            Ok(meta) if meta.is_file() || meta.is_symlink() => {
-                let mode = file_mode::mode(&meta)?;
-                Ok(Some(file_mode::fingerprint(
-                    file_mode::content_hash(path, mode)?,
-                    mode,
-                )))
-            }
-            Ok(meta) if meta.is_dir() && has_target => {
-                for entry in walkdir::WalkDir::new(path) {
-                    let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
-                    if entry.file_type().is_file() || entry.file_type().is_symlink() {
-                        let sub = self
-                            .repo
-                            .normalize_rel_path(&entry.path().to_string_lossy())?;
-                        if !self.planned_removals.contains(&sub) {
-                            return Err(TalosError::InvalidOperation(format!(
-                                "path collision at {rel}"
-                            )));
-                        }
-                    }
-                }
-                Ok(None)
-            }
-            Ok(_) => Err(TalosError::InvalidOperation(format!(
-                "unsafe workspace path {}",
-                path.display()
-            ))),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e.into()),
-        }
-    }
-
-    fn stage_change(
-        &mut self,
-        rel: &str,
-        after: Option<Hash>,
-        tracked: bool,
-        discard: bool,
-        write_prepared: impl FnOnce(&Path, &mut PolyMeshDecoder) -> Result<()>,
-    ) -> Result<()> {
-        let repo = self.repo;
-        let path = repo.checked_leaf(rel)?;
-        let before = self.inspect_target(rel, &path, after.is_some())?;
-        if before.is_some() && !tracked {
-            return Err(TalosError::InvalidOperation(format!(
-                "untracked file would be overwritten: {rel}"
-            )));
-        }
-        if before == after {
-            return Ok(());
-        }
-        if let Some(lock) = repo.index.get_lock(rel)? {
-            if !repo.owns_lock(&lock.owner) {
-                return Err(TalosError::PathLocked {
-                    path: rel.into(),
-                    owner: lock.owner,
-                    branch: lock.branch,
-                });
-            }
-        }
-        if !discard && before.is_some() {
-            let mode = file_mode::mode(&fs::symlink_metadata(&path)?)?;
-            let expected = repo
-                .index
-                .get_working_stat(rel)?
-                .filter(|w| w.hydrated)
-                .map(|w| file_mode::fingerprint(w.content_hash, mode));
-            if expected != before {
-                return Err(TalosError::InvalidOperation(format!(
-                    "local edits at {rel}"
-                )));
-            }
-        }
-        if after.is_some() {
-            let next = self.dir.join(format!("new-{}", self.journal.changes.len()));
-            write_prepared(&next, &mut self.decoder)?;
-            if !fs::symlink_metadata(&next)?.is_symlink() {
-                File::open(&next)?.sync_all()?;
-            }
-        } else if before.is_some() {
-            self.planned_removals.insert(rel.into());
-        }
-        self.journal.changes.push(Change {
-            path: rel.into(),
-            before,
-            after,
-        });
-        Ok(())
-    }
-
-    pub(in crate::repo) fn prepare(
-        &mut self,
-        rel: &str,
-        target: Option<&TreeEntry>,
-        tracked: bool,
-        discard: bool,
-    ) -> Result<()> {
-        let repo = self.repo;
-        let hash = target
-            .map(|entry| {
-                repo.get_artifact(&entry.artifact_id)
-                    .map(|a| a.content_hash)
-            })
-            .transpose()?;
-        let mode = target.map_or(file_mode::REGULAR, |entry| entry.mode.as_str());
-        if !matches!(
-            mode,
-            file_mode::REGULAR | file_mode::EXECUTABLE | file_mode::LINK
-        ) {
-            return Err(TalosError::InvalidOperation(format!(
-                "unsupported tree mode {mode} at {rel}"
-            )));
-        }
-        let link = target
-            .filter(|_| mode == file_mode::LINK)
-            .map(|entry| repo.read_artifact_bytes(&entry.artifact_id))
-            .transpose()?;
-        if let Some(bytes) = &link {
-            repo.validate_link(rel, bytes)?;
-        }
-        let after = hash.map(|hash| file_mode::fingerprint(hash, mode));
-        self.stage_change(rel, after, tracked, discard, |next, decoder| {
-            if let Some(bytes) = &link {
-                return file_mode::create_link(next, bytes);
-            }
-            let layout = repo.load_layout(&hash.unwrap())?;
-            decode_layout_to_file_with_cache(&layout, &repo.chunks, next, decoder)?;
-            if mode == file_mode::EXECUTABLE {
-                file_mode::set_executable(next)?;
-            }
-            Ok(())
-        })
-    }
-
-    pub(in crate::repo) fn prepare_bytes(
-        &mut self,
-        rel: &str,
-        bytes: &[u8],
-        tracked: bool,
-        discard: bool,
-    ) -> Result<()> {
-        self.prepare_mode_bytes(rel, bytes, file_mode::REGULAR, tracked, discard)
-    }
-
-    pub(in crate::repo) fn prepare_mode_bytes(
-        &mut self,
-        rel: &str,
-        bytes: &[u8],
-        mode: &str,
-        tracked: bool,
-        discard: bool,
-    ) -> Result<()> {
-        let after = Some(file_mode::fingerprint(Hash::of_bytes(bytes), mode));
-        self.stage_change(rel, after, tracked, discard, |next, _| {
-            fs::write(next, bytes)?;
-            if mode == file_mode::EXECUTABLE {
-                file_mode::set_executable(next)?;
-            }
-            Ok(())
-        })
     }
 
     pub(in crate::repo) fn apply(&self) -> Result<()> {

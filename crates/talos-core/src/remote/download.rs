@@ -1,3 +1,4 @@
+use super::push::add_bytes;
 use super::*;
 use crate::cas::Layout;
 use crate::objects::{Artifact, Derivation, Hydration, Snapshot, Tree};
@@ -185,7 +186,7 @@ impl Download<'_> {
             self.repo.import_locked_blob("layout", &content, &raw)?;
             self.proven.layouts.insert(content);
             self.report.layouts_transferred += 1;
-            self.report.bytes_transferred += raw.len() as u64;
+            add_bytes(&mut self.report.bytes_transferred, raw.len() as u64)?;
         }
         Ok(())
     }
@@ -218,14 +219,14 @@ impl Download<'_> {
             }
             self.reused.objects.insert(*id);
             self.report.objects_skipped += 1;
-            self.report.bytes_deduplicated += raw.len() as u64;
+            add_bytes(&mut self.report.bytes_deduplicated, raw.len() as u64)?;
             raw
         } else {
             let raw = self.backend.get(&object_key(id))?;
             self.repo.import_locked_blob("object", id, &raw)?;
             self.proven.objects.insert(*id);
             self.report.objects_transferred += 1;
-            self.report.bytes_transferred += raw.len() as u64;
+            add_bytes(&mut self.report.bytes_transferred, raw.len() as u64)?;
             raw
         };
         #[derive(Deserialize)]
@@ -247,8 +248,7 @@ impl Download<'_> {
         size: u64,
         defer: bool,
     ) -> Result<(Layout, Option<Vec<u8>>)> {
-        if self.repo.has_raw_blob("layout", id)? {
-            let local = self.repo.load_layout(id)?;
+        if let Some((local, length)) = self.repo.load_transfer_layout(id)? {
             if local.size_bytes != size {
                 return Err(TalosError::InvalidOperation(format!(
                     "layout size does not match artifact {id}"
@@ -271,8 +271,7 @@ impl Download<'_> {
             if local_satisfiable {
                 self.reused.layouts.insert(*id);
                 self.report.layouts_skipped += 1;
-                self.report.bytes_deduplicated +=
-                    self.repo.export_raw_blob("layout", id)?.len() as u64;
+                add_bytes(&mut self.report.bytes_deduplicated, length)?;
                 return Ok((local, None));
             }
         }
@@ -294,11 +293,10 @@ impl Download<'_> {
     }
 
     fn chunk(&mut self, id: &Hash, defer: bool) -> Result<bool> {
-        if self.repo.has_raw_blob("chunk", id)? {
+        if let Some(length) = self.repo.stored_chunk_length(id)? {
             self.reused.chunks.insert(*id);
             self.report.chunks_skipped += 1;
-            let raw = self.repo.export_raw_blob("chunk", id)?;
-            self.report.bytes_deduplicated += raw.len() as u64;
+            add_bytes(&mut self.report.bytes_deduplicated, length)?;
         } else if defer {
             self.report.lazy_chunks_deferred += 1;
             return Ok(true);
@@ -307,7 +305,7 @@ impl Download<'_> {
             self.repo.import_locked_blob("chunk", id, &raw)?;
             self.proven.chunks.insert(*id);
             self.report.chunks_transferred += 1;
-            self.report.bytes_transferred += raw.len() as u64;
+            add_bytes(&mut self.report.bytes_transferred, raw.len() as u64)?;
         }
         Ok(false)
     }
