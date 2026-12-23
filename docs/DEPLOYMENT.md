@@ -82,3 +82,33 @@ talos worker start \
 
 - **Garbage collection & log pruning**: Open **Project → Settings → Storage & Garbage Collection** (or call `POST /api/repos/{repo}/gc`). GC automatically preserves snapshots referenced by open Pull Requests and active runs.
 - **Automated backups**: Run `./scripts/backup-talos.sh /srv/talos/data /srv/backups/talos` via cron (uses SQLite's online `.backup` API for WAL safety while excluding regenerable `cad-cache` and scratch `work/` directories).
+
+## 5. Upgrading Storage Writers
+
+A commit, push or merge that reports success on Linux has synced its files and directories to disk first. [When is a write saved?](../docs-site/src/content/docs/handbook/store.md) explains the promise and its limits. It applies to the software that writes to the disk, so an older server or SSH host does not gain it from an upgraded client.
+
+1. List every program that writes to the storage: command line and Python installs, workers, hosted servers, SSH hosts, linked workspaces and machines that share a mounted remote.
+2. Back up with `./scripts/backup-talos.sh`. Restore the archive into a separate folder and run `talos fsck` there.
+3. Stop the older writers. Save the output of `talos fsck --json` and the current branch targets.
+4. Shut the server down cleanly and start it again before relying on files written by older versions. The upgrade does not repair missing data.
+5. Upgrade the machines that own the storage first, then every other writer. Older readers keep working.
+6. Try a disposable project on the production disk. Add a file, commit, push twice, create a tag, fetch into a new folder and compare the restored files.
+7. Move the remaining projects once error rates and write times look normal.
+
+There is no format change, so an older version can still read the data. Writes made by an older version lack the promise again.
+
+### When a storage write fails
+
+The server returns status 500 with a reference. Search the server log for that reference to find the failed step and path. Workbench and API clients never receive the path.
+
+| What you see | What to do first | Before writing again |
+|---|---|---|
+| Directory sync is unsupported | Check the filesystem type and mount options | Move the project to storage that supports directory sync |
+| Disk full or quota reached | Stop retries and free space outside the project | Retry the same command |
+| Permission denied or read-only | Check the folder's owner and mount state | Correct the setting, then retry |
+| Input/output error | Stop all writers and keep the logs | Check the disk, or restore onto healthy storage |
+| Push or merge outcome unknown | Read the branch target on the remote | Repeat only if the branch has not moved to your commit |
+| A remote reference is locked | Find the program that holds the lock | Remove the lock only after that program has ended |
+| `talos fsck` reports missing data | Copy the project before changing it | Restore from a remote or backup and check again |
+
+Leave stored files in place after a failure. A retry checks them again and syncs them before it uses them. Opening a project can finish an interrupted operation, so copy the folder first when you need the original state for an investigation.

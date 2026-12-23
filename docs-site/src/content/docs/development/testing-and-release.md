@@ -21,6 +21,16 @@ This page covers what CI checks, where each kind of test belongs, and how change
 | `installer` | Ubuntu, macOS | Runs `site/install.sh` with `server cad` at the commit under test, checks that asking for a plugin without its packages fails and keeps that install, runs the installed commands, and checks that `.talos-install` records the commit |
 | `workbench-server` | Ubuntu | Builds the container without plugins, creates an admin, pushes and clones a repository with the CLI, and runs `hosted.spec.ts`, then restarts without accounts and runs `standalone.spec.ts` |
 
+`.github/workflows/cas-durability.yml` checks that acknowledged writes survive a sudden stop. Its first job compares the changed paths. If none of them can affect storage or publication, the last job reports that and passes. Otherwise it runs the full crash matrix. A manual run also uses the full matrix unless you list `cases`, which makes it a diagnostic run.
+
+| Job | What it checks |
+| --- | --- |
+| `classify` | Whether the change touches storage, publication or the harness. An incomplete comparison selects the full matrix |
+| `deterministic` | `talos-core` unit tests, including a fault at every persistence step, and the harness tests |
+| `guest` | Builds one test binary, kernel and initial filesystem for all crash jobs |
+| `crash` | Stops and recovers virtual machines on ext4 and XFS, in two shards each |
+| `qualification` | Requires all 34 interruptions and the controls on each filesystem, for this revision |
+
 `.github/workflows/plugins.yml` tests the host with all three plugins. A manual run builds from `tanmaysheoran/talosci-motorsports`, `tanmaysheoran/talosci-openfoam` and `tanmaysheoran/talosci-lapsim` by default. Set `TALOS_MOTORSPORT_REPOSITORY`, `TALOS_OPENFOAM_REPOSITORY` and `TALOS_LAPSIM_REPOSITORY` to select other repositories. Push and pull request runs require all three variables.
 
 To reuse packages, dispatch the workflow with `artifact_run_id` set to a trusted run in this repository. The default `artifact_name` is `plugin-packages`, the artifact produced by the `packages` job. Override it for a differently named upload.
@@ -41,6 +51,8 @@ By default the gate installs only `ci`. For solver stages, list the space-separa
 | Area | Location | Notes |
 | --- | --- | --- |
 | Rust unit tests | `#[cfg(test)]` modules, plus `polymesh/tests.rs` and `polymesh/points/tests.rs` | Close to the code they cover |
+| Durability tests | `cas/durability/tests.rs`, `cas/immutable/tests.rs`, `repo/tests/durability/`, `tests/integration/test_storage_durability.py`, `tests/integration/test_storage_failure_responses.py` | Order of sync, install and publication, with a fault at each step |
+| Crash harness | `scripts/durability/`, `repo/tests/durability_guest.rs` | Whole-machine stops on ext4 and XFS. The harness has its own unit tests |
 | Rust integration tests | `crates/talos-core/tests/` | `vcs_integration.rs`, `engineering_formats.rs`, `mesh_golden.rs`, `ugrid.rs`, `polymesh_vcs.rs`, `m6_measurements.rs` (ignored by default) |
 | Rust benchmarks and studies | `crates/talos-core/benches/mesh_codec.rs`, `crates/talos-core/examples/` | Criterion benchmark, and polyMesh and CDC study programs used by `research/` and `scripts/` |
 | Python unit tests | `tests/test_*.py` | Optional components, plugin loading and conflicts, updater, GPU preferences, file kinds, STL tools, polyMesh pairing and deltas |
@@ -72,6 +84,36 @@ Storage bugs corrupt data silently, so storage changes need more tests than othe
 4. **Determinism.** Layouts and chunk hashes must not depend on thread count. Golden vectors must match on all three CI platforms. `engineering_formats.rs` compares one-thread and four-thread output, and `mesh_golden.rs` holds the platform vectors.
 5. **Repository flows.** Cover add, commit, checkout after GC, lazy clone and hydrate, and push and pull through a remote. `polymesh_vcs.rs` and `vcs_integration.rs` exercise these flows.
 6. **GPU parity.** If you add a GPU path, show that its output matches the CPU and that it falls back when no library is available. `tests/test_gpu_preferences.py` covers preference handling. CI has no GPU, so CPU-only behavior is what CI checks.
+
+### Testing durability
+
+Most mistakes here never show up in a normal test, because data that was not synced is usually still readable. There are two layers:
+
+- **Ordering tests** record each persistence step inside the process and check that every key was durable before something named it. `sweep` in `repo/tests/durability/faults.rs` repeats an operation and fails a different step each time. Use it for a new write path. A sweep can’t notice a step that was never written, so also add a test like those in `barriers.rs`: name the file that must be confirmed and check that the operation refuses to continue without it. These tests run with `cargo test -p talos-core --lib durability`.
+- **Crash tests** run real operations in a virtual machine, kill the whole machine at a chosen point and boot a new one from a copy of its disk. Killing only the Talos process would leave the kernel’s cache intact, so it proves less.
+
+The crash tests need Docker on x86-64 Linux. The container has QEMU, a kernel and the filesystem tools, and nothing is installed on your machine. The harness formats only new files that it created below `--output`. That directory must support direct I/O, so don’t use `tmpfs`.
+
+```bash
+mkdir -p target/durability
+cargo test --locked -p talos-core --lib --no-run --message-format=json \
+  --config profile.test.opt-level=1 > target/durability/cargo.json
+scripts/durability/container.sh python3 scripts/durability/build_guest.py --cargo-messages target/durability/cargo.json
+
+# One case, for debugging
+scripts/durability/container.sh python3 scripts/durability/run.py --filesystem ext4 --case C03 --output target/durability/debug
+
+# The full matrix and its verification
+scripts/durability/container.sh python3 scripts/durability/run.py --filesystem ext4 --all --jobs 2 --output target/durability/full/ext4
+scripts/durability/container.sh python3 scripts/durability/run.py --filesystem xfs --all --jobs 2 --output target/durability/full/xfs
+python3 scripts/durability/verify.py --require-full --input target/durability/full
+```
+
+Each virtual machine uses up to 2 GiB of memory. The harness uses KVM when `/dev/kvm` is available and software emulation otherwise, which is much slower. If the host already has the tools, you can run the Python programs without the container.
+
+Each case leaves a `record.json`, the event logs and the console output. The first failed case per filesystem also keeps its compressed disk image. `verify.py` starts from the expected list of cases, so missing evidence fails. It rejects evidence from uncommitted sources unless you pass `--allow-modified`, and that result is only diagnostic. If you add a case, update both `scripts/durability/cases.py` and `repo/tests/durability_guest/scenarios.rs`.
+
+A passing matrix covers these kernels, filesystems and stop points. It doesn’t prove how a particular drive or network filesystem behaves when it loses power.
 
 `proptest` is available as a dev dependency for property tests. `research/ROADMAP.md` lists the complete acceptance criteria used for published storage work.
 

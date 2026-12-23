@@ -1,4 +1,5 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 
 impl TalosRepo {
     pub(in crate::repo) fn require_idle(&self) -> Result<()> {
@@ -96,6 +97,16 @@ impl TalosRepo {
         target: Hash,
         operation: &str,
     ) -> Result<Hash> {
+        self.confirm_snapshot(&target, Scope::Local)?;
+        self.publish_confirmed_head(branch, target, operation)
+    }
+
+    pub(in crate::repo) fn publish_confirmed_head(
+        &self,
+        branch: Option<&str>,
+        target: Hash,
+        operation: &str,
+    ) -> Result<Hash> {
         if let Some(branch) = branch {
             self.ensure_branch_available(branch)?;
         }
@@ -117,6 +128,7 @@ impl TalosRepo {
             None => format!("{target}\n"),
         };
         atomic_write(&self.talos_dir.join(HEAD_FILE), text.as_bytes())?;
+        checkpoint(Event::HeadWritten, &self.talos_dir.join(HEAD_FILE))?;
         self.index
             .record_head(old, Some(target), &actor, operation, &reason)?;
         Ok(target)
@@ -169,6 +181,7 @@ impl TalosRepo {
                 }
             }
             if self.read_head()?.0.as_deref() != Some(branch) {
+                self.confirm_snapshot(&target, Scope::Local)?;
                 self.index.set_ref_logged(
                     &format!("refs/heads/{branch}"),
                     &target,

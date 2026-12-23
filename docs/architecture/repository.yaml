@@ -2,11 +2,18 @@ schema_version: 1
 subsystem: repository
 purpose: Open a Talos repository and coordinate its typed services.
 invariants:
+- Initialization confirms the project directory's name even on a retry, then syncs .talos and its parent
+  before the first command can report success. Configuration, HEAD,
+  promises and conflict files are replaced through cas/durability.rs with their directory entries.
 - The nearest .talos directory owns HEAD and workspace recovery. A versioned linked-worktree locator
   must match a canonical workspace registered in the primary index. Workspace writers share the
   primary writer lock, CAS, index, project configuration and audit ledger. A local branch may be
   checked out in only one workspace. Registration checks the branch in all worktrees, including the caller,
-  before creating its directory or metadata. GC includes registered HEADs and workspace indexes.
+  before creating its directory or metadata. The destination name is synced on creation and retry before
+  registration commits. GC includes registered HEADs and workspace indexes.
+- Standalone ingestion, receipt insertion, raw imports, snapshot and derivation indexing and direct ref
+  setters take the same writer lock as GC. Workspace transitions and native downloads call the corresponding
+  internal methods under their existing guard so layout selection stays serialized without relocking.
 modules:
 - path: crates/talos-core/src/repo/lifecycle.rs
   responsibility: Initialize new repositories, locate existing .talos metadata, and recover incomplete transitions on open.

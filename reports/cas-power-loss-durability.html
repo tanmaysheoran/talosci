@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talos · CAS power-loss durability</title>
+<style>
+:root {color-scheme:light; --ink:#182e36; --muted:#465f69; --rule:#bacacb; --sea:#00675f}
+* {box-sizing:border-box}
+body {margin:0; background:#fbfcfa; color:var(--ink); font:1rem/1.55 system-ui,sans-serif}
+main {width:min(100% - 2.4rem,60rem); margin:3rem auto 5rem}
+header {border-top:5px solid var(--ink); padding-top:1rem}
+header div, dt {font:600 .84rem/1.5 ui-monospace,monospace; letter-spacing:.05em; color:var(--sea)}
+h1 {font:normal clamp(2.5rem,6vw,4.4rem)/1.05 Georgia,serif; letter-spacing:-.035em; margin:1.7rem 0}
+h2 {font-size:1.45rem; margin:2.6rem 0 .5rem; padding-top:.75rem; border-top:1px solid var(--ink)}
+p, li {max-width:78ch}
+a {color:var(--sea); text-underline-offset:.18em}
+aside {border-left:4px solid #98660c; padding:.7rem 1rem; background:#fbf2de; margin:1.5rem 0}
+aside strong {display:block}
+table {width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums}
+td,th {padding:.75rem .5rem; vertical-align:top; text-align:left; border-bottom:1px solid var(--rule)}
+th {color:var(--muted); font-size:.9rem}
+td:first-child,th:first-child {padding-left:0}
+td:last-child,th:last-child {padding-right:0}
+td:first-child {font-weight:600}
+code {font: .92em ui-monospace,monospace; overflow-wrap:anywhere}
+.scroll {overflow-x:auto}
+.number td:not(:first-child),.number th:not(:first-child) {text-align:right; white-space:nowrap}
+small {color:var(--muted)}
+summary {cursor:pointer; padding:.7rem 0; color:var(--sea); font-weight:600}
+@media print {main {margin:0; width:100%} tr,aside {break-inside:avoid} h2 {break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>TALOS / P0-01 &nbsp; · &nbsp; ENGINEERING REVIEW &nbsp; · &nbsp; 23 DEC 2026</div>
+<h1>Can Talos recover an acknowledged write?</h1>
+<p>Talos stores file content separately from the index and branch references. A power cut can leave a valid reference pointing to a lost file if the filesystem has saved the bytes but hasn’t saved the name. This review follows a write from the first chunk through publication and recovery.</p>
+</header>
+<aside><strong>Open · crash qualification pending</strong>
+The acceptance test requires 34 successful interruptions on ext4 and 34 on XFS, with controls and matching evidence from a committed revision. Earlier logs from a modified checkout are excluded.</aside>
+<h2>What has to survive</h2>
+<p>On Unix filesystems that honor file and directory sync, each new key goes through a synced temporary file, installation without overwriting a winner, and directory syncs back to its store root. Adopting a visible key requires checking its contents and syncing both the file and the path that names it. A failed prerequisite stops publication.</p>
+<table>
+<thead><tr><th>Boundary</th><th>Evidence required before success</th></tr></thead>
+<tbody>
+<tr><td>Ingest and staging</td><td>Selected chunks, layout and artifact are durable. A failed replacement leaves the old mapping usable. A standalone blob can arrive before the rest of its graph.</td></tr>
+<tr><td>Commit and recovery</td><td>The tree, newly adopted history and attached receipts are usable. The journal and SQLite marker distinguish rollback from a recorded change. A lost reply requires checking the authoritative state.</td></tr>
+<tr><td>Fetch and hydration</td><td>Only declared partial history or an eligible lazy dependency can explain missing content. An inaccessible directory is an error. A loose parent object cannot complete a shallow fetch.</td></tr>
+<tr><td>Push and tags</td><td>The receiver verifies the selected inventory, including reused data. A leased rewrite must retain the displaced history. Check both revisions from the receiver alone.</td></tr>
+</tbody>
+</table>
+<h2>Verification ledger</h2>
+<table>
+<thead><tr><th>Check</th><th>Observation</th></tr></thead>
+<tbody>
+<tr><td>Workbench and handbook</td><td>79 Workbench tests passed. Production Workbench and documentation builds passed.</td></tr>
+<tr><td>Crash evidence</td><td>Each interruption needs distinct exercise and recovery boots, matching mount identity, the intended checkpoint, recovered data checks, and a successful retry. A missing or duplicate repetition fails the aggregate.</td></tr>
+</tbody>
+</table>
+<h2>Performance evidence</h2>
+<p>These paired measurements came from the earlier development checkout. They explain the cost of additional syncs. They predate the final payload verification, locking and journal changes and cannot establish final release performance.</p>
+<div class="scroll">
+<table class="number">
+<thead><tr><th>Operation</th><th>Pairs</th><th>Baseline median</th><th>Earlier build</th><th>Earlier range</th></tr></thead>
+<tbody>
+<tr><td>Add 2 KiB</td><td>150</td><td>34 ms</td><td>60 ms</td><td>24–297 ms</td></tr>
+<tr><td>Commit one file</td><td>150</td><td>51 ms</td><td>80 ms</td><td>29–373 ms</td></tr>
+<tr><td>Read from 1,000 files</td><td>90</td><td>1.30 ms</td><td>1.34 ms</td><td>1.25–1.96 ms</td></tr>
+<tr><td>Duplicate 256 MiB, one worker</td><td>5</td><td>111 ms</td><td>567 ms</td><td>520–1,111 ms</td></tr>
+<tr><td>Push unchanged</td><td>50</td><td>85 ms</td><td>126 ms</td><td>74–237 ms</td></tr>
+<tr><td>Clone 200 files and 32 MiB</td><td>5</td><td>4.33 s</td><td>7.93 s</td><td>7.23–9.22 s</td></tr>
+</tbody>
+</table>
+</div>
+<p>The one-worker duplicate case went from a single file sync to 224 file syncs plus 379 directory syncs. Reusing a chunk saves a transfer but still requires local verification. Read-only inspection adds no durability barriers.</p>
+<h2>Scope and recovery</h2>
+<p>These checks cover the local filesystem, linked worktrees, filesystem remotes, SSH receivers and hosted writes to local storage. Provider guarantees still apply to object services. Historical content needs a verified baseline. On systems without portable directory sync, file sync and atomic installation alone cannot establish this power-loss guarantee.</p>
+<p>After a reported failure, keep the repository and matching WAL files together. Check the authoritative branch, recovery records and any pending operation before retrying. Preserve unconfirmed keys for normal revalidation. Avoid pruning or removing an active lock.</p>
+<p><a href="../enhancement%20plans/2.md">Acceptance plan</a> · <a href="../.github/workflows/cas-durability.yml">CI workflow</a> · <a href="../docs-site/src/content/docs/development/testing-and-release.md">Reproduction commands</a> · <a href="../docs-site/src/content/docs/handbook/restore.md">Recovery guide</a></p>
+</main>
+</body>
+</html>

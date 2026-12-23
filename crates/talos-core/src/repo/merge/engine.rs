@@ -286,7 +286,7 @@ impl TalosRepo {
                 }
             }
         };
-        let artifact_id = self.ingest_bytes(path, &bytes)?.artifact_id;
+        let artifact_id = self.ingest_locked_bytes(path, &bytes)?.artifact_id;
         Ok(CombineOutcome::Merged(TreeEntry {
             path: path.into(),
             artifact_id,

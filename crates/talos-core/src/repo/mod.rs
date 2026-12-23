@@ -31,6 +31,8 @@ pub use merge::polymesh::{
     MeshMergeReport, MeshOutcome, MeshPreviewPayload, MeshRegionsPage,
 };
 mod storage;
+pub(crate) use storage::Proven;
+use storage::{ChunkOrigin, Confirmation, Scope};
 mod sync;
 mod types;
 pub use types::*;
@@ -49,7 +51,7 @@ use serde::{Deserialize, Serialize};
 use crate::audit::{AuditLedger, AuditSummaryReport, AuditVerifyReport, NewAuditEvent};
 use crate::cas::polymesh_delta::PolyMeshDecoder;
 use crate::cas::{
-    atomic_write, ChunkSource, FsChunkStore, FsObjectStore, Hash, Layout, LayoutBody,
+    atomic_write, durability, ChunkSource, FsChunkStore, FsObjectStore, Hash, Layout, LayoutBody,
 };
 use crate::diff::{
     diff_structured_values, merge_structured_3way, parse_structured_bytes,

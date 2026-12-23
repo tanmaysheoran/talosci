@@ -4,6 +4,9 @@
 //! lossless spatial mesh codec (`mesh-cells-v1`), typed engineering object model,
 //! SQLite WAL index, geometric diffing, structured YAML diff/merge, and repository operations.
 
+#[cfg(test)]
+extern crate self as talos_core;
+
 pub mod audit;
 pub mod cas;
 pub mod cuda;

@@ -199,9 +199,7 @@ pub(crate) fn persist_priced_stream(
         }
         let start = chunk.offset as usize;
         let end = start + chunk.size as usize;
-        if store.exists(&chunk.hash) {
-            store.get(&chunk.hash)?;
-        } else if priced
+        if priced
             .missing_framed_bytes
             .get(&chunk.hash)
             .is_some_and(|&(_, incompressible)| incompressible)

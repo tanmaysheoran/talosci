@@ -3,10 +3,17 @@ migration_baseline: []
 planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
+  cas_power_loss_durability:
+    status: P0-01 implemented. It stays open until the full crash matrix passes on a committed revision.
+    verification: [.github/workflows/cas-durability.yml, reports/cas-power-loss-durability.html]
+    handoff: ../enhancement plans/2.md
+    related_proposals: [P0-01]
+    scope: Local and hosted repositories, filesystem remotes and the SSH server.
+    exit_criteria: Deterministic failure and retry checks plus Linux guest crash and remount evidence on ext4 and XFS.
   openfoam_mesh_history:
     status: P3-11 foundation implemented. External validation, generation receipts and real-data qualification remain open.
     verification: [tests/test_mesh_review_guards.py, tests/integration/test_mesh_publication.py]
-    handoff: ../enhancement-1.0.md
+    handoff: ../enhancement plans/1.md
     related_proposals: [P3-11, P4-16]
     scope: Flat polyMesh storage, regional three-way merge, regeneration, validation and review.
     follow_up: Measure codec and checkout performance separately after correctness qualification.
@@ -192,6 +199,18 @@ flows:
   - workspace
   - history
   - index
+  durable_publication:
+  - workspace
+  - history
+  - repository
+  - remotes
+  - server
+  - index
+  - storage
+  crash_qualification:
+  - tooling
+  - repository
+  - storage
   publication:
   - cli
   - remotes

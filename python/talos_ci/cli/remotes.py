@@ -80,7 +80,7 @@ def push(
         help="Require the last fetched tip, or use --force-with-lease=branch:snapshot.",
     ),
     expected_lease: str | None = typer.Option(None, "--expected-lease", hidden=True),
-    tags: bool = typer.Option(False, "--tags"),
+    tags: bool = typer.Option(False, "--tags", help="Publish all local tags without moving branches."),
     remote: str | None = typer.Argument(
         None, help="Configured remote name or a Talos HTTP repo URL."
     ),
@@ -107,7 +107,7 @@ def push(
         if as_json:
             _emit_json(rep)
         else:
-            pushed = ", ".join(rep.get("tags") or []) or "none"
+            pushed = ", ".join(item["branch"] for item in rep["tags"]) or "none"
             console.print(f"Pushed tags to [bold cyan]{rep['remote']}[/bold cyan]: {pushed}")
         return
     if as_json:
@@ -230,7 +230,7 @@ def fetch(
     all_remotes: bool = typer.Option(False, "--all"),
     prune: bool = typer.Option(False, "--prune"),
     lazy: bool = typer.Option(False, "--lazy"),
-    tags: bool = typer.Option(False, "--tags"),
+    tags: bool = typer.Option(False, "--tags", help="Also fetch tags and their snapshots."),
     deepen: int | None = typer.Option(
         None, "--deepen", min=1, help="Extend previously fetched history by N generations."
     ),
@@ -280,6 +280,6 @@ def fetch(
     for item in report["pruned"]:
         console.print(f"Pruned [yellow]{item}[/yellow]")
     for item in report["tags"]:
-        console.print(f"Tag [bold]{item['name']}[/bold] ({item['target'][:12]})")
+        console.print(f"Tag [bold]{item['branch']}[/bold] ({item['snapshot_id'][:12]})")
     if not (report["reports"] or report["pruned"] or report["tags"]):
         console.print("Already up to date.")

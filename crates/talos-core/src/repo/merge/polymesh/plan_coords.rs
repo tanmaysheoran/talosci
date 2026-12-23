@@ -209,21 +209,22 @@ impl TalosRepo {
                                 layout,
                                 None,
                                 None,
+                                crate::repo::ChunkOrigin::Prepared,
                             )?;
                             (aid, art)
                         } else {
                             let (aid, art, _, _) =
-                                self.ingest_bytes_with_config(rel, &bytes, &codec_cfg)?;
+                                self.ingest_bytes_with_policy(rel, &bytes, &codec_cfg, false)?;
                             (aid, art)
                         }
                     } else {
                         let (aid, art, _, _) =
-                            self.ingest_bytes_with_config(rel, &bytes, &codec_cfg)?;
+                            self.ingest_bytes_with_policy(rel, &bytes, &codec_cfg, false)?;
                         (aid, art)
                     }
                 } else {
                     let (aid, art, _, _) =
-                        self.ingest_bytes_with_config(rel, &bytes, &codec_cfg)?;
+                        self.ingest_bytes_with_policy(rel, &bytes, &codec_cfg, false)?;
                     (aid, art)
                 };
                 let hydration = if art.size_bytes >= self.config.repo.lazy_threshold_bytes {

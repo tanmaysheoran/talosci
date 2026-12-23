@@ -1,12 +1,13 @@
 //! Immutable candidate descriptors, private side-file persistence, and v2 merge report types.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs;
 use std::path::PathBuf;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
+use crate::cas::durability::{self, checkpoint, Event};
 use crate::cas::{atomic_write, serialize_canonical, Hash};
 use crate::error::{Result, TalosError};
 use crate::index::{MeshCandidateRow, MeshGroupRow, MeshOperationRow};
@@ -14,7 +15,7 @@ use crate::objects::{ConflictRecord, Hydration, TreeEntry};
 use crate::polymesh::regions::{MergeRegion, RegionChoice};
 use crate::polymesh::revision::EditCounts;
 use crate::polymesh::validation::ValidationReport;
-use crate::repo::TalosRepo;
+use crate::repo::{Confirmation, Scope, TalosRepo};
 
 /// Exact output file or deletion entry bound inside an immutable candidate descriptor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,7 +199,7 @@ impl TalosRepo {
         evidence: &GroupEvidenceSideFile,
     ) -> Result<(String, Hash)> {
         let dir = self.mesh_merge_side_dir(operation_id);
-        fs::create_dir_all(&dir)?;
+        durability::create_dir_all_durable(&self.talos_dir, &dir)?;
         let (digest, encoded) = serialize_canonical(evidence)?;
         let safe_group = Hash::of_bytes(group_key.as_bytes()).to_hex();
         let rel_name = format!(
@@ -209,10 +210,8 @@ impl TalosRepo {
         );
         let full = dir.join(&rel_name);
         atomic_write(&full, &encoded)?;
-        #[cfg(unix)]
-        if let Ok(d) = File::open(&dir) {
-            let _ = d.sync_all();
-        }
+        durability::sync_parent_chain(&full, &self.talos_dir)?;
+        checkpoint(Event::EvidenceStored, &full)?;
         Ok((rel_name, digest))
     }
 
@@ -265,6 +264,16 @@ impl TalosRepo {
             creation_generation: op.operation_generation,
             created_at: Utc::now().to_rfc3339(),
         };
+        let mut graph = Confirmation::new(self, Scope::Local)?;
+        for output in &descriptor.outputs {
+            if let Some(id) = output.artifact_id {
+                graph.artifact(&id, output.hydration.unwrap_or(Hydration::Eager))?;
+            }
+        }
+        if let Some(id) = descriptor.carry_derivation_id {
+            graph.derivation(&id)?;
+        }
+        graph.finish()?;
         self.index.insert_mesh_candidate(&row)?;
         for output in &descriptor.outputs {
             if let Some(aid) = output.artifact_id {

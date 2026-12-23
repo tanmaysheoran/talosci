@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.accounts import ROLE_LEVELS
 from talos_ci.server.auth import CurrentUser, role_for
 from talos_ci.server.collab_settings import _collab
@@ -28,7 +29,7 @@ from talos_ci.server.workspaces import (
     repo_lock,
     safe_path,
 )
-from talos_ci.vcs import TalosRepository
+from talos_ci.vcs import TalosRepository, replace_durably
 
 
 def merge_root(repo: TalosRepository, branch: str) -> Path:
@@ -37,15 +38,12 @@ def merge_root(repo: TalosRepository, branch: str) -> Path:
 
 
 def write_merge_state(location: Path, state: dict[str, Any]) -> None:
-    """Atomically write and fsync durable merge operation state."""
-    location.mkdir(parents=True, exist_ok=True)
-    tmp = location / ".state.json.tmp"
-    payload = json.dumps(state, sort_keys=True).encode("utf-8")
-    with tmp.open("wb") as handle:
-        handle.write(payload)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp, location / "state.json")
+    """Replace merge operation state and sync its owned directories before returning."""
+    replace_durably(
+        location / "state.json",
+        json.dumps(state, sort_keys=True).encode("utf-8"),
+        location.parents[1],
+    )
 
 
 def read_merge_state(location: Path) -> dict[str, Any] | None:
@@ -290,6 +288,8 @@ def start_branch_merge(
             source = repository.get_snapshot(source_rev)["id"]
             for entry in repository.snapshot_tree(source)["entries"]:
                 safe_path(repository.root, entry["path"])
+        except StorageDurabilityError:
+            raise
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
         scratch_path = location / "worktree"
@@ -352,6 +352,8 @@ def start_branch_merge(
             return report
         except HTTPException:
             raise
+        except StorageDurabilityError:
+            raise
         except (RuntimeError, OSError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
         finally:
@@ -406,6 +408,8 @@ def finalize_branch_merge(
         elif pending_mesh is not None:
             try:
                 done = scratch.finish_merge_v2(abort=False)
+            except StorageDurabilityError:
+                raise
             except RuntimeError as exc:
                 raise HTTPException(409, str(exc)) from exc
             if done.get("pending"):

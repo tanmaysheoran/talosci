@@ -11,10 +11,12 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.pipeline.runner import run_pipeline
 from talos_ci.pipeline.schema import PipelineConfig
 from talos_ci.server.projects import ProjectRegistry
 from talos_ci.server.run_store import TERMINAL_STATES, RunStore
+from talos_ci.server.storage_errors import describe_storage_failure
 from talos_ci.server.webhooks import schedule_repo_webhooks
 from talos_ci.server.workspaces import (
     publish_derivation,
@@ -336,6 +338,8 @@ class JobManager:
                     except RunCancelledError as exc:
                         cancelled = True
                         error_msg = str(exc) or "Run cancelled."
+                    except StorageDurabilityError as exc:
+                        error_msg = describe_storage_failure(f"pipeline run {job.id}", exc)
                     except (RuntimeError, ValueError, FileNotFoundError) as exc:
                         error_msg = str(exc)
                     except HTTPException as exc:

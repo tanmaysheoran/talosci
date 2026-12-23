@@ -3,7 +3,7 @@ use crate::index::TagInfo;
 use crate::objects::{Artifact, Derivation, Snapshot, Tree};
 use std::collections::BTreeSet;
 use std::io::{Seek, Write};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 #[derive(Debug)]
 pub struct SshRemote {
@@ -105,9 +105,9 @@ impl SshRemote {
         })
     }
 
-    fn execute(&self, request: Request, bytes: &[u8]) -> Result<Vec<u8>> {
+    fn output(&self, request: &Request, bytes: &[u8]) -> Result<Output> {
         let mut input = tempfile::tempfile()?;
-        serde_json::to_writer(&mut input, &request)?;
+        serde_json::to_writer(&mut input, request)?;
         input.write_all(b"\n")?;
         input.write_all(bytes)?;
         input.rewind()?;
@@ -123,7 +123,7 @@ impl SshRemote {
             cmd.args(["-p", &port.to_string()]);
         }
         let quoted = self.path.replace('\'', "'\"'\"'");
-        let output = cmd
+        Ok(cmd
             .args([
                 "--",
                 &self.host,
@@ -133,15 +133,45 @@ impl SshRemote {
                 ),
             ])
             .stdin(Stdio::from(input))
-            .output()?;
+            .output()?)
+    }
+
+    fn command_error(&self, output: &Output) -> TalosError {
+        invalid(format!(
+            "SSH remote {}: {}",
+            self.host,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))
+    }
+
+    fn execute(&self, request: Request, bytes: &[u8]) -> Result<Vec<u8>> {
+        let output = self.output(&request, bytes)?;
         if !output.status.success() {
-            return Err(invalid(format!(
-                "SSH remote {}: {}",
-                self.host,
-                String::from_utf8_lossy(&output.stderr).trim()
-            )));
+            return Err(self.command_error(&output));
         }
         Ok(output.stdout)
+    }
+
+    fn publish(&self, request: Request, reference: &str) -> Result<()> {
+        let output = self.output(&request, &[])?;
+        let failure = if output.status.success() {
+            match serde_json::from_slice::<()>(&output.stdout) {
+                Ok(()) => return Ok(()),
+                Err(error) => error.to_string(),
+            }
+        } else if matches!(output.status.code(), Some(255) | None) {
+            self.command_error(&output).to_string()
+        } else {
+            return Err(self.command_error(&output));
+        };
+        let observation = match self.get_ref(reference) {
+            Ok(Some(tip)) => format!("observed {reference} at {tip}"),
+            Ok(None) => format!("observed {reference} absent"),
+            Err(error) => format!("could not reread {reference}: {error}"),
+        };
+        Err(invalid(format!(
+            "SSH publication reply unavailable: {failure}; {observation}"
+        )))
     }
 
     fn response<T: serde::de::DeserializeOwned>(&self, request: Request) -> Result<T> {
@@ -176,7 +206,10 @@ impl RemoteBackend for SshRemote {
     }
 
     fn put_tag(&self, tag: &TagInfo) -> Result<()> {
-        self.response(Request::PutTag { tag: tag.clone() })
+        self.publish(
+            Request::PutTag { tag: tag.clone() },
+            &format!("refs/tags/{}", tag.name),
+        )
     }
 
     fn supports_conditional_refs(&self) -> bool {
@@ -190,12 +223,15 @@ impl RemoteBackend for SshRemote {
         target: &Hash,
         actor: Option<&str>,
     ) -> Result<()> {
-        self.response(Request::Publish {
-            name: name.into(),
-            expected: expected.copied(),
-            target: *target,
-            actor: actor.map(str::to_owned),
-        })
+        self.publish(
+            Request::Publish {
+                name: name.into(),
+                expected: expected.copied(),
+                target: *target,
+                actor: actor.map(str::to_owned),
+            },
+            name,
+        )
     }
 }
 
@@ -241,23 +277,7 @@ pub fn serve_ssh(root: &std::path::Path, input: &[u8]) -> Result<Vec<u8>> {
             remote.get(&key)?
         }
         Request::Put { key } => {
-            let (kind, id) = validated_blob(&key)?;
-            match kind {
-                "objects" if Hash::of_bytes(payload) != id => {
-                    return Err(invalid("SSH object hash mismatch"))
-                }
-                "layouts" => {
-                    let layout: crate::cas::Layout = serde_json::from_slice(payload)?;
-                    layout.validate()?;
-                    if layout.content_hash != id {
-                        return Err(invalid("SSH layout content hash mismatch"));
-                    }
-                }
-                "chunks" => {
-                    crate::cas::store::decode_chunk_frame(payload, &id)?;
-                }
-                _ => (),
-            }
+            validated_blob(&key)?;
             remote.put(&key, payload)?;
             b"null".to_vec()
         }
@@ -299,6 +319,7 @@ fn check_tip(remote: &LocalFsRemote, target: &Hash, expected_ancestor: Option<Ha
     let mut pending = vec![*target];
     let mut visited = BTreeSet::new();
     let mut artifacts = BTreeSet::new();
+    let mut documents = BTreeSet::new();
     while let Some(id) = pending.pop() {
         if !visited.insert(id) {
             continue;
@@ -306,9 +327,11 @@ fn check_tip(remote: &LocalFsRemote, target: &Hash, expected_ancestor: Option<Ha
         let snapshot: Snapshot = object(remote, &id, "snapshot")?;
         pending.extend(snapshot.parents);
         let tree: Tree = object(remote, &snapshot.tree_id, "tree")?;
+        documents.extend([object_key(&id), object_key(&snapshot.tree_id)]);
         artifacts.extend(tree.entries.into_iter().map(|entry| entry.artifact_id));
         for id in snapshot.derivations {
             let record: Derivation = object(remote, &id, "derivation")?;
+            documents.insert(object_key(&id));
             artifacts.extend(
                 record
                     .inputs
@@ -321,8 +344,10 @@ fn check_tip(remote: &LocalFsRemote, target: &Hash, expected_ancestor: Option<Ha
         return Err(invalid("SSH publication would be non-fast-forward"));
     }
     let mut layouts = BTreeSet::new();
+    let mut required = BTreeSet::new();
     for id in artifacts {
         let artifact: Artifact = object(remote, &id, "artifact")?;
+        documents.insert(object_key(&id));
         if !layouts.insert(artifact.content_hash) {
             continue;
         }
@@ -337,7 +362,12 @@ fn check_tip(remote: &LocalFsRemote, target: &Hash, expected_ancestor: Option<Ha
             if !remote.exists(&chunk_key(&chunk))? {
                 return Err(invalid(format!("missing required SSH chunk {chunk}")));
             }
+            required.insert(chunk_key(&chunk));
         }
+        documents.insert(layout_key(&artifact.content_hash));
+    }
+    for keys in [required, documents] {
+        remote.confirm_keys(&keys.into_iter().collect::<Vec<_>>())?;
     }
     Ok(())
 }

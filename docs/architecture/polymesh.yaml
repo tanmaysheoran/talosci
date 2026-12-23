@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: polymesh
 purpose: Store reversible OpenFOAM point and connectivity deltas.
 invariants:
+- Confirm the raw base streams and the patch chunks of a delta before its layout is selected. Cost estimates
+  never write or synchronize files in the repository store.
 - Coordinate composition preserves exact XYZ triples and carries non-conflicting framing from stable topology.
   Region evidence retains explicit choices and immutable base point IDs across review generations.
 - Match only unique canonical cycles. Keep winding, label order and residuals needed to replay exact bytes.

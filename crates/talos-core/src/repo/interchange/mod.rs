@@ -60,7 +60,7 @@ fn new_directory<T>(dest: &Path, build: impl FnOnce(&Path) -> Result<T>) -> Resu
     fs::create_dir(&root)?;
     let result = build(&root)?;
     require_unused_destination(dest)?;
-    fs::rename(&root, dest)?;
+    durability::publish_directory(&root, dest)?;
     Ok(result)
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 use crate::index::TagInfo;
 use crate::remote::{download_revision, fetch_from_backend, push_branch, upload_inventory};
 
@@ -90,6 +91,19 @@ impl TalosRepo {
         expected: Option<&Hash>,
         target: &Hash,
     ) -> Result<bool> {
+        let _guard = self.write_lock()?;
+        self.record_tracking_ref(remote_name, branch, expected, target, &Proven::default())
+    }
+
+    pub(crate) fn record_tracking_ref(
+        &self,
+        remote_name: &str,
+        branch: &str,
+        expected: Option<&Hash>,
+        target: &Hash,
+        proven: &Proven,
+    ) -> Result<bool> {
+        self.confirm_beyond(target, proven)?;
         let changed = self.index.compare_and_swap_ref_logged(
             &format!("refs/remotes/{remote_name}/{branch}"),
             expected,
@@ -98,8 +112,15 @@ impl TalosRepo {
             "remote_tracking_update",
             "",
         )?;
+        checkpoint(Event::TrackingUpdated, &self.common_dir.join(INDEX_FILE))?;
         self.flush_pending_ref_audit()?;
         Ok(changed)
+    }
+
+    fn confirm_beyond(&self, target: &Hash, proven: &Proven) -> Result<()> {
+        let mut graph = Confirmation::new(self, Scope::Tracking)?.beyond(proven);
+        graph.snapshot(target)?;
+        graph.finish()
     }
 
     pub fn push_local_remote_with_lease(
@@ -147,6 +168,7 @@ impl TalosRepo {
         }
         let _guard = self.write_lock()?;
         self.ensure_branch_available(branch)?;
+        self.confirm_snapshot(target, Scope::Local)?;
         let changed = self.index.compare_and_swap_ref_logged(
             &format!("refs/heads/{branch}"),
             Some(expected),
@@ -178,6 +200,7 @@ impl TalosRepo {
 
     pub fn import_remote_tag(&self, tag: &TagInfo) -> Result<()> {
         let _guard = self.write_lock()?;
+        self.confirm_snapshot(&tag.target, Scope::Tracking)?;
         self.index.import_tag(tag, &self.effective_author())?;
         self.flush_pending_ref_audit()
     }
@@ -213,9 +236,10 @@ impl TalosRepo {
         let tag = backend
             .get_tag(name)?
             .ok_or_else(|| TalosError::RefNotFound(name.into()))?;
-        let report = download_revision(self, &*backend, remote_name, name, tag.target, lazy)?;
+        let acquired = download_revision(self, &*backend, remote_name, name, tag.target, lazy)?;
+        self.confirm_beyond(&tag.target, &acquired.proven)?;
         self.index.import_tag(&tag, &self.effective_author())?;
         self.flush_pending_ref_audit()?;
-        Ok(report)
+        Ok(acquired.report)
     }
 }

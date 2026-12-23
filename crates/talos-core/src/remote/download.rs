@@ -1,8 +1,10 @@
 use super::*;
 use crate::cas::Layout;
 use crate::objects::{Artifact, Derivation, Hydration, Snapshot, Tree};
-use crate::repo::Promises;
+use crate::repo::{Promises, Proven};
 use std::collections::{BTreeSet, VecDeque};
+
+const LAYOUT_BATCH_BYTES: usize = 16 << 20;
 
 pub(crate) struct Selection<'a> {
     pub depth: Option<usize>,
@@ -17,8 +19,30 @@ pub(crate) fn download_revision(
     name: &str,
     tip: Hash,
     lazy: bool,
-) -> Result<SyncReport> {
-    download_with_selection(repo, backend, remote_name, name, tip, lazy, None)
+) -> Result<Acquired> {
+    let acquired = download_with_selection(repo, backend, remote_name, name, tip, lazy, None)?;
+    acquired.index(repo)?;
+    Ok(acquired)
+}
+
+#[must_use]
+pub(crate) struct Acquired {
+    pub(crate) report: SyncReport,
+    pub(crate) proven: Proven,
+    pub(crate) snapshots: BTreeSet<Hash>,
+    derivations: BTreeSet<Hash>,
+}
+
+impl Acquired {
+    pub(crate) fn index(&self, repo: &TalosRepo) -> Result<()> {
+        for id in &self.snapshots {
+            repo.index_confirmed_snapshot(id)?;
+        }
+        for id in &self.derivations {
+            repo.index_confirmed_derivation(id)?;
+        }
+        Ok(())
+    }
 }
 
 pub(crate) fn download_with_selection(
@@ -29,10 +53,14 @@ pub(crate) fn download_with_selection(
     tip: Hash,
     lazy: bool,
     mut selection: Option<Selection<'_>>,
-) -> Result<SyncReport> {
+) -> Result<Acquired> {
     let mut transfer = Download {
         repo,
         backend,
+        reused: Proven::default(),
+        proven: Proven::default(),
+        arrived: Vec::new(),
+        arrived_bytes: 0,
         report: SyncReport {
             direction: "fetch".into(),
             remote: remote_name.into(),
@@ -101,18 +129,21 @@ pub(crate) fn download_with_selection(
             }
         }
         if let Some(raw) = pending_layout_raw {
-            repo.import_raw_blob("layout", &content, &raw)?;
-            transfer.report.layouts_transferred += 1;
-            transfer.report.bytes_transferred += raw.len() as u64;
+            transfer.arrived_bytes += raw.len();
+            transfer.arrived.push((content, raw));
+        }
+        if selection.is_none() || transfer.arrived_bytes > LAYOUT_BATCH_BYTES {
+            transfer.select_layouts(selection.as_ref().map(|mode| &*mode.promises))?;
         }
     }
-    for id in snapshots {
-        repo.index_imported_snapshot(&id)?;
-    }
-    for id in derivations {
-        repo.index_imported_derivation(&id)?;
-    }
-    Ok(transfer.report)
+    transfer.select_layouts(selection.as_ref().map(|mode| &*mode.promises))?;
+    transfer.confirm_reused()?;
+    Ok(Acquired {
+        report: transfer.report,
+        proven: transfer.proven,
+        snapshots,
+        derivations,
+    })
 }
 
 fn add_layout(
@@ -136,10 +167,45 @@ fn add_layout(
 struct Download<'a> {
     repo: &'a TalosRepo,
     backend: &'a dyn RemoteBackend,
+    reused: Proven,
+    proven: Proven,
+    arrived: Vec<(Hash, Vec<u8>)>,
+    arrived_bytes: usize,
     report: SyncReport,
 }
 
 impl Download<'_> {
+    fn select_layouts(&mut self, promises: Option<&Promises>) -> Result<()> {
+        let arrived = std::mem::take(&mut self.arrived);
+        self.arrived_bytes = 0;
+        if let Some(promises) = promises.filter(|_| !arrived.is_empty()) {
+            self.repo.save_promise_additions(promises)?;
+        }
+        for (content, raw) in arrived {
+            self.repo.import_locked_blob("layout", &content, &raw)?;
+            self.proven.layouts.insert(content);
+            self.report.layouts_transferred += 1;
+            self.report.bytes_transferred += raw.len() as u64;
+        }
+        Ok(())
+    }
+
+    fn confirm_reused(&mut self) -> Result<()> {
+        let reused = std::mem::take(&mut self.reused);
+        for (kind, ids, proven) in [
+            ("chunk", reused.chunks, &mut self.proven.chunks),
+            ("object", reused.objects, &mut self.proven.objects),
+            ("layout", reused.layouts, &mut self.proven.layouts),
+        ] {
+            let unproven: Vec<Hash> = ids.difference(proven).copied().collect();
+            for batch in unproven.chunks(crate::cas::CONFIRM_BATCH) {
+                self.repo.confirm_raw_blobs(kind, batch)?;
+            }
+            proven.extend(unproven);
+        }
+        Ok(())
+    }
+
     fn object<T: serde::de::DeserializeOwned>(&mut self, id: &Hash, kind: &str) -> Result<T> {
         let raw = if self.repo.has_raw_blob("object", id)? {
             let raw = self.repo.export_raw_blob("object", id)?;
@@ -150,12 +216,14 @@ impl Download<'_> {
                     actual: actual.to_hex(),
                 });
             }
+            self.reused.objects.insert(*id);
             self.report.objects_skipped += 1;
             self.report.bytes_deduplicated += raw.len() as u64;
             raw
         } else {
             let raw = self.backend.get(&object_key(id))?;
-            self.repo.import_raw_blob("object", id, &raw)?;
+            self.repo.import_locked_blob("object", id, &raw)?;
+            self.proven.objects.insert(*id);
             self.report.objects_transferred += 1;
             self.report.bytes_transferred += raw.len() as u64;
             raw
@@ -201,6 +269,7 @@ impl Download<'_> {
                 ok
             };
             if local_satisfiable {
+                self.reused.layouts.insert(*id);
                 self.report.layouts_skipped += 1;
                 self.report.bytes_deduplicated +=
                     self.repo.export_raw_blob("layout", id)?.len() as u64;
@@ -226,6 +295,7 @@ impl Download<'_> {
 
     fn chunk(&mut self, id: &Hash, defer: bool) -> Result<bool> {
         if self.repo.has_raw_blob("chunk", id)? {
+            self.reused.chunks.insert(*id);
             self.report.chunks_skipped += 1;
             let raw = self.repo.export_raw_blob("chunk", id)?;
             self.report.bytes_deduplicated += raw.len() as u64;
@@ -234,7 +304,8 @@ impl Download<'_> {
             return Ok(true);
         } else {
             let raw = self.backend.get(&chunk_key(id))?;
-            self.repo.import_raw_blob("chunk", id, &raw)?;
+            self.repo.import_locked_blob("chunk", id, &raw)?;
+            self.proven.chunks.insert(*id);
             self.report.chunks_transferred += 1;
             self.report.bytes_transferred += raw.len() as u64;
         }

@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: index
 purpose: Persist mutable refs, staging, locks, recovery and query indexes in SQLite.
 invariants:
+- An index row is a dependent of its stored content. Snapshot, layout, artifact, derivation and reference rows
+  are inserted only after repo/storage/confirm.rs has proven the objects, layouts and chunks they name.
+  Rolling back a later step leaves earlier rows usable.
 - Acquire an immediate transaction and reread user_version before migration. Back up an existing v0 database
   and seed only observed refs. Reject unknown versions. A ref mutation, reflog row, retention update and pending
   receipt must commit together.

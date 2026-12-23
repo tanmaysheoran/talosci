@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
@@ -7,7 +7,7 @@ use rusqlite::{
     params, Connection, DatabaseName, OpenFlags, OptionalExtension, TransactionBehavior,
 };
 
-use crate::cas::Hash;
+use crate::cas::{durability, Hash};
 use crate::error::{Result, TalosError};
 
 const LEGACY_SCHEMA: &str = include_str!("schema_v0.sql");
@@ -19,7 +19,7 @@ pub(super) fn open(path: &Path) -> Result<Connection> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    fs::create_dir_all(parent)?;
+    durability::ensure_directory(parent)?;
     let mut conn = Connection::open(path)?;
     conn.busy_timeout(Duration::from_secs(5))?;
     let version = schema_version(&conn)?;
@@ -131,9 +131,7 @@ fn backup_index(path: &Path, parent: &Path, suffix: &str) -> Result<()> {
     temporary
         .persist(Path::new(&backup_name))
         .map_err(|err| err.error)?;
-    #[cfg(unix)]
-    File::open(parent)?.sync_all()?;
-    Ok(())
+    durability::sync_directory(parent)
 }
 
 fn seed_history(conn: &Connection, parent: &Path) -> Result<()> {

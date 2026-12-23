@@ -52,7 +52,7 @@ impl NativeRepo {
         lazy: bool,
     ) -> PyResult<String> {
         let (_repo, rep) =
-            TalosRepo::clone_local_remote(source_url, dest, branch, lazy).map_err(to_py_err)?;
+            TalosRepo::clone_local_remote(source_url, dest, branch, lazy).map_err(repo_err)?;
         json(&rep)
     }
 
@@ -81,6 +81,14 @@ impl NativeRepo {
     fn import_raw_blob(&self, kind: &str, hash_hex: &str, data: &[u8]) -> PyResult<()> {
         let h = parse_hash(hash_hex)?;
         self.call(|r| r.import_raw_blob(kind, &h, data))
+    }
+
+    fn _confirm_raw_blobs(&self, kind: &str, hash_ids: Vec<String>) -> PyResult<()> {
+        let ids = hash_ids
+            .iter()
+            .map(|id| parse_hash(id))
+            .collect::<PyResult<Vec<_>>>()?;
+        self.call(|r| r.confirm_raw_blobs(kind, &ids))
     }
 
     fn index_imported_snapshot(&self, snap_hex: &str) -> PyResult<()> {

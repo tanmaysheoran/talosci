@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 from uuid import uuid4
 
+from talos_ci.remote.http import RemoteHttpError
 from talos_ci.remote.protocol import blob_key, checked_hash
 
 
@@ -94,8 +95,8 @@ def upload_inventory(repo, backend, inventory, report):
             backend.put(key, raw)
             report["layouts_transferred"] += 1
             report["bytes_transferred"] += len(raw)
-        except Exception:
-            if not backend.exists(key):
+        except (FileExistsError, RemoteHttpError) as exc:
+            if isinstance(exc, RemoteHttpError) and exc.status_code != 409:
                 raise
             winner = json.loads(backend.get(key))
             if (
@@ -144,8 +145,11 @@ def layout_chunk_hashes(layout: dict) -> list[str]:
 
 
 def download_revision(repo, backend, tip, lazy, report):
+    reused = {"chunk": set(), "layout": set(), "object": set()}
+
     def ensure(kind, hash_id):
         if repo.has_raw_blob(kind, hash_id):
+            reused[kind].add(hash_id)
             raw = repo.export_raw_blob(kind, hash_id)
             report[kind + "s_skipped"] += 1
             report["bytes_deduplicated"] += len(raw)
@@ -194,6 +198,7 @@ def download_revision(repo, backend, tip, lazy, report):
                 for ch in layout_chunk_hashes(layout)
             )
             if local_ok:
+                reused["layout"].add(content)
                 report["layouts_skipped"] += 1
                 report["bytes_deduplicated"] += len(local_raw)
             else:
@@ -215,6 +220,8 @@ def download_revision(repo, backend, tip, lazy, report):
             report["layouts_transferred"] += 1
             report["bytes_transferred"] += len(pending_layout_raw)
 
+    for kind, hash_ids in reused.items():
+        repo._confirm_raw_blobs(kind, sorted(hash_ids))
     for snapshot_id in visited:
         repo.index_imported_snapshot(snapshot_id)
     for derivation_id in derivations:

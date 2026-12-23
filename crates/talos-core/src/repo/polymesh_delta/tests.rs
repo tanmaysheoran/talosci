@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::cas::durability::trace::failed_write;
 use crate::cas::{
     serialize_canonical, ChunkRef, ChunkSink, FsChunkStore, Hash, Layout, PolyMeshRole,
     PolyMeshStream,
@@ -7,6 +8,7 @@ use crate::cas::{
 use crate::repo::polymesh_delta::cost::{
     evaluate_plan, select_winning_plan, CdcCost, PatchWrites, PlanChoice, PricedStream,
 };
+use crate::repo::polymesh_delta::selection::is_benign_codec_rejection;
 
 const MIB: usize = 1024 * 1024;
 
@@ -245,4 +247,13 @@ fn grouped_pricing_oracle_matches_exact_deduplicated_unions_and_tie_breaks() {
         select_winning_plan(plan_rr, vec![plan_dd]).choice,
         PlanChoice::BothDeltas
     );
+}
+
+#[test]
+fn a_storage_failure_is_never_mistaken_for_an_unsupported_mesh() {
+    let kind = std::io::ErrorKind::InvalidData;
+    assert!(is_benign_codec_rejection(
+        &std::io::Error::from(kind).into()
+    ));
+    assert!(!is_benign_codec_rejection(&failed_write(kind)));
 }

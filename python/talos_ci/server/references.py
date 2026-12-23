@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.collab_store import CollabStore
 from talos_ci.server.projects import Repository
@@ -38,6 +39,8 @@ def rename(repo: str, body: Rename, repository: Repository, request: Request, us
             raise HTTPException(409, "Finish the pending merge before renaming branches.")
         try:
             target = repository.branch_rename(old, new)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"name": new, "target": target}
@@ -56,6 +59,8 @@ def create_tag(repo: str, body: Tag, repository: Repository, request: Request, u
             target = repository.tag_create(
                 body.name, body.revision, body.message, actor=user.commit_author
             )
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"name": body.name, "target": target}
@@ -67,6 +72,8 @@ def delete_tag(repo: str, name: str, repository: Repository, request: Request, u
     with repo_lock(repository):
         try:
             repository.tag_delete(name)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"deleted": name}

@@ -1,8 +1,15 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 use crate::cas::ENCODING_RAW_CDC;
 use crate::mesh::meta::compute_semantic_meta_from_stl;
 use crate::mesh::stl::parse_binary_stl;
 use workspace::file_mode;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::repo) enum ChunkOrigin {
+    Encoder,
+    Prepared,
+}
 
 fn should_try_mesh_codec(
     rel_path: &str,
@@ -39,15 +46,12 @@ impl TalosRepo {
                 layout.size_bytes, expected_size, content_hash
             )));
         }
-        if layout
-            .referenced_chunks()
-            .iter()
-            .all(|chunk| self.chunks.exists(chunk))
-        {
-            Ok(Some((layout, row.fallback_reason)))
-        } else {
-            Ok(None)
+        for chunk in layout.referenced_chunks() {
+            if !self.has_raw_blob("chunk", &chunk)? {
+                return Ok(None);
+            }
         }
+        Ok(Some((layout, row.fallback_reason)))
     }
 
     pub(in crate::repo) fn ingest_link(
@@ -64,13 +68,23 @@ impl TalosRepo {
             &self.config.mesh_codec_config(),
             &self.chunks,
         )?;
-        self.store_ingested_layout(kind, result.layout, None, None)
+        self.store_ingested_layout(kind, result.layout, None, None, ChunkOrigin::Encoder)
     }
+
     /// Ingest raw bytes directly into CAS + Artifact objects without writing to the workspace.
     pub fn ingest_bytes(&self, rel_path: &str, bytes: &[u8]) -> Result<AddedFileReport> {
+        let _guard = self.write_lock()?;
+        self.ingest_locked_bytes(rel_path, bytes)
+    }
+
+    pub(in crate::repo) fn ingest_locked_bytes(
+        &self,
+        rel_path: &str,
+        bytes: &[u8],
+    ) -> Result<AddedFileReport> {
         let codec_cfg = self.config.mesh_codec_config();
         let (artifact_id, artifact, encoding, fallback_reason) =
-            self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?;
+            self.ingest_bytes_with_policy(rel_path, bytes, &codec_cfg, false)?;
         Ok(AddedFileReport {
             path: rel_path.to_string(),
             artifact_id,
@@ -90,6 +104,7 @@ impl TalosRepo {
         bytes: &[u8],
         codec_cfg: &MeshCodecConfig,
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
+        let _guard = self.write_lock()?;
         self.ingest_bytes_with_policy(rel_path, bytes, codec_cfg, false)
     }
 
@@ -113,7 +128,7 @@ impl TalosRepo {
                         codec_cfg,
                         fallback_reason.as_deref(),
                     );
-                if reuse {
+                if reuse && self.adopt_layout(&existing)? {
                     let semantic_meta = (kind == ArtifactKind::CadStl)
                         .then(|| parse_binary_stl(bytes).ok())
                         .flatten()
@@ -138,7 +153,13 @@ impl TalosRepo {
         let fallback = outcome
             .fallback_reason
             .map(|reason| reason.as_str().to_string());
-        self.store_ingested_layout(kind, outcome.layout, outcome.semantic_meta, fallback)
+        self.store_ingested_layout(
+            kind,
+            outcome.layout,
+            outcome.semantic_meta,
+            fallback,
+            ChunkOrigin::Encoder,
+        )
     }
 
     pub(in crate::repo) fn store_ingested_layout(
@@ -147,16 +168,20 @@ impl TalosRepo {
         layout: Layout,
         semantic_meta: Option<MeshSemanticMeta>,
         fallback_reason: Option<String>,
+        origin: ChunkOrigin,
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
+        layout.validate()?;
+        let required = layout.referenced_chunks();
+        match origin {
+            ChunkOrigin::Encoder => {
+                if let Some(missing) = required.iter().find(|chunk| !self.chunks.exists(chunk)) {
+                    return Err(TalosError::ChunkNotFound(missing.to_hex()));
+                }
+            }
+            ChunkOrigin::Prepared => self.chunks.confirm(&required)?,
+        }
         let layout_id = self.objects.put(&layout)?;
         let encoding = layout.encoding_name().to_string();
-        self.index.upsert_layout(
-            &layout.content_hash,
-            &encoding,
-            &layout_id,
-            fallback_reason.as_deref(),
-        )?;
-
         let artifact = Artifact::new(
             kind,
             layout.size_bytes,
@@ -164,11 +189,33 @@ impl TalosRepo {
             semantic_meta.map(serde_json::to_value).transpose()?,
         );
         let artifact_id = self.objects.put(&artifact)?;
+        self.index.upsert_layout(
+            &layout.content_hash,
+            &encoding,
+            &layout_id,
+            fallback_reason.as_deref(),
+        )?;
+        checkpoint(Event::LayoutSelected, &self.objects.object_path(&layout_id))?;
         Ok((artifact_id, artifact, encoding, fallback_reason))
+    }
+
+    fn adopt_layout(&self, layout: &Layout) -> Result<bool> {
+        match self.chunks.confirm(&layout.referenced_chunks()) {
+            Ok(()) => {}
+            Err(TalosError::ChunkNotFound(_)) => return Ok(false),
+            Err(error) => return Err(error),
+        }
+        self.confirm_raw_blobs("layout", &[layout.content_hash])?;
+        Ok(true)
     }
 
     /// Ingest a workspace file into CAS + Layout + Artifact without modifying staging.
     pub fn ingest_workspace_file(&self, raw_path: &str) -> Result<AddedFileReport> {
+        let _guard = self.write_lock()?;
+        self.ingest_locked_file(raw_path)
+    }
+
+    pub(in crate::repo) fn ingest_locked_file(&self, raw_path: &str) -> Result<AddedFileReport> {
         let rel = self.normalize_rel_path(raw_path)?;
         let abs = self.checked_leaf(&rel)?;
         let meta = fs::symlink_metadata(&abs)?;
@@ -179,7 +226,7 @@ impl TalosRepo {
         } else {
             let mapped = mapped_file(&abs, size_bytes)?;
             let bytes = mapped.as_deref().unwrap_or_default();
-            self.ingest_bytes_with_config(&rel, bytes, &self.config.mesh_codec_config())?
+            self.ingest_bytes_with_policy(&rel, bytes, &self.config.mesh_codec_config(), false)?
         };
         Ok(AddedFileReport {
             path: rel,

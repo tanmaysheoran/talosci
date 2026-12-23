@@ -70,8 +70,10 @@ impl TalosRepo {
                         "file was deleted; use restore for {rel}"
                     )));
                 }
+                let mut reused = Vec::new();
                 for hash in layout.referenced_chunks() {
-                    if self.chunks.exists(&hash) {
+                    if self.has_raw_blob("chunk", &hash)? {
+                        reused.push(hash);
                         continue;
                     }
                     let key = chunk_key(&hash);
@@ -82,6 +84,7 @@ impl TalosRepo {
                         }
                     }
                 }
+                self.chunks.confirm(&reused)?;
                 work.prepare(&rel, Some(entry), true, false)?;
                 hydrated.push(rel);
             }

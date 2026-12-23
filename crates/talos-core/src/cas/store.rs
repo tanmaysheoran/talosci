@@ -7,17 +7,16 @@
 
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
+use crate::cas::chunker::{chunk_ranges, ChunkSlice};
+use crate::cas::durability::{self, checkpoint, Event};
+use crate::cas::hash::Hash;
+use crate::cas::immutable::ImmutableRoot;
+use crate::error::{Result, TalosError};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
-
-use crate::cas::chunker::{chunk_ranges, ChunkSlice};
-use crate::cas::hash::Hash;
-use crate::error::{Result, TalosError};
 
 const FLAG_RAW: u8 = 0x00;
 const FLAG_ZSTD: u8 = 0x01;
@@ -190,40 +189,70 @@ impl ChunkSource for InMemoryChunkStore {
 /// On-disk sharded atomic chunk store (`.talos/store/chunks/<ab>/<cd>/<hash>.chk`).
 #[derive(Debug, Clone)]
 pub struct FsChunkStore {
-    root: PathBuf,
+    root: ImmutableRoot,
     pub(crate) gpu: Option<bool>,
 }
 
 impl FsChunkStore {
     pub(crate) fn at(root: PathBuf) -> Self {
         Self {
-            root,
+            root: ImmutableRoot::new(root),
             gpu: Some(false),
         }
     }
 
     pub fn new(chunks_root: impl Into<PathBuf>) -> Result<Self> {
-        let root = chunks_root.into();
-        fs::create_dir_all(&root)?;
-        Ok(Self { root, gpu: None })
+        Ok(Self {
+            root: ImmutableRoot::create(chunks_root.into())?,
+            gpu: None,
+        })
+    }
+
+    pub(crate) fn owned_by(root: PathBuf, owner: PathBuf) -> Result<Self> {
+        Ok(Self {
+            root: ImmutableRoot::owned_by(root, owner)?,
+            gpu: None,
+        })
     }
 
     pub fn root(&self) -> &Path {
-        &self.root
+        self.root.path()
     }
 
     pub fn chunk_path(&self, hash: &Hash) -> PathBuf {
         let (p1, p2) = hash.shard_prefix();
-        self.root
+        self.root()
             .join(p1)
             .join(p2)
             .join(format!("{}.chk", hash.to_hex()))
     }
 
+    fn store(&self, hash: &Hash, encode: impl FnOnce() -> Vec<u8>) -> Result<()> {
+        let path = self.chunk_path(hash);
+        self.root.put(&path, encode, |framed| {
+            verified_chunk(framed, hash).map(drop)
+        })?;
+        checkpoint(Event::ChunkStored, &path)
+    }
+
+    pub(crate) fn confirm(&self, hashes: &[Hash]) -> Result<()> {
+        let mut paths = Vec::with_capacity(hashes.len());
+        for hash in hashes {
+            let path = self.chunk_path(hash);
+            if !durability::entry_present(&path)? {
+                return Err(TalosError::ChunkNotFound(hash.to_hex()));
+            }
+            paths.push(path);
+        }
+        self.root.confirm(&paths, |position, framed| {
+            verified_chunk(framed, &hashes[position]).map(drop)
+        })
+    }
+
     /// Return the raw on-disk framed bytes of a stored chunk (for zero-recompression remote sync).
     pub fn get_framed(&self, hash: &Hash) -> Result<Vec<u8>> {
         let path = self.chunk_path(hash);
-        if !path.exists() {
+        if !durability::entry_present(&path)? {
             return Err(TalosError::ChunkNotFound(hash.to_hex()));
         }
         read_file_bytes(&path)
@@ -231,19 +260,8 @@ impl FsChunkStore {
 
     /// Verify and store raw framed chunk bytes pulled from a remote.
     pub fn put_framed_verified(&self, expected: &Hash, framed: &[u8]) -> Result<()> {
-        let raw = decode_chunk_frame(framed, expected)?;
-        let actual = Hash::of_bytes(&raw);
-        if actual != *expected {
-            return Err(TalosError::ChunkCorrupted {
-                expected: expected.to_hex(),
-                actual: actual.to_hex(),
-            });
-        }
-        let path = self.chunk_path(expected);
-        if !path.exists() {
-            atomic_write(&path, framed)?;
-        }
-        Ok(())
+        verified_chunk(framed, expected)?;
+        self.store(expected, || framed.to_vec())
     }
 
     /// Store a chunk for which [`compressed_frame_len`] already returned `None`,
@@ -256,11 +274,7 @@ impl FsChunkStore {
                 actual: actual.to_hex(),
             });
         }
-        let path = self.chunk_path(expected);
-        if !path.exists() {
-            atomic_write(&path, &frame(FLAG_RAW, bytes))?;
-        }
-        Ok(())
+        self.store(expected, || frame(FLAG_RAW, bytes))
     }
 
     /// Return the on-disk compressed byte size of a chunk, if present.
@@ -283,10 +297,10 @@ impl FsChunkStore {
     /// List every chunk hash currently present on disk.
     pub fn list_all(&self) -> Result<Vec<Hash>> {
         let mut hashes = Vec::new();
-        if !self.root.exists() {
+        if !self.root().exists() {
             return Ok(hashes);
         }
-        for entry in walkdir::WalkDir::new(&self.root).min_depth(3).max_depth(3) {
+        for entry in walkdir::WalkDir::new(self.root()).min_depth(3).max_depth(3) {
             let entry = entry.map_err(|e| std::io::Error::other(e.to_string()))?;
             if entry.file_type().is_file() {
                 if let Some(stem) = entry.path().file_stem().and_then(|s| s.to_str()) {
@@ -360,17 +374,23 @@ pub(crate) fn decode_chunk_frame(framed: &[u8], expected_hash: &Hash) -> Result<
     }
 }
 
-/// Atomic file write via temp file in same parent directory + fsync + rename.
+pub(crate) fn verified_chunk(framed: &[u8], expected: &Hash) -> Result<Vec<u8>> {
+    let raw = decode_chunk_frame(framed, expected)?;
+    let actual = Hash::of_bytes(&raw);
+    if actual != *expected {
+        return Err(TalosError::ChunkCorrupted {
+            expected: expected.to_hex(),
+            actual: actual.to_hex(),
+        });
+    }
+    Ok(raw)
+}
+
+/// Replace `path` atomically and sync its containing directory before returning.
+///
+/// An error can be reported after the new contents became visible. Inspect the file before retrying.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = path.parent().ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no parent")
-    })?;
-    fs::create_dir_all(parent)?;
-    let mut tmp = NamedTempFile::new_in(parent)?;
-    tmp.write_all(bytes)?;
-    tmp.as_file().sync_all()?;
-    tmp.persist(path).map_err(|e| e.error)?;
-    Ok(())
+    durability::replace_file(path, bytes)
 }
 
 /// Helper to read a complete file into memory cleanly.
@@ -385,10 +405,7 @@ pub fn read_file_bytes(path: &Path) -> Result<Vec<u8>> {
 impl ChunkSink for FsChunkStore {
     fn put(&self, bytes: &[u8]) -> Result<ChunkRef> {
         let hash = Hash::of_bytes(bytes);
-        let path = self.chunk_path(&hash);
-        if !path.exists() {
-            atomic_write(&path, &encode_chunk_frame(bytes))?;
-        }
+        self.store(&hash, || encode_chunk_frame(bytes))?;
         Ok(ChunkRef {
             hash,
             offset: 0,
@@ -407,16 +424,7 @@ impl ChunkSource for FsChunkStore {
         if !path.exists() {
             return Err(TalosError::ChunkNotFound(hash.to_hex()));
         }
-        let framed = read_file_bytes(&path)?;
-        let raw = decode_chunk_frame(&framed, hash)?;
-        let actual = Hash::of_bytes(&raw);
-        if actual != *hash {
-            return Err(TalosError::ChunkCorrupted {
-                expected: hash.to_hex(),
-                actual: actual.to_hex(),
-            });
-        }
-        Ok(raw)
+        verified_chunk(&read_file_bytes(&path)?, hash)
     }
 
     fn exists(&self, hash: &Hash) -> bool {
@@ -425,10 +433,10 @@ impl ChunkSource for FsChunkStore {
 
     fn scratch_directory(&self) -> Option<&Path> {
         Some(
-            self.root
+            self.root()
                 .parent()
                 .filter(|path| !path.as_os_str().is_empty())
-                .unwrap_or(&self.root),
+                .unwrap_or(self.root()),
         )
     }
 }

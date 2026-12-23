@@ -500,11 +500,7 @@ pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
                         store.gpu_preference(),
                     )
                     .ok_or_else(|| bad("UGRID file changed while it was being stored"))?;
-                if store.exists(&chunk.hash) {
-                    if store.get(&chunk.hash)? != encoded {
-                        return Err(bad("reused UGRID block differs from input"));
-                    }
-                } else if store.put(&encoded)?.hash != chunk.hash {
+                if store.put(&encoded)?.hash != chunk.hash {
                     return Err(bad("unexpected stored UGRID block hash"));
                 }
                 Ok(())

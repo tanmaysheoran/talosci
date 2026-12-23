@@ -79,11 +79,12 @@ pub fn encode_file<S: ChunkSink + ChunkSource + ?Sized>(
 
     match encode_binary_stl_inner(&stl, content_hash, bytes.len(), cfg, sink) {
         Ok(outcome) => Ok(outcome),
-        Err(err) => {
+        Err(err @ TalosError::MeshCodec(_)) => {
             warn!("mesh-cells-v1 encoder error on {rel_path}, falling back to raw-cdc: {err}");
             let meta = compute_semantic_meta_from_stl(&stl);
             fallback_raw(FallbackReason::EncoderError, Some(meta))
         }
+        Err(err) => Err(err),
     }
 }
 

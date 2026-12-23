@@ -4,8 +4,9 @@ Start with the [concise backlog](../FUTURE_ENHANCEMENTS.md) for priorities and d
 
 | Area | Start here | Find a specific task |
 |---|---|---|
+| CAS power-loss durability | [Enhancement 2, P0-01](../../enhancement%20plans/2.md) | [Build order](../../enhancement%20plans/2.md#16-implementation-sequence), [failure tests](../../enhancement%20plans/2.md#12-deterministic-verification) and [crash qualification](../../enhancement%20plans/2.md#13-linux-crash-and-remount-qualification) |
+| OpenFOAM mesh history and merging | [Enhancement 1.0 handoff](../../enhancement%20plans/1.md) | [Build order](../../enhancement%20plans/1.md#14-implementation-sequence), [verification](../../enhancement%20plans/1.md#15-verification-matrix) and [performance follow-up](../../enhancement%20plans/1.md#16-performance-handoff) |
 | Engineering file support | [Codec design and build order](codec/README.md) | [Extension, filename and collision index](codec/extensions.md) |
-| OpenFOAM mesh history and merging | [Enhancement 1.0 handoff](../../enhancement-1.0.md) | [Build order](../../enhancement-1.0.md#14-implementation-sequence), [verification](../../enhancement-1.0.md#15-verification-matrix) and [performance follow-up](../../enhancement-1.0.md#16-performance-handoff) |
 
 ## How to take a task
 

@@ -29,6 +29,7 @@ impl TalosRepo {
             tags: vec![],
         };
         let id = self.objects.put(&snap)?;
+        self.confirm_snapshot(&id, Scope::Local)?;
         self.index.insert_snapshot(&id, &snap)?;
         Ok(id)
     }
@@ -56,7 +57,7 @@ impl TalosRepo {
         let extra = st.untracked.into_iter().filter(|_| untracked);
         for path in st.modified.into_iter().chain(extra) {
             let mode = file_mode::mode(&fs::symlink_metadata(self.checked_leaf(&path)?)?)?;
-            let report = self.ingest_workspace_file(&path)?;
+            let report = self.ingest_locked_file(&path)?;
             files.insert(
                 path.clone(),
                 TreeEntry {
@@ -278,6 +279,9 @@ impl TalosRepo {
             self.require_idle()?;
             self.require_clean()?;
             let item = self.stash_at(n)?;
+            for saved in [&item.staged, &item.workspace] {
+                self.confirm_snapshot(saved, Scope::Local)?;
+            }
             let head_snap = self.read_head()?.1;
             let head = self.entries(head_snap)?;
             let base = self.entries(Some(item.base))?;

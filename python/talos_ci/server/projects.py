@@ -14,6 +14,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.server.accounts import NAME
 from talos_ci.server.auth import CurrentUser, require_repo_role
@@ -140,6 +141,8 @@ class ProjectRegistry:
             if project.id == project_id:
                 try:
                     repo = TalosRepository.open(project.path)
+                except StorageDurabilityError:
+                    raise
                 except RuntimeError as exc:
                     raise HTTPException(404, "Project is no longer available.") from exc
                 if repo.root.resolve() == project.path:
@@ -305,5 +308,7 @@ def register_project(
         raise HTTPException(400, "A repository path is required.")
     try:
         return asdict(projects.register(body.path))
+    except StorageDurabilityError:
+        raise
     except (RuntimeError, OSError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc

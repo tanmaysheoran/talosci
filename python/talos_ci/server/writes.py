@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.commits import CommitPlan, commit_changes
 from talos_ci.server.mesh_merges import (
@@ -98,6 +99,8 @@ def create_branch(
                 branch, None, target, actor=user.username, operation="branch_create"
             ):
                 raise HTTPException(409, "Branch already exists.")
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(400, str(exc)) from exc
     return {"name": branch, "target": target}
@@ -126,6 +129,8 @@ def delete_branch(
                 )
         try:
             repository.branch_delete(branch, force=force)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
     return {"ok": True}
@@ -232,6 +237,8 @@ def resolve(repo: str, body: Resolve, repository: Repository, request: Request, 
                     actor=user.username,
                     request_id=body.request_id,
                 )
+            except StorageDurabilityError:
+                raise
             except RuntimeError as exc:
                 status = 409 if "stale" in str(exc).lower() else 422
                 raise HTTPException(status, str(exc)) from exc
@@ -249,6 +256,8 @@ def resolve(repo: str, body: Resolve, repository: Repository, request: Request, 
                     actor=user.username,
                     request_id=body.request_id,
                 )
+            except StorageDurabilityError:
+                raise
             except RuntimeError as exc:
                 status = 409 if "stale" in str(exc).lower() else 422
                 raise HTTPException(status, str(exc)) from exc
@@ -268,6 +277,8 @@ def resolve(repo: str, body: Resolve, repository: Repository, request: Request, 
         try:
             scratch.resolve(body.path, body.side)
             return enrich_merge_payload(request, repo, user, scratch, state)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -328,6 +339,8 @@ def lock(repo: str, body: Lock, repository: Repository, request: Request, user: 
     with repo_lock(repository):
         try:
             return repository.lock(body.path, owner=user.username, reason=body.reason)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(423, str(exc)) from exc
 
@@ -341,6 +354,8 @@ def unlock(repo: str, path: str, repository: Repository, request: Request, user:
             enforce_locks(repository, {path}, user.username)
         try:
             repository.unlock(path, force=True)
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             raise HTTPException(404, str(exc)) from exc
     return {"ok": True}

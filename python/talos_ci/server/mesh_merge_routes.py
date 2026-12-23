@@ -12,6 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.mesh_merges import (
     check_merge_version,
@@ -174,6 +175,8 @@ def accept_mesh_candidate(
                 actor=user.username,
                 request_id=body.request_id,
             )
+        except StorageDurabilityError:
+            raise
         except RuntimeError as exc:
             status = 409 if "stale" in str(exc).lower() else 422
             raise HTTPException(status, str(exc)) from exc
@@ -241,6 +244,8 @@ def regenerate_mesh_group(
                     expected_generation=pending["generation"],
                     actor=user.username,
                 )
+            except StorageDurabilityError:
+                raise
             except (RuntimeError, ValueError, OSError) as exc:
                 raise HTTPException(422, str(exc)) from exc
         state["generation"] = updated["generation"]
@@ -283,6 +288,8 @@ async def upload_replacement_mesh(
                     expected_generation=expected_generation,
                     actor=user.username,
                 )
+            except StorageDurabilityError:
+                raise
             except RuntimeError as exc:
                 status = 409 if "stale" in str(exc).lower() else 422
                 raise HTTPException(status, str(exc)) from exc

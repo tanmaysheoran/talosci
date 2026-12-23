@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.workspaces import (
     branch_tip,
     clear_scratch_locks,
@@ -169,6 +170,8 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
                 tree_entries=tree_entries,
             )
     except HTTPException:
+        raise
+    except StorageDurabilityError:
         raise
     except (RuntimeError, OSError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc

@@ -3,16 +3,16 @@ use super::*;
 impl TalosRepo {
     /// Initialize a new standalone `.talos/` repository at `root`.
     pub fn init(root: impl AsRef<Path>, offline: bool) -> Result<Self> {
-        fs::create_dir_all(root.as_ref())?;
+        durability::establish_directory(root.as_ref())?;
         let root = root.as_ref().canonicalize()?;
         let talos_dir = root.join(TALOS_DIR);
         if talos_dir.is_symlink() || talos_dir.exists() {
             return Err(TalosError::RepoAlreadyExists(root));
         }
 
-        fs::create_dir_all(talos_dir.join("store/chunks"))?;
-        fs::create_dir_all(talos_dir.join("store/objects"))?;
-        fs::create_dir_all(talos_dir.join("audit"))?;
+        for owned in ["store/chunks", "store/objects", "audit"] {
+            durability::create_dir_all_durable(&root, &talos_dir.join(owned))?;
+        }
 
         let mut config = RepoConfig::default();
         config.repo.offline = offline;
@@ -24,11 +24,11 @@ impl TalosRepo {
             atomic_write(&talosignore_path, DEFAULT_TALOSIGNORE.as_bytes())?;
         }
 
-        let mut chunks = FsChunkStore::new(talos_dir.join("store/chunks"))?;
+        let (mut chunks, objects) = open_stores(&talos_dir)?;
         chunks.gpu = config.gpu_preference();
-        let objects = FsObjectStore::new(talos_dir.join("store/objects"))?;
         let index = SqliteIndex::open(&talos_dir.join(INDEX_FILE))?;
         let audit = AuditLedger::open(&talos_dir.join(AUDIT_FILE))?;
+        durability::sync_parent_chain(&talos_dir.join(AUDIT_FILE), &root)?;
 
         Ok(Self {
             root,
@@ -85,9 +85,8 @@ impl TalosRepo {
         }
         let audit = AuditLedger::open(&common_dir.join(AUDIT_FILE))?;
         let config = RepoConfig::load(&common_dir.join(CONFIG_FILE))?;
-        let mut chunks = FsChunkStore::new(common_dir.join("store/chunks"))?;
+        let (mut chunks, objects) = open_stores(&common_dir)?;
         chunks.gpu = config.gpu_preference();
-        let objects = FsObjectStore::new(common_dir.join("store/objects"))?;
         Ok(Self {
             root,
             talos_dir,
@@ -127,4 +126,20 @@ impl TalosRepo {
     pub fn audit_usage(&self) -> Result<BTreeMap<String, f64>> {
         self.audit.usage_by_actor()
     }
+}
+
+fn open_stores(common_dir: &Path) -> Result<(FsChunkStore, FsObjectStore)> {
+    let store = common_dir.join("store");
+    durability::ensure_directory(&store)?;
+    let physical = store.canonicalize()?;
+    let container = physical.parent().unwrap_or(&physical);
+    let owner = container
+        .file_name()
+        .filter(|name| *name == TALOS_DIR)
+        .and_then(|_| container.parent())
+        .unwrap_or(container);
+    Ok((
+        FsChunkStore::owned_by(store.join("chunks"), owner.to_path_buf())?,
+        FsObjectStore::owned_by(store.join("objects"), owner.to_path_buf())?,
+    ))
 }

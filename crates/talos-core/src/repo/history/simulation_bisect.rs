@@ -216,7 +216,10 @@ impl TalosRepo {
             }
         }
         probe.index_imported_snapshot(&id)?;
-        probe.checkout(&id.to_hex(), false, false)?;
+        probe.transition(|work| {
+            probe.replace_tree(work, &entries, false, false)?;
+            probe.publish_confirmed_head(None, id, "checkout")
+        })?;
         Ok(())
     }
 }

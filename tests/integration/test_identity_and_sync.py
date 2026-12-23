@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -22,6 +23,29 @@ from typer.testing import CliRunner
 
 WRITE = {"X-Talos-Request": "1"}
 runner = CliRunner()
+
+
+def test_tag_transfer_summaries_and_json(cli, tmp_path):
+    source = TalosRepository.init(tmp_path / "source")
+    remote = (tmp_path / "remote").as_uri()
+    source.remote_add("origin", remote)
+    (source.root / "a.txt").write_text("release\n")
+    source.add(["a.txt"])
+    tip = source.commit("release")
+    cli(source.root, "push")
+    assert "Pushed tags to origin: none" in cli(source.root, "push", "--tags")
+    source.tag_create("release/v1")
+    assert "Pushed tags to origin: release/v1" in cli(source.root, "push", "--tags")
+
+    receiver = TalosRepository.init(tmp_path / "receiver")
+    receiver.remote_add("origin", remote)
+    assert f"Tag release/v1 ({tip[:12]})" in cli(receiver.root, "fetch", "--tags")
+    assert receiver.tag_list() == source.tag_list()
+    for repo, command in [(source, "push"), (receiver, "fetch")]:
+        report = json.loads(cli(repo.root, command, "--tags", "--json"))
+        assert [(item["branch"], item["snapshot_id"]) for item in report["tags"]] == [
+            ("release/v1", tip)
+        ]
 
 
 def _create_server(tmp_path: Path) -> TestClient:

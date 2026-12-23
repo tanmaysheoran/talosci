@@ -102,8 +102,13 @@ pub(super) fn build_delta_layout(
 }
 
 pub(super) fn is_benign_codec_rejection(err: &TalosError) -> bool {
-    matches!(err, TalosError::Io(io) if io.kind() == std::io::ErrorKind::InvalidData)
-        || matches!(err, TalosError::MeshCodec(_))
+    match err {
+        TalosError::Io(io) => {
+            err.storage_failure().is_none() && io.kind() == std::io::ErrorKind::InvalidData
+        }
+        TalosError::MeshCodec(_) => true,
+        _ => false,
+    }
 }
 
 impl TalosRepo {

@@ -2,12 +2,20 @@ schema_version: 1
 subsystem: workspace
 purpose: Coordinate working files and staged content across repository transitions.
 invariants:
+- Staging confirms the effective layout and chunks of each artifact before its index row. A transition
+  confirms the target snapshot before the workspace_commit marker commits. A storage error after that marker
+  reports that the change was recorded, and reopening the repository finishes it.
 - Guard every pending mesh descendant during staging, restore and hunk selection. Refresh changed input bindings
   and revoke only affected groups. Journal planned fingerprints for safe cancellation of mixed text and mesh conflicts.
 - Hold the writer lock through preparation, publication and cleanup. Check path components and locks, decode
   into transition/new-*, persist journal.json and rename affected originals to old-*. Link prepared files without
   replacement. The SQLite workspace_commit marker decides whether reopening retires the journal or rolls back.
-  Leave independently changed paths and backups intact on conflict.
+  Sync the workspace parent chain after installing a prepared file, including directories left by an earlier
+  attempt. Rollback links originals back without replacement and keeps the backups until the workspace and
+  control directories are synced. Every retry covers the surviving parent chains named by the journal, including
+  paths already restored or removed. Recognize an original directory by its journaled descendant removals.
+  A previously restored file must match its backup's identity and fingerprint. Leave independent edits in place,
+  and refuse to restore a backup whose fingerprint changed.
 - Store sparse inclusion rules per workspace. An excluded tracked path stays in the staged tree and is
   recorded as unmaterialized, distinct from deletion. Explicit restore can materialize it until the next checkout.
 - Store regular, executable and link modes in existing tree entries. Link content is its UTF-8 relative
@@ -88,6 +96,7 @@ modules:
     visibility: public
     purpose: Reapply saved workspace and optional staged changes, preserving the stash if pop encounters conflicts.
 tests:
+- path: crates/talos-core/src/repo/tests/durability/journal.rs
 - path: tests/test_workspace_history.py
 - path: tests/test_cli_worktree_history.py
 - path: tests/test_cli_workspace_regressions.py

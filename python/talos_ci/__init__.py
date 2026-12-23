@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from talos_ci._native import blake3_hex, core_version
+from talos_ci._native import StorageDurabilityError, blake3_hex, core_version
 from talos_ci.vcs import (
     TalosRepository,
     builtin_circuits,
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "PipelineRunReport",
+    "StorageDurabilityError",
     "TalosRepository",
     "blake3_hex",
     "builtin_circuits",

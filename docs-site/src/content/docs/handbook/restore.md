@@ -31,6 +31,23 @@ Checkout refuses untracked collisions and unsafe symlinks even with `--force`. T
 
 Use `talos reflog --all` and create a rescue branch at the desired snapshot before collection. The default recovery window is 30 days from displacement. Set it with `talos config gc.retention_days 60`. Preview a sweep with `talos gc --dry-run`. Immediate pruning with `--prune=now` bypasses retention and requires confirmation for deletion. Live dependencies stay protected. Hosted collection requires administrator access.
 
+## If a storage write fails
+
+An error such as `could not sync directory …` means the operating system did not confirm that a write is safe. The branch keeps its previous value unless the message says that the change was recorded. A file may still be visible in `.talos/store`. Leave it there: the next successful command checks it and confirms it.
+
+| What you see | What to do first | Before you write again |
+| --- | --- | --- |
+| Disk or quota is full | Stop writers and free unrelated space | Run `talos fsck`, then repeat the command |
+| Permission denied or read-only filesystem | Check the owner and the mount of the repository and its shared store | Correct the mount, then repeat the command |
+| Directory sync is not supported | Check the filesystem type and mount options | Move the repository or remote to a filesystem that supports it. There is no option to skip the sync |
+| Input/output error | Stop writers, save the system logs and check the drive | Verify or restore on healthy storage. Repeating the command is not enough |
+| The change was recorded | Run `talos status` and `talos log` | Continue from the recorded result. Don’t repeat the operation |
+| A push ended without a clear answer | Fetch and compare the remote branch | Push again only if the branch still has its old value |
+
+`talos fsck --json` is read-only and lists what is missing. It shows that content is present and intact at that moment. It doesn’t sync anything. A hosted server answers a storage failure with status 500 and a reference that identifies the full entry in the server log.
+
+Upgrade every program that writes to a shared repository or remote, including SSH hosts and hosted servers. An older writer can still leave files that were never confirmed.
+
 ## Shared storage
 
 On shared filesystems, writers need atomic directory creation and rename. If a writer dies while holding a remote ref lock, verify it has stopped before clearing its stale lock directory. S3-compatible services must enforce conditional creation and matching ETags. Hosted HTTP requires a server supporting the requested capabilities. Independent writes with storage credentials can bypass client-side protection. Use a hosted service for authoritative branch policy.

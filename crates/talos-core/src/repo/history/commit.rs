@@ -1,4 +1,5 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 
 impl TalosRepo {
     pub fn commit(
@@ -140,8 +141,10 @@ impl TalosRepo {
 
     pub(in crate::repo) fn write_snapshot(&self, snap: &Snapshot, operation: &str) -> Result<Hash> {
         let snap_id = self.objects.put(snap)?;
+        self.confirm_snapshot(&snap_id, Scope::Local)?;
         self.run_validators(&snap_id, snap, operation)?;
         self.index.insert_snapshot(&snap_id, snap)?;
+        checkpoint(Event::SnapshotIndexed, &self.objects.object_path(&snap_id))?;
 
         let gate_json = serde_json::to_string(&snap.gate_summary).unwrap_or_else(|_| "{}".into());
         let _ = self.audit.append(&NewAuditEvent {
@@ -166,6 +169,6 @@ impl TalosRepo {
         })?;
 
         self.index.clear_staging()?;
-        self.publish_head(self.read_head()?.0.as_deref(), snap_id, operation)
+        self.publish_confirmed_head(self.read_head()?.0.as_deref(), snap_id, operation)
     }
 }

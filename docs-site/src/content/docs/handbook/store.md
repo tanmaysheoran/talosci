@@ -26,6 +26,20 @@ Imagine a parts bin where the part number comes from the part itself. Talos hash
 
 The chunk store tries Zstandard level 3. It keeps the compressed form only when it clears a roughly 5% saving threshold. A leading byte says how to read the frame: `00` for plain bytes, `01` for Zstd. The chunk ID stays independent of compression level.
 
+## When is a write saved?
+
+A command that reports success has done more than write a file. Before a layout, snapshot, branch or tag starts to depend on new bytes, Talos:
+
+1. writes them to a temporary file in the same directory and syncs that file
+2. gives the file its final name
+3. syncs the directory that holds the name, and every parent directory up to the store
+
+When Talos adopts existing content, it verifies the stored bytes, syncs the file and repeats the directory syncs. An earlier write may have stopped with the file visible but its name still at risk. Dependent database transactions and branch updates come last. If a command stops before it replies, recovery can select the previous state or the complete new state. Check the branch before retrying. Unused objects can remain for `talos gc` to collect later.
+
+This covers new writes and content that a newer Talos version has reused. It doesn’t apply to data written by an older version and never touched since. The guarantee needs storage that honors sync requests. A drive or network mount that reports a sync it did not perform can still lose data, so keep backups. S3-compatible and other hosted services keep their own durability rules.
+
+Talos never skips a failed sync. If the filesystem can’t sync a directory, the command stops and names the path. See [If a storage write fails](/handbook/restore/#if-a-storage-write-fails).
+
 ## Which codec gets the file?
 
 A file kind drives display and merge policy. A codec specifies how to recover bytes. Recognizing SolidWorks, CGNS, Fluent, Gmsh, VTK, STAR-CCM+, Blender, glTF or FBX doesn’t imply a specialized encoder.
@@ -39,4 +53,4 @@ A file kind drives display and merge policy. A codec specifies how to recover by
 
 For STL and UGRID the normal size window starts above 64 KiB and ends at 2 GiB by default. Adjust `[codec.mesh] max_bytes` to limit memory. The OpenFOAM directory pass has separate eligibility rules. To bypass the specialized encoders use `talos add --encoding raw-cdc PATH`.
 
-<span class="source-note">crates/talos-core/src/cas/{layout,store,objects}.rs</span>
+<span class="source-note">crates/talos-core/src/cas/{layout,store,objects,durability,immutable}.rs</span>

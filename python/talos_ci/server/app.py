@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from talos_ci import __version__
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server import (
     admin,
     auth,
@@ -34,6 +35,7 @@ from talos_ci.server import (
 )
 from talos_ci.server.plugin_routes import mount_plugins
 from talos_ci.server.settings import ServerSettings
+from talos_ci.server.storage_errors import storage_failure_response
 from talos_ci.workers.docker_runner import cleanup_orphaned_containers, probe_docker
 
 
@@ -73,6 +75,7 @@ def create_app(
 
     app = FastAPI(title="TalosCI Workbench API", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_exception_handler(StorageDurabilityError, storage_failure_response)
     app.state.accounts = None
     if settings.mode == "server":
         providers = entry_points(group="talos_ci.auth_providers", name=settings.auth_provider)

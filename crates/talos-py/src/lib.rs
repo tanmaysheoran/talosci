@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -17,8 +18,31 @@ use talos_core::objects::{ActorType, ArtifactKind, Derivation, GateSummary};
 use talos_core::repo::config::GlobalConfig;
 use talos_core::repo::{AddOptions, TalosRepo};
 
+pyo3::create_exception!(
+    talos_ci._native,
+    StorageDurabilityError,
+    PyRuntimeError,
+    "Talos could not store or confirm data durably."
+);
+
 fn to_py_err(e: impl std::fmt::Display) -> PyErr {
     PyRuntimeError::new_err(e.to_string())
+}
+
+fn repo_err(error: talos_core::TalosError) -> PyErr {
+    let Some(context) = error.storage_failure() else {
+        return to_py_err(error);
+    };
+    let raised = StorageDurabilityError::new_err(error.to_string());
+    Python::with_gil(|py| {
+        let value = raised.value(py);
+        value.setattr("phase", context.phase().as_str())?;
+        value.setattr("path", context.path().to_string_lossy())?;
+        value.setattr("os_code", context.os_code())?;
+        value.setattr("installed", context.installed())?;
+        value.setattr("recorded", context.recorded())
+    })
+    .map_or_else(|failure| failure, |()| raised)
 }
 
 #[pyfunction]
@@ -42,6 +66,12 @@ fn cuda_cache_path() -> String {
 #[pyfunction]
 fn cuda_usage() -> (u64, u64, u64) {
     talos_core::cuda::usage()
+}
+
+#[pyfunction]
+fn replace_file_durably(path: &str, data: &[u8], boundary: &str) -> PyResult<()> {
+    talos_core::cas::replace_owned_file(Path::new(path), data, Path::new(boundary))
+        .map_err(repo_err)
 }
 
 #[pyfunction]
@@ -215,7 +245,7 @@ impl NativeRepo {
 
     fn call<T>(&self, f: impl FnOnce(&mut TalosRepo) -> talos_core::Result<T>) -> PyResult<T> {
         let mut repo = self.guard()?;
-        f(&mut repo).map_err(to_py_err)
+        f(&mut repo).map_err(repo_err)
     }
 
     fn call_json<T: serde::Serialize>(
@@ -260,14 +290,14 @@ fn global_config_get(key: &str) -> PyResult<Option<String>> {
 fn global_config_set(key: &str, value: &str) -> PyResult<()> {
     let mut g = GlobalConfig::load().map_err(to_py_err)?;
     g.set_key(key, value).map_err(to_py_err)?;
-    g.save().map_err(to_py_err)
+    g.save().map_err(repo_err)
 }
 
 #[pyfunction]
 fn global_config_unset(key: &str) -> PyResult<bool> {
     let mut g = GlobalConfig::load().map_err(to_py_err)?;
     let removed = g.unset_key(key).map_err(to_py_err)?;
-    g.save().map_err(to_py_err)?;
+    g.save().map_err(repo_err)?;
     Ok(removed)
 }
 
@@ -298,6 +328,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cuda_cache_path, m)?)?;
     m.add_function(wrap_pyfunction!(cuda_usage, m)?)?;
     m.add_function(wrap_pyfunction!(blake3_hex, m)?)?;
+    m.add_function(wrap_pyfunction!(replace_file_durably, m)?)?;
     m.add_function(wrap_pyfunction!(compute_derivation_key, m)?)?;
     m.add_function(wrap_pyfunction!(generate_wing_stl, m)?)?;
     m.add_function(wrap_pyfunction!(canonicalize_stl_file, m)?)?;
@@ -308,6 +339,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;
     m.add_class::<NativeRepo>()?;
+    m.add(
+        "StorageDurabilityError",
+        m.py().get_type::<StorageDurabilityError>(),
+    )?;
     m.add_function(wrap_pyfunction!(interchange::serve_ssh, m)?)?;
     Ok(())
 }

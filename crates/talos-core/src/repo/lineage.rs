@@ -1,9 +1,15 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 
 impl TalosRepo {
     pub fn record_derivation(&self, deriv: &Derivation) -> Result<Hash> {
+        let _guard = self.write_lock()?;
         let id = self.objects.put(deriv)?;
+        let mut dependencies = Confirmation::new(self, Scope::Local)?;
+        dependencies.derivation_artifacts(deriv)?;
+        dependencies.finish()?;
         self.index.upsert_derivation(&id, deriv)?;
+        checkpoint(Event::DerivationIndexed, &self.objects.object_path(&id))?;
 
         let compute_json = serde_json::to_string(&deriv.compute).unwrap_or_else(|_| "{}".into());
         let _ = self.audit.append(&NewAuditEvent {

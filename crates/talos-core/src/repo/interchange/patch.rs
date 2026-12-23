@@ -157,7 +157,7 @@ impl TalosRepo {
                     if Hash::of_bytes(&after) != expected {
                         return Err(invalid(format!("patch result hash mismatch at '{path}'")));
                     }
-                    let artifact_id = self.ingest_bytes(path, &after)?.artifact_id;
+                    let artifact_id = self.ingest_locked_bytes(path, &after)?.artifact_id;
                     Some(TreeEntry {
                         path: path.clone(),
                         artifact_id,

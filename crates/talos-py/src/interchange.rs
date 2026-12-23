@@ -1,5 +1,5 @@
 use super::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[pyfunction]
 pub(super) fn serve_ssh<'py>(
@@ -7,7 +7,7 @@ pub(super) fn serve_ssh<'py>(
     root: &str,
     input: &[u8],
 ) -> PyResult<Bound<'py, PyBytes>> {
-    let output = talos_core::remote::serve_ssh(Path::new(root), input).map_err(to_py_err)?;
+    let output = talos_core::remote::serve_ssh(Path::new(root), input).map_err(repo_err)?;
     Ok(PyBytes::new(py, &output))
 }
 
@@ -15,12 +15,12 @@ pub(super) fn serve_ssh<'py>(
 impl NativeRepo {
     #[staticmethod]
     fn fsck_json(path: &str) -> PyResult<String> {
-        json(&TalosRepo::fsck(Path::new(path)).map_err(to_py_err)?)
+        json(&TalosRepo::fsck(Path::new(path)).map_err(repo_err)?)
     }
 
     #[staticmethod]
     fn git_import_json(source: &str, destination: &str) -> PyResult<String> {
-        json(&TalosRepo::import_git(Path::new(source), Path::new(destination)).map_err(to_py_err)?)
+        json(&TalosRepo::import_git(Path::new(source), Path::new(destination)).map_err(repo_err)?)
     }
 
     fn git_export_json(&self, destination: &str) -> PyResult<String> {
@@ -34,7 +34,7 @@ impl NativeRepo {
     #[staticmethod]
     fn verify_bundle(input: &str) -> PyResult<String> {
         Ok(TalosRepo::verify_bundle(Path::new(input))
-            .map_err(to_py_err)?
+            .map_err(repo_err)?
             .to_hex())
     }
 
@@ -42,7 +42,7 @@ impl NativeRepo {
     fn restore_bundle(input: &str, destination: &str) -> PyResult<String> {
         Ok(
             TalosRepo::restore_bundle(Path::new(input), Path::new(destination))
-                .map_err(to_py_err)?
+                .map_err(repo_err)?
                 .to_hex(),
         )
     }
@@ -122,7 +122,7 @@ impl NativeRepo {
     ) -> PyResult<String> {
         json(
             &TalosRepo::clone_subset(source, Path::new(dest), branch, depth, blobless)
-                .map_err(to_py_err)?,
+                .map_err(repo_err)?,
         )
     }
 

@@ -1,4 +1,6 @@
 use super::*;
+use crate::cas::durability::trace::{Action, Trace};
+use crate::cas::durability::Event;
 use crate::{cas::Hash, objects::LockRecord};
 
 #[test]
@@ -202,14 +204,20 @@ fn migrate_v3_to_v4_backs_up_advances_version_and_isolates_workspace_copies() {
     prev.execute_batch(include_str!("schema_v2.sql")).unwrap();
     prev.execute_batch(include_str!("schema_v3.sql")).unwrap();
     prev.pragma_update(None, "user_version", 3).unwrap();
-    drop(prev);
+    let version = |conn: &Connection| -> i64 {
+        conn.pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap()
+    };
+
+    let trace = Trace::install(dir.path());
+    trace.once(Event::SyncDirectory, Action::Fail(5), |_| true);
+    let error = SqliteIndex::open(&path).err().expect("backup is unsynced");
+    assert!(error.storage_failure().is_some());
+    assert_eq!(version(&prev), 3);
+    drop((trace, prev));
 
     let idx = SqliteIndex::open(&path).unwrap();
-    let version: i64 = idx
-        .connection()
-        .pragma_query_value(None, "user_version", |r| r.get(0))
-        .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version(idx.connection()), 4);
     assert!(dir.path().join("index.sqlite.pre-v4.bak").exists());
 
     let op = MeshOperationRow {

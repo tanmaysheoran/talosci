@@ -24,7 +24,7 @@ impl TalosRepo {
         while let Some(id) = queue.pop_front() {
             let snap: Snapshot = self.objects.get(&id)?;
             for &p in &snap.parents {
-                if promises.parent(&id, &p) && !self.objects.exists(&p) {
+                if self.is_deferred_parent(&promises, &id, &p)? {
                     continue;
                 }
                 if visited.insert(p) {
@@ -60,13 +60,14 @@ impl TalosRepo {
         if dists_b.contains_key(&a) {
             return Ok(Some(a));
         }
-        if self.promises()?.parents.iter().any(|(child, parents)| {
-            (dists_a.contains_key(child) || dists_b.contains_key(child))
-                && parents.iter().any(|parent| !self.objects.exists(parent))
-        }) {
-            return Err(TalosError::InvalidOperation(
-                "merge ancestry crosses a shallow boundary; fetch --unshallow".into(),
-            ));
+        for (child, parents) in &self.promises()?.parents {
+            if (dists_a.contains_key(child) || dists_b.contains_key(child))
+                && self.is_incomplete(parents)?
+            {
+                return Err(TalosError::InvalidOperation(
+                    "merge ancestry crosses a shallow boundary; fetch --unshallow".into(),
+                ));
+            }
         }
         let mut best: Option<(Hash, usize)> = None;
         for (id, da) in dists_a {
@@ -90,7 +91,7 @@ impl TalosRepo {
             let d = dists[&cur];
             let snap: Snapshot = self.objects.get(&cur)?;
             for p in snap.parents {
-                if promises.parent(&cur, &p) && !self.objects.exists(&p) {
+                if self.is_deferred_parent(&promises, &cur, &p)? {
                     continue;
                 }
                 if let std::collections::hash_map::Entry::Vacant(e) = dists.entry(p) {

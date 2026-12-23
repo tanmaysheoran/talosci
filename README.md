@@ -512,6 +512,8 @@ Use `talos diff` for unstaged edits, `talos add -p PATH` to choose text hunks, a
 
 Fetch with `talos fetch origin` before merging or rebasing. Ordinary pushes require a fast-forward. Use `talos push --force-with-lease origin experiment` only after checking the last observed tip. Release tags travel separately with `talos push origin --tags` and `talos fetch origin --tags`.
 
+On Unix, Talos syncs new and newly adopted content and its directories before publishing a dependent branch, tag or index record. This needs storage that honors sync requests, so keep backups. See [when a write is saved](docs-site/src/content/docs/handbook/store.md#when-is-a-write-saved), [what to do if one fails](docs-site/src/content/docs/handbook/restore.md#if-a-storage-write-fails) and the [qualification report](reports/cas-power-loss-durability.html).
+
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).
 
 ## Future enhancements

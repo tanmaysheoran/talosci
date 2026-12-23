@@ -1,38 +1,42 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use tempfile::NamedTempFile;
-
-use super::{valid_key, validate_ref, RemoteBackend};
-use crate::cas::{atomic_write, Hash};
+use super::{chunk_key, valid_key, validate_ref, RemoteBackend};
+use crate::cas::durability::{
+    checkpoint, create_dir_all_durable, replace_from, sync_parent_chain, Event,
+};
+use crate::cas::store::verified_chunk;
+use crate::cas::{atomic_write, Hash, ImmutableRoot, Layout};
 use crate::error::{Result, TalosError};
 use crate::index::TagInfo;
 
 /// Filesystem and shared mount backend using atomic directory creation for per-reference locks.
 #[derive(Debug, Clone)]
 pub struct LocalFsRemote {
-    root: PathBuf,
+    entries: ImmutableRoot,
 }
 
 impl LocalFsRemote {
     pub(crate) fn open(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            entries: ImmutableRoot::new(root),
+        }
     }
 
     pub fn open_or_create(root: impl AsRef<Path>) -> Result<Self> {
         let remote = Self::open(root.as_ref().to_path_buf());
-        ensure_safe(&remote.root, true)?;
-        fs::create_dir_all(&remote.root)?;
+        ensure_safe(remote.root(), true)?;
+        remote.entries.establish()?;
         for dir in ["chunks", "objects", "layouts", "refs/heads"] {
-            fs::create_dir_all(remote.directory(dir)?)?;
+            create_dir_all_durable(remote.root(), &remote.directory(dir)?)?;
         }
         Ok(remote)
     }
 
     pub fn root(&self) -> &Path {
-        &self.root
+        self.entries.path()
     }
 
     fn checked_path(&self, key: &str, directory: bool) -> Result<PathBuf> {
@@ -41,8 +45,8 @@ impl LocalFsRemote {
                 "invalid remote key '{key}'"
             )));
         }
-        ensure_safe(&self.root, true)?;
-        let mut path = self.root.clone();
+        ensure_safe(self.root(), true)?;
+        let mut path = self.root().to_path_buf();
         let mut parts = key.split('/').peekable();
         while let Some(part) = parts.next() {
             path.push(part);
@@ -58,8 +62,8 @@ impl LocalFsRemote {
     fn lock(&self, ref_name: &str) -> Result<RefLock> {
         let key = format!(".talos-sync/locks/{}", Hash::of_bytes(ref_name.as_bytes()));
         let path = self.directory(&key)?;
-        let parent = path.parent().expect("lock directory parent");
-        fs::create_dir_all(parent)?;
+        self.entries.establish()?;
+        create_dir_all_durable(self.root(), path.parent().expect("lock directory parent"))?;
         match fs::create_dir(&path) {
             Ok(()) => Ok(RefLock(path)),
             Err(err) if err.kind() == ErrorKind::AlreadyExists => {
@@ -73,13 +77,13 @@ impl LocalFsRemote {
 
     fn publish_ref(&self, name: &str, lock: &RefLock, data: &[u8]) -> Result<()> {
         let path = self.checked_path(name, false)?;
-        let parent = path.parent().expect("remote ref parent");
-        fs::create_dir_all(parent)?;
-        let mut temp = NamedTempFile::new_in(&lock.0)?;
-        temp.write_all(data)?;
-        temp.as_file().sync_all()?;
-        temp.persist(&path).map_err(|err| err.error)?;
-        sync_directory(parent)
+        replace_from(&lock.0, self.root(), &path, data)?;
+        checkpoint(Event::RefPublished, &path)
+    }
+
+    fn confirm_ref(&self, name: &str) -> Result<()> {
+        let path = self.checked_path(name, false)?;
+        self.entries.confirm(&[path], |_, _| Ok(()))
     }
 
     pub(crate) fn get_tag(&self, name: &str) -> Result<Option<TagInfo>> {
@@ -112,7 +116,7 @@ impl LocalFsRemote {
         let lock = self.lock(&name)?;
         if let Some(old) = self.get_tag(&tag.name)? {
             return if old == *tag {
-                Ok(())
+                self.confirm_ref(&name)
             } else {
                 Err(TalosError::RefAlreadyExists(name))
             };
@@ -138,8 +142,72 @@ impl LocalFsRemote {
         }))?;
         let key = format!(".talos-sync/recovery/{}", Hash::of_bytes(&record));
         let path = self.checked_path(&key, false)?;
+        create_dir_all_durable(self.root(), path.parent().expect("recovery directory"))?;
         atomic_write(&path, &record)?;
-        sync_directory(path.parent().expect("recovery directory"))
+        sync_parent_chain(&path, self.root())
+    }
+
+    fn verify_stored(&self, key: &str, proposed: Option<&[u8]>, stored: &[u8]) -> Result<()> {
+        let conflict = || {
+            TalosError::InvalidOperation(format!("remote key '{key}' already has other content"))
+        };
+        let Some((kind, id)) = content_key(key) else {
+            return match proposed {
+                Some(bytes) if bytes != stored => Err(conflict()),
+                _ => Ok(()),
+            };
+        };
+        match kind {
+            "chunks" => verified_chunk(stored, &id).map(drop),
+            "objects" if Hash::of_bytes(stored) != id => Err(TalosError::ChunkCorrupted {
+                expected: id.to_hex(),
+                actual: Hash::of_bytes(stored).to_hex(),
+            }),
+            "layouts" => {
+                let winner: Layout = serde_json::from_slice(stored)?;
+                winner.validate()?;
+                if winner.content_hash != id {
+                    return Err(conflict());
+                }
+                match proposed.filter(|bytes| *bytes != stored) {
+                    Some(bytes) => self.confirm_layout_winner(&winner, bytes),
+                    None => Ok(()),
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn confirm_layout_winner(&self, winner: &Layout, proposed: &[u8]) -> Result<()> {
+        let proposed: Layout = serde_json::from_slice(proposed)?;
+        if winner.size_bytes != proposed.size_bytes {
+            return Err(TalosError::InvalidOperation(format!(
+                "concurrent remote layout mismatch for {}",
+                winner.content_hash
+            )));
+        }
+        let mut keys = Vec::new();
+        for chunk in winner.referenced_chunks() {
+            let key = chunk_key(&chunk);
+            if !self.exists(&key)? {
+                return Err(TalosError::InvalidOperation(format!(
+                    "concurrent remote layout for {} is missing chunk {chunk}",
+                    winner.content_hash
+                )));
+            }
+            keys.push(key);
+        }
+        self.confirm_keys(&keys)
+    }
+
+    pub(crate) fn confirm_keys(&self, keys: &[String]) -> Result<()> {
+        let paths = keys
+            .iter()
+            .map(|key| self.checked_path(key, false))
+            .collect::<Result<Vec<_>>>()?;
+        self.entries.confirm(&paths, |position, stored| {
+            self.verify_stored(&keys[position], None, stored)
+        })
     }
 }
 
@@ -155,14 +223,12 @@ fn ensure_safe(path: &Path, directory: bool) -> Result<()> {
     }
 }
 
-#[cfg(unix)]
-fn sync_directory(path: &Path) -> Result<()> {
-    Ok(fs::File::open(path)?.sync_all()?)
-}
-
-#[cfg(not(unix))]
-fn sync_directory(_path: &Path) -> Result<()> {
-    Ok(())
+fn content_key(key: &str) -> Option<(&str, Hash)> {
+    let mut parts = key.split('/');
+    let (kind, shard, name) = (parts.next()?, parts.next()?, parts.next()?);
+    let id = Hash::from_hex(name).ok()?;
+    let canonical = parts.next().is_none() && id.to_hex() == name && shard == &name[..2];
+    (canonical && matches!(kind, "chunks" | "objects" | "layouts")).then_some((kind, id))
 }
 
 struct RefLock(PathBuf);
@@ -203,10 +269,20 @@ impl RemoteBackend for LocalFsRemote {
             return Err(TalosError::InvalidOperation("reserved remote key".into()));
         }
         let path = self.checked_path(key, false)?;
-        if !path.try_exists()? {
-            atomic_write(&path, data)?;
-        }
-        Ok(())
+        self.verify_stored(key, None, data)?;
+        self.entries.put(
+            &path,
+            || data.to_vec(),
+            |stored| self.verify_stored(key, Some(data), stored),
+        )
+    }
+
+    fn confirm_for_publication(&self, key: &str) -> Result<()> {
+        self.confirm_keys(&[key.to_owned()])
+    }
+
+    fn confirm_all_for_publication(&self, keys: &[String]) -> Result<()> {
+        self.confirm_keys(keys)
     }
 
     fn list_refs(&self) -> Result<BTreeMap<String, Hash>> {
@@ -256,7 +332,7 @@ impl RemoteBackend for LocalFsRemote {
             )));
         }
         if expected == Some(target) {
-            return Ok(());
+            return self.confirm_ref(name);
         }
         if let (Some(old), Some(actor)) = (expected, replacement_actor) {
             self.preserve_displaced(name, old, target, actor)?;

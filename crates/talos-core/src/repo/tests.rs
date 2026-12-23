@@ -2,6 +2,9 @@ use super::*;
 use crate::mesh::generate_parametric_wing_stl;
 use crate::objects::{Actor, ComputeStats, SolverRef};
 
+mod durability;
+mod durability_guest;
+
 #[test]
 fn full_vcs_workflow_branch_diff_lock_merge_lazy_lineage_gc() {
     let dir = tempfile::tempdir().unwrap();

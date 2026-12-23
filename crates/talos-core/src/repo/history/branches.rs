@@ -39,6 +39,7 @@ impl TalosRepo {
         validate_ref_name(name)?;
         let _guard = self.write_lock()?;
         let target = self.resolve_rev(start_rev.unwrap_or("HEAD"))?;
+        self.confirm_snapshot(&target, Scope::Local)?;
         if !self.index.compare_and_swap_ref_logged(
             &format!("refs/heads/{name}"),
             None,

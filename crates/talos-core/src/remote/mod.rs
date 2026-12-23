@@ -32,6 +32,20 @@ pub trait RemoteBackend {
     fn exists(&self, key: &str) -> Result<bool>;
     fn get(&self, key: &str) -> Result<Vec<u8>>;
     fn put(&self, key: &str, data: &[u8]) -> Result<()>;
+
+    /// Establish that a key found by `exists` will survive before a reference depends on it.
+    ///
+    /// The default accepts the transport's own storage contract.
+    fn confirm_for_publication(&self, _key: &str) -> Result<()> {
+        Ok(())
+    }
+
+    /// Confirm several reused keys. Adapters may share barriers between keys in one call.
+    fn confirm_all_for_publication(&self, keys: &[String]) -> Result<()> {
+        keys.iter()
+            .try_for_each(|key| self.confirm_for_publication(key))
+    }
+
     fn list_refs(&self) -> Result<BTreeMap<String, Hash>>;
     fn get_ref(&self, ref_name: &str) -> Result<Option<Hash>>;
     fn get_tag(&self, _name: &str) -> Result<Option<crate::index::TagInfo>> {
@@ -142,13 +156,19 @@ pub fn fetch_from_backend(
         .ok_or_else(|| TalosError::RefNotFound(format!("{remote_name}/{branch}")))?;
 
     let _transfer_lock = repo.sync_write_lock()?;
-    let report = download_revision(repo, backend, remote_name, clean_branch, tip, lazy)?;
-    if !repo.record_remote_ref(remote_name, clean_branch, tracking_before.as_ref(), &tip)? {
+    let acquired = download_revision(repo, backend, remote_name, clean_branch, tip, lazy)?;
+    if !repo.record_tracking_ref(
+        remote_name,
+        clean_branch,
+        tracking_before.as_ref(),
+        &tip,
+        &acquired.proven,
+    )? {
         return Err(TalosError::InvalidOperation(format!(
             "tracking ref '{tracking_name}' changed during fetch"
         )));
     }
-    Ok(report)
+    Ok(acquired.report)
 }
 
 /// Fetch and safely integrate a branch using fast-forward semantics.

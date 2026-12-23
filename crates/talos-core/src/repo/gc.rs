@@ -36,13 +36,7 @@ impl TalosRepo {
             ));
         }
         let _guard = self.write_lock()?;
-        if self
-            .promises()?
-            .parents
-            .values()
-            .flatten()
-            .any(|id| !self.objects.exists(id))
-        {
+        if self.is_incomplete(self.promises()?.parents.values().flatten())? {
             return Err(TalosError::InvalidOperation(
                 "complete shallow history before collecting storage (fetch --unshallow)".into(),
             ));

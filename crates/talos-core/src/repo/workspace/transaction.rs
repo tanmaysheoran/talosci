@@ -1,5 +1,6 @@
 use super::file_mode;
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 use rusqlite::TransactionBehavior;
 use std::io::ErrorKind;
 
@@ -35,10 +36,30 @@ pub(in crate::repo) struct Workspace<'a> {
     decoder: PolyMeshDecoder,
 }
 
-fn sync_dir(path: &Path) -> Result<()> {
-    #[cfg(unix)]
-    File::open(path)?.sync_all()?;
-    Ok(())
+fn sync_surviving_directories(root: &Path, changed: &BTreeSet<PathBuf>) -> Result<()> {
+    let mut surviving = BTreeSet::new();
+    for path in changed {
+        let parent = path.parent().unwrap().strip_prefix(root).unwrap();
+        let mut dir = root.to_path_buf();
+        surviving.insert(dir.clone());
+        for part in parent.components() {
+            dir.push(part);
+            if surviving.contains(&dir) {
+                continue;
+            }
+            match fs::symlink_metadata(&dir) {
+                Ok(meta) if meta.is_dir() => surviving.insert(dir.clone()),
+                Ok(_) => break,
+                Err(e) if e.kind() == ErrorKind::NotFound => break,
+                Err(e) => return Err(e.into()),
+            };
+        }
+    }
+    surviving
+        .iter()
+        .rev()
+        .map(PathBuf::as_path)
+        .try_for_each(durability::sync_directory)
 }
 
 fn external_edit(path: &str, dir: &Path) -> TalosError {
@@ -170,6 +191,12 @@ impl TalosRepo {
             )?;
             if !committed {
                 let journal: Journal = serde_json::from_slice(&fs::read(&manifest)?)?;
+                let original_dirs: BTreeSet<&Path> = journal
+                    .changes
+                    .iter()
+                    .filter(|change| change.before.is_some() && change.after.is_none())
+                    .flat_map(|change| Path::new(&change.path).ancestors().skip(1))
+                    .collect();
                 let mut removals = Vec::new();
                 for (i, change) in journal.changes.iter().enumerate().rev() {
                     let backup = dir.join(format!("old-{i}"));
@@ -179,8 +206,20 @@ impl TalosRepo {
                         continue;
                     }
                     let path = self.checked_leaf(&change.path)?;
+                    if change.before.is_none()
+                        && original_dirs.contains(Path::new(&change.path))
+                        && fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir())
+                    {
+                        continue;
+                    }
                     let current = read_if_file(&self.root, &change.path, &path)
                         .map_err(|_| external_edit(&change.path, &dir))?;
+                    if current.is_some()
+                        && current == change.before
+                        && file_mode::same_node(&path, &backup)?
+                    {
+                        continue;
+                    }
                     let prepared = dir.join(format!("new-{i}"));
                     if current.is_some()
                         && (current != change.after
@@ -200,19 +239,41 @@ impl TalosRepo {
                     }
                 }
                 for (i, change) in journal.changes.iter().enumerate().rev() {
-                    let backup = dir.join(format!("old-{i}"));
+                    let name = format!("old-{i}");
+                    let backup = dir.join(&name);
                     if !file_mode::present(&backup)? {
                         continue;
                     }
                     let path = self.checked_leaf(&change.path)?;
-                    if fs::symlink_metadata(&path).is_ok() {
+                    if file_mode::present(&path)? {
+                        if file_mode::same_node(&path, &backup)?
+                            && read_if_file(&self.root, &change.path, &path)? == change.before
+                        {
+                            continue;
+                        }
                         return Err(external_edit(&change.path, &dir));
                     }
-                    if let Some(parent) = path.parent() {
-                        fs::create_dir_all(parent)?;
+                    if read_if_file(&dir, &name, &backup)? != change.before {
+                        return Err(TalosError::InvalidOperation(format!(
+                            "backup for {} changed at {}",
+                            change.path,
+                            backup.display()
+                        )));
                     }
-                    fs::rename(backup, &path)?;
+                    if let Some(parent) = path.parent() {
+                        durability::create_dir_all_durable(&self.root, parent)?;
+                    }
+                    fs::hard_link(backup, &path).map_err(|error| match error.kind() {
+                        ErrorKind::AlreadyExists => external_edit(&change.path, &dir),
+                        _ => error.into(),
+                    })?;
                 }
+                let changed = journal
+                    .changes
+                    .iter()
+                    .map(|change| self.checked_leaf(&change.path))
+                    .collect::<Result<BTreeSet<_>>>()?;
+                sync_surviving_directories(&self.root, &changed)?;
                 for name in STATE {
                     let path = self.talos_dir.join(name);
                     match journal.state.get(*name) {
@@ -221,11 +282,12 @@ impl TalosRepo {
                         _ => {}
                     }
                 }
+                durability::sync_directory(&self.talos_dir)?;
             }
         }
         let retired = tempfile::tempdir_in(&self.talos_dir)?;
         fs::rename(&dir, retired.path().join("done"))?;
-        sync_dir(&self.talos_dir)?;
+        durability::sync_directory(&self.talos_dir)?;
         retired.close()?;
         Ok(())
     }
@@ -264,26 +326,37 @@ impl TalosRepo {
         work.persist()?;
         let result = (|| {
             let output = run(&mut work)?;
-            sync_dir(&self.talos_dir)?;
+            durability::sync_directory(&self.talos_dir)?;
             tx.execute(
                 &self
                     .index
                     .local_sql("INSERT INTO {workspace_commit} VALUES(1)"),
                 [],
             )?;
+            checkpoint(Event::WorkspaceMarked, &self.talos_dir)?;
             tx.commit()?;
             Ok(output)
         })();
+        if result.is_err() {
+            self.recover_workspace()?;
+            self.flush_pending_ref_audit()?;
+            return result;
+        }
+        self.finish_transition(active_mesh)
+            .map_err(durability::after_commit)?;
+        result
+    }
+
+    fn finish_transition(&self, active_mesh: Option<crate::index::MeshOperationRow>) -> Result<()> {
+        checkpoint(Event::WorkspaceCommitted, &self.talos_dir)?;
         self.recover_workspace()?;
-        if result.is_ok() {
-            if let Some(op) = active_mesh {
-                if self.index.active_mesh_operation()?.is_none() {
-                    self.cleanup_mesh_side_dir(&op.operation_id);
-                }
+        checkpoint(Event::WorkspaceRecovered, &self.talos_dir)?;
+        if let Some(op) = active_mesh {
+            if self.index.active_mesh_operation()?.is_none() {
+                self.cleanup_mesh_side_dir(&op.operation_id);
             }
         }
-        self.flush_pending_ref_audit()?;
-        result
+        self.flush_pending_ref_audit()
     }
 }
 
@@ -301,8 +374,7 @@ impl Workspace<'_> {
             &self.dir.join("journal.json"),
             &serde_json::to_vec(&self.journal)?,
         )?;
-        sync_dir(&self.dir)?;
-        sync_dir(&self.repo.talos_dir)
+        durability::sync_directory(&self.repo.talos_dir)
     }
 
     fn inspect_target(&self, rel: &str, path: &Path, has_target: bool) -> Result<Option<Hash>> {
@@ -479,6 +551,7 @@ impl Workspace<'_> {
 
     pub(in crate::repo) fn apply(&self) -> Result<()> {
         self.persist()?;
+        let mut removed = BTreeSet::new();
         for phase in [false, true] {
             for (i, change) in self.journal.changes.iter().enumerate() {
                 if change.after.is_some() != phase {
@@ -493,18 +566,20 @@ impl Workspace<'_> {
                 }
                 if change.before.is_some() {
                     fs::rename(&path, self.dir.join(format!("old-{i}")))?;
-                    sync_dir(&self.dir)?;
+                    durability::sync_directory(&self.dir)?;
                 }
                 if phase {
                     let parent = path.parent().unwrap();
-                    fs::create_dir_all(parent)?;
+                    durability::create_dir_all_durable(&self.repo.root, parent)?;
                     fs::hard_link(self.dir.join(format!("new-{i}")), &path)?;
-                    sync_dir(parent)?;
+                    durability::sync_parent_chain(&path, &self.repo.root)?;
                 } else {
                     prune_empty_parents(&path, &self.repo.root);
+                    removed.insert(path);
                 }
             }
         }
+        sync_surviving_directories(&self.repo.root, &removed)?;
         for change in self.journal.changes.iter().filter(|c| c.after.is_some()) {
             let path = self.repo.checked_leaf(&change.path)?;
             if fs::symlink_metadata(&path)?.is_symlink() {

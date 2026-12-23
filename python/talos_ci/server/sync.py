@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.concurrency import run_in_threadpool
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import (
@@ -48,6 +49,7 @@ class TagUpdate(BaseModel):
 
 
 def verified_inventory(repository: Repository, target: str) -> dict:
+    """Check and confirm every dependency required to serve a pushed snapshot."""
     inventory = repository.collect_sync_inventory(target)
     if inventory["snapshot_id"] != target:
         raise HTTPException(422, "Push target is not a snapshot.")
@@ -57,6 +59,8 @@ def verified_inventory(repository: Repository, target: str) -> dict:
     for snapshot in inventory["snapshots"]:
         for entry in repository.snapshot_tree(snapshot)["entries"]:
             safe_path(repository.root, entry["path"])
+    for kind in ("chunk", "layout", "object"):
+        repository._confirm_raw_blobs(kind, inventory[kind + "s"])
     return inventory
 
 
@@ -165,6 +169,8 @@ def update_ref(
             if not updated:
                 raise HTTPException(409, "Remote ref changed during push.")
             repository.record_push(user.username, branch, body.expected_old, body.new)
+        except StorageDurabilityError:
+            raise
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(422, str(exc)) from exc
     from talos_ci.server.pulls import on_branch_updated
@@ -206,6 +212,8 @@ def update_tag(
         with repo_lock(repository):
             index_inventory(repository, verified_inventory(repository, body.target))
             repository.import_remote_tag(body.model_dump())
+    except StorageDurabilityError:
+        raise
     except (ValueError, RuntimeError) as exc:
         status = 409 if "already exists" in str(exc).lower() else 422
         raise HTTPException(status, str(exc)) from exc
@@ -247,11 +255,14 @@ async def put_blob(
             if repository.has_raw_blob(blob, hash_id):
                 if repository.export_raw_blob(blob, hash_id) != data:
                     raise HTTPException(409, "An immutable blob already exists at this key.")
+                repository._confirm_raw_blobs(blob, [hash_id])
                 return
             try:
                 if blob == "layout" and json.loads(data).get("content_hash") != hash_id:
                     raise ValueError("Layout content hash does not match the key.")
                 repository.import_raw_blob(blob, hash_id, data)
+            except StorageDurabilityError:
+                raise
             except (RuntimeError, ValueError, AttributeError) as exc:
                 raise HTTPException(422, "Invalid CAS blob.") from exc
 

@@ -6,6 +6,19 @@ dependencies:
 - history
 - workspace
 - index
+invariants:
+- Push confirms every reused key and lets each new key finish its own directory chain before the reference
+  changes. confirm_for_publication carries this duty for adapters. Its default accepts the storage contract of
+  the service. The SSH server repeats the confirmation for the complete graph because each request is a
+  separate process. Filesystem puts validate proposed CAS payloads before installation. Reused chunks are
+  decoded, checked against the logical hash and file-synced before the directory barriers.
+- Fetch, clone and hydration confirm received and reused content before an index row, tracking reference or
+  hydration flag names it. Save new promises before a layout row whose chunks they defer, so an interruption
+  never leaves a missing chunk unexplained.
+- A leased replacement persists the recovery record of the displaced tip before it renames the reference.
+  After an ambiguous SSH publication reply, reread the reference on a new connection and report the
+  observation with the failure. An explicit server failure is returned directly. A later same-target attempt
+  still checks the normal lease and confirms both the graph and the reference.
 modules:
 - path: crates/talos-core/src/remote/mod.rs
   responsibility: Define backend capabilities and import reachable snapshot data before updating tracking refs.
@@ -95,6 +108,9 @@ modules:
     invariants:
     - Shared repository promises are atomically replaced only after the selected data arrives.
     - Only explicitly promised missing data is treated as an intentional boundary by history and checkout.
+    - A promised parent counts as present only when its object exists and the index holds its snapshot. An
+      interrupted fetch can leave the object alone, and history must still stop there. The promise is retired
+      once the whole parent has arrived.
 - path: crates/talos-core/src/repo/interchange/bundle.rs
   responsibility: Stream closure manifests and verified native CAS bytes into portable offline release bundles and export trees to tar.
   functions:
@@ -266,6 +282,15 @@ tests:
   - Exact recursive component pins and historical repository cycles
   - Bounded filtered clone, hydration and unchanged IDs across deepen
   - CRLF and missing-final-newline exchange with byte-exact stale-context detection
+- path: crates/talos-core/src/repo/tests/durability/remotes.rs
+  scenarios:
+  - Fresh malformed and reused corrupt chunks cannot be acknowledged by filesystem push or tag publication
+- path: crates/talos-core/src/repo/tests/durability/ssh.rs
+  scenarios:
+  - A receiving process checks reused chunk contents and completes file and directory barriers before publishing
+- path: tests/integration/test_storage_durability.py
+  scenarios:
+  - SSH rereads an ambiguous reply, handles a competing writer, and preserves stale-lease and explicit-error behavior
 sources:
   crates/talos-core/src/remote/download.rs: Select history and transfer verified dependencies without rewriting snapshots.
   crates/talos-core/src/remote/ssh.rs: Map the native backend contract to OpenSSH and validate server-side publication requests.
@@ -312,5 +337,7 @@ sources:
   tests/integration/test_safe_remotes.py: Verify fetch isolation, force-with-lease policy, S3 preconditions, and annotated tag transport.
   tests/integration/test_interchange_cli.py: Cover Git, SSH, hooks, signing, assemblies, bundles, shallow clones and patch exchange through the CLI.
 length_exceptions:
+  crates/talos-core/src/remote/filesystem.rs: Locks, conditional references, recovery records and key
+    confirmation enforce one filesystem publication order.
   crates/talos-core/src/remote/ssh.rs: Keep the client codec, server decoder, and conditional publication policy for one SSH protocol together.
   tests/integration/test_interchange_cli.py: Keep conversion, signed offline releases and authenticated SSH transfer together as CLI interchange acceptance tests.

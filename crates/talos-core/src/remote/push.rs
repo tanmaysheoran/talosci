@@ -69,11 +69,12 @@ pub(crate) fn push_branch(
         &inventory.snapshot_id,
         replacement_actor.as_deref(),
     )?;
-    repo.record_remote_ref(
+    repo.record_tracking_ref(
         remote_name,
         branch,
         tracking_before.as_ref(),
         &inventory.snapshot_id,
+        &crate::repo::Proven::default(),
     )?;
     Ok(report)
 }
@@ -106,8 +107,8 @@ pub(crate) fn upload_inventory(
 
     let mut chunks_needed = BTreeSet::new();
     let mut skipped_chunks = BTreeSet::new();
+    let mut reused = BTreeSet::new();
     let mut layouts_to_upload = Vec::new();
-    let mut verified_remote_layouts = BTreeSet::new();
 
     for content_hash in &inventory.layouts {
         let local_layout = repo.load_layout(content_hash)?;
@@ -126,6 +127,7 @@ pub(crate) fn upload_inventory(
             for chunk in remote_layout.referenced_chunks() {
                 if backend.exists(&chunk_key(&chunk))? {
                     if skipped_chunks.insert(chunk) {
+                        reused.insert(chunk_key(&chunk));
                         report.chunks_skipped += 1;
                         if repo.has_raw_blob("chunk", &chunk)? {
                             report.bytes_deduplicated +=
@@ -140,7 +142,7 @@ pub(crate) fn upload_inventory(
                     )));
                 }
             }
-            verified_remote_layouts.insert(*content_hash);
+            reused.insert(remote_key);
             report.layouts_skipped += 1;
             report.bytes_deduplicated += repo.export_raw_blob("layout", content_hash)?.len() as u64;
         } else {
@@ -149,13 +151,14 @@ pub(crate) fn upload_inventory(
                     chunks_needed.insert(chunk);
                 }
             }
-            layouts_to_upload.push((*content_hash, local_layout.size_bytes));
+            layouts_to_upload.push(*content_hash);
         }
     }
 
     for hash in &chunks_needed {
         let remote_key = chunk_key(hash);
         if backend.exists(&remote_key)? {
+            reused.insert(remote_key);
             report.chunks_skipped += 1;
             if repo.has_raw_blob("chunk", hash)? {
                 report.bytes_deduplicated += repo.export_raw_blob("chunk", hash)?.len() as u64;
@@ -173,40 +176,18 @@ pub(crate) fn upload_inventory(
         report.bytes_transferred += raw.len() as u64;
     }
 
-    for (content_hash, expected_size) in layouts_to_upload {
+    for content_hash in layouts_to_upload {
         let remote_key = layout_key(&content_hash);
         let raw = repo.export_raw_blob("layout", &content_hash)?;
-        match backend.put(&remote_key, &raw) {
-            Ok(()) => {
-                report.layouts_transferred += 1;
-                report.bytes_transferred += raw.len() as u64;
-            }
-            Err(_) if backend.exists(&remote_key)? => {
-                let winner_raw = backend.get(&remote_key)?;
-                let winner: Layout = serde_json::from_slice(&winner_raw)?;
-                if winner.content_hash != content_hash || winner.size_bytes != expected_size {
-                    return Err(TalosError::InvalidOperation(format!(
-                        "concurrent remote layout mismatch for {content_hash}"
-                    )));
-                }
-                winner.validate()?;
-                for chunk in winner.referenced_chunks() {
-                    if !backend.exists(&chunk_key(&chunk))? {
-                        return Err(TalosError::InvalidOperation(format!(
-                            "concurrent remote layout for {content_hash} is missing chunk {chunk}"
-                        )));
-                    }
-                }
-                report.layouts_skipped += 1;
-                report.bytes_deduplicated += raw.len() as u64;
-            }
-            Err(err) => return Err(err),
-        }
+        backend.put(&remote_key, &raw)?;
+        report.layouts_transferred += 1;
+        report.bytes_transferred += raw.len() as u64;
     }
 
     for hash in &inventory.objects {
         let remote_key = object_key(hash);
         if backend.exists(&remote_key)? {
+            reused.insert(remote_key);
             report.objects_skipped += 1;
             if repo.has_raw_blob("object", hash)? {
                 report.bytes_deduplicated += repo.export_raw_blob("object", hash)?.len() as u64;
@@ -224,6 +205,6 @@ pub(crate) fn upload_inventory(
         report.bytes_transferred += raw.len() as u64;
     }
 
-    let _ = verified_remote_layouts;
+    backend.confirm_all_for_publication(&reused.into_iter().collect::<Vec<_>>())?;
     Ok(report)
 }

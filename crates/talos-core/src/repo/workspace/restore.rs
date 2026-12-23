@@ -29,7 +29,11 @@ impl TalosRepo {
             let head = self.entries(self.read_head()?.1)?;
             let current = self.staged_entries()?;
             let from = match source {
-                Some(rev) => self.entries(Some(self.resolve_rev(rev)?))?,
+                Some(rev) => {
+                    let id = self.resolve_rev(rev)?;
+                    self.confirm_snapshot(&id, Scope::Local)?;
+                    self.entries(Some(id))?
+                }
                 None if staged => head.clone(),
                 None => current.clone(),
             };

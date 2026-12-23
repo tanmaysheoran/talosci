@@ -1,5 +1,6 @@
 """Scratch workspaces with private staging and shared CAS and audit storage."""
 
+import json
 import os
 import re
 import shutil
@@ -15,6 +16,7 @@ from fastapi import HTTPException
 
 from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
 from talos_ci.protection import check_branch_update
+from talos_ci.remote.transfer import layout_chunk_hashes
 from talos_ci.vcs import TalosRepository
 
 _locks: dict[Path, RLock] = {}
@@ -160,9 +162,27 @@ def workspace(source: TalosRepository, parent: str | None, *, work_dir: Path | N
 
 
 def import_artifact_layout(source: TalosRepository, scratch: TalosRepository, artifact: str) -> None:
-    hash_id = scratch.get_artifact(artifact)["content_hash"]
-    if not source.has_raw_blob("layout", hash_id):
-        source.import_raw_blob("layout", hash_id, scratch.export_raw_blob("layout", hash_id))
+    """Make the source's own representation satisfy an artifact prepared in scratch."""
+    record = scratch.get_artifact(artifact)
+    content = record["content_hash"]
+    chunks = _source_chunks(source, content, record["size_bytes"])
+    if chunks is None or not all(source.has_raw_blob("chunk", chunk) for chunk in chunks):
+        source.import_raw_blob("layout", content, scratch.export_raw_blob("layout", content))
+        chunks = _source_chunks(source, content, record["size_bytes"])
+    source._confirm_raw_blobs("object", [artifact])
+    source._confirm_raw_blobs("layout", [content])
+    source._confirm_raw_blobs(
+        "chunk", [chunk for chunk in chunks if source.has_raw_blob("chunk", chunk)]
+    )
+
+
+def _source_chunks(source: TalosRepository, content: str, size: int) -> list[str] | None:
+    if not source.has_raw_blob("layout", content):
+        return None
+    layout = json.loads(source.export_raw_blob("layout", content))
+    if layout["size_bytes"] != size:
+        raise RuntimeError(f"Layout size does not match the artifact for {content}.")
+    return layout_chunk_hashes(layout)
 
 
 def publish_derivation(source: TalosRepository, scratch: TalosRepository, key: str) -> None:

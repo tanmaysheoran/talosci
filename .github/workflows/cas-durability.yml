@@ -1,0 +1,188 @@
+name: CAS durability
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "Crash cases for a diagnostic run, for example C03 C13; empty runs the full matrix"
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  classify:
+    name: Classify changed paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+        run: |
+          case $EVENT in
+            pull_request) python3 scripts/durability/changes.py --base "$PR_BASE" --head "$PR_HEAD" ;;
+            push) python3 scripts/durability/changes.py --direct --base "$PUSH_BASE" --head "$PUSH_HEAD" ;;
+            *) python3 scripts/durability/changes.py ;;
+          esac
+
+  deterministic:
+    name: Ordering and failure tests
+    needs: classify
+    if: needs.classify.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p talos-core --lib
+      - run: python3 -m unittest discover -s scripts/durability
+
+  guest:
+    name: Build the guest
+    needs: classify
+    if: needs.classify.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the talos-core library tests
+        run: |
+          mkdir -p target/durability
+          cargo test --locked -p talos-core --lib --no-run --message-format=json \
+            --config profile.test.opt-level=1 > target/durability/cargo.json
+      - name: Assemble the kernel and initial filesystem
+        run: >
+          scripts/durability/container.sh python3 scripts/durability/build_guest.py
+          --cargo-messages target/durability/cargo.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: durability-guest
+          path: |
+            target/durability/guest/guest.json
+            target/durability/guest/initramfs.cpio
+            target/durability/guest/vmlinuz
+          if-no-files-found: error
+          retention-days: 1
+
+  crash:
+    name: Crash matrix (${{ matrix.filesystem }}, ${{ matrix.shard }})
+    needs: guest
+    strategy:
+      fail-fast: false
+      matrix:
+        filesystem: [ext4, xfs]
+        shard: ["0/2", "1/2"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CASES: ${{ inputs.cases }}
+      FILESYSTEM: ${{ matrix.filesystem }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: durability-guest
+          path: target/durability/guest
+      - name: Allow hardware acceleration when the runner offers it
+        run: if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Interrupt and recover each case
+        run: |
+          set -- --all
+          if [ -n "$CASES" ]; then
+            set --
+            for case_id in $CASES; do set -- "$@" --case "$case_id"; done
+          fi
+          scripts/durability/container.sh python3 scripts/durability/run.py \
+            --filesystem "$FILESYSTEM" --shard "$SHARD" --jobs 2 "$@" \
+            --output "target/durability/evidence/$FILESYSTEM-${SHARD%/*}"
+      - id: name
+        if: always()
+        run: echo "name=durability-$FILESYSTEM-${SHARD%/*}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: target/durability/evidence
+          if-no-files-found: error
+          retention-days: 30
+
+  qualification:
+    name: CAS durability qualification
+    needs: [classify, deterministic, guest, crash]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CASES: ${{ inputs.cases }}
+      CLASSIFY: ${{ needs.classify.result }}
+      FULL: ${{ needs.classify.outputs.full }}
+      RESULTS: ${{ needs.deterministic.result }} ${{ needs.guest.result }} ${{ needs.crash.result }}
+      REVISION: ${{ github.sha }}
+    steps:
+      - name: Report an unaffected change
+        if: needs.classify.result == 'success' && needs.classify.outputs.full == 'false'
+        run: echo "No storage or publication paths changed. This is not qualification evidence." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Require every job to have succeeded
+        if: needs.classify.outputs.full != 'false'
+        run: |
+          echo "classification: $CLASSIFY; tests, guest, crash matrix: $RESULTS"
+          [ "$CLASSIFY" = success ] && [ "$FULL" = true ]
+          [ "$RESULTS" = "success success success" ]
+      - uses: actions/checkout@v7
+        if: always() && needs.classify.outputs.full != 'false'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        if: always() && needs.classify.outputs.full != 'false'
+        with:
+          pattern: durability-*-*
+          path: target/durability/evidence
+      - name: Verify the evidence against the expected cases
+        if: always() && needs.classify.outputs.full != 'false'
+        run: |
+          set -- --require-full
+          if [ -n "$CASES" ]; then
+            set --
+            for case_id in $CASES; do set -- "$@" --case "$case_id"; done
+            echo "Diagnostic subset only: $CASES. This run does not qualify the revision." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          python3 scripts/durability/verify.py --input target/durability/evidence --revision "$REVISION" "$@" |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always() && needs.classify.outputs.full != 'false'
+        with:
+          name: durability-report
+          path: target/durability/evidence/report.json
+          retention-days: 30

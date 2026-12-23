@@ -1,7 +1,8 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 use crate::remote::{download_with_selection, validate_ref, Selection};
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Promises {
     pub(crate) parents: BTreeMap<Hash, BTreeSet<Hash>>,
@@ -21,10 +22,18 @@ impl Promises {
     }
 
     fn save(&self, directory: &Path) -> Result<()> {
-        atomic_write(
-            &directory.join("promises-v1.json"),
-            &serde_json::to_vec(self)?,
-        )
+        let file = directory.join("promises-v1.json");
+        atomic_write(&file, &serde_json::to_vec(self)?)?;
+        checkpoint(Event::PromisesSaved, &file)
+    }
+
+    fn with_additions(&self, next: &Self) -> Self {
+        let mut union = self.clone();
+        union.chunks.extend(&next.chunks);
+        for (child, parents) in &next.parents {
+            union.parents.entry(*child).or_default().extend(parents);
+        }
+        union
     }
 
     pub(crate) fn parent(&self, child: &Hash, parent: &Hash) -> bool {
@@ -39,6 +48,35 @@ impl TalosRepo {
         Promises::read(&self.common_dir)
     }
 
+    pub(crate) fn save_promise_additions(&self, next: &Promises) -> Result<()> {
+        self.promises()?.with_additions(next).save(&self.common_dir)
+    }
+
+    fn holds_snapshot(&self, id: &Hash) -> Result<bool> {
+        Ok(self.has_raw_blob("object", id)? && self.index.has_snapshot(id)?)
+    }
+
+    pub(in crate::repo) fn is_deferred_parent(
+        &self,
+        promises: &Promises,
+        child: &Hash,
+        parent: &Hash,
+    ) -> Result<bool> {
+        Ok(promises.parent(child, parent) && !self.holds_snapshot(parent)?)
+    }
+
+    pub(in crate::repo) fn is_incomplete<'a>(
+        &self,
+        promised: impl IntoIterator<Item = &'a Hash>,
+    ) -> Result<bool> {
+        for parent in promised {
+            if !self.holds_snapshot(parent)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub(in crate::repo) fn is_filtered(
         &self,
         entry: &TreeEntry,
@@ -49,10 +87,29 @@ impl TalosRepo {
         }
         let artifact = self.get_artifact(&entry.artifact_id)?;
         let layout = self.load_layout(&artifact.content_hash)?;
-        Ok(layout
-            .referenced_chunks()
+        for chunk in layout.referenced_chunks() {
+            if promises.chunks.contains(&chunk) && !self.has_raw_blob("chunk", &chunk)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn confirm_retired_promises(&self, previous: &Promises, next: &Promises) -> Result<()> {
+        let chunks: Vec<Hash> = previous.chunks.difference(&next.chunks).copied().collect();
+        self.chunks.confirm(&chunks)?;
+        let parents: BTreeSet<Hash> = previous
+            .parents
             .iter()
-            .any(|chunk| promises.chunks.contains(chunk) && !self.chunks.exists(chunk)))
+            .flat_map(|(child, parents)| {
+                parents
+                    .iter()
+                    .filter(move |parent| !next.parent(child, parent))
+            })
+            .copied()
+            .collect();
+        self.objects
+            .confirm(&parents.into_iter().collect::<Vec<_>>())
     }
 
     pub fn fetch_subset(
@@ -79,7 +136,8 @@ impl TalosRepo {
                 .get_ref(&ref_name)?
                 .ok_or(TalosError::RefNotFound(ref_name))?
         };
-        let mut promises = self.promises()?;
+        let previous = self.promises()?;
+        let mut promises = previous.clone();
         let depth = if deepen {
             match (depth, promises.depth.get(&tracking)) {
                 (Some(extra), Some(previous)) => Some(
@@ -100,7 +158,7 @@ impl TalosRepo {
             blobless,
             promises: &mut promises,
         };
-        let report =
+        let acquired =
             download_with_selection(self, &*backend, remote, branch, tip, false, Some(selection))?;
         if blobless {
             promises.filtered.insert(tracking.clone());
@@ -115,18 +173,36 @@ impl TalosRepo {
                 promises.depth.remove(&tracking);
             }
         }
+        let mut absent = BTreeSet::new();
+        for parent in promises.parents.values().flatten() {
+            if acquired.snapshots.contains(parent) {
+                continue;
+            }
+            if self.holds_snapshot(parent)? {
+                self.confirm_snapshot(parent, Scope::Tracking)?;
+            } else {
+                absent.insert(*parent);
+            }
+        }
         promises.parents.retain(|_, parents| {
-            parents.retain(|parent| !self.objects.exists(parent));
+            parents.retain(|parent| absent.contains(parent));
             !parents.is_empty()
         });
-        promises.chunks.retain(|chunk| !self.chunks.exists(chunk));
+        for chunk in std::mem::take(&mut promises.chunks) {
+            if !self.has_raw_blob("chunk", &chunk)? {
+                promises.chunks.insert(chunk);
+            }
+        }
+        self.save_promise_additions(&promises)?;
+        acquired.index(self)?;
+        self.confirm_retired_promises(&previous, &promises)?;
         promises.save(&self.common_dir)?;
-        if !self.record_remote_ref(remote, branch, expected.as_ref(), &tip)? {
+        if !self.record_tracking_ref(remote, branch, expected.as_ref(), &tip, &acquired.proven)? {
             return Err(invalid(format!(
                 "tracking ref '{tracking}' changed during fetch"
             )));
         }
-        Ok(report)
+        Ok(acquired.report)
     }
 
     pub fn clone_subset(

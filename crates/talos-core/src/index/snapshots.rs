@@ -1,30 +1,21 @@
 use super::SqliteIndex;
 use crate::{cas::Hash, error::Result, objects::Snapshot};
-use rusqlite::params;
+use rusqlite::{params, Connection};
 
 impl SqliteIndex {
+    /// Record a snapshot and its ordered parents as one change.
+    ///
+    /// The caller must already have stored and confirmed the snapshot graph.
     pub fn insert_snapshot(&self, id: &Hash, snap: &Snapshot) -> Result<()> {
-        self.conn.execute(
-            "INSERT OR IGNORE INTO snapshots (id, tree_id, author, actor_type, message, timestamp, gate_status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                id.to_hex(),
-                snap.tree_id.to_hex(),
-                snap.author,
-                snap.actor_type.as_str(),
-                snap.message,
-                snap.timestamp,
-                snap.gate_summary.status_label(),
-            ],
-        )?;
-        for (ord, parent) in snap.parents.iter().enumerate() {
-            self.conn.execute(
-                "INSERT OR IGNORE INTO snapshot_parents (snapshot_id, parent_id, ord)
-                 VALUES (?1, ?2, ?3)",
-                params![id.to_hex(), parent.to_hex(), ord as i64],
-            )?;
-        }
-        Ok(())
+        self.atomic_ref_change(|conn| insert_snapshot(conn, id, snap))
+    }
+
+    pub(crate) fn has_snapshot(&self, id: &Hash) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM snapshots WHERE id = ?1)",
+            [id.to_hex()],
+            |row| row.get(0),
+        )?)
     }
 
     pub fn resolve_snapshot_prefix(&self, prefix: &str) -> Result<Vec<Hash>> {
@@ -56,4 +47,28 @@ impl SqliteIndex {
             .collect::<std::result::Result<Vec<_>, _>>()?;
         rows.into_iter().map(|s| Hash::from_hex(&s)).collect()
     }
+}
+
+fn insert_snapshot(conn: &Connection, id: &Hash, snap: &Snapshot) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO snapshots (id, tree_id, author, actor_type, message, timestamp, gate_status)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            id.to_hex(),
+            snap.tree_id.to_hex(),
+            snap.author,
+            snap.actor_type.as_str(),
+            snap.message,
+            snap.timestamp,
+            snap.gate_summary.status_label(),
+        ],
+    )?;
+    for (ord, parent) in snap.parents.iter().enumerate() {
+        conn.execute(
+            "INSERT OR IGNORE INTO snapshot_parents (snapshot_id, parent_id, ord)
+             VALUES (?1, ?2, ?3)",
+            params![id.to_hex(), parent.to_hex(), ord as i64],
+        )?;
+    }
+    Ok(())
 }

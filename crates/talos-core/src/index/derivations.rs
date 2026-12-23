@@ -1,6 +1,6 @@
 use super::SqliteIndex;
 use crate::{cas::Hash, error::Result, objects::Derivation};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,54 +13,11 @@ pub struct DerivationEdgeRow {
 }
 
 impl SqliteIndex {
+    /// Record a derivation, its receipt and its edges as one change.
+    ///
+    /// The caller must already have stored and confirmed the record and its artifacts.
     pub fn upsert_derivation(&self, id: &Hash, deriv: &Derivation) -> Result<()> {
-        let metrics_json = serde_json::to_string(&deriv.metrics)?;
-        let compute_json = serde_json::to_string(&deriv.compute)?;
-        self.conn.execute(
-            "INSERT OR REPLACE INTO derivations
-             (id, derivation_key, stage, profile, solver_digest, metrics_json, compute_json, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                id.to_hex(),
-                deriv.derivation_key.to_hex(),
-                deriv.stage,
-                deriv.profile,
-                deriv.solver.digest,
-                metrics_json,
-                compute_json,
-                deriv.created_at,
-            ],
-        )?;
-        self.conn.execute(
-            "INSERT OR IGNORE INTO derivation_receipts
-             (derivation_id, derivation_key, stage, created_at)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![
-                id.to_hex(),
-                deriv.derivation_key.to_hex(),
-                deriv.stage,
-                deriv.created_at,
-            ],
-        )?;
-        self.conn.execute(
-            "DELETE FROM derivation_edges WHERE derivation_id = ?1",
-            params![id.to_hex()],
-        )?;
-        for (name, aid) in &deriv.inputs {
-            self.conn.execute(
-                "INSERT INTO derivation_edges (derivation_id, direction, name, artifact_id)
-                 VALUES (?1, 'in', ?2, ?3)",
-                params![id.to_hex(), name, aid.to_hex()],
-            )?;
-        }
-        for (name, aid) in &deriv.outputs {
-            self.conn.execute(
-                "INSERT INTO derivation_edges (derivation_id, direction, name, artifact_id)
-                 VALUES (?1, 'out', ?2, ?3)",
-                params![id.to_hex(), name, aid.to_hex()],
-            )?;
-        }
-        Ok(())
+        self.atomic_ref_change(|conn| upsert_derivation(conn, id, deriv))
     }
 
     pub fn lookup_derivation_by_key(&self, key: &Hash) -> Result<Option<Hash>> {
@@ -160,4 +117,54 @@ impl SqliteIndex {
             .execute("DELETE FROM derivations WHERE id = ?1", params![h])?;
         Ok(())
     }
+}
+
+fn upsert_derivation(conn: &Connection, id: &Hash, deriv: &Derivation) -> Result<()> {
+    let metrics_json = serde_json::to_string(&deriv.metrics)?;
+    let compute_json = serde_json::to_string(&deriv.compute)?;
+    conn.execute(
+            "INSERT OR REPLACE INTO derivations
+             (id, derivation_key, stage, profile, solver_digest, metrics_json, compute_json, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id.to_hex(),
+                deriv.derivation_key.to_hex(),
+                deriv.stage,
+                deriv.profile,
+                deriv.solver.digest,
+                metrics_json,
+                compute_json,
+                deriv.created_at,
+            ],
+        )?;
+    conn.execute(
+        "INSERT OR IGNORE INTO derivation_receipts
+             (derivation_id, derivation_key, stage, created_at)
+             VALUES (?1, ?2, ?3, ?4)",
+        params![
+            id.to_hex(),
+            deriv.derivation_key.to_hex(),
+            deriv.stage,
+            deriv.created_at,
+        ],
+    )?;
+    conn.execute(
+        "DELETE FROM derivation_edges WHERE derivation_id = ?1",
+        params![id.to_hex()],
+    )?;
+    for (name, aid) in &deriv.inputs {
+        conn.execute(
+            "INSERT INTO derivation_edges (derivation_id, direction, name, artifact_id)
+                 VALUES (?1, 'in', ?2, ?3)",
+            params![id.to_hex(), name, aid.to_hex()],
+        )?;
+    }
+    for (name, aid) in &deriv.outputs {
+        conn.execute(
+            "INSERT INTO derivation_edges (derivation_id, direction, name, artifact_id)
+                 VALUES (?1, 'out', ?2, ?3)",
+            params![id.to_hex(), name, aid.to_hex()],
+        )?;
+    }
+    Ok(())
 }

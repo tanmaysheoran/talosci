@@ -68,7 +68,7 @@ impl TalosRepo {
             .get(index)
             .copied()
             .ok_or_else(|| TalosError::RefNotFound(revision.to_string()))?;
-        if self.promises()?.parent(&snapshot, &parent) && !self.objects.exists(&parent) {
+        if self.is_deferred_parent(&self.promises()?, &snapshot, &parent)? {
             return Err(TalosError::InvalidOperation(format!(
                 "revision '{revision}' crosses a shallow boundary; fetch --deepen or --unshallow"
             )));

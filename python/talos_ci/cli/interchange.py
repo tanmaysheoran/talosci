@@ -38,7 +38,10 @@ def fsck(
     repo: Path = typer.Option(Path("."), "--repo", help="Repository to check."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Check stored objects, layouts, chunks and graph connectivity without recovery or writes."""
+    """Check stored objects, layouts, chunks and graph connectivity without recovery or writes.
+
+    The report covers what is present now. It does not sync files to disk.
+    """
     report = json.loads(NativeRepo.fsck_json(str(repo)))
     if as_json:
         _emit_json(report)

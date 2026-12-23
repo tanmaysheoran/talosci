@@ -1,5 +1,6 @@
 use super::file_mode;
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 
 impl TalosRepo {
     /// Chunk, classify, optionally encode meshes, store, and stage paths.
@@ -198,6 +199,7 @@ impl TalosRepo {
                         layout,
                         None,
                         None,
+                        ChunkOrigin::Prepared,
                     )?
                 }
                 _ => self.ingest_bytes_with_policy(
@@ -252,6 +254,7 @@ impl TalosRepo {
             op: op.to_string(),
             mode: mode.into(),
         })?;
+        checkpoint(Event::StagingWritten, abs_path)?;
 
         Ok(Some(AddedFileReport {
             path: rel_path.to_string(),

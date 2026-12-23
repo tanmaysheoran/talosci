@@ -109,7 +109,7 @@ impl TalosRepo {
             manifest.validate(&entries)?;
             let mut bytes = serde_json::to_vec_pretty(&manifest)?;
             bytes.push(b'\n');
-            let artifact = self.ingest_bytes(MANIFEST, &bytes)?;
+            let artifact = self.ingest_locked_bytes(MANIFEST, &bytes)?;
             work.prepare_bytes(MANIFEST, &bytes, tracked.is_some(), false)?;
             work.apply()?;
             let entry = TreeEntry {

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use thiserror::Error;
 
+use crate::cas::StorageFailure;
+
 pub type Result<T> = std::result::Result<T, TalosError>;
 
 #[derive(Debug, Error)]
@@ -71,4 +73,14 @@ pub enum TalosError {
 
     #[error("invalid operation: {0}")]
     InvalidOperation(String),
+}
+
+impl TalosError {
+    /// Persistence context when this error came from storing or confirming a file.
+    pub fn storage_failure(&self) -> Option<&StorageFailure> {
+        match self {
+            Self::Io(error) => error.get_ref()?.downcast_ref(),
+            _ => None,
+        }
+    }
 }

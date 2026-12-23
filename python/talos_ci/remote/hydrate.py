@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.remote.protocol import blob_key
 from talos_ci.remote.sync import open_backend
 from talos_ci.remote.transfer import layout_chunk_hashes
@@ -50,6 +51,8 @@ def fetch_hydration_chunks(repo, paths) -> None:
                         continue
                     repo.import_raw_blob("chunk", chunk, raw)
                     missing.remove(chunk)
+        except StorageDurabilityError:
+            raise
         except (ValueError, RuntimeError, OSError) as exc:
             errors.append(str(exc))
         if not missing:

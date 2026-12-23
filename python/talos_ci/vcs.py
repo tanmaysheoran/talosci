@@ -19,6 +19,7 @@ from talos_ci._native import (
     global_config_unset,
     global_effective_author,
     mesh_bench_json,
+    replace_file_durably,
 )
 from talos_ci._optional import install_hint
 from talos_ci.changes import WorkspaceChanges
@@ -26,6 +27,11 @@ from talos_ci.mesh_merge import MeshMergeMixin
 from talos_ci.references import References
 from talos_ci.replay import Replay
 from talos_ci.workspace_history import WorkspaceHistory
+
+
+def replace_durably(path: Path, data: bytes, boundary: Path) -> None:
+    """Replace a file, then sync every directory from its parent through `boundary`."""
+    replace_file_durably(str(path), data, str(boundary))
 
 
 def global_config_list() -> dict[str, str]:

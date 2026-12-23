@@ -14,7 +14,7 @@ use crate::repo::merge::polymesh::candidate::{
 use crate::repo::merge::polymesh::policy::MeshOutcome;
 use crate::repo::merge::CombineOutcome;
 use crate::repo::workspace::Workspace;
-use crate::repo::TalosRepo;
+use crate::repo::{Confirmation, Scope, TalosRepo};
 
 /// Context passed by merge, replay, or stash adapters into the unified delta orchestrator.
 pub(crate) struct DeltaContext<'a> {
@@ -51,6 +51,14 @@ impl TalosRepo {
         work: &mut Workspace,
         ctx: DeltaContext<'_>,
     ) -> Result<DeltaApplyOutcome> {
+        let mut inputs = Confirmation::new(self, Scope::Local)?;
+        for snapshot in [ctx.base_snapshot, ctx.theirs_snapshot]
+            .into_iter()
+            .flatten()
+        {
+            inputs.snapshot(&snapshot)?;
+        }
+        inputs.finish()?;
         let base = self.entries(ctx.base_snapshot)?;
         let ours = self.staged_entries()?;
         let theirs = self.entries(ctx.theirs_snapshot)?;

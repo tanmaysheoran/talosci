@@ -2,6 +2,12 @@ schema_version: 1
 subsystem: server
 purpose: Serve authenticated workspaces, review decisions, transfers and job status.
 invariants:
+- Let StorageDurabilityError pass every handler that maps errors to conflicts or missing content. The response
+  is a 500 with a generated reference. The path, phase and operating system error go only to the server log
+  under that reference.
+- Confirm the complete uploaded inventory in the source repository before indexing it or moving a branch or
+  tag, even when the client skipped uploads after a presence check or an existing lazy branch already names
+  the content. A repeated upload with identical bytes is confirmed before it returns 204.
 - Pin the named source and target, compare live policy and scope mutations to the active review. A prepared
   scratch snapshot survives lock failures. Recover a missing publication receipt only when the target equals
   that exact snapshot. Hosted squash commits the staged tree with a single parent.
@@ -83,7 +89,14 @@ tests:
 - path: tests/integration/test_hosted_mesh_merge.py
 - path: tests/integration/test_plugin_server.py
 - path: tests/integration/test_server_api.py
+- path: tests/integration/test_storage_failure_responses.py
 sources:
+  tests/integration/test_storage_failure_responses.py: Check that every hosted write, run, network fetch and
+    hydration reports a storage failure as itself and changes nothing.
+  tests/integration/test_storage_durability.py: Check typed errors, repeated uploads, blocked reference
+    updates and scratch publication under real and injected storage failures.
+  python/talos_ci/server/storage_errors.py: Log complete storage failures under a generated reference and
+    return a response without repository paths.
   tests/integration/test_mesh_publication.py: Check deleted sources, changed policy, stale tabs, locked squash retries and recovery of interrupted decisions and receipts.
   tests/plugins/talos_fixture/web/style.css: Supply an optional stylesheet for asset delivery checks.
   tests/plugins/talos_fixture/web/index.js: Supply a packaged test module for asset delivery checks.
@@ -142,6 +155,10 @@ sources:
   tests/integration/test_workbench_hosted.py: Verify hosted workspace isolation, scratch merges, permissions, and audit attribution.
   tests/workbench_smoke.py: Verify hosted CLI sync and guarded MCP execution with a zero-stage project or the installed racing example.
 length_exceptions:
+  tests/integration/test_storage_durability.py: Native, CLI and hosted checks share one hosted project fixture
+    and one set of storage fault helpers.
+  python/talos_ci/server/writes.py: Snapshot writes, reverts and restores share the same permission checks,
+    scratch preparation and error translation.
   python/talos_ci/server/collab_store.py: Review persistence and migrations share a connection policy and closely
     coupled table definitions.
   python/talos_ci/server/mesh_merges.py: Durable scratch merge startup, freshness verification, PR completion, and receipt reconciliation share one lifecycle state machine.

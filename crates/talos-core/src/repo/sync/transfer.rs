@@ -1,4 +1,5 @@
 use super::*;
+use crate::cas::durability::{checkpoint, Event};
 
 impl TalosRepo {
     /// Collect all deduplicated snapshots, objects, layouts, and chunks reachable from `rev`.
@@ -19,7 +20,7 @@ impl TalosRepo {
             objects_set.insert(sid);
             let snap: Snapshot = self.objects.get(&sid)?;
             for &p in &snap.parents {
-                if promises.parent(&sid, &p) && !self.objects.exists(&p) {
+                if self.is_deferred_parent(&promises, &sid, &p)? {
                     return Err(TalosError::InvalidOperation(format!(
                         "complete the shallow history for {sid} before exporting or pushing (fetch --unshallow)"
                     )));
@@ -75,8 +76,8 @@ impl TalosRepo {
 
     pub fn has_raw_blob(&self, kind: &str, h: &Hash) -> Result<bool> {
         match kind {
-            "chunk" => Ok(self.chunks.exists(h)),
-            "object" => Ok(self.objects.exists(h)),
+            "chunk" => durability::entry_present(&self.chunks.chunk_path(h)),
+            "object" => durability::entry_present(&self.objects.object_path(h)),
             "layout" => Ok(self.index.get_layout(h)?.is_some()),
             _ => Err(TalosError::InvalidOperation(format!(
                 "unknown blob kind '{kind}'"
@@ -89,7 +90,7 @@ impl TalosRepo {
             "chunk" => self.chunks.get_framed(h),
             "object" => {
                 let p = self.objects.object_path(h);
-                if !p.exists() {
+                if !durability::entry_present(&p)? {
                     return Err(TalosError::ObjectNotFound(h.to_hex()));
                 }
                 Ok(fs::read(p)?)
@@ -109,22 +110,14 @@ impl TalosRepo {
     }
 
     pub fn import_raw_blob(&self, kind: &str, h: &Hash, bytes: &[u8]) -> Result<()> {
+        let _guard = self.write_lock()?;
+        self.import_locked_blob(kind, h, bytes)
+    }
+
+    pub(crate) fn import_locked_blob(&self, kind: &str, h: &Hash, bytes: &[u8]) -> Result<()> {
         match kind {
             "chunk" => self.chunks.put_framed_verified(h, bytes),
-            "object" => {
-                let actual = Hash::of_bytes(bytes);
-                if actual != *h {
-                    return Err(TalosError::ChunkCorrupted {
-                        expected: h.to_hex(),
-                        actual: actual.to_hex(),
-                    });
-                }
-                let p = self.objects.object_path(h);
-                if !p.exists() {
-                    atomic_write(&p, bytes)?;
-                }
-                Ok(())
-            }
+            "object" => self.objects.put_verified(h, bytes),
             "layout" => {
                 let layout: Layout = serde_json::from_slice(bytes)?;
                 if layout.content_hash != *h {
@@ -134,17 +127,7 @@ impl TalosRepo {
                     });
                 }
                 layout.validate()?;
-                if self.reusable_layout(h, layout.size_bytes)?.is_some() {
-                    return Ok(());
-                }
-                let layout_id = self.objects.put(&layout)?;
-                self.index.upsert_layout(
-                    &layout.content_hash,
-                    layout.encoding_name(),
-                    &layout_id,
-                    None,
-                )?;
-                Ok(())
+                self.import_layout(&layout)
             }
             _ => Err(TalosError::InvalidOperation(format!(
                 "unknown blob kind '{kind}'"
@@ -152,22 +135,83 @@ impl TalosRepo {
         }
     }
 
+    fn import_layout(&self, layout: &Layout) -> Result<()> {
+        let id = &layout.content_hash;
+        let existing = self.index.get_layout(id)?;
+        if let Some((selected, _)) = self.reusable_layout(id, layout.size_bytes)? {
+            self.chunks.confirm(&selected.referenced_chunks())?;
+            return self.confirm_raw_blobs("layout", &[*id]);
+        }
+        let mut present = Vec::new();
+        let mut missing = Vec::new();
+        for chunk in layout.referenced_chunks() {
+            if self.has_raw_blob("chunk", &chunk)? {
+                present.push(chunk);
+            } else {
+                missing.push(chunk);
+            }
+        }
+        self.chunks.confirm(&present)?;
+        let layout_id = self.objects.put(layout)?;
+        if let Some(row) = existing.filter(|row| row.layout_id != layout_id) {
+            let promises = self.promises()?;
+            if !missing.iter().all(|chunk| promises.chunks.contains(chunk)) {
+                return Err(TalosError::InvalidOperation(format!(
+                    "layout {} for {id} stays selected until every chunk of its replacement arrives",
+                    row.layout_id
+                )));
+            }
+        }
+        self.index
+            .upsert_layout(id, layout.encoding_name(), &layout_id, None)?;
+        checkpoint(Event::LayoutSelected, &self.objects.object_path(&layout_id))
+    }
+
     pub fn index_imported_snapshot(&self, snap_id: &Hash) -> Result<()> {
+        let _guard = self.write_lock()?;
+        if self
+            .promises()?
+            .parents
+            .values()
+            .any(|parents| parents.contains(snap_id))
+        {
+            self.confirm_snapshot(snap_id, Scope::Tracking)?;
+        }
+        self.objects.confirm(&[*snap_id])?;
+        self.index_confirmed_snapshot(snap_id)
+    }
+
+    pub(crate) fn index_confirmed_snapshot(&self, snap_id: &Hash) -> Result<()> {
         let snap: Snapshot = self.objects.get(snap_id)?;
-        self.index.insert_snapshot(snap_id, &snap)
+        self.index.insert_snapshot(snap_id, &snap)?;
+        checkpoint(Event::SnapshotIndexed, &self.objects.object_path(snap_id))
     }
 
     pub fn index_imported_derivation(&self, deriv_id: &Hash) -> Result<()> {
+        let _guard = self.write_lock()?;
+        self.objects.confirm(&[*deriv_id])?;
+        self.index_confirmed_derivation(deriv_id)
+    }
+
+    pub(crate) fn index_confirmed_derivation(&self, deriv_id: &Hash) -> Result<()> {
         let deriv: Derivation = self.objects.get(deriv_id)?;
-        self.index.upsert_derivation(deriv_id, &deriv)
+        self.index.upsert_derivation(deriv_id, &deriv)?;
+        checkpoint(
+            Event::DerivationIndexed,
+            &self.objects.object_path(deriv_id),
+        )
     }
 
     pub fn set_branch_ref(&self, branch: &str, snap_id: &Hash) -> Result<()> {
+        let _guard = self.write_lock()?;
+        self.confirm_snapshot(snap_id, Scope::Local)?;
         let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
         self.index.set_ref(&format!("refs/heads/{clean}"), snap_id)
     }
 
     pub fn set_remote_ref(&self, remote: &str, branch: &str, snap_id: &Hash) -> Result<()> {
+        let _guard = self.write_lock()?;
+        self.confirm_snapshot(snap_id, Scope::Tracking)?;
         let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
         self.index
             .set_ref(&format!("refs/remotes/{remote}/{clean}"), snap_id)
@@ -202,6 +246,7 @@ impl TalosRepo {
         operation: &str,
     ) -> Result<bool> {
         let _guard = self.write_lock()?;
+        self.confirm_snapshot(target, Scope::Local)?;
         let clean = branch.strip_prefix("refs/heads/").unwrap_or(branch);
         let fallback;
         let who = match actor {

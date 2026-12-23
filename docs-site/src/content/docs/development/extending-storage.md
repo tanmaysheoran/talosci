@@ -51,6 +51,21 @@ Single-file codecs are chosen inside `encode_file`. `ugrid-v1` runs only when `[
 
 Choosing `raw-cdc` is a normal outcome, not an error. `FallbackReason` records why, for example `not_binary_stl`, `not_ugrid`, `too_small`, `too_large`, `roundtrip_mismatch`, `no_size_gain`, `codec_disabled` or `encoder_error`. The reason is stored in the index and shown by `talos add` and `talos mesh inspect`. If your codec needs a new reason, add a variant with a stable snake_case string. An encoder error should log and fall back, not fail the commit.
 
+## Making a write durable
+
+A record must never name content that a power loss could remove. `cas/durability.rs` and `cas/immutable.rs` own the filesystem steps, and `repo/storage/confirm.rs` applies them to a whole snapshot. When you add a storage path:
+
+- **Use the store methods.** Write chunks through `ChunkSink::put` and JSON through `ObjectStore`. They sync the file, install it without replacing a valid one and sync each directory up to the store root. A success from these methods means the key is durable.
+- **Confirm before you skip.** `exists` only shows that a name is visible. If your code reuses a key instead of writing it, confirm the key before a database row or reference depends on it.
+- **Publish in order.** Chunks and base streams come first, then the layout, the database row, and last the reference. Keep one confirmation scope for one operation and don’t cache it for the next.
+- **Let storage errors through.** `encode_file` and the polyMesh prepass fall back to `raw-cdc` only for codec errors. Check `TalosError::storage_failure` before you treat an error as a fallback or as “another writer won”.
+- **Keep reads pure.** Reads, `fsck`, diffs and size estimates must not create directories or sync anything.
+- **Replace mutable files with `replace_owned_file`.** It takes the directory that already exists as a boundary and syncs everything below it.
+
+A remote adapter implements `RemoteBackend`. If its `exists` can report a file that is not yet durable, override `confirm_for_publication`. Push calls it for each reused key before the reference changes. The default accepts the service’s own storage contract.
+
+In Python, a failure is a `talos_ci.StorageDurabilityError`, a subclass of `RuntimeError`. Re-raise it before any handler that turns a `RuntimeError` into a conflict, a “not found” answer or a retry. Its `phase`, `path`, `os_code`, `installed` and `recorded` attributes describe what happened. Add a test that fails each step of the new path; see [Testing durability](/development/testing-and-release/#testing-durability).
+
 ## Compatibility rules
 
 - **A frozen format never changes.** After a format is frozen, any change to canonical rules, constants or blob formats needs a new encoding name, such as `mesh-cells-v2`. Decoders for old versions stay in the codebase.

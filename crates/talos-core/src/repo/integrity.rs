@@ -204,7 +204,8 @@ impl Check {
                     ));
                 }
                 for parent in snap.parents {
-                    if !self.objects.exists(&parent) && self.promises.parent(&id, &parent) {
+                    let held = self.objects.exists(&parent) && self.snapshots.contains_key(&parent);
+                    if !held && self.promises.parent(&id, &parent) {
                         self.report
                             .deferred
                             .insert(format!("snapshot {parent} (parent of {id})"));

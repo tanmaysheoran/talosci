@@ -73,6 +73,11 @@ impl TalosRepo {
         entry: Option<&TreeEntry>,
         in_head: bool,
     ) -> Result<()> {
+        if let Some(entry) = entry {
+            let mut graph = Confirmation::new(self, Scope::Local)?;
+            graph.artifact(&entry.artifact_id, entry.hydration)?;
+            graph.finish()?;
+        }
         self.index.upsert_staging(&StagingRow {
             path: path.into(),
             artifact_id: entry.map(|e| e.artifact_id),

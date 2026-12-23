@@ -170,7 +170,8 @@ sources:
   python/talos_ci/cli/mesh_merge_render.py: Render grouped OpenFOAM mesh merge summaries, regions, approval prompts, and regeneration dispatch.
   python/talos_ci/cli/references.py: Render branch tracking, tag and reflog commands through the repository
     API.
-  python/talos_ci/cli/remotes.py: Register remote management, clone, fetch, push, and pull CLI commands.
+  python/talos_ci/cli/remotes.py: Register remote management, clone, fetch, push, and pull commands. Tag
+    summaries read branch and snapshot_id from each transfer report and preserve the JSON response.
   python/talos_ci/cli/replay.py: Collect interactive instructions and drive persistent replay commands.
   python/talos_ci/cli/server.py: Register login, logout, ui workbench, hosted server, and MCP server commands.
   python/talos_ci/cli/simulation.py: Register pipeline run, report, worker daemon, and standalone lap simulation commands.

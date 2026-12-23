@@ -2,6 +2,29 @@ schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
 invariants:
+- scripts/durability/ qualifies acknowledged writes by killing a whole virtual machine and recovering its disk
+  on a new boot. scripts/durability/container.sh supplies QEMU, a kernel with matching modules and filesystem
+  tools. None of them is a dependency of the package, the wheel or the solver plugins.
+- The harness formats only a regular file that it just created below --output and refuses links, devices and
+  existing files. The guest has one private raw disk with cache=none, no network and no host directory. The
+  controller kills only the QEMU process that it started. The event reader owns the output pipe and closes
+  it on EOF even if the controller rejects a malformed event before normal shutdown.
+- A crash case counts only if the guest reported the exact stop point under the nonce of that boot, the
+  controller then killed it, and recovery started from a byte-identical copy on a new boot. The runner
+  checks the kernel and initramfs against the build manifest. The aggregate verifier requires matching
+  guest digests, unique boot nonces, ordered case events, the intended writable mount, and agreement
+  between the baseline, checkpoint, recovery events and case record.
+- Rollback qualification exercises a journal that changed a staged workspace file. Each reopen checks
+  the restored bytes and the independent edit. Lease qualification checks the recovery record and
+  downloads the displaced graph from the recovered remote. Fetch qualification uses the source tip and
+  history captured at setup as the expected receiver state.
+- .github/workflows/cas-durability.yml always runs its classification and final status. An incomplete
+  comparison selects the full matrix. Add new storage or publication paths to scripts/durability/changes.py.
+  Full and selected diagnostic runs each require their exact cases and repetitions on both filesystems.
+  Selected runs and evidence from modified sources are labeled diagnostic in the report.
+- Each case is defined twice on purpose. scripts/durability/cases.py states what the controller accepts and
+  crates/talos-core/src/repo/tests/durability_guest/scenarios.rs states what the guest does.
+  scripts/durability/test_harness.py checks that both name the same cases and stop points.
 - README.md links to the registry and docs-site/src/content/docs/development/architecture.md explains the
   shared check and refresh workflow. Each plugin owns its registry, host contract and architecture CI.
   Plugin CI builds a pinned host revision unless TALOS_HOST_REPOSITORY or TALOS_HOST_REF overrides the
@@ -17,6 +40,8 @@ invariants:
   the selection even for remote execution because the server resolves workers before dispatch. Follow
   docs/DEPLOYMENT.md to install matching packages on worker hosts. Resolve each local package by its
   filename in uv.lock so stale packages never enter the image.
+- docs/DEPLOYMENT.md also holds the operator steps for upgrading storage writers and for responding to a failed
+  storage write. Match its wording to python/talos_ci/server/storage_errors.py and the store handbook page.
 - .github/workflows/talos-pr-gate.yml installs the selected host ref and optional packages in a separate
   checkout. Run and report paths stay relative to the caller's engineering project. The host lockfile
   determines which local packages are installed. .github/workflows/plugins.yml publishes plugin-packages
@@ -30,8 +55,9 @@ invariants:
   owning subsystem and its entry points. Review responsibilities, invariants, tests and documentation links
   against the final diff. scripts/quality/check.py validates structure and inventories; reviewers verify
   that the descriptions still match the implementation.
-- The registry's planning_references are relative to docs/. Keep the concise backlog in FUTURE_ENHANCEMENTS.md
-  and implementation guides in future enhancement plans/. Each area and family owns a README.md. Check that
+- The registry's planning_references are relative to docs/. Keep the concise backlog in FUTURE_ENHANCEMENTS.md.
+  Link numbered handoffs in the repository's enhancement plans/ directory from future enhancement plans/README.md.
+  Area and family guides under future enhancement plans/ each have a README.md. Check that
   every format plan appears in its family guide and the filename lookup, including competing interpretations.
   Proposed paths and symbols stay outside the live source and symbol inventories until implemented.
 - The installer builds in a separate directory before replacing owned links. Use online SQLite backup for live
@@ -63,10 +89,46 @@ modules:
     visibility: public
     purpose: Run all static showcase, installer, and documentation link checks and exit non-zero on failure.
 tests:
+- path: scripts/durability/test_evidence.py
+- path: scripts/durability/test_harness.py
+- path: crates/talos-core/src/repo/tests/durability_guest.rs
+  verifies: Reject loss of independent workspace edits, displaced lease history and the intended fetch tip
+    without starting a VM.
 - path: scripts/quality/test_inventory.py
 - path: scripts/quality/test_plugin_workflows.py
 - path: scripts/check-site.py
 sources:
+  reports/cas-power-loss-durability.html: Record the crash, timing and test results for P0-01 as one page that
+    opens without a network connection.
+  scripts/durability/archive.py: Write the initial guest filesystem as a cpio archive without elevated
+    privileges.
+  scripts/durability/build_guest.py: Resolve the test binary from Cargo messages and package it with a kernel,
+    modules, libraries and fixtures.
+  scripts/durability/cases.py: Define the crash cases, their repetitions, allowed results and the rules that
+    judge a case record.
+  scripts/durability/changes.py: Decide from the complete changed path list whether crash qualification must
+    run.
+  scripts/durability/container.sh: Run a harness command as the current user in a container with the required
+    tools and no network.
+  scripts/durability/controls.py: Run one completed operation and the invalid runs that the harness must
+    reject.
+  scripts/durability/fixtures.py: Generate the deterministic input files shared by the guest and the recovery
+    check.
+  scripts/durability/guest-init.sh: Load storage drivers, check and mount the expected disk, then run exactly
+    one guest test.
+  scripts/durability/images.py: Create, format, copy and digest private disk images with direct I/O checks.
+  scripts/durability/machine.py: Boot one guest, validate its event stream and kill it at the requested stop
+    point.
+  scripts/durability/qualify.py: Prepare the baseline and run the interruption, recovery and record of each
+    case.
+  scripts/durability/run.py: Run selected or complete crash cases for one filesystem and write the evidence
+    directory after checking the boot file digests against the guest manifest.
+  scripts/durability/test_evidence.py: Check that incomplete, altered, duplicated or stale evidence is
+    rejected.
+  scripts/durability/test_harness.py: Check the event handshake, image safety, guest assembly and changed path
+    classification.
+  scripts/durability/verify.py: Compare evidence from all runs with the expected matrix and report the
+    qualification result.
   scripts/build-plugins.sh: Prepare trusted optional plugin wheels and the standalone LapSim source archive from local checkouts.
   scripts/quality/test_inventory.py: Check that source discovery follows an unstaged move in an isolated Git repository.
   scripts/quality/test_plugin_workflows.py: Match manual CI checkouts to the registered GitHub repositories and verify

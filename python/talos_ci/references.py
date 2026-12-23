@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Self
 
 from talos_ci._native import NativeRepo
+
+CONFIRM_BATCH = 1024
 
 
 class References:
@@ -169,6 +172,11 @@ class References:
 
     def import_raw_blob(self, kind: str, hash_hex: str, data: bytes) -> None:
         self._native.import_raw_blob(kind, hash_hex, data)
+
+    def _confirm_raw_blobs(self, kind: str, hash_ids: Iterable[str]) -> None:
+        pending = list(hash_ids)
+        for start in range(0, len(pending), CONFIRM_BATCH):
+            self._native._confirm_raw_blobs(kind, pending[start : start + CONFIRM_BATCH])
 
     def index_imported_snapshot(self, snap_hex: str) -> None:
         self._native.index_imported_snapshot(snap_hex)

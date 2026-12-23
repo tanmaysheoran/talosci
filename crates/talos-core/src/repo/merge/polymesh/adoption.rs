@@ -297,7 +297,8 @@ impl TalosRepo {
                 let rel = format!("{group_key}/{sub_posix}");
                 seen_rel.insert(rel.clone());
                 let bytes = fs::read(entry.path())?;
-                let (aid, art, _, _) = self.ingest_bytes_with_config(&rel, &bytes, &codec_cfg)?;
+                let (aid, art, _, _) =
+                    self.ingest_bytes_with_policy(&rel, &bytes, &codec_cfg, false)?;
                 let hydration = if art.size_bytes >= self.config.repo.lazy_threshold_bytes {
                     Hydration::Lazy
                 } else {

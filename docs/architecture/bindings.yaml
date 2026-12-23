@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: bindings
 purpose: Expose the Rust repository through NativeRepo and TalosRepository.
 invariants:
+- Map a native storage failure to talos_ci.StorageDurabilityError, a RuntimeError with phase, path, os_code,
+  installed and recorded. Callers that translate RuntimeError must re-raise it first. Confirm large key sets
+  in slices of at most 1024 so no call holds the native guard for an unbounded batch.
 - Expose the native canonical mesh policy digest to hosted callers for comparisons against the authoritative repository.
 - Resolve optional components on demand and preserve old import paths through explicit module aliases.
 - The Python object owns a native handle. PyO3 methods acquire its guard before borrowing TalosRepo. Return

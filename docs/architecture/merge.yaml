@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: merge
 purpose: Compare trees and replay deltas with explicit conflict resolution.
 invariants:
+- Persist and confirm candidate descriptors, evidence and synthesized layouts before a merge operation row or
+  staged entry names them. A storage failure is reported as such and never becomes a conflict or a rejected
+  candidate.
 - A semantic group consumes all descendants across the three trees. Block ambiguous addressing and cross-branch
   time or partition dependencies before per-directory selection. Candidate geometry never authorizes a policy conflict.
 - Approval and publication independently verify the canonical descriptor, private evidence, live policy, named refs,

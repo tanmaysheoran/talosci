@@ -101,9 +101,7 @@ impl TalosRepo {
             {
                 self.check_branch_occupancy(branch, None)?;
             }
-            if !path.exists() {
-                fs::create_dir(path)?;
-            }
+            durability::establish_directory(path)?;
             root = path.canonicalize()?;
             if root
                 .ancestors()
@@ -143,11 +141,7 @@ impl TalosRepo {
                 };
                 atomic_write(&control.join(LINK), &serde_json::to_vec(&locator)?)?;
                 atomic_write(&control.join(HEAD_FILE), b"")?;
-                #[cfg(unix)]
-                {
-                    File::open(&control)?.sync_all()?;
-                    File::open(&root)?.sync_all()?;
-                }
+                durability::sync_parent_chain(&control.join(HEAD_FILE), &root)?;
                 tx.commit()?;
                 Ok(())
             })();

@@ -5,7 +5,48 @@ invariants:
 - A content hash identifies original bytes independently of encoding. A layout names every dependency needed
   for reconstruction. Keep object serialization stable and verify framed input before storing it. A missing
   dependency is a read failure.
+- A successful put or confirmation means the file and every directory entry from it to the store root were
+  synchronized during that call. An index row or reference may name only content proven this way, or content
+  that already published history required. A visible name is not proof.
+- A failed synchronization is always an error. Never skip it, retry it silently, treat it as a codec fallback,
+  or accept a visible key as a concurrent winner. The caller must confirm the key again.
+- Reads, presence checks, integrity inspection, pricing and diffs never create directories or synchronize
+  files.
 modules:
+- path: crates/talos-core/src/cas/durability.rs
+  responsibility: Write, install, replace and confirm files with the directory synchronization that makes each name durable.
+  functions:
+  - name: install_immutable
+    visibility: crate
+    purpose: Sync a temporary file, install it without replacing an existing name, then sync the directory chain to the store root.
+  - name: replace_owned_file
+    visibility: public
+    purpose: Replace a mutable file and sync each directory from its parent through an existing boundary.
+  - name: replace_from
+    visibility: crate
+    purpose: Replace a reference from a temporary file in its lock directory and sync both directories.
+  - name: confirm_contents
+    visibility: crate
+    purpose: Read, check and sync an existing regular file before a caller adopts it.
+- path: crates/talos-core/src/cas/immutable.rs
+  responsibility: Apply one put and confirmation policy to every immutable key under a store root.
+  types:
+  - name: ImmutableRoot
+    kind: struct
+    purpose: Own a store root whose directory chain is established once per handle before the first write.
+    methods:
+    - name: put
+      visibility: crate
+      purpose: Install new bytes, or verify and confirm the file that already holds the key.
+    - name: confirm
+      visibility: crate
+      purpose: Check reused files in bounded batches and sync each distinct directory once per batch.
+- path: crates/talos-core/src/repo/storage/confirm.rs
+  responsibility: Prove the complete required graph of a snapshot before an index row or reference names it.
+  types:
+  - name: Confirmation
+    kind: struct
+    purpose: Collect objects, effective layouts and chunks for one operation and confirm those not already proven.
 - path: crates/talos-core/src/cas/store.rs
   responsibility: Persist framed Zstd or raw chunks under BLAKE3 uncompressed identity and stream verified reads.
   types:
@@ -55,7 +96,72 @@ modules:
     purpose: Encode bytes with the selected codec policy and store the resulting layout and artifact record.
 tests:
 - path: crates/talos-core/tests/engineering_formats.rs
+- path: crates/talos-core/src/cas/durability/tests.rs
+- path: crates/talos-core/src/cas/immutable/tests.rs
+- path: crates/talos-core/src/cas/immutable/tests/races.rs
+- path: crates/talos-core/src/repo/tests/durability.rs
+- path: crates/talos-core/src/repo/tests/durability_guest.rs
+- path: tests/integration/test_storage_durability.py
+- path: tests/integration/test_storage_failure_responses.py
 sources:
+  crates/talos-core/src/cas/durability.rs: Make file installation, replacement and confirmation durable
+    through their directory entries.
+  crates/talos-core/src/cas/durability/directories.rs: Create, open and sync directories, tracking each
+    distinct edge of a parent chain.
+  crates/talos-core/src/cas/durability/failure.rs: Describe the persistence step, path, visibility and
+    operating system error of a storage failure.
+  crates/talos-core/src/cas/durability/oracle.rs: Decide from a recorded trace whether a key was durable
+    before its first dependent use, for tests only.
+  crates/talos-core/src/cas/durability/trace.rs: Record persistence events and inject faults, lost responses
+    or pauses below a test directory, for tests only.
+  crates/talos-core/src/cas/durability/tests.rs: Check directory creation, failure context, platform behavior
+    and rejection of malformed traces.
+  crates/talos-core/src/cas/immutable.rs: Install or adopt content-addressed files under one root and confirm
+    reused keys in batches.
+  crates/talos-core/src/cas/immutable/tests.rs: Fail each step of chunk and object writes and require fresh
+    confirmation when the write is repeated.
+  crates/talos-core/src/cas/immutable/tests/races.rs: Hold concurrent writers at install and check that each
+    caller obtains its own proof.
+  crates/talos-core/src/repo/storage/confirm.rs: Enumerate and confirm the unproven dependencies of a
+    snapshot, staged artifact or external identity.
+  crates/talos-core/src/repo/tests/durability.rs: Provide disposable sites, state comparison and graph
+    enumeration for repository durability tests.
+  crates/talos-core/src/repo/tests/durability/adapters.rs: Check custom remote adapters and offline work
+    against the shared publication order.
+  crates/talos-core/src/repo/tests/durability/faults.rs: Repeat an operation with a storage fault at each
+    persistence step and check the reported result.
+  crates/talos-core/src/repo/tests/durability/barriers.rs: Make each call site refuse a key whose confirmation
+    fails, including every entry point that records a reference.
+  crates/talos-core/src/repo/tests/durability/history.rs: Cover commits, detached HEAD, replay, stash, tags
+    and receipts under storage faults.
+  crates/talos-core/src/repo/tests/durability/ingest.rs: Cover staging, layout replacement and codec fallback
+    under storage faults.
+  crates/talos-core/src/repo/tests/durability/journal.rs: Check that workspace files, moved originals and
+    recovery reach their directories before the next step.
+  crates/talos-core/src/repo/tests/durability/meshes.rs: Cover borrowed UGRID blocks, polyMesh deltas and mesh
+    merge candidates under storage faults.
+  crates/talos-core/src/repo/tests/durability/partial.rs: Cover promise order, retirement, inaccessible shards,
+    interrupted parent imports and writer exclusion during layout selection.
+  crates/talos-core/src/repo/tests/durability/remotes.rs: Cover filesystem push, leases, lost responses,
+    competing writers and stale locks.
+  crates/talos-core/src/repo/tests/durability/ssh.rs: Check that the receiving SSH process confirms the whole
+    graph before it changes a reference.
+  crates/talos-core/src/repo/tests/durability/transfer.rs: Cover fetch, clone, partial history, hydration and
+    bundles under storage faults.
+  crates/talos-core/src/repo/tests/durability/worktrees.rs: Check that linked worktrees establish and confirm
+    the shared primary store.
+  crates/talos-core/src/repo/tests/durability_guest.rs: Run one baseline, crash scenario or recovery check
+    inside the qualification guest and report events.
+  crates/talos-core/src/repo/tests/durability_guest/baseline.rs: Build the repositories, remotes and pending
+    edits from which every crash case starts.
+  crates/talos-core/src/repo/tests/durability_guest/expectations.rs: Compare recovered state with the
+    controller manifest and the independent fixture bytes for each case.
+  crates/talos-core/src/repo/tests/durability_guest/operations.rs: Run the real repository, remote and scratch
+    publication operations that crash cases interrupt.
+  crates/talos-core/src/repo/tests/durability_guest/recovery.rs: Inspect the stopped repository, prove
+    idempotent recovery and required dependencies, then retry on a copy.
+  crates/talos-core/src/repo/tests/durability_guest/scenarios.rs: Map each crash case to its operation and
+    exact stop point and hold the operation there.
   crates/talos-core/src/cas/chunker.rs: Content-Defined Chunking (FastCDC) per PLAN.md §1.2.
   crates/talos-core/src/cas/hash.rs: Convert exact byte identities between BLAKE3 digests and stored hexadecimal
     keys.
@@ -77,14 +183,66 @@ sources:
 length_exceptions:
   crates/talos-core/src/cas/layout.rs: All layout variants implement one serialization and chunk reachability
     contract.
+  crates/talos-core/src/cas/immutable/tests.rs: One parameterized fault matrix covers raw, compressed, verified
+    and JSON writes, so every store variant keeps the same expectations.
   crates/talos-core/src/cas/store.rs: Framing, verified chunk reads and ordered parallel reconstruction implement
     a single storage contract.
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
+  crates/talos-core/src/cas/durability.rs:
+  - The order for new content is temporary write, file sync, no-replace install, then a sync of each directory
+    from the parent to the root. A failure after install leaves the complete file visible and reports
+    installed as true. Removing it could destroy a concurrent writer's key.
+  - checkpoint emits a named event after a database step so tests can stop there. Tracing compiles to nothing
+    outside unit tests. No environment variable, option or public interface can weaken or fault a barrier in a
+    release build.
+  - replace_from keeps the temporary file in the remote lock directory. It syncs the reference directory
+    before the lock directory so the new value cannot be lost while the lock looks finished.
+  crates/talos-core/src/cas/durability/directories.rs:
+  - Creating a directory syncs its parent, even when creation reports AlreadyExists, because an earlier
+    attempt could have failed between the two steps. Each level is synced before its child is created.
+  - Unix opens the directory and calls fsync. An unsupported call is an error there. Other platforms have no
+    portable directory sync, so they keep file sync and atomic installation, and the power-loss guarantee is
+    limited to Unix.
+  - DirectoryChain syncs each distinct directory once per batch, children before parents. It never remembers a
+    sync between operations.
+  - Before extending a partially created suffix, confirm the edges back to the owner. A failed open of the
+    parent naming an external root must propagate on every attempt, including permission failures.
+  crates/talos-core/src/cas/durability/oracle.rs:
+  - A key is durable only after a file sync, an install and then a completed sync of every edge up to the
+    root, all before the dependent event. A reused key needs a confirmation in place of the install. A sync by
+    another thread counts only if it was entered after the key was observed.
+  crates/talos-core/src/cas/immutable.rs:
+  - A store root is established once per handle, on its first write or confirmation, so opening or reading a
+    store stays free of write barriers. Repository stores confirm the physical path through the project
+    directory; standalone stores confirm their containing directory.
+  - Confirmation checks a regular file, verifies its payload, syncs that file, then syncs the directory
+    chain. There is no filename-only mode. Batch positions retain their original hash association.
+  crates/talos-core/src/repo/tests/durability/barriers.rs:
+  - A fault sweep only visits steps that exist, so it cannot notice a missing one. These tests name the file
+    that must be confirmed, or the directory that must be synced, and the state that must hold at that moment.
+  crates/talos-core/src/repo/storage/confirm.rs:
+  - Trust published history. Content required by a snapshot reachable from a reference or HEAD was
+    confirmed when that tip was published. Walk that history only when the index already knows the snapshot.
+    An index row alone is not evidence of publication.
+  - Resolve each content hash through its effective index layout, never through the layout the sender used.
+    Include base streams and every chunk from Layout::referenced_chunks.
+  - Scope::Local refuses missing content unless a promise or a lazy entry in published history explains it.
+    Scope::Tracking accepts what the transfer deferred. Neither scope adds a promise.
+  - Proven carries the keys written or confirmed by the current operation. Build a new value for each
+    operation, since a later failure or deletion would invalidate a cached one.
+  - PublishedHistory stops at unfulfilled shallow promises. An imported snapshot that would make a promised
+    parent traversable needs confirmation of its graph before its index row can be installed. A failed
+    filesystem probe cannot authorize a promise or retire an existing one.
+  crates/talos-core/src/cas/mod.rs:
+  - enhancement plans/2.md holds the P0-01 contract, its failure and crash matrices and the acceptance record.
+    This file and the live sources describe the implemented behavior.
   crates/talos-core/src/cas/objects.rs:
   - FsObjectStore::at binds the integrity checker to an existing object path without creating missing directories.
   crates/talos-core/src/cas/store.rs:
+  - Chunk and framed writes go through ImmutableRoot. An existing key is decoded and verified, not compared by
+    frame, because two valid frames can hold the same content.
   - FsChunkStore::at binds the integrity checker to an existing chunk path without creating directories and selects CPU verification.
   - Limit both outstanding filesystem operations and the number of decoded buffers waiting for the ordered
     consumer. Four FastCDC chunks are at most 16 MiB raw.

@@ -22,6 +22,7 @@ impl TalosRepo {
         validate_ref_name(name)?;
         let _guard = self.write_lock()?;
         let target = self.resolve_rev(start_rev.unwrap_or("HEAD"))?;
+        self.confirm_snapshot(&target, Scope::Local)?;
         self.index.create_tag(
             name,
             &target,

@@ -130,6 +130,7 @@ impl TalosRepo {
                 for (branch, oid) in &branches {
                     let reference = format!("refs/heads/{branch}");
                     let target = imported_snapshot(&mapped, oid)?;
+                    repo.confirm_snapshot(&target, Scope::Local)?;
                     repo.run_validators(&target, &repo.objects.get(&target)?, "git-import")?;
                     repo.index.set_ref_logged(
                         &reference,
@@ -146,6 +147,7 @@ impl TalosRepo {
                         target: imported_snapshot(&mapped, &oid)?,
                         annotation,
                     };
+                    repo.confirm_snapshot(&tag.target, Scope::Local)?;
                     repo.index.import_tag(&tag, &repo.effective_author())?;
                     report
                         .refs

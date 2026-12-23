@@ -6,14 +6,14 @@ impl NativeRepo {
     #[pyo3(signature = (root, offline=false))]
     fn init(root: &str, offline: bool) -> PyResult<Self> {
         Ok(Self {
-            inner: Mutex::new(TalosRepo::init(root, offline).map_err(to_py_err)?),
+            inner: Mutex::new(TalosRepo::init(root, offline).map_err(repo_err)?),
         })
     }
 
     #[staticmethod]
     fn open(path: &str) -> PyResult<Self> {
         Ok(Self {
-            inner: Mutex::new(TalosRepo::open(path).map_err(to_py_err)?),
+            inner: Mutex::new(TalosRepo::open(path).map_err(repo_err)?),
         })
     }
 

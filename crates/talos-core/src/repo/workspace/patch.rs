@@ -151,7 +151,7 @@ impl TalosRepo {
                 }
             }
             let (_, next) = input.select(split, selected)?;
-            let report = self.ingest_bytes(&input.path, next.as_bytes())?;
+            let report = self.ingest_locked_bytes(&input.path, next.as_bytes())?;
             let file = self.checked_file(&input.path)?;
             if hash_file(&file)? != Hash::of_bytes(input.after.as_bytes()) {
                 return Err(TalosError::InvalidOperation("concurrent file edit".into()));

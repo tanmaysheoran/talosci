@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: mesh
 purpose: Encode and reconstruct STL and UGRID meshes and measure geometry changes.
 invariants:
+- Fall back to raw storage only for codec errors. A storage failure during encoding aborts the ingest. Confirm
+  blocks borrowed from an existing UGRID layout before the new layout names them.
 - Keep canonical geometry separate from original ordering, headers and residuals. Decode must reproduce every
   source byte, including floating point bit patterns. Bound allocations from stream lengths and use raw storage
   if encoding is ineligible.
