@@ -25,6 +25,11 @@ invariants:
 - Each case is defined twice on purpose. scripts/durability/cases.py states what the controller accepts and
   crates/talos-core/src/repo/tests/durability_guest/scenarios.rs states what the guest does.
   scripts/durability/test_harness.py checks that both name the same cases and stop points.
+- reports/cas-power-loss-recovery.json records the full local verifier decision and observations by
+  filesystem at the implementation revision. A failed job and its diagnostic replay stay separate from
+  the accepted jobs. Reverification needs the original manifests, event logs and case records.
+  reports/cas-power-loss-measurements.json records release samples, sync counts from separate warm-ups,
+  the fresh-process failure trace and the Windsor readback checks. These summaries do not replace CI.
 - README.md links to the registry and docs-site/src/content/docs/development/architecture.md explains the
   shared check and refresh workflow. Each plugin owns its registry, host contract and architecture CI.
   Plugin CI builds a pinned host revision unless TALOS_HOST_REPOSITORY or TALOS_HOST_REF overrides the

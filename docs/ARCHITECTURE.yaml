@@ -4,12 +4,16 @@ planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
   cas_power_loss_durability:
-    status: P0-01 implemented. It stays open until the full crash matrix passes on a committed revision.
-    verification: [.github/workflows/cas-durability.yml, reports/cas-power-loss-durability.html]
+    status: P0-01 implemented. Local ext4 and XFS qualification passed at 4feac9c. CI and release sign-off remain open.
+    verification:
+    - .github/workflows/cas-durability.yml
+    - reports/cas-power-loss-durability.html
+    - reports/cas-power-loss-recovery.json
+    - reports/cas-power-loss-measurements.json
     handoff: ../enhancement plans/2.md
     related_proposals: [P0-01]
     scope: Local and hosted repositories, filesystem remotes and the SSH server.
-    exit_criteria: Deterministic failure and retry checks plus Linux guest crash and remount evidence on ext4 and XFS.
+    exit_criteria: Deterministic failure and retry checks, CI crash and remount evidence on ext4 and XFS, and the performance and rollout review in the handoff.
   openfoam_mesh_history:
     status: P3-11 foundation implemented. External validation, generation receipts and real-data qualification remain open.
     verification: [tests/test_mesh_review_guards.py, tests/integration/test_mesh_publication.py]

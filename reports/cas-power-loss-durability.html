@@ -28,6 +28,9 @@ code {font: .92em ui-monospace,monospace; overflow-wrap:anywhere}
 .number td:not(:first-child),.number th:not(:first-child) {text-align:right; white-space:nowrap}
 small {color:var(--muted)}
 summary {cursor:pointer; padding:.7rem 0; color:var(--sea); font-weight:600}
+pre {padding:1rem; overflow:auto; background:#edf3f1}
+caption {text-align:left; color:var(--muted); margin:.8rem 0}
+@media(max-width:38rem){table {font-size:.91rem} td,th {padding:.6rem .3rem}}
 @media print {main {margin:0; width:100%} tr,aside {break-inside:avoid} h2 {break-after:avoid}}
 </style>
 </head>
@@ -36,10 +39,33 @@ summary {cursor:pointer; padding:.7rem 0; color:var(--sea); font-weight:600}
 <header>
 <div>TALOS / P0-01 &nbsp; · &nbsp; ENGINEERING REVIEW &nbsp; · &nbsp; 23 DEC 2026</div>
 <h1>Can Talos recover an acknowledged write?</h1>
-<p>Talos stores file content separately from the index and branch references. A power cut can leave a valid reference pointing to a lost file if the filesystem has saved the bytes but hasn’t saved the name. This review follows a write from the first chunk through publication and recovery.</p>
+<p>Talos stores content separately from the index and branch references. If the filesystem saves the bytes but loses the filename, a branch can survive a power cut and still be unreadable. We tested the point when Talos can safely report success.</p>
+<p>Implementation <code>4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba</code><br>
+Baseline <code>bb2f783173cf6ce033b2290abd31aa834aed3ea1dbdd92538efd994c6eae75b8</code></p>
 </header>
-<aside><strong>Open · crash qualification pending</strong>
-The acceptance test requires 34 successful interruptions on ext4 and 34 on XFS, with controls and matching evidence from a committed revision. Earlier logs from a modified checkout are excluded.</aside>
+<h2>68 of 68 interruptions passed</h2>
+<p>Every acknowledged operation recovered the promised data. Every earlier interruption recovered an allowed state. The full local verifier found no missing dependencies, duplicate cases or unexplained integrity errors.</p>
+<div class="scroll">
+<table class="number">
+<thead><tr><th>Filesystem</th><th>Recoveries</th><th>Controls</th><th>File comparisons</th><th>Bytes checked</th><th>Elapsed</th></tr></thead>
+<tbody>
+<tr><td>ext4</td><td>34 / 34</td><td>10 / 10</td><td>1,149</td><td>715,977,203</td><td>1,275.3 s</td></tr>
+<tr><td>XFS</td><td>34 / 34</td><td>10 / 10</td><td>1,149</td><td>715,977,203</td><td>707.9 s</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each filesystem covered 24 checkpoints, including three attempts each at C03, C13, C14, C18 and C19. Fifteen interruptions per filesystem followed an acknowledgement. One successful operation and nine deliberate failures tested the harness on each filesystem, including a dangling reference and a missing case.</p>
+<p>We ran QEMU 10.0.13 under TCG with two virtual CPUs, 2 GiB of memory, Linux <code>6.12.122+deb13-amd64</code> and a private virtio disk with <code>cache=none</code>. After each checkpoint the controller killed the VM. Another guest mounted a byte-identical copy, inspected the disk, checked SQLite, compared recovered content and exercised retry and collection.</p>
+<details><summary>What survived at the publication boundaries</summary>
+<p>On both filesystems C02 stopped after file sync and before installation. C12 stopped with the workspace journal present and its SQLite marker unset. Both recovered the original four snapshots. At C13 the marker was set and the journal still existed. All three repetitions per filesystem recovered the new fifth snapshot before the caller had received a reply. C14 retained it after acknowledgement.</p>
+<p>C18 stopped after a remote ref rename. All six attempts recovered the old tip, one of two permitted outcomes. C19 stopped after the push returned. All six recovered the new tip and verified the displaced history independently. Only C24 had deferred dependencies: the six expected chunks on each filesystem.</p>
+</details>
+<details><summary>Excluded attempt and diagnostic replay</summary>
+<p>The initial aggregate failed: ext4 passed 34 cases and XFS passed 33. At XFS C03, repetition 3, QEMU aborted in <code>iotlb_to_section</code> before the recovery guest reported a boot. We kept the failed evidence. A diagnostic replay of the stopped disk passed SQLite checks and verified 22 files (13,497,606 bytes). It contributes zero cases to the total.</p>
+<p>The final aggregate uses the original complete ext4 job and a separate full XFS job with the same guest and revision. The <a href="cas-power-loss-recovery.json">recovery records</a> include the two environments, controls, per-case boot and disk identities, recovered tips, pre-recovery state, aggregate decision and excluded attempt.</p>
+</details>
+<aside><strong>Release sign-off remains open</strong>
+These results come from local Linux guests. Section 18 also requires CI evidence. A push to the development branch does not trigger the new crash workflow. The release review still needs platform CI and the remaining performance measurements.</aside>
 <h2>What has to survive</h2>
 <p>On Unix filesystems that honor file and directory sync, each new key goes through a synced temporary file, installation without overwriting a winner, and directory syncs back to its store root. Adopting a visible key requires checking its contents and syncing both the file and the path that names it. A failed prerequisite stops publication.</p>
 <table>
@@ -51,30 +77,75 @@ The acceptance test requires 34 successful interruptions on ext4 and 34 on XFS, 
 <tr><td>Push and tags</td><td>The receiver verifies the selected inventory, including reused data. A leased rewrite must retain the displaced history. Check both revisions from the receiver alone.</td></tr>
 </tbody>
 </table>
+<h2>What the original writer missed</h2>
+<p>In an offline repository we committed <code>previous version\n</code>, then replaced the file with 256 KiB (bytes 0–255 repeated 1,024 times). A Linux test shim returned <code>EIO</code> on directory <code>fsync</code> when it saw the installed chunk in the new shard <code>b7/db</code>. Each attempt opened the repository in a new process.</p>
+<ol>
+<li>The baseline synced the temporary file and returned success. It never reached the directory fault. Adding the same content at a second path made no chunk sync calls.</li>
+<li>The candidate installed the chunk and reported <code>StorageDurabilityError</code> at the leaf directory. A second process found the visible key, synced its file and failed at the same directory. After each error, staging was empty and the original revision still read correctly.</li>
+<li>With the injected error removed, the writer synced the reused file, <code>b7/db</code>, <code>b7</code> and the chunk root. Commit succeeded. Both revisions matched the expected bytes.</li>
+</ol>
+<p>See the <a href="../crates/talos-core/src/cas/immutable/tests/races.rs">concurrent installer tests</a>, <a href="../crates/talos-core/src/repo/tests/durability/ingest.rs">layout replacement tests</a> and <a href="../crates/talos-core/src/repo/tests/durability/journal.rs">journal retry tests</a>. A real device reporting an I/O error needs investigation before another write.</p>
 <h2>Verification ledger</h2>
 <table>
 <thead><tr><th>Check</th><th>Observation</th></tr></thead>
 <tbody>
-<tr><td>Workbench and handbook</td><td>79 Workbench tests passed. Production Workbench and documentation builds passed.</td></tr>
-<tr><td>Crash evidence</td><td>Each interruption needs distinct exercise and recovery boots, matching mount identity, the intended checkpoint, recovered data checks, and a successful retry. A missing or duplicate repetition fails the aggregate.</td></tr>
+<tr><td>Rust</td><td>234 passed, 0 failed, 3 ignored. The release measurement and guest driver ran separately. The CUDA device test remains unrun. The baseline passed 136 with 2 ignored. Formatting and Clippy passed.</td></tr>
+<tr><td>Storage and repository</td><td>The ordering tests cover installation, invalid winners, concurrent writes and fresh-handle retries. Repository tests cover staging, effective layouts, derivations outside the tree, interrupted workspace rollback and publication racing GC. Golden mesh vectors and historical readers passed.</td></tr>
+<tr><td>Python and transfers</td><td>356 passed with rebuilt bindings. The 13 optional tests skipped in that environment passed with plugins installed. Coverage included an actual local SSH daemon, lost replies, competing updates, hosted merges and HTTP failures. A separate wheel run passed 49 targeted checks.</td></tr>
+<tr><td>Workbench and handbook</td><td>79 Workbench unit tests passed. All 20 browser scenarios passed across runs: 12 initially, 3 on a longer timeout and 5 with plugins. Workbench and handbook builds passed.</td></tr>
+<tr><td>Offline recovery</td><td>The bare Python 3.13 wheel initialized an offline repository, added a duplicate file, committed twice, pushed both revisions and published a tag. A fresh clone and an isolated backup restore matched the original bytes. All three integrity checks passed and the restored audit chain verified 9 events.</td></tr>
+<tr><td>Qualification tools</td><td>39 harness tests passed. The classifier selected the full matrix for the implementation diff. Registry checks covered 675 files across 19 subsystems.</td></tr>
 </tbody>
 </table>
-<h2>Performance evidence</h2>
-<p>These paired measurements came from the earlier development checkout. They explain the cost of additional syncs. They predate the final payload verification, locking and journal changes and cannot establish final release performance.</p>
+<details><summary>Repeat the local checks</summary>
+<p>Use the <a href="../enhancement%20plans/2.md#161-implementation-verification-commands">build and environment instructions</a> with the implementation revision. Run each filesystem into a new directory. Retain the original directory if a job fails.</p>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
+cargo test --locked --workspace --exclude talos-py
+cargo test --release --locked -p talos-core --test m6_measurements -- --ignored --nocapture
+python -m pytest tests
+python -m unittest discover -s scripts/durability
+cargo test --locked -p talos-core --lib --no-run --message-format=json \
+  --config profile.test.opt-level=1 &gt; target/guest-build.json
+scripts/durability/container.sh python3 scripts/durability/build_guest.py \
+  --cargo-messages target/guest-build.json
+for fs in ext4 xfs; do
+  scripts/durability/container.sh python3 scripts/durability/run.py \
+    --filesystem "$fs" --all --jobs 3 --output "target/durability/full/$fs"
+done
+python3 scripts/durability/verify.py --require-full \
+  --input target/durability/full --revision "$(git rev-parse HEAD)"</code></pre>
+</details>
+<h2>What persistence costs</h2>
+<p>The release builds ran on the same Linux ext4 host with normal filesystem caches. Each workload used a fresh repository, an instrumented warm-up and alternating run order. Times exclude setup. Some runs shared the machine with software-emulated guests. Large outliers make these comparisons useful for identifying expensive operations, with limited precision for capacity planning.</p>
 <div class="scroll">
 <table class="number">
-<thead><tr><th>Operation</th><th>Pairs</th><th>Baseline median</th><th>Earlier build</th><th>Earlier range</th></tr></thead>
+<caption>Elapsed milliseconds. Each sample count is per build. Four Rayon workers unless specified.</caption>
+<thead><tr><th>Operation</th><th>Samples</th><th>Baseline median</th><th>Candidate median</th><th>Candidate range</th></tr></thead>
 <tbody>
-<tr><td>Add 2 KiB</td><td>150</td><td>34 ms</td><td>60 ms</td><td>24–297 ms</td></tr>
-<tr><td>Commit one file</td><td>150</td><td>51 ms</td><td>80 ms</td><td>29–373 ms</td></tr>
-<tr><td>Read from 1,000 files</td><td>90</td><td>1.30 ms</td><td>1.34 ms</td><td>1.25–1.96 ms</td></tr>
-<tr><td>Duplicate 256 MiB, one worker</td><td>5</td><td>111 ms</td><td>567 ms</td><td>520–1,111 ms</td></tr>
-<tr><td>Push unchanged</td><td>50</td><td>85 ms</td><td>126 ms</td><td>74–237 ms</td></tr>
-<tr><td>Clone 200 files and 32 MiB</td><td>5</td><td>4.33 s</td><td>7.93 s</td><td>7.23–9.22 s</td></tr>
+<tr><td>Add 2 KiB</td><td>30</td><td>44.12</td><td>66.90</td><td>33.83–1,643.94</td></tr>
+<tr><td>Commit one file</td><td>30</td><td>64.00</td><td>79.33</td><td>50.62–502.81</td></tr>
+<tr><td>Add 100 files</td><td>30</td><td>2,509.97</td><td>7,554.39</td><td>2,249.42–25,133.98</td></tr>
+<tr><td>Commit one change in 1,000 files</td><td>30</td><td>28.38</td><td>65.62</td><td>41.42–108.81</td></tr>
+<tr><td>Read from 1,000 files</td><td>30</td><td>1.30</td><td>1.37</td><td>1.27–2.22</td></tr>
+<tr><td>Ingest 256 MiB</td><td>5</td><td>5,321.03</td><td>8,876.58</td><td>6,230.29–12,286.61</td></tr>
+<tr><td>Duplicate 256 MiB, one worker</td><td>5</td><td>493.63</td><td>2,232.52</td><td>657.00–3,628.53</td></tr>
+<tr><td>Ingest binary STL</td><td>5</td><td>398.03</td><td>453.08</td><td>391.46–945.00</td></tr>
+<tr><td>Ingest UGRID</td><td>5</td><td>28.87</td><td>45.60</td><td>42.62–127.81</td></tr>
+<tr><td>Read UGRID history</td><td>30</td><td>1.56</td><td>1.76</td><td>1.09–12.01</td></tr>
+<tr><td>Push unchanged</td><td>50</td><td>113.83</td><td>202.21</td><td>101.28–1,270.76</td></tr>
+<tr><td>Clone 200 files and 32 MiB</td><td>5</td><td>4,791.09</td><td>7,522.22</td><td>6,236.47–9,019.20</td></tr>
+<tr><td>Hosted repeat PUT</td><td>125</td><td>8.70</td><td>14.81</td><td>8.98–28.93</td></tr>
+<tr><td>Hosted branch update</td><td>5</td><td>73.14</td><td>90.01</td><td>83.29–201.57</td></tr>
 </tbody>
 </table>
 </div>
-<p>The one-worker duplicate case went from a single file sync to 224 file syncs plus 379 directory syncs. Reusing a chunk saves a transfer but still requires local verification. Read-only inspection adds no durability barriers.</p>
+<p>The one-worker duplicate went from 1 file and 4 directory sync calls to 224 and 379, respectively, with 2 SQLite calls in both runs. The receiver checks and syncs existing payloads and the directory entries that make them reachable. An unchanged add followed a cheaper path: both builds made 1 file, 4 directory and 2 SQLite calls. Historical UGRID reads made zero sync calls on either build.</p>
+<p>The <a href="cas-power-loss-measurements.json">measurement bundle</a> includes sample times, warm-up counts, peak process memory and Windsor file digests. Hosted measurements use an in-process HTTP client, six small files and a 3 MiB binary. The receiver read all seven files back after the conditional update.</p>
+<p>Before rollout, measure the 10,000-file case, alternate remote layouts and pricing, and separate lock wait, sync, transaction and transport time on an isolated host. The increased cost of verifying duplicate data and confirming new directories needs particular attention. Keep the current ordering guarantees during optimization.</p>
+<h2>Engineering history</h2>
+<p>We verified the Windsor source archive by SHA-256 and copied only the five <code>constant/polyMesh</code> files. The original revision used raw CDC. Two synthetic edits to separate groups of 1,000 points selected <code>polymesh-delta-v1</code>. A separate synthetic topology change stored faces, owner and neighbour as raw CDC. Both builds used 171,063,795 store bytes.</p>
+<p>After a duplicate add, two pushes and a fresh clone, garbage collection retained 4 snapshots, 28 objects and 325 chunks. All five file digests matched at every revision in both repositories (40 comparisons). The release mesh measurement also passed: the canonical 101,136-triangle wing used 1.58 bytes per triangle with mesh cells and 4.50 with raw CDC.</p>
 <h2>Scope and recovery</h2>
 <p>These checks cover the local filesystem, linked worktrees, filesystem remotes, SSH receivers and hosted writes to local storage. Provider guarantees still apply to object services. Historical content needs a verified baseline. On systems without portable directory sync, file sync and atomic installation alone cannot establish this power-loss guarantee.</p>
 <p>After a reported failure, keep the repository and matching WAL files together. Check the authoritative branch, recovery records and any pending operation before retrying. Preserve unconfirmed keys for normal revalidation. Avoid pruning or removing an active lock.</p>

@@ -236,8 +236,9 @@ design_notes:
     parent traversable needs confirmation of its graph before its index row can be installed. A failed
     filesystem probe cannot authorize a promise or retire an existing one.
   crates/talos-core/src/cas/mod.rs:
-  - enhancement plans/2.md holds the P0-01 contract, its failure and crash matrices and the acceptance record.
-    This file and the live sources describe the implemented behavior.
+  - enhancement plans/2.md holds the P0-01 contract, failure and crash matrices and acceptance record.
+    reports/cas-power-loss-durability.html links the local Linux recovery results and the release comparison.
+    The measurements distinguish file sync, directory sync and SQLite calls on both install and adoption.
   crates/talos-core/src/cas/objects.rs:
   - FsObjectStore::at binds the integrity checker to an existing object path without creating missing directories.
   crates/talos-core/src/cas/store.rs:

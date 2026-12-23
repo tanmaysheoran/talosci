@@ -1,0 +1,3693 @@
+{
+  "aggregate": {
+    "gate": "passed",
+    "qualification": "full",
+    "complete_matrix_required": true,
+    "source": {
+      "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+      "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+      "test_binary_digest": "ee68084fb7ea64036d6e2506c5b52eb48e0570097292816f1767740340fb09fe",
+      "guest_kernel": "6.12.122+deb13-amd64",
+      "kernel_digest": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+      "initramfs_digest": "1e2b1df3ada3c1fca4d75524251dc5d8e571a6d665211fb169fd37e1312c0493",
+      "fixture_seed": 21013,
+      "modified": false
+    },
+    "filesystems": {
+      "ext4": {
+        "passed": 34,
+        "failed": 0,
+        "distinct_cases": 24,
+        "controls": 10,
+        "verified_bytes": 715977203,
+        "elapsed_seconds": 1275.3
+      },
+      "xfs": {
+        "passed": 34,
+        "failed": 0,
+        "distinct_cases": 24,
+        "controls": 10,
+        "verified_bytes": 715977203,
+        "elapsed_seconds": 707.9
+      }
+    },
+    "problems": []
+  },
+  "evidence": {
+    "ext4": {
+      "environment": {
+        "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+        "modified": false,
+        "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+        "lockfile_digest": "4d46713806caa7b4452db789c23728369d3064f15a83d4753a50341d364d5845",
+        "compiler": "rustc version 1.100.1 (20ddd0171 2026-11-25)",
+        "test_binary": "target/debug/build/talos-core/bfe57a27d1877ca8/out/talos_core-bfe57a27d1877ca8",
+        "test_binary_digest": "ee68084fb7ea64036d6e2506c5b52eb48e0570097292816f1767740340fb09fe",
+        "guest_kernel": "6.12.122+deb13-amd64",
+        "kernel_digest": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+        "initramfs_digest": "1e2b1df3ada3c1fca4d75524251dc5d8e571a6d665211fb169fd37e1312c0493",
+        "fixture_seed": 21013,
+        "packages": {
+          "busybox-static": "1:1.37.0-6+b9",
+          "e2fsprogs": "1.47.2-3+b12",
+          "kmod": "34.2-2",
+          "linux-image-amd64": "6.12.122-1",
+          "qemu-system-x86": "1:10.0.13+ds-0+deb13u1",
+          "util-linux": "2.41.5-0+deb13u1",
+          "xfsprogs": "6.13.0-2+deb13u1"
+        },
+        "run_id": "local-f06098a2-7d74-4495-97b4-cbfbfec68b26",
+        "filesystem": "ext4",
+        "filesystem_uuid": "3b316bf6-0a2a-4337-bf9a-2bb23d08c4c4",
+        "qemu_version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+        "accelerator": "tcg",
+        "cache_mode": "none",
+        "guest_cpus": 2,
+        "guest_memory_mib": 2048,
+        "image_bytes": 2147483648,
+        "arguments": [
+          "--guest",
+          "target/durability/guest-4feac9c",
+          "--filesystem",
+          "ext4",
+          "--all",
+          "--jobs",
+          "3",
+          "--output",
+          "target/durability/matrix-4feac9c/ext4"
+        ],
+        "mount_options": [
+          "rw",
+          "relatime"
+        ],
+        "baseline_digest": "716d98ebab9f2e7d5395ea7813305e13c1074e7a5a4cd22012228b93d71f0e02",
+        "baseline_files": 101,
+        "elapsed_seconds": 1275.3
+      },
+      "controls": [
+        {
+          "name": "completed_operation",
+          "expected_rejection": null,
+          "observed": null,
+          "passed": true
+        },
+        {
+          "name": "corrupt_expected_output",
+          "expected_rejection": "status",
+          "observed": "the guest test exited with status 101 (boot, mounted, inspected, integrity, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "dangling_reference",
+          "expected_rejection": "status",
+          "observed": "the guest test exited with status 101 (boot, mounted, inspected, integrity, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "missing_event",
+          "expected_rejection": "ended before",
+          "observed": "the guest ended before 'never' (boot, mounted, start, completed, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "wrong_filesystem",
+          "expected_rejection": "filesystem type",
+          "observed": "the guest refused to run: the data disk has another filesystem type",
+          "passed": true
+        },
+        {
+          "name": "mismatched_uuid",
+          "expected_rejection": "filesystem UUID",
+          "observed": "the guest refused to run: the data disk has another filesystem UUID",
+          "passed": true
+        },
+        {
+          "name": "zero_selected_tests",
+          "expected_rejection": "never reported",
+          "observed": "the guest never reported 'start'",
+          "passed": true
+        },
+        {
+          "name": "early_exit",
+          "expected_rejection": "ended before",
+          "observed": "the guest ended before 'commit_returned' (boot, mounted)",
+          "passed": true
+        },
+        {
+          "name": "reused_boot_id",
+          "expected_rejection": "new boot",
+          "observed": "recovery did not use a new boot",
+          "passed": true
+        },
+        {
+          "name": "absent_case_record",
+          "expected_rejection": "missing",
+          "observed": "ext4: case C01 repetition 1 is missing",
+          "passed": true
+        }
+      ],
+      "cuts": [
+        {
+          "case_id": "C01",
+          "repetition": 1,
+          "checkpoint": "shard_created",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "59136799-2c20-4236-8f53-abca82d60eb7",
+          "recovery_boot_id": "3bc5de9d-26c8-4d32-8414-6ecdd43655c7",
+          "checkpoint_to_exit_ms": 82.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "b065a6d073e1b7f7dd6f7e7c5d997659e4b37f6810d2b3ac7408edb01251cf5e",
+          "recovery_image_digest": "b065a6d073e1b7f7dd6f7e7c5d997659e4b37f6810d2b3ac7408edb01251cf5e",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C02",
+          "repetition": 1,
+          "checkpoint": "chunk_file_synced",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "e884d3bc-3b1c-400a-a107-549118687192",
+          "recovery_boot_id": "5f9ab106-5f99-441c-9de7-0f0d76301152",
+          "checkpoint_to_exit_ms": 60.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "c75f576b11b6aa4d8138fde21415128d7b7a111ff6b0da1a129f0a0807f28f12",
+          "recovery_image_digest": "c75f576b11b6aa4d8138fde21415128d7b7a111ff6b0da1a129f0a0807f28f12",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpMm2FWj"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 1,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5ab0aab6-d710-41c1-b4cb-59713ea3ec71",
+          "recovery_boot_id": "841d7328-87c8-411e-bdb7-40b9164e33cd",
+          "checkpoint_to_exit_ms": 50.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "ca2dad9a24a76b832409a108a975e571c067574984c8584c3bd4cfbd678bbaee",
+          "recovery_image_digest": "ca2dad9a24a76b832409a108a975e571c067574984c8584c3bd4cfbd678bbaee",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpaiBTsu"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 2,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "2dc5a132-3762-4f98-981c-594fdc1e078a",
+          "recovery_boot_id": "31b9dbe1-02c2-4693-9d33-df28438c0535",
+          "checkpoint_to_exit_ms": 40.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "8f13f84082b161579829097af9a88f30fa0b107115d56e7bf17a1b7abc5eb9ec",
+          "recovery_image_digest": "8f13f84082b161579829097af9a88f30fa0b107115d56e7bf17a1b7abc5eb9ec",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpDIMZlv"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 3,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "a061bcb9-2b20-4145-be7e-b129f56d6d8a",
+          "recovery_boot_id": "2b529f67-1f96-4c03-ab8f-fdca10403a9e",
+          "checkpoint_to_exit_ms": 53.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "74b2599ef7d55dc7eeccae125a195c1ef37b31b8b2c3b940e76a974d4ab04594",
+          "recovery_image_digest": "74b2599ef7d55dc7eeccae125a195c1ef37b31b8b2c3b940e76a974d4ab04594",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpAZGeW9"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C04",
+          "repetition": 1,
+          "checkpoint": "chunk_installed_old_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "c1b2f528-8cb1-4751-bffa-6dad64f1e10a",
+          "recovery_boot_id": "db7ad59f-1980-4bdd-9dd2-604524907c57",
+          "checkpoint_to_exit_ms": 53.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "9d927cbc51a9cfe9f5947d4c2b6211072ab930b1d55cec9cee22f34cf6dd90d6",
+          "recovery_image_digest": "9d927cbc51a9cfe9f5947d4c2b6211072ab930b1d55cec9cee22f34cf6dd90d6",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/22/ef/.tmpRKPlsy"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C05",
+          "repetition": 1,
+          "checkpoint": "leaf_synced",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "ac3fb384-0dfd-4aa0-9e76-8b418bd188d9",
+          "recovery_boot_id": "53f6ee18-374e-4601-8625-dab20d224423",
+          "checkpoint_to_exit_ms": 17.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "b0d622cc1e43cde1a1277bdeda761dfe087482a947862febdc1d1c897535eeb0",
+          "recovery_image_digest": "b0d622cc1e43cde1a1277bdeda761dfe087482a947862febdc1d1c897535eeb0",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C06",
+          "repetition": 1,
+          "checkpoint": "chunk_put_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "d4fc995c-74ac-461f-ad87-18940f121011",
+          "recovery_boot_id": "9e976e5d-2223-4be0-ba82-eff5e63ae37e",
+          "checkpoint_to_exit_ms": 20.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "d355a61ab0b94d497953b1f647355cf9db5b9eb428dfa6cc3eb8bdea87a71953",
+          "recovery_image_digest": "d355a61ab0b94d497953b1f647355cf9db5b9eb428dfa6cc3eb8bdea87a71953",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C07",
+          "repetition": 1,
+          "checkpoint": "layout_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "a705c3f6-b191-4370-af78-db78b5cbe08b",
+          "recovery_boot_id": "c2f87754-cd14-46ec-b4e1-58975f84de38",
+          "checkpoint_to_exit_ms": 35.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "20a9629cd876532ef5ee03b4a0d77fcf6b1235df2da34a6ca22ce6edbf5f9ae5",
+          "recovery_image_digest": "20a9629cd876532ef5ee03b4a0d77fcf6b1235df2da34a6ca22ce6edbf5f9ae5",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/92/dd/.tmp0pe8dI"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C08",
+          "repetition": 1,
+          "checkpoint": "replacement_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "3eb569f1-3863-459c-aa06-50886bed5add",
+          "recovery_boot_id": "d303cc9f-22c8-4d22-b45d-d2e7f0c28f6a",
+          "checkpoint_to_exit_ms": 7.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "8cbdd0fc8343a088095cf76954d75cab118b7b3302eccf533e86aef86aa8b23a",
+          "recovery_image_digest": "8cbdd0fc8343a088095cf76954d75cab118b7b3302eccf533e86aef86aa8b23a",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C09",
+          "repetition": 1,
+          "checkpoint": "add_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "a9787abd-5e01-4dbf-b130-1ea413ed83b0",
+          "recovery_boot_id": "dafc541f-9f6c-47b3-8b98-edcdbe52b665",
+          "checkpoint_to_exit_ms": 9.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "e229e17ef79a92b8ea7d0af082cb3457661932e19c002a8aadc89a437f1b6c44",
+          "recovery_image_digest": "e229e17ef79a92b8ea7d0af082cb3457661932e19c002a8aadc89a437f1b6c44",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 32992,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/.tmp46LwZU"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C10",
+          "repetition": 1,
+          "checkpoint": "tree_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "99e9de27-032c-4c15-9676-463452f02abc",
+          "recovery_boot_id": "e26a3cff-453f-45d2-afe7-7ff30edb56f0",
+          "checkpoint_to_exit_ms": 13.9,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "868a3914fee518282074aa6752a2a826a35a65127ff4a5f3217fd4e27c0ab2f8",
+          "recovery_image_digest": "868a3914fee518282074aa6752a2a826a35a65127ff4a5f3217fd4e27c0ab2f8",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/5e/dc/.tmpTSYImv"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C11",
+          "repetition": 1,
+          "checkpoint": "snapshot_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5b213506-cf63-49fd-8bd0-40a7462ccdb6",
+          "recovery_boot_id": "489803ca-63f6-4062-99a5-c104fb6919b4",
+          "checkpoint_to_exit_ms": 35.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "7b5d92b8c77d29243e5f50275a5f2291bc8aaae79aa3f09448c5e06b7770f925",
+          "recovery_image_digest": "7b5d92b8c77d29243e5f50275a5f2291bc8aaae79aa3f09448c5e06b7770f925",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "b66330bcdd84fdd25fee43fa2e52fd0f7c0f6d25f13e5ba53bb37a394b7b01d5",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/b6/63/.tmp2T25fS"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C12",
+          "repetition": 1,
+          "checkpoint": "workspace_marked",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "c16c5f50-1a5d-4702-937d-c2e93032b04f",
+          "recovery_boot_id": "e3697220-63e1-47df-aa9f-b9346065dbfd",
+          "checkpoint_to_exit_ms": 17.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "7f4e475ad9b1e116e7b343df40acff494ac97127ef3356e5c661e0a2039523f1",
+          "recovery_image_digest": "7f4e475ad9b1e116e7b343df40acff494ac97127ef3356e5c661e0a2039523f1",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "74af9a2b800a83ac1a8a5f8b46dd1daaef5a705089930aceb3e01010b5a231ff",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 1,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "c4fc826f-7f89-4685-b09b-13437f56d729",
+          "recovery_boot_id": "452abe8a-5186-4e2e-a798-2fdc47e525bb",
+          "checkpoint_to_exit_ms": 15.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "edf588d5b2ad10acd7569b90046f815fd7f9049a9c4201e5b120d192d3a1a5f7",
+          "recovery_image_digest": "edf588d5b2ad10acd7569b90046f815fd7f9049a9c4201e5b120d192d3a1a5f7",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "b539e347d0bdb2d7feabb59e244f9944fe9093be833c0a169708ae6b8d6621ae",
+          "recovered_tip": "b539e347d0bdb2d7feabb59e244f9944fe9093be833c0a169708ae6b8d6621ae",
+          "allowed_tips": [
+            "b539e347d0bdb2d7feabb59e244f9944fe9093be833c0a169708ae6b8d6621ae"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 2,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "11172df7-0c4a-4bbf-b4c8-c9b01b7f2b8b",
+          "recovery_boot_id": "a956a3bf-1699-4bbf-b569-c8b2e5d6667e",
+          "checkpoint_to_exit_ms": 10.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "6dd90dcfa321f800825aad0b5855f544f3261f6ff9cd9e3bea672c41b63f2d96",
+          "recovery_image_digest": "6dd90dcfa321f800825aad0b5855f544f3261f6ff9cd9e3bea672c41b63f2d96",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "369d105a40da268738b36ae8c13cdeefa2dfaa231a184752c08c1e4509626005",
+          "recovered_tip": "369d105a40da268738b36ae8c13cdeefa2dfaa231a184752c08c1e4509626005",
+          "allowed_tips": [
+            "369d105a40da268738b36ae8c13cdeefa2dfaa231a184752c08c1e4509626005"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 3,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "6ef8556f-af04-4890-ac54-9708b852d48b",
+          "recovery_boot_id": "7b839e43-508c-4e65-ac29-ec806fdff3ef",
+          "checkpoint_to_exit_ms": 14.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "e7074341326b24ff00b26694fee71dc2be3a9dca17075c408be5606a1253dba5",
+          "recovery_image_digest": "e7074341326b24ff00b26694fee71dc2be3a9dca17075c408be5606a1253dba5",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "dfdf735666d03bce5a6ae043c6c15fb3b9338eb1a48441ecb4d785fa2a60f745",
+          "recovered_tip": "dfdf735666d03bce5a6ae043c6c15fb3b9338eb1a48441ecb4d785fa2a60f745",
+          "allowed_tips": [
+            "dfdf735666d03bce5a6ae043c6c15fb3b9338eb1a48441ecb4d785fa2a60f745"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 1,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "f226f502-31b5-4776-abf4-f7dfe4cee3ce",
+          "recovery_boot_id": "d33072b0-d163-43a7-ab5f-c312da093a1d",
+          "checkpoint_to_exit_ms": 9.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "140a0e39cb3ba46fe4899462e63ade492f6a5b5ddc244c6a6d2a486299d3f0e1",
+          "recovery_image_digest": "140a0e39cb3ba46fe4899462e63ade492f6a5b5ddc244c6a6d2a486299d3f0e1",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "10fa8f956a1f2dbb3daff35dbbbe1e40266bb637e7e5d3f850f2450e2febbfc3",
+          "recovered_tip": "10fa8f956a1f2dbb3daff35dbbbe1e40266bb637e7e5d3f850f2450e2febbfc3",
+          "allowed_tips": [
+            "10fa8f956a1f2dbb3daff35dbbbe1e40266bb637e7e5d3f850f2450e2febbfc3"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 2,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "99442ce4-0aad-4351-9071-33d5a98f0316",
+          "recovery_boot_id": "c346fd1e-05f8-40ae-b8a8-8a51c07111d3",
+          "checkpoint_to_exit_ms": 8.3,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "27c9d4e64b315e2d0ce8d7b2d01a21caf265bd2e1abc9532078bb56a94bf0d4d",
+          "recovery_image_digest": "27c9d4e64b315e2d0ce8d7b2d01a21caf265bd2e1abc9532078bb56a94bf0d4d",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "6c3458dd6564ca255ab35abd812936bb288b1638eef934069e32da3a2bc6bced",
+          "recovered_tip": "6c3458dd6564ca255ab35abd812936bb288b1638eef934069e32da3a2bc6bced",
+          "allowed_tips": [
+            "6c3458dd6564ca255ab35abd812936bb288b1638eef934069e32da3a2bc6bced"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 3,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5195aafa-0b9f-49a8-9d0f-86f7a9fdbf51",
+          "recovery_boot_id": "cd730e48-9577-4ff0-be31-f24d5030d3a3",
+          "checkpoint_to_exit_ms": 6.5,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "d542cd7faa91fc9901fb177d8792769e7ad65a8ac80b73db58b8fdc2d3569f80",
+          "recovery_image_digest": "d542cd7faa91fc9901fb177d8792769e7ad65a8ac80b73db58b8fdc2d3569f80",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "b9459282b977da728fd51acbd3ce2239b67456693cccf5230bfbbd04a3ebf49e",
+          "recovered_tip": "b9459282b977da728fd51acbd3ce2239b67456693cccf5230bfbbd04a3ebf49e",
+          "allowed_tips": [
+            "b9459282b977da728fd51acbd3ce2239b67456693cccf5230bfbbd04a3ebf49e"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C15",
+          "repetition": 1,
+          "checkpoint": "adoption_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "8de4cd71-6884-4b9d-8a9a-a3bfee0910fd",
+          "recovery_boot_id": "da9012ab-faa2-46ee-9a38-be4bf990e714",
+          "checkpoint_to_exit_ms": 7.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "6adb7f2becc68d0207a6d0fadeadbd3862d23ff2d59f97876ee8b78a11627544",
+          "recovery_image_digest": "6adb7f2becc68d0207a6d0fadeadbd3862d23ff2d59f97876ee8b78a11627544",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C16",
+          "repetition": 1,
+          "checkpoint": "remote_blob_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "1c804068-52d1-4776-a5a5-687181059e9c",
+          "recovery_boot_id": "ed50cf32-35c3-4c7b-8909-a7089f2c3100",
+          "checkpoint_to_exit_ms": 6.5,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "94b54bd2fde6a68381b6e9d70501880879326537687b6ff06bc4fa5267598fa2",
+          "recovery_image_digest": "94b54bd2fde6a68381b6e9d70501880879326537687b6ff06bc4fa5267598fa2",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/chunks/28/.tmpYtZJOU"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C17",
+          "repetition": 1,
+          "checkpoint": "displaced_recorded",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "09a059b3-6d5a-43e5-8e2c-f4f4c0e1fe69",
+          "recovery_boot_id": "4c9a89fa-8f14-467b-b3d0-72c8456f1297",
+          "checkpoint_to_exit_ms": 9.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "81b9c38a3684e9863ff45319ac6b3c6949131c2ede9e8276c0abe5a373ed0cfa",
+          "recovery_image_digest": "81b9c38a3684e9863ff45319ac6b3c6949131c2ede9e8276c0abe5a373ed0cfa",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 72,
+          "verified_bytes": 44975327,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [
+            "/data/rewritten/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 1,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "44af15a9-2315-4d06-af34-43027a8fa603",
+          "recovery_boot_id": "fd2c20f8-2213-4e39-b7f9-c23f1fa6382e",
+          "checkpoint_to_exit_ms": 16.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "9e205dce932f5a9782147c874f992f32d253a9e330b1431686a82802a57e8fb8",
+          "recovery_image_digest": "9e205dce932f5a9782147c874f992f32d253a9e330b1431686a82802a57e8fb8",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+            "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmpH0w9JT"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 2,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "72dcb93a-8f04-4727-b65a-13cfd42b57a9",
+          "recovery_boot_id": "2acff8b4-62cb-4d22-9b8f-5c07fac26a76",
+          "checkpoint_to_exit_ms": 9.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "830b94fab4fe817094f76596994ddf449864a79d0e68664af9d07f3fc7b7e6c6",
+          "recovery_image_digest": "830b94fab4fe817094f76596994ddf449864a79d0e68664af9d07f3fc7b7e6c6",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+            "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmppTrLXE"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 3,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "9b4dbc17-7bd8-4c7a-8ffd-02bfd4395fb8",
+          "recovery_boot_id": "ced95ea1-eb0b-4021-89aa-8eb0fb39496f",
+          "checkpoint_to_exit_ms": 53.5,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "8363ced2b136f9c9b30d5364718c1e8f4f78166893a3e03b4d07803ef7d5e95d",
+          "recovery_image_digest": "8363ced2b136f9c9b30d5364718c1e8f4f78166893a3e03b4d07803ef7d5e95d",
+          "acknowledged": false,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+            "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmpFSkiTn"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 1,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "94a2d79e-9332-408c-904a-5b855f60c04c",
+          "recovery_boot_id": "6e58c42d-5dc8-4e05-9e8f-9f7eae7d4191",
+          "checkpoint_to_exit_ms": 10.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "907b16b61a008933b711105e81c86bfdabcafab291d199094cb9333519be6da3",
+          "recovery_image_digest": "907b16b61a008933b711105e81c86bfdabcafab291d199094cb9333519be6da3",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "recovered_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "allowed_tips": [
+            "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 2,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "a58ef24b-cf42-4de5-84ee-ce072c2cd943",
+          "recovery_boot_id": "cb3f4147-599f-4106-b0b2-3347dfe19083",
+          "checkpoint_to_exit_ms": 11.5,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "68fdfc6e2afac8616fe0a1e9a28eb809cb739e31972ef51c03267a5b33782a74",
+          "recovery_image_digest": "68fdfc6e2afac8616fe0a1e9a28eb809cb739e31972ef51c03267a5b33782a74",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "recovered_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "allowed_tips": [
+            "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 3,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "2f607d50-3f59-4b3b-8836-71e35a1f98fb",
+          "recovery_boot_id": "68f0a5fa-9cb0-45af-85d0-c3b77ee63a37",
+          "checkpoint_to_exit_ms": 9.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "cf5b374c2ca10b09dfa95d6c751adedfa23602c2e8975f0b2f21ad8156d1f347",
+          "recovery_image_digest": "cf5b374c2ca10b09dfa95d6c751adedfa23602c2e8975f0b2f21ad8156d1f347",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "recovered_tip": "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087",
+          "allowed_tips": [
+            "91ee557ef84bfc6db96987bf8d44424e2f627e464e410e0ffbed5dd250d50087"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C20",
+          "repetition": 1,
+          "checkpoint": "tag_put_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "431ef7b8-7574-46ed-883b-4015900f02fe",
+          "recovery_boot_id": "97346e40-f681-4f81-a1f1-c75b13280c20",
+          "checkpoint_to_exit_ms": 61.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "8b502d756e1393586f3f48c1fff910eb930c1341f38fb0caabcbe94b35b464d3",
+          "recovery_image_digest": "8b502d756e1393586f3f48c1fff910eb930c1341f38fb0caabcbe94b35b464d3",
+          "acknowledged": true,
+          "old_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "allowed_tips": [
+            "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 58,
+          "verified_bytes": 35960264,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/f3e2de1286066a688f1d6bfdd6fcfa04021b8f668e23bc641042c244249da60f"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C21",
+          "repetition": 1,
+          "checkpoint": "ssh_publish_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "27c7f83e-ff5d-4e8e-a9bc-0f0acc3d40ce",
+          "recovery_boot_id": "41e74f33-7328-43df-afd9-0fa1a0f68c83",
+          "checkpoint_to_exit_ms": 8.5,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "a662d5b4cbcc49910be0e03f2790c8f52e71e978edf87e002edc74d26f412524",
+          "recovery_image_digest": "a662d5b4cbcc49910be0e03f2790c8f52e71e978edf87e002edc74d26f412524",
+          "acknowledged": true,
+          "old_tip": null,
+          "candidate_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "recovered_tip": "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb",
+          "allowed_tips": [
+            "2c3b694a6fdf7f17d91dfbc0f935d2e39d69075a7cc5c724066897a79b2665cb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 58,
+          "verified_bytes": 35960264,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C22",
+          "repetition": 1,
+          "checkpoint": "fetch_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "c57a025a-ff26-49d0-bf0b-0f6fc0223ac9",
+          "recovery_boot_id": "022abd92-7f4c-4363-8035-e4dfcaf8fcf5",
+          "checkpoint_to_exit_ms": 8.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "7a3ad3f9f452cc227e0aacaae35dd692ddc08f517a023da769ea69edf1a79dd4",
+          "recovery_image_digest": "7a3ad3f9f452cc227e0aacaae35dd692ddc08f517a023da769ea69edf1a79dd4",
+          "acknowledged": true,
+          "old_tip": null,
+          "candidate_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/main\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 206032,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": false,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C23",
+          "repetition": 1,
+          "checkpoint": "source_publication_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "7b63aa8b-0bd6-4f2a-be6a-dc0b40e49206",
+          "recovery_boot_id": "458144c7-26b3-47b6-8872-5504bbb40220",
+          "checkpoint_to_exit_ms": 11.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "4a9444006f8952042f9326ea19b086c9d5b58547b75dfeb24fd51d664989f39b",
+          "recovery_image_digest": "4a9444006f8952042f9326ea19b086c9d5b58547b75dfeb24fd51d664989f39b",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": "a85aac46c70a0ed96136a348ac5ef073622a87a77f1d1a1c1f513fa42ee05704",
+          "recovered_tip": "a85aac46c70a0ed96136a348ac5ef073622a87a77f1d1a1c1f513fa42ee05704",
+          "allowed_tips": [
+            "a85aac46c70a0ed96136a348ac5ef073622a87a77f1d1a1c1f513fa42ee05704"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 82432,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C24",
+          "repetition": 1,
+          "checkpoint": "hydration_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "ff65eb52-cd16-4d56-bb04-693f430b8c0a",
+          "recovery_boot_id": "b72f70e8-2f24-4d00-9e4e-3e542dab238a",
+          "checkpoint_to_exit_ms": 5.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "26cbc57d58c448ddc164c29bd3478b5309398543151c9f892e77b4ec555eb1d0",
+          "recovery_image_digest": "26cbc57d58c448ddc164c29bd3478b5309398543151c9f892e77b4ec555eb1d0",
+          "acknowledged": true,
+          "old_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "candidate_tip": null,
+          "recovered_tip": "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301",
+          "allowed_tips": [
+            "7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 1,
+          "verified_bytes": 3145728,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [
+            "chunk 22ef2932713cac141b782b1a5585a331a1d26c1042d2627350e172f9f41e0253",
+            "chunk 30bacefc57625346c47529f52b2f8e87f0a81b277a4f3221572bf29c3ab862e0",
+            "chunk 68a1a27015fac1d434113b776749816e8679f6a71db2d9de16d83ce000ec2221",
+            "chunk 9cd98373f2efcee5abae3b2382f8f8de324150ed8f09fa0149ac9d51bbb9fd8c",
+            "snapshot 5dd03d07ce5b8c1f183d452d7c20507092735eb9d583df1de25818c9a8ac6416 (parent of 7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301)",
+            "snapshot db90b8572691459cffab97e789b96d74f2d158ee5dcc2d45ca808dc7116b13ee (parent of 7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301)"
+          ],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 1,
+            "wal_bytes": 12392,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "partial/.talos/.tmpAHBFKS"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [
+            "chunk 22ef2932713cac141b782b1a5585a331a1d26c1042d2627350e172f9f41e0253",
+            "chunk 30bacefc57625346c47529f52b2f8e87f0a81b277a4f3221572bf29c3ab862e0",
+            "chunk 68a1a27015fac1d434113b776749816e8679f6a71db2d9de16d83ce000ec2221",
+            "chunk 9cd98373f2efcee5abae3b2382f8f8de324150ed8f09fa0149ac9d51bbb9fd8c",
+            "snapshot 5dd03d07ce5b8c1f183d452d7c20507092735eb9d583df1de25818c9a8ac6416 (parent of 7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301)",
+            "snapshot db90b8572691459cffab97e789b96d74f2d158ee5dcc2d45ca808dc7116b13ee (parent of 7babbb8c71c2e844c6afc2dacb13fa2b1f213a661783b7ac410a8f217d6c5301)"
+          ],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": false,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        }
+      ]
+    },
+    "xfs": {
+      "environment": {
+        "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+        "modified": false,
+        "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+        "lockfile_digest": "4d46713806caa7b4452db789c23728369d3064f15a83d4753a50341d364d5845",
+        "compiler": "rustc version 1.100.1 (20ddd0171 2026-11-25)",
+        "test_binary": "target/debug/build/talos-core/bfe57a27d1877ca8/out/talos_core-bfe57a27d1877ca8",
+        "test_binary_digest": "ee68084fb7ea64036d6e2506c5b52eb48e0570097292816f1767740340fb09fe",
+        "guest_kernel": "6.12.122+deb13-amd64",
+        "kernel_digest": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+        "initramfs_digest": "1e2b1df3ada3c1fca4d75524251dc5d8e571a6d665211fb169fd37e1312c0493",
+        "fixture_seed": 21013,
+        "packages": {
+          "busybox-static": "1:1.37.0-6+b9",
+          "e2fsprogs": "1.47.2-3+b12",
+          "kmod": "34.2-2",
+          "linux-image-amd64": "6.12.122-1",
+          "qemu-system-x86": "1:10.0.13+ds-0+deb13u1",
+          "util-linux": "2.41.5-0+deb13u1",
+          "xfsprogs": "6.13.0-2+deb13u1"
+        },
+        "run_id": "local-be13786f-5881-4af9-bace-65b050de25d9",
+        "filesystem": "xfs",
+        "filesystem_uuid": "f892a40a-ca45-46eb-863f-0b3845019e63",
+        "qemu_version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+        "accelerator": "tcg",
+        "cache_mode": "none",
+        "guest_cpus": 2,
+        "guest_memory_mib": 2048,
+        "image_bytes": 2147483648,
+        "arguments": [
+          "--guest",
+          "target/durability/guest-4feac9c",
+          "--filesystem",
+          "xfs",
+          "--all",
+          "--jobs",
+          "3",
+          "--output",
+          "target/durability/qualified-4feac9c/xfs"
+        ],
+        "mount_options": [
+          "rw",
+          "relatime",
+          "attr2",
+          "inode64",
+          "logbufs=8",
+          "logbsize=32k",
+          "noquota"
+        ],
+        "baseline_digest": "0c2d133e337b634ffcca2116b6a6a5bf7ee18590f54ca1770990f88a2fc94c8a",
+        "baseline_files": 101,
+        "elapsed_seconds": 707.9
+      },
+      "controls": [
+        {
+          "name": "completed_operation",
+          "expected_rejection": null,
+          "observed": null,
+          "passed": true
+        },
+        {
+          "name": "corrupt_expected_output",
+          "expected_rejection": "status",
+          "observed": "the guest test exited with status 101 (boot, mounted, inspected, integrity, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "dangling_reference",
+          "expected_rejection": "status",
+          "observed": "the guest test exited with status 101 (boot, mounted, inspected, integrity, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "missing_event",
+          "expected_rejection": "ended before",
+          "observed": "the guest ended before 'never' (boot, mounted, start, completed, finished, unmounted)",
+          "passed": true
+        },
+        {
+          "name": "wrong_filesystem",
+          "expected_rejection": "filesystem type",
+          "observed": "the guest refused to run: the data disk has another filesystem type",
+          "passed": true
+        },
+        {
+          "name": "mismatched_uuid",
+          "expected_rejection": "filesystem UUID",
+          "observed": "the guest refused to run: the data disk has another filesystem UUID",
+          "passed": true
+        },
+        {
+          "name": "zero_selected_tests",
+          "expected_rejection": "never reported",
+          "observed": "the guest never reported 'start'",
+          "passed": true
+        },
+        {
+          "name": "early_exit",
+          "expected_rejection": "ended before",
+          "observed": "the guest ended before 'commit_returned' (boot, mounted)",
+          "passed": true
+        },
+        {
+          "name": "reused_boot_id",
+          "expected_rejection": "new boot",
+          "observed": "recovery did not use a new boot",
+          "passed": true
+        },
+        {
+          "name": "absent_case_record",
+          "expected_rejection": "missing",
+          "observed": "xfs: case C01 repetition 1 is missing",
+          "passed": true
+        }
+      ],
+      "cuts": [
+        {
+          "case_id": "C01",
+          "repetition": 1,
+          "checkpoint": "shard_created",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "52af515d-4abf-4210-9772-31e6111bf0fc",
+          "recovery_boot_id": "077cc76a-6b45-4f64-9477-0141d1cde03d",
+          "checkpoint_to_exit_ms": 7.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "7a432a149a2d0359ce670b5720d29849109bdf479edc9c42312cb0d75fd0061d",
+          "recovery_image_digest": "7a432a149a2d0359ce670b5720d29849109bdf479edc9c42312cb0d75fd0061d",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C02",
+          "repetition": 1,
+          "checkpoint": "chunk_file_synced",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "02ff1cd6-406e-4693-8b25-357f2abf4d1b",
+          "recovery_boot_id": "2a77c141-d69f-444d-a7e4-31cc320025f4",
+          "checkpoint_to_exit_ms": 6.9,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "42574316a09f8bcef55cf908592e48b7202854cf5ea9774e9e73277d8ce2c369",
+          "recovery_image_digest": "42574316a09f8bcef55cf908592e48b7202854cf5ea9774e9e73277d8ce2c369",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpW3VOPU"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 1,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "c7a39334-85f2-468e-9fcd-b3b026c7fc26",
+          "recovery_boot_id": "9dd1e529-e219-4200-9518-241a79974b5b",
+          "checkpoint_to_exit_ms": 8.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "ae63fcfe3406b65c688a0e6f743cd1469c6114c1a354f96f8097ddae53a4870f",
+          "recovery_image_digest": "ae63fcfe3406b65c688a0e6f743cd1469c6114c1a354f96f8097ddae53a4870f",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpm9Kfwy"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 2,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "27a2f7cd-d994-4412-a7e7-18133ea1ff76",
+          "recovery_boot_id": "2898238f-6e0f-453b-aef2-6b9d6b83f8c2",
+          "checkpoint_to_exit_ms": 5.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "7813942c391a255f70e9a0b790a375ede492db1078dd08c659a4a8fb8e293aa0",
+          "recovery_image_digest": "7813942c391a255f70e9a0b790a375ede492db1078dd08c659a4a8fb8e293aa0",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmpjFv6QI"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C03",
+          "repetition": 3,
+          "checkpoint": "chunk_installed_new_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5135aaba-dde1-476e-976e-a8ea77608f21",
+          "recovery_boot_id": "cb357ffa-0b25-496e-bdd7-c8eb9dccba23",
+          "checkpoint_to_exit_ms": 6.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "0ef31af080f677bc8d4f0c141f7b591e8238b19cc9c16e82afe2ba9346c06291",
+          "recovery_image_digest": "0ef31af080f677bc8d4f0c141f7b591e8238b19cc9c16e82afe2ba9346c06291",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/86/68/.tmp1Btb7Z"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C04",
+          "repetition": 1,
+          "checkpoint": "chunk_installed_old_shard",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "f65dd879-e770-405d-a13f-1234b55bc7be",
+          "recovery_boot_id": "cb9fb805-aa38-4289-8613-2e34f6c8a218",
+          "checkpoint_to_exit_ms": 5.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "571126ec77c09987d567872c496e309c67750fd6ac692a57380bc807031af5a3",
+          "recovery_image_digest": "571126ec77c09987d567872c496e309c67750fd6ac692a57380bc807031af5a3",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/chunks/22/ef/.tmpUTMIUo"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C05",
+          "repetition": 1,
+          "checkpoint": "leaf_synced",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "148214fb-5fdb-40d8-8f0b-62fbba9d1112",
+          "recovery_boot_id": "a24b3e0b-7477-4a09-aee2-51d187315ba1",
+          "checkpoint_to_exit_ms": 11.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "da8f9f64a3c9b35f9d37be266c99cf7d44fc845ad259b779a9ab1fdbca45cf69",
+          "recovery_image_digest": "da8f9f64a3c9b35f9d37be266c99cf7d44fc845ad259b779a9ab1fdbca45cf69",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C06",
+          "repetition": 1,
+          "checkpoint": "chunk_put_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "17d056f4-f9e3-420b-907d-19771c1da73d",
+          "recovery_boot_id": "b2d669a6-49dc-4e56-a318-f9f56240575b",
+          "checkpoint_to_exit_ms": 14.2,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "130af669a45f2c46321e391198a9b40123abdcdf588013887c93238d98f737af",
+          "recovery_image_digest": "130af669a45f2c46321e391198a9b40123abdcdf588013887c93238d98f737af",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C07",
+          "repetition": 1,
+          "checkpoint": "layout_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "476921f9-2bbb-4d87-a4be-fe7bea425470",
+          "recovery_boot_id": "6641b169-8c93-4e36-8f21-bcf44783aae2",
+          "checkpoint_to_exit_ms": 6.3,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "d421a49d421701a7a49789450c623a266dcd72451aded42a3589f3fb958ed609",
+          "recovery_image_digest": "d421a49d421701a7a49789450c623a266dcd72451aded42a3589f3fb958ed609",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/92/dd/.tmpRuqh2z"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C08",
+          "repetition": 1,
+          "checkpoint": "replacement_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "3de505fb-dac9-43aa-89d0-6e417d1e4eed",
+          "recovery_boot_id": "a5312aea-cb36-493b-87a0-c94007f1ba83",
+          "checkpoint_to_exit_ms": 5.9,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "b614b56e0f9191b45d09098af276cd5b588e31c490daaa6be4ef60c2278d3fc3",
+          "recovery_image_digest": "b614b56e0f9191b45d09098af276cd5b588e31c490daaa6be4ef60c2278d3fc3",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C09",
+          "repetition": 1,
+          "checkpoint": "add_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "9d2ece9c-2129-4a84-a65f-eab0ce38eeb5",
+          "recovery_boot_id": "d13851c4-c777-42c1-9458-f961c1472114",
+          "checkpoint_to_exit_ms": 6.2,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "2cdf5c4def8ada8f9b48b7753c915edd73139b5ca5174550bec26a1b88f10a11",
+          "recovery_image_digest": "2cdf5c4def8ada8f9b48b7753c915edd73139b5ca5174550bec26a1b88f10a11",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 32992,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/.tmpjncjPY"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C10",
+          "repetition": 1,
+          "checkpoint": "tree_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "8dd164e9-4aa6-4b8e-b550-4f4cba7a64e1",
+          "recovery_boot_id": "2dbff52a-e927-4f68-89f6-636143bbff20",
+          "checkpoint_to_exit_ms": 39.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "c89291a4574e993cb91d9e5f35d6dd16a39a25c0ddacfe5b4395b872f2f54f08",
+          "recovery_image_digest": "c89291a4574e993cb91d9e5f35d6dd16a39a25c0ddacfe5b4395b872f2f54f08",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/5e/dc/.tmpsFdDde"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C11",
+          "repetition": 1,
+          "checkpoint": "snapshot_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "7f415107-9293-450b-89f2-4cbd4a720b9d",
+          "recovery_boot_id": "4ce9ef51-76da-4f83-87b1-3d36d2664179",
+          "checkpoint_to_exit_ms": 7.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "f0b875722818a78180838294a3cbff3ad1ac6220c669c2b4f4de72406f3350ff",
+          "recovery_image_digest": "f0b875722818a78180838294a3cbff3ad1ac6220c669c2b4f4de72406f3350ff",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "b3b7c23fb6760969d7b61c75fbdad32fa0e0e86389ba213b84d4be876aed9e5c",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "work/.talos/store/objects/b3/b7/.tmpKXDhc3"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C12",
+          "repetition": 1,
+          "checkpoint": "workspace_marked",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "a98ef3bf-ffb2-448d-b36c-c9c3f22599d6",
+          "recovery_boot_id": "9918ef40-223a-4878-b779-89389591f8a1",
+          "checkpoint_to_exit_ms": 8.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "c6cfeb4dcad8a64c692a33e56f75aebbf1f5e306890abbdf0ea4db8632f384c7",
+          "recovery_image_digest": "c6cfeb4dcad8a64c692a33e56f75aebbf1f5e306890abbdf0ea4db8632f384c7",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "940e9abbe7cffff96bba0e65512d7be211cb719f646c8926178bf289a8e536e7",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 4152,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 1,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "96174ed7-4d6e-4c49-b970-c3ff43642a82",
+          "recovery_boot_id": "7ced9224-6013-46b2-a709-15e0faee427b",
+          "checkpoint_to_exit_ms": 35.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "8f582f141d579649ccc975d11ec0776ed9f7c764e2ffbc2ae88cef14665410bc",
+          "recovery_image_digest": "8f582f141d579649ccc975d11ec0776ed9f7c764e2ffbc2ae88cef14665410bc",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "dd0d5e105138d6aeb660c3d026035ca4fd91ac0ed13d1707ff6d309e2401f6b4",
+          "recovered_tip": "dd0d5e105138d6aeb660c3d026035ca4fd91ac0ed13d1707ff6d309e2401f6b4",
+          "allowed_tips": [
+            "dd0d5e105138d6aeb660c3d026035ca4fd91ac0ed13d1707ff6d309e2401f6b4"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 2,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5cc388d9-5fc6-46c8-9136-7b36f3981e20",
+          "recovery_boot_id": "b4cc1f11-d5db-4d05-8a19-98e44d66332f",
+          "checkpoint_to_exit_ms": 10.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "b65dff132eab8d3c6e63e29e4114ce1b288a4ce522c843d28053baa8e4746150",
+          "recovery_image_digest": "b65dff132eab8d3c6e63e29e4114ce1b288a4ce522c843d28053baa8e4746150",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "292a1feacb744bf4aa87d5d47673b40fe2ebb7ffaa7883dfbd92cdd5638e0b30",
+          "recovered_tip": "292a1feacb744bf4aa87d5d47673b40fe2ebb7ffaa7883dfbd92cdd5638e0b30",
+          "allowed_tips": [
+            "292a1feacb744bf4aa87d5d47673b40fe2ebb7ffaa7883dfbd92cdd5638e0b30"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C13",
+          "repetition": 3,
+          "checkpoint": "sqlite_commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "46e923db-db87-48e8-9ffe-7f7d4bf16e52",
+          "recovery_boot_id": "c6d45da0-9f83-41d7-889e-9103bda5bfeb",
+          "checkpoint_to_exit_ms": 41.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "6fb152c799e79584d13b16581e5b1cd7a347122cbad7f311312bdb2b56d58ec7",
+          "recovery_image_digest": "6fb152c799e79584d13b16581e5b1cd7a347122cbad7f311312bdb2b56d58ec7",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "58fb00f8004acc461ec56c2fb19875d44b4939198633410d66c7e01f9bc49120",
+          "recovered_tip": "58fb00f8004acc461ec56c2fb19875d44b4939198633410d66c7e01f9bc49120",
+          "allowed_tips": [
+            "58fb00f8004acc461ec56c2fb19875d44b4939198633410d66c7e01f9bc49120"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": true,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 70072,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 1,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "cf34fb0c-3c47-4cc5-8ca7-91f5733b8e36",
+          "recovery_boot_id": "6c70712d-5be4-4589-b53e-93ada32d76bc",
+          "checkpoint_to_exit_ms": 5.1,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "acfa34f7fc802d585c8de1ffadb79aa51515a23908adbdd7eb7d021edc959abf",
+          "recovery_image_digest": "acfa34f7fc802d585c8de1ffadb79aa51515a23908adbdd7eb7d021edc959abf",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "a1dc3f0b528df442cf02f853c7587fe18e8e9044eebca1a26591e4b405b4aabd",
+          "recovered_tip": "a1dc3f0b528df442cf02f853c7587fe18e8e9044eebca1a26591e4b405b4aabd",
+          "allowed_tips": [
+            "a1dc3f0b528df442cf02f853c7587fe18e8e9044eebca1a26591e4b405b4aabd"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 2,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5f38bf58-822b-4aa9-b571-24379cab2fec",
+          "recovery_boot_id": "71ed51b6-710f-415e-bbef-cdec4c6c4f57",
+          "checkpoint_to_exit_ms": 10.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "17f41d5cd56f8c3e391185719d07d30fcd4a27028bccedfe7a7366ab9eca4898",
+          "recovery_image_digest": "17f41d5cd56f8c3e391185719d07d30fcd4a27028bccedfe7a7366ab9eca4898",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "afeb3d53bde14a5a47e7b94e3f0c0098c74b0a2386e9b83f551cd44f4d158154",
+          "recovered_tip": "afeb3d53bde14a5a47e7b94e3f0c0098c74b0a2386e9b83f551cd44f4d158154",
+          "allowed_tips": [
+            "afeb3d53bde14a5a47e7b94e3f0c0098c74b0a2386e9b83f551cd44f4d158154"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C14",
+          "repetition": 3,
+          "checkpoint": "commit_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "4e3d00cc-0df4-4129-ae66-1fd82a393cf9",
+          "recovery_boot_id": "be71a37f-6d93-450e-84b5-f0ba9be4e5c1",
+          "checkpoint_to_exit_ms": 7.9,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "190b71000c92f6dff8e9f0f041fc44e90c63d35a78163517fa3ec9c7cd0cc427",
+          "recovery_image_digest": "190b71000c92f6dff8e9f0f041fc44e90c63d35a78163517fa3ec9c7cd0cc427",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "70e37a63a4cae03f05a07028c62e81b431cd2a1ab1f70ecfbc18926acc1496e7",
+          "recovered_tip": "70e37a63a4cae03f05a07028c62e81b431cd2a1ab1f70ecfbc18926acc1496e7",
+          "allowed_tips": [
+            "70e37a63a4cae03f05a07028c62e81b431cd2a1ab1f70ecfbc18926acc1496e7"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 94792,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C15",
+          "repetition": 1,
+          "checkpoint": "adoption_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "61faf0aa-8960-4838-966e-259e87da5b9a",
+          "recovery_boot_id": "480d465c-271f-4399-be19-aa0a5f4813b8",
+          "checkpoint_to_exit_ms": 8.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "e5b1c6967a3f729bb6a08ee51fe54acc122c80b3312a4eef06b01b4e64c6aa67",
+          "recovery_image_digest": "e5b1c6967a3f729bb6a08ee51fe54acc122c80b3312a4eef06b01b4e64c6aa67",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C16",
+          "repetition": 1,
+          "checkpoint": "remote_blob_installed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "1b03da93-ed78-4ae2-b4c0-5e882e828a02",
+          "recovery_boot_id": "344828d0-f951-4210-a4e9-91bdefcad8db",
+          "checkpoint_to_exit_ms": 5.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "ad879645dcb906b651e4742557a76fda2852d8fb32ef7cc5124f18b46ca6140a",
+          "recovery_image_digest": "ad879645dcb906b651e4742557a76fda2852d8fb32ef7cc5124f18b46ca6140a",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/chunks/28/.tmpxl8kbd"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C17",
+          "repetition": 1,
+          "checkpoint": "displaced_recorded",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "ababe89f-c32b-46b3-a1be-419432e96024",
+          "recovery_boot_id": "0420cb00-6ae6-43fa-9144-9e9a41132745",
+          "checkpoint_to_exit_ms": 10.2,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "2fb4c515e8c206e7c09417cc766f0e2c4c401793c7223f08b3bf0fdbd8c0fbdb",
+          "recovery_image_digest": "2fb4c515e8c206e7c09417cc766f0e2c4c401793c7223f08b3bf0fdbd8c0fbdb",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 72,
+          "verified_bytes": 44975327,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [
+            "/data/rewritten/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 1,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "8f11f41e-4911-4031-a0d2-d8194f35c3ea",
+          "recovery_boot_id": "2152a570-4b3c-4196-ba42-6a5fab56216a",
+          "checkpoint_to_exit_ms": 11.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "83b7d774dc3be606117e7d7e8a4ab332b5d79051532e1e9a4dcb700e3a748ab1",
+          "recovery_image_digest": "83b7d774dc3be606117e7d7e8a4ab332b5d79051532e1e9a4dcb700e3a748ab1",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+            "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmpO2uteX"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 2,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "b8570699-e022-440e-a38c-6264134ff913",
+          "recovery_boot_id": "a14808e4-9db9-4937-a619-0152279a5405",
+          "checkpoint_to_exit_ms": 5.7,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "d968b93eff4b349ef0a0f2a4edeabb472f0b46e998f8527e9887dff05df1394d",
+          "recovery_image_digest": "d968b93eff4b349ef0a0f2a4edeabb472f0b46e998f8527e9887dff05df1394d",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+            "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmpzuAUNK"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C18",
+          "repetition": 3,
+          "checkpoint": "remote_ref_renamed",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5da290c5-8329-4421-b77a-d0405bcd8806",
+          "recovery_boot_id": "19aa8c30-4a88-48ad-b9f6-5883fa8e2456",
+          "checkpoint_to_exit_ms": 8.6,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "b5206eb541b363731f2febb053447e897ee35a00c1f1e96ee0f2121a96f1926e",
+          "recovery_image_digest": "b5206eb541b363731f2febb053447e897ee35a00c1f1e96ee0f2121a96f1926e",
+          "acknowledged": false,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+            "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 51,
+          "verified_bytes": 31477738,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7/.tmpCVgdvD"
+          ],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/4b34fff00629ff974178bc9b7007347b9d56ed8b92e693ffdc105ca4c2ad05b7"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": true,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 1,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "e66a85d5-e189-46dd-8c96-4f3de114cdeb",
+          "recovery_boot_id": "d005f684-e123-4eab-a80f-c1c8c38c8d42",
+          "checkpoint_to_exit_ms": 11.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "4e435474ea3ba5785249cec0c8ae198f9226dd9ec51c71e2d219027fead1842a",
+          "recovery_image_digest": "4e435474ea3ba5785249cec0c8ae198f9226dd9ec51c71e2d219027fead1842a",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "recovered_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "allowed_tips": [
+            "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 2,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "8a098426-c989-4b65-badd-7c7fd82b7cec",
+          "recovery_boot_id": "2cf23972-c2fd-4559-b016-375273d7ed33",
+          "checkpoint_to_exit_ms": 10.3,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "c464c4121eaee5541bd030ae7433cb5bda3043b11f6901d43d0970ba7d122639",
+          "recovery_image_digest": "c464c4121eaee5541bd030ae7433cb5bda3043b11f6901d43d0970ba7d122639",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "recovered_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "allowed_tips": [
+            "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C19",
+          "repetition": 3,
+          "checkpoint": "push_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "7942e46e-6866-4d9b-b567-2c392516c101",
+          "recovery_boot_id": "2f82c37b-5a26-4297-9632-453919388ce7",
+          "checkpoint_to_exit_ms": 14.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "11ede7b7526ff342132ba11c685807d4fb949f22b7078bd4a9714ca6f1b7d09b",
+          "recovery_image_digest": "11ede7b7526ff342132ba11c685807d4fb949f22b7078bd4a9714ca6f1b7d09b",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "recovered_tip": "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872",
+          "allowed_tips": [
+            "01dfc4bd67ae15975ec371e8c9832d02470cbf6f216922776b30d80e644cd872"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 67,
+          "verified_bytes": 42734016,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 45352,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C20",
+          "repetition": 1,
+          "checkpoint": "tag_put_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "6e5cf234-e283-417b-80e0-bda07e6f542a",
+          "recovery_boot_id": "c0000424-3715-4ab4-8506-0359db51b743",
+          "checkpoint_to_exit_ms": 11.0,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "cc5e031f78a615e7cccf8f7b576e08490f60cf26eed4790d711aa612f7a4ace1",
+          "recovery_image_digest": "cc5e031f78a615e7cccf8f7b576e08490f60cf26eed4790d711aa612f7a4ace1",
+          "acknowledged": true,
+          "old_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "allowed_tips": [
+            "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 58,
+          "verified_bytes": 35960264,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [
+            "/data/ahead/remote/.talos-sync/locks/f3e2de1286066a688f1d6bfdd6fcfa04021b8f668e23bc641042c244249da60f"
+          ],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 1
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C21",
+          "repetition": 1,
+          "checkpoint": "ssh_publish_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "515afe1c-38b2-4e50-a593-571110e291f7",
+          "recovery_boot_id": "021e0fa2-4e59-4428-b3aa-5f8763ca2e8a",
+          "checkpoint_to_exit_ms": 8.4,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "69abc00b856da6fcebbb4860c1d4a217097bb15e4c91e48d8ad353cd78ae229c",
+          "recovery_image_digest": "69abc00b856da6fcebbb4860c1d4a217097bb15e4c91e48d8ad353cd78ae229c",
+          "acknowledged": true,
+          "old_tip": null,
+          "candidate_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "recovered_tip": "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29",
+          "allowed_tips": [
+            "706b86af7fa6c20cb98e1b72d089226beb4d2f496aedcdd7091c8732eccbdf29"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 58,
+          "verified_bytes": 35960264,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 0,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C22",
+          "repetition": 1,
+          "checkpoint": "fetch_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "5a0fbb69-a5cf-4f1b-b779-8e110bf9f83a",
+          "recovery_boot_id": "0d617767-640d-42d0-9bac-1f82dddc9910",
+          "checkpoint_to_exit_ms": 7.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "e65b5ed149d91f03d6095c5ff9b66858a5e2a88f4e35eaa9ccad403db85c645f",
+          "recovery_image_digest": "e65b5ed149d91f03d6095c5ff9b66858a5e2a88f4e35eaa9ccad403db85c645f",
+          "acknowledged": true,
+          "old_tip": null,
+          "candidate_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 22,
+          "verified_bytes": 13497606,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/main\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 4,
+            "wal_bytes": 206032,
+            "workspace_marker": 0
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": false,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C23",
+          "repetition": 1,
+          "checkpoint": "source_publication_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "1829b5c0-03ca-4413-b492-c6d80966c799",
+          "recovery_boot_id": "2facd6ce-4317-41e7-8ea2-a8bf74e3b04e",
+          "checkpoint_to_exit_ms": 8.8,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "d4a30836196cd6aeb3da2e8fc59dd38de7521ac2ab70bc1c9c5b4c6431a28d8a",
+          "recovery_image_digest": "d4a30836196cd6aeb3da2e8fc59dd38de7521ac2ab70bc1c9c5b4c6431a28d8a",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": "bfa709ac5dd47cfb7724ded7136b6ae68495e459c25ded52751c4ecd32ee24b3",
+          "recovered_tip": "bfa709ac5dd47cfb7724ded7136b6ae68495e459c25ded52751c4ecd32ee24b3",
+          "allowed_tips": [
+            "bfa709ac5dd47cfb7724ded7136b6ae68495e459c25ded52751c4ecd32ee24b3"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 29,
+          "verified_bytes": 17980132,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 5,
+            "wal_bytes": 82432,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [],
+          "stale_locks": [],
+          "expected_deferred": [],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": true,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        },
+        {
+          "case_id": "C24",
+          "repetition": 1,
+          "checkpoint": "hydration_returned",
+          "checkpoint_observed": true,
+          "exercise_boot_id": "02c58a01-ff15-433e-82f7-763691c89b25",
+          "recovery_boot_id": "1954dbaa-f694-4760-9839-6781caa17a4c",
+          "checkpoint_to_exit_ms": 6.2,
+          "guest_killed_by_controller": true,
+          "stopped_image_digest": "f3da0ab9119058ba152d36e834266308f740c14bf33a9994ee0ec49ecf40dfd6",
+          "recovery_image_digest": "f3da0ab9119058ba152d36e834266308f740c14bf33a9994ee0ec49ecf40dfd6",
+          "acknowledged": true,
+          "old_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "candidate_tip": null,
+          "recovered_tip": "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb",
+          "allowed_tips": [
+            "04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb"
+          ],
+          "sqlite_check": "ok",
+          "verified_files": 1,
+          "verified_bytes": 3145728,
+          "required_missing": [],
+          "unexpected_integrity_errors": [],
+          "actual_deferred": [
+            "chunk 22ef2932713cac141b782b1a5585a331a1d26c1042d2627350e172f9f41e0253",
+            "chunk 30bacefc57625346c47529f52b2f8e87f0a81b277a4f3221572bf29c3ab862e0",
+            "chunk 68a1a27015fac1d434113b776749816e8679f6a71db2d9de16d83ce000ec2221",
+            "chunk 9cd98373f2efcee5abae3b2382f8f8de324150ed8f09fa0149ac9d51bbb9fd8c",
+            "snapshot 8f9089b5bb26b9a141d6bb88e3815e30696c1a7eef8ca3434a378f902901cf9c (parent of 04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb)",
+            "snapshot f7d45797e1c9c0551f4e6fd7c4113c644451d13b0a9b3ed78cfaecedb6fc7eb7 (parent of 04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb)"
+          ],
+          "before_recovery": {
+            "head": "ref: refs/heads/team/wing\n",
+            "integrity_check": "ok",
+            "journal": false,
+            "quick_check": "ok",
+            "snapshots": 1,
+            "wal_bytes": 12392,
+            "workspace_marker": 1
+          },
+          "orphan_explanations": [],
+          "leftover_temporaries": [
+            "partial/.talos/.tmpFachRw"
+          ],
+          "stale_locks": [],
+          "expected_deferred": [
+            "chunk 22ef2932713cac141b782b1a5585a331a1d26c1042d2627350e172f9f41e0253",
+            "chunk 30bacefc57625346c47529f52b2f8e87f0a81b277a4f3221572bf29c3ab862e0",
+            "chunk 68a1a27015fac1d434113b776749816e8679f6a71db2d9de16d83ce000ec2221",
+            "chunk 9cd98373f2efcee5abae3b2382f8f8de324150ed8f09fa0149ac9d51bbb9fd8c",
+            "snapshot 8f9089b5bb26b9a141d6bb88e3815e30696c1a7eef8ca3434a378f902901cf9c (parent of 04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb)",
+            "snapshot f7d45797e1c9c0551f4e6fd7c4113c644451d13b0a9b3ed78cfaecedb6fc7eb7 (parent of 04d3ac90e6d9588359f596e5da4f75a4d5430a29c2c8534a8dd0cb832f2e43bb)"
+          ],
+          "retried": true,
+          "retry": {
+            "repeated": false,
+            "collected": false,
+            "cleared_locks": 0
+          },
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "excluded_attempt": {
+    "report": {
+      "gate": "failed",
+      "qualification": "full",
+      "complete_matrix_required": true,
+      "source": {
+        "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+        "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+        "test_binary_digest": "ee68084fb7ea64036d6e2506c5b52eb48e0570097292816f1767740340fb09fe",
+        "guest_kernel": "6.12.122+deb13-amd64",
+        "kernel_digest": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+        "initramfs_digest": "1e2b1df3ada3c1fca4d75524251dc5d8e571a6d665211fb169fd37e1312c0493",
+        "fixture_seed": 21013,
+        "modified": false
+      },
+      "filesystems": {
+        "ext4": {
+          "passed": 34,
+          "failed": 0,
+          "distinct_cases": 24,
+          "controls": 10,
+          "verified_bytes": 715977203,
+          "elapsed_seconds": 1275.3
+        },
+        "xfs": {
+          "passed": 33,
+          "failed": 1,
+          "distinct_cases": 24,
+          "controls": 10,
+          "verified_bytes": 702479597,
+          "elapsed_seconds": 1266.6
+        }
+      },
+      "problems": [
+        "xfs: C03-3: recovery did not use a new boot",
+        "xfs: C03-3: the recovered tip is not allowed",
+        "xfs: C03-3: SQLite did not pass its checks",
+        "xfs: C03-3: required dependencies are missing",
+        "xfs: C03-3: unexplained integrity errors",
+        "xfs: C03-3: deferred content differs from the fixture",
+        "xfs: C03-3: no recovered file was compared",
+        "xfs: C03-3: no recovered bytes were compared",
+        "xfs: C03-3: recovery was not followed by a retry and collection pass",
+        "xfs: C03-3: the verify log does not contain the expected ordered events",
+        "xfs: C03-3: GuestFailure: the guest never reported 'boot'",
+        "xfs: C03-3: the case did not pass"
+      ]
+    },
+    "environment": {
+      "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+      "modified": false,
+      "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+      "lockfile_digest": "4d46713806caa7b4452db789c23728369d3064f15a83d4753a50341d364d5845",
+      "compiler": "rustc version 1.100.1 (20ddd0171 2026-11-25)",
+      "test_binary": "target/debug/build/talos-core/bfe57a27d1877ca8/out/talos_core-bfe57a27d1877ca8",
+      "test_binary_digest": "ee68084fb7ea64036d6e2506c5b52eb48e0570097292816f1767740340fb09fe",
+      "guest_kernel": "6.12.122+deb13-amd64",
+      "kernel_digest": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+      "initramfs_digest": "1e2b1df3ada3c1fca4d75524251dc5d8e571a6d665211fb169fd37e1312c0493",
+      "fixture_seed": 21013,
+      "packages": {
+        "busybox-static": "1:1.37.0-6+b9",
+        "e2fsprogs": "1.47.2-3+b12",
+        "kmod": "34.2-2",
+        "linux-image-amd64": "6.12.122-1",
+        "qemu-system-x86": "1:10.0.13+ds-0+deb13u1",
+        "util-linux": "2.41.5-0+deb13u1",
+        "xfsprogs": "6.13.0-2+deb13u1"
+      },
+      "run_id": "local-15b9ecd4-3872-48bc-ab42-5aec204dbe6b",
+      "filesystem": "xfs",
+      "filesystem_uuid": "c9250ee3-bf9c-458f-8148-1efe2fa2b54e",
+      "qemu_version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "accelerator": "tcg",
+      "cache_mode": "none",
+      "guest_cpus": 2,
+      "guest_memory_mib": 2048,
+      "image_bytes": 2147483648,
+      "arguments": [
+        "--guest",
+        "target/durability/guest-4feac9c",
+        "--filesystem",
+        "xfs",
+        "--all",
+        "--jobs",
+        "3",
+        "--output",
+        "target/durability/matrix-4feac9c/xfs"
+      ],
+      "mount_options": [
+        "rw",
+        "relatime",
+        "attr2",
+        "inode64",
+        "logbufs=8",
+        "logbsize=32k",
+        "noquota"
+      ],
+      "baseline_digest": "1051768c7f5d481f19944d6e90e897b68e2fa211615222416d684c628724aa75",
+      "baseline_files": 101,
+      "elapsed_seconds": 1266.6
+    },
+    "failed_cut": {
+      "schema_version": 1,
+      "case_id": "C03",
+      "repetition": 3,
+      "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+      "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+      "run_id": "local-15b9ecd4-3872-48bc-ab42-5aec204dbe6b",
+      "fixture_seed": 21013,
+      "filesystem": "xfs",
+      "filesystem_uuid": "c9250ee3-bf9c-458f-8148-1efe2fa2b54e",
+      "guest_kernel": "6.12.122+deb13-amd64",
+      "qemu_version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "accelerator": "tcg",
+      "cache_mode": "none",
+      "checkpoint": "chunk_installed_new_shard",
+      "checkpoint_observed": true,
+      "guest_killed_by_controller": true,
+      "acknowledged": false,
+      "result": "failed",
+      "checkpoint_to_exit_ms": 83.2,
+      "delayed_kill": false,
+      "exercise_boot_id": "38ef129c-84d4-4827-a22d-2836422df008",
+      "mount_options": [
+        "rw",
+        "relatime",
+        "attr2",
+        "inode64",
+        "logbufs=8",
+        "logbsize=32k",
+        "noquota"
+      ],
+      "checkpoint_trail": [
+        "SyncDirectory Entered local/work/.talos/store/chunks/86/68",
+        "SyncDirectory Succeeded local/work/.talos/store/chunks/86/68",
+        "OpenDirectory Entered local/work/.talos/store/chunks/86",
+        "OpenDirectory Succeeded local/work/.talos/store/chunks/86",
+        "SyncDirectory Entered local/work/.talos/store/chunks/86",
+        "SyncDirectory Succeeded local/work/.talos/store/chunks/86",
+        "WriteTemp Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+        "WriteTemp Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+        "SyncFile Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+        "SyncFile Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+        "Install Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+        "Install Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk"
+      ],
+      "old_tip": "3576135bf5d4ed09a7bb3d0afed99648b890dee3a4f1786a56ea6a026acd405f",
+      "candidate_tip": null,
+      "allowed_tips": [
+        "3576135bf5d4ed09a7bb3d0afed99648b890dee3a4f1786a56ea6a026acd405f"
+      ],
+      "stopped_image_digest": "d529d3775215248b3b09e60846daffcc96860918819a6767d94763557e3ef62b",
+      "recovery_image_digest": "d529d3775215248b3b09e60846daffcc96860918819a6767d94763557e3ef62b",
+      "problems": [
+        "GuestFailure: the guest never reported 'boot'"
+      ],
+      "preserved_image": "failed-C03-3.img.zst"
+    },
+    "emulator_failure": "qemu-system-x86_64: system/physmem.c:2671: iotlb_to_section: Assertion `section_index < d->map.sections_nb' failed.",
+    "diagnostic_replay": {
+      "original_failure": [
+        "GuestFailure: the guest never reported 'boot'"
+      ],
+      "recovery_only": {
+        "schema_version": 1,
+        "case_id": "C03",
+        "repetition": 3,
+        "revision": "4feac9cf8bb15a2cb5dfb869600b612a34d389250c16d80430ed9ce10bfd19ba",
+        "source_digest": "17b9eafe33e7fedfa201e23f752632c5f7867f32d92c3c55d9267ebec2b8fae6",
+        "run_id": "local-15b9ecd4-3872-48bc-ab42-5aec204dbe6b",
+        "fixture_seed": 21013,
+        "filesystem": "xfs",
+        "filesystem_uuid": "c9250ee3-bf9c-458f-8148-1efe2fa2b54e",
+        "guest_kernel": "6.12.122+deb13-amd64",
+        "qemu_version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+        "accelerator": "tcg",
+        "cache_mode": "none",
+        "checkpoint": "chunk_installed_new_shard",
+        "checkpoint_observed": true,
+        "guest_killed_by_controller": true,
+        "acknowledged": false,
+        "checkpoint_to_exit_ms": 83.2,
+        "delayed_kill": false,
+        "exercise_boot_id": "38ef129c-84d4-4827-a22d-2836422df008",
+        "mount_options": [
+          "rw",
+          "relatime",
+          "attr2",
+          "inode64",
+          "logbufs=8",
+          "logbsize=32k",
+          "noquota"
+        ],
+        "checkpoint_trail": [
+          "SyncDirectory Entered local/work/.talos/store/chunks/86/68",
+          "SyncDirectory Succeeded local/work/.talos/store/chunks/86/68",
+          "OpenDirectory Entered local/work/.talos/store/chunks/86",
+          "OpenDirectory Succeeded local/work/.talos/store/chunks/86",
+          "SyncDirectory Entered local/work/.talos/store/chunks/86",
+          "SyncDirectory Succeeded local/work/.talos/store/chunks/86",
+          "WriteTemp Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+          "WriteTemp Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+          "SyncFile Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+          "SyncFile Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+          "Install Entered local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk",
+          "Install Succeeded local/work/.talos/store/chunks/86/68/86684f6df3c6c9d9c5d082ab0b4a6eeb8f6ad337e33212748c95b9703453625d.chk"
+        ],
+        "old_tip": "3576135bf5d4ed09a7bb3d0afed99648b890dee3a4f1786a56ea6a026acd405f",
+        "candidate_tip": null,
+        "allowed_tips": [
+          "3576135bf5d4ed09a7bb3d0afed99648b890dee3a4f1786a56ea6a026acd405f"
+        ],
+        "stopped_image_digest": "d529d3775215248b3b09e60846daffcc96860918819a6767d94763557e3ef62b",
+        "recovery_image_digest": "d529d3775215248b3b09e60846daffcc96860918819a6767d94763557e3ef62b",
+        "preserved_image": "failed-C03-3.img.zst",
+        "recovery_boot_id": "94854792-aafc-4afd-8955-e7d426a72064",
+        "recovered_tip": "3576135bf5d4ed09a7bb3d0afed99648b890dee3a4f1786a56ea6a026acd405f",
+        "before_recovery": {
+          "head": "ref: refs/heads/team/wing\n",
+          "integrity_check": "ok",
+          "journal": true,
+          "quick_check": "ok",
+          "snapshots": 4,
+          "wal_bytes": 4152,
+          "workspace_marker": 0
+        },
+        "leftover_temporaries": [
+          "work/.talos/store/chunks/86/68/.tmppZ5Ax7"
+        ],
+        "stale_locks": [],
+        "sqlite_check": "ok",
+        "required_missing": [],
+        "expected_deferred": [],
+        "actual_deferred": [],
+        "unexpected_integrity_errors": [],
+        "orphan_explanations": [],
+        "verified_files": 22,
+        "verified_bytes": 13497606,
+        "retried": true,
+        "retry": {
+          "repeated": true,
+          "collected": true,
+          "cleared_locks": 0
+        }
+      },
+      "recovery_checks_passed": true,
+      "counts_toward_gate": false
+    }
+  }
+}
