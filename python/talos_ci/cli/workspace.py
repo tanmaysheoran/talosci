@@ -42,9 +42,14 @@ def init(
 def status(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Show workspace status, active CAD locks, and deferred materialization."""
+    """Show workspace status, pending mesh merges, active CAD locks, and deferred materialization."""
+    from .mesh_merge_render import render_mesh_merge
+
     repo = _open_repo()
     rep = repo.status()
+    pending_mesh = repo.pending_mesh_merge()
+    if pending_mesh is not None:
+        rep["mesh_merge"] = pending_mesh
     if as_json:
         _emit_json(rep)
         return
@@ -61,9 +66,12 @@ def status(
             prefix = "diverged, " if tracking.get("diverged") else ""
             state = f"{prefix}ahead {tracking['ahead']}, behind {tracking['behind']}"
         typer.echo(f"Tracking {upstream['remote']}/{upstream['branch']} ({state})")
-    if rep["conflicts"]:
+    if pending_mesh is not None:
+        render_mesh_merge(repo, pending_mesh)
+    ordinary_conflicts = [c for c in rep["conflicts"] if c["kind"] != "binary:mesh.openfoam"]
+    if ordinary_conflicts:
         console.print("\n[bold red]Unresolved merge conflicts:[/bold red]")
-        for c in rep["conflicts"]:
+        for c in ordinary_conflicts:
             console.print(f"  [red]conflict[/red]  {c['path']}  ({c['kind']})")
     if rep["staged"]:
         console.print("\n[bold green]Staged changes:[/bold green]")

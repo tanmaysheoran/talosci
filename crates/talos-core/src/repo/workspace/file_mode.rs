@@ -55,7 +55,7 @@ pub(in crate::repo) fn content_hash(path: &Path, mode: &str) -> Result<Hash> {
     }
 }
 
-pub(super) fn fingerprint(hash: Hash, mode: &str) -> Hash {
+pub(in crate::repo) fn fingerprint(hash: Hash, mode: &str) -> Hash {
     match mode {
         LINK => Hash::derive_key("talosci workspace symbolic link v1", hash.as_bytes()),
         EXECUTABLE => Hash::derive_key("talosci workspace executable v1", hash.as_bytes()),

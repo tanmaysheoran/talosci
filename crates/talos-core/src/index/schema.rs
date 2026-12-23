@@ -12,7 +12,7 @@ use crate::error::{Result, TalosError};
 
 const LEGACY_SCHEMA: &str = include_str!("schema_v0.sql");
 const RECOVERY_SCHEMA: &str = include_str!("schema_v1.sql");
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 pub(super) fn open(path: &Path) -> Result<Connection> {
     let parent = path
@@ -57,8 +57,14 @@ pub(super) fn open(path: &Path) -> Result<Connection> {
                 backup_index(path, parent, ".pre-v3.bak")?;
             }
             tx.execute_batch(include_str!("schema_v3.sql"))?;
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
+        if version < 4 {
+            if version != 0 {
+                backup_index(path, parent, ".pre-v4.bak")?;
+            }
+            tx.execute_batch(include_str!("schema_v4.sql"))?;
+        }
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
     }
     Ok(conn)

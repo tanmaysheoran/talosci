@@ -162,6 +162,10 @@ impl TalosRepo {
         }
         let lazy = !state.lazy.is_empty();
         if action == "abort" {
+            if let Some(op) = self.index.active_mesh_operation()? {
+                self.check_mesh_abort(&op)?;
+                self.index.delete_mesh_operation(&op.operation_id)?;
+            }
             self.replace_tree_selected(
                 work,
                 &self.entries(Some(state.original_head))?,
@@ -222,6 +226,9 @@ impl TalosRepo {
             state.phase = Phase::Apply;
         } else {
             let merge = snapshot.parents.len() > 1;
+            if state.phase == Phase::Conflict {
+                self.apply_ready_mesh_operation(work)?;
+            }
             let status = self.status()?;
             if !status.conflicts.is_empty() {
                 return Err(invalid("resolve pending conflicts before continuing"));
@@ -241,14 +248,42 @@ impl TalosRepo {
                 } else {
                     (original_parent, Some(original))
                 };
-                let (_, conflicts) = self.apply_delta(work, before, after)?;
-                if !conflicts.is_empty() {
+                let outcome = self.apply_delta_with_mesh(
+                    work,
+                    crate::repo::merge::polymesh::orchestrate::DeltaContext {
+                        kind: "graph-rebase",
+                        strategy: "default",
+                        source_rev: &original.to_hex(),
+                        target_ref: None,
+                        expected_target: Some(state.expected),
+                        source_ref: None,
+                        expected_source: after,
+                        base_snapshot: before,
+                        ours_snapshot: Some(state.expected),
+                        theirs_snapshot: after,
+                        base_evidence_json: "{}".into(),
+                        lazy: state.lazy.clone(),
+                        sparse: state.sparse.clone(),
+                        squash: false,
+                        actor: self.effective_author(),
+                        allow_persist_pending: true,
+                    },
+                )?;
+                if !outcome.conflicts.is_empty() || outcome.pending_mesh.is_some() {
                     state.phase = Phase::Conflict;
                     self.save_graph(&state)?;
-                    return Ok(
-                        json!({"status":"conflict","conflicts":conflicts,"snapshot_id":state.expected}),
-                    );
+                    return Ok(json!({
+                        "status": "conflict",
+                        "conflicts": outcome.conflicts,
+                        "mesh_merge": outcome.pending_mesh,
+                        "snapshot_id": state.expected
+                    }));
                 }
+            }
+            if let Some(op) = self.index.active_mesh_operation()? {
+                let final_entries = self.staged_entries()?;
+                self.verify_mesh_ready_for_commit(&final_entries)?;
+                self.index.delete_mesh_operation(&op.operation_id)?;
             }
             if merge && state.merge_parent_position + 1 < snapshot.parents.len() {
                 state.merge_parent_position += 1;

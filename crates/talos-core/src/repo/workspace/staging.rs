@@ -59,6 +59,7 @@ impl TalosRepo {
                     || !ignore.is_ignored(rel))
         });
 
+        self.guard_mesh_paths_on_stage(&targets)?;
         let conflicts = self.index.list_conflicts()?;
         for conflict in &conflicts {
             if targets.contains(&conflict.path) && self.is_binary_conflict(conflict)? {
@@ -69,9 +70,9 @@ impl TalosRepo {
             }
         }
         let mut mesh_layouts =
-            self.prepare_polymesh_layouts(&targets, &head_tree_entries, &cur_branch, opts);
+            self.prepare_polymesh_layouts(&targets, &head_tree_entries, &cur_branch, opts)?;
         let mut reports = Vec::new();
-        for rel in targets {
+        for rel in targets.iter().cloned() {
             if let Some(lock) = self.index.get_lock(&rel)? {
                 if lock.branch != cur_branch || !self.owns_lock(&lock.owner) {
                     return Err(TalosError::PathLocked {
@@ -118,6 +119,7 @@ impl TalosRepo {
             }
         }
 
+        self.invalidate_mesh_inputs(&targets)?;
         Ok(reports)
     }
 
@@ -175,6 +177,13 @@ impl TalosRepo {
         if opts.force_raw_cdc {
             codec_cfg.enabled = false;
         }
+        let previous_encoding = if opts.force_raw_cdc && link.is_none() {
+            self.index
+                .get_layout(&Hash::of_bytes(bytes))?
+                .map(|row| row.encoding)
+        } else {
+            None
+        };
 
         let (artifact_id, artifact, encoding, fallback_reason) = if let Some(target) = &link {
             self.ingest_link(rel_path, target)?
@@ -191,7 +200,12 @@ impl TalosRepo {
                         None,
                     )?
                 }
-                _ => self.ingest_bytes_with_config(rel_path, bytes, &codec_cfg)?,
+                _ => self.ingest_bytes_with_policy(
+                    rel_path,
+                    bytes,
+                    &codec_cfg,
+                    opts.force_raw_cdc || opts.codec_override.is_some(),
+                )?,
             }
         };
 
@@ -207,6 +221,20 @@ impl TalosRepo {
         if let Some(he) = existing_head {
             if he.artifact_id == artifact_id && he.hydration == hydration && he.mode == mode {
                 self.index.delete_staging(rel_path)?;
+                if opts.force_raw_cdc
+                    && previous_encoding.as_deref() != Some(crate::cas::ENCODING_RAW_CDC)
+                {
+                    return Ok(Some(AddedFileReport {
+                        path: rel_path.to_string(),
+                        artifact_id,
+                        content_hash: artifact.content_hash,
+                        size_bytes,
+                        kind: artifact.kind,
+                        encoding,
+                        hydration,
+                        fallback_reason,
+                    }));
+                }
                 return Ok(None);
             }
         }

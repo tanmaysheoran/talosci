@@ -134,6 +134,9 @@ impl TalosRepo {
                     });
                 }
                 layout.validate()?;
+                if self.reusable_layout(h, layout.size_bytes)?.is_some() {
+                    return Ok(());
+                }
                 let layout_id = self.objects.put(&layout)?;
                 self.index.upsert_layout(
                     &layout.content_hash,

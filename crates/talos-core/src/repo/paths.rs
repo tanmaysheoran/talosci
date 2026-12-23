@@ -39,14 +39,6 @@ impl TalosRepo {
         Ok(parts.join("/"))
     }
 
-    pub(in crate::repo) fn abs_path(&self, rel_posix: &str) -> PathBuf {
-        let mut p = self.root.clone();
-        for seg in rel_posix.split('/') {
-            p.push(seg);
-        }
-        p
-    }
-
     pub(in crate::repo) fn walk_workspace(&self, ignore: &IgnoreMatcher) -> Result<Vec<String>> {
         let mut files = Vec::new();
         for entry in walkdir::WalkDir::new(&self.root)

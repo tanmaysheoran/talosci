@@ -191,3 +191,55 @@ fn unsupported_or_incomplete_legacy_index_fails_closed() {
     );
     assert!(!dir.path().join("index.sqlite.pre-v1.bak").exists());
 }
+
+#[test]
+fn migrate_v3_to_v4_backs_up_advances_version_and_isolates_workspace_copies() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("index.sqlite");
+    let prev = Connection::open(&path).unwrap();
+    prev.execute_batch(include_str!("schema_v0.sql")).unwrap();
+    prev.execute_batch(include_str!("schema_v1.sql")).unwrap();
+    prev.execute_batch(include_str!("schema_v2.sql")).unwrap();
+    prev.execute_batch(include_str!("schema_v3.sql")).unwrap();
+    prev.pragma_update(None, "user_version", 3).unwrap();
+    drop(prev);
+
+    let idx = SqliteIndex::open(&path).unwrap();
+    let version: i64 = idx
+        .connection()
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 4);
+    assert!(dir.path().join("index.sqlite.pre-v4.bak").exists());
+
+    let op = MeshOperationRow {
+        workspace_id: 0,
+        operation_id: "op-1".into(),
+        active: true,
+        kind: "merge".into(),
+        phase: "needs_review".into(),
+        operation_generation: 1,
+        actor: "engineer".into(),
+        target_ref: Some("refs/heads/main".into()),
+        expected_target: Some(Hash::of_bytes(b"target")),
+        source_ref: Some("refs/heads/feat".into()),
+        expected_source: Some(Hash::of_bytes(b"source")),
+        base_snapshot: Some(Hash::of_bytes(b"base")),
+        ours_snapshot: Some(Hash::of_bytes(b"target")),
+        theirs_snapshot: Some(Hash::of_bytes(b"source")),
+        base_evidence_json: "{}".into(),
+        pre_state_digest: Hash::of_bytes(b"pre"),
+        enclosing_cursor: None,
+        policy_digest: Hash::of_bytes(b"policy"),
+        metadata_json: "{}".into(),
+        created_at: "2026-12-23T00:00:00Z".into(),
+        updated_at: "2026-12-23T00:00:00Z".into(),
+    };
+    idx.upsert_mesh_operation(&op).unwrap();
+    assert!(idx.active_mesh_operation().unwrap().is_some());
+
+    let scratch_path = dir.path().join("scratch.sqlite");
+    idx.backup_for_workspace(&scratch_path).unwrap();
+    let scratch = SqliteIndex::open(&scratch_path).unwrap();
+    assert!(scratch.active_mesh_operation().unwrap().is_none());
+}

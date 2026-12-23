@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: workbench
 purpose: Render repository history, review, comparisons, artifacts and run telemetry.
 invariants:
+- Mesh review pages use operation and generation checks and discard obsolete region or preview responses.
+  Require a matching pull request and operation. Show retry actions for a prepared snapshot and only
+  completion of the receipt after publication. Color triangles by the associated region, keeping original face identifiers separate from display categories.
 - Install one frozen globalThis.TalosWorkbench bridge before loading the manifest. Restrict imports and
   styles to exact application-relative plugin URLs. Keep the host React instance and session context.
   Fetch the manifest on authenticated startup. Disable absent views and isolate module and render failures.
@@ -234,6 +237,11 @@ sources:
   web/src/viewers/files/modelGeometry.test.ts: Verify client-side OBJ surface filtering and Three.js mesh normalization helpers.
   web/src/viewers/files/modelGeometry.ts: Parse and normalize client-side STL and OBJ surface meshes for interactive previews.
   web/src/viewers/review/BranchActions.tsx: Drive branch creation, strategy merges, text/binary conflict resolution, and completion.
+  web/src/viewers/review/MeshMergeReview.tsx: Render grouped OpenFOAM mesh merge summaries, actions, regeneration dispatch, and zip upload controls.
+  web/src/viewers/review/MeshMergeViewport.tsx: Render bounded Three.js 3D previews of OpenFOAM mesh merge sides with camera persistence and tabular fallback.
+  web/src/viewers/review/MeshRegionList.tsx: Render keyboard-accessible severity-sorted mesh merge region lists with per-region resolution controls.
+  web/src/viewers/review/meshMergeReview.test.ts: Verify publication recovery controls, mesh region sorting, validation badges and preview colors.
+  web/src/viewers/review/meshMergeTypes.ts: Declare TypeScript payloads and pure helper functions for hosted OpenFOAM mesh merge review.
   web/vite.config.ts: Configure Vite bundling, dev API proxying, and Vitest test settings for the Workbench.
 length_exceptions:
   web/src/components/cad/ModelCompareViewport.css: Clipping layers, divider and overlay stacking form one cascade
@@ -266,6 +274,7 @@ length_exceptions:
   web/src/styles/records.css: Repository records and their expanded states rely on ordered table and row selectors.
   web/src/types.ts: The shared Workbench payload definitions describe interrelated API responses across route
     boundaries.
+  web/src/viewers/review/MeshMergeReview.tsx: Group summary, region loading, preview refresh, confirmation dialogs, and upload actions share one operation generation lifecycle.
 design_notes:
   web/src/viewers/files/modelGeometry.ts:
   - Keep only surface data. Groups and materials would split the mesh, and a line or point element makes OBJLoader

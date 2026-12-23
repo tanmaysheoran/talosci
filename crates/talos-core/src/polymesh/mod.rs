@@ -10,18 +10,28 @@ macro_rules! progress {
 
 #[doc(hidden)]
 pub mod cell_match;
+pub mod changes;
+pub mod compose;
 mod container;
+pub mod correspondence;
 mod cuda;
+#[cfg(test)]
+mod domain_tests;
 #[doc(hidden)]
 pub mod face_match;
 pub mod foam;
 mod payload;
+pub mod permutation;
 pub mod points;
 #[doc(hidden)]
 pub mod precision;
 #[doc(hidden)]
 pub mod profile;
+pub mod regions;
+pub mod revision;
 mod topology;
+pub mod validation;
+pub mod view;
 
 use std::io::{self, Read, Write};
 

@@ -173,6 +173,23 @@ impl TalosRepo {
             self.gc_workspace_roots(&control, &view, &mut snapshots, &mut artifacts)?;
         }
         let mut derivations = Vec::new();
+        for (kind, hash) in self.index.all_mesh_roots()? {
+            match kind.as_str() {
+                "snapshot" => snapshots.push(hash),
+                "artifact" => {
+                    artifacts.insert(hash);
+                }
+                "derivation" => derivations.push(hash),
+                "chunk" => {
+                    live.chunks.insert(hash);
+                }
+                other => {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "corrupt mesh root kind '{other}'"
+                    )));
+                }
+            }
+        }
         for (kind, hash) in self.index.gc_pins()? {
             match kind {
                 GcPinKind::Snapshot => snapshots.push(hash),

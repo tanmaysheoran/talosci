@@ -32,6 +32,17 @@ impl SqliteIndex {
             ],
         )?;
         self.conn.execute(
+            "INSERT OR IGNORE INTO derivation_receipts
+             (derivation_id, derivation_key, stage, created_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                id.to_hex(),
+                deriv.derivation_key.to_hex(),
+                deriv.stage,
+                deriv.created_at,
+            ],
+        )?;
+        self.conn.execute(
             "DELETE FROM derivation_edges WHERE derivation_id = ?1",
             params![id.to_hex()],
         )?;
@@ -126,7 +137,9 @@ impl SqliteIndex {
     }
 
     pub fn list_derivation_ids(&self) -> Result<Vec<Hash>> {
-        let mut stmt = self.conn.prepare("SELECT id FROM derivations")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id FROM derivations UNION SELECT derivation_id FROM derivation_receipts",
+        )?;
         let rows = stmt
             .query_map([], |r| r.get::<_, String>(0))?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -137,6 +150,10 @@ impl SqliteIndex {
         let h = id.to_hex();
         self.conn.execute(
             "DELETE FROM derivation_edges WHERE derivation_id = ?1",
+            params![h],
+        )?;
+        self.conn.execute(
+            "DELETE FROM derivation_receipts WHERE derivation_id = ?1",
             params![h],
         )?;
         self.conn

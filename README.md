@@ -373,7 +373,7 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos commit -m "..." [--amend]` / `talos log [--author\|--since\|--grep] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
 | `talos diff [--staged] [base] [head] [--stat\|--name-only\|--heatmap] [-- <paths>]` | Unified text diffs, exact-content renames, YAML `%` diffs, and 3D STL Hausdorff diffs |
 | `talos branch [-m\|-d\|-D\|-a\|-r\|-vv\|--set-upstream-to]` / `talos switch [-c]` / `talos checkout` | Create, rename, track, switch, and safely delete branches |
-| `talos merge [--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path>` | 3-way text/YAML merge and explicit binary or manual conflict resolution |
+| `talos merge [--preview\|--accept-auto\|--export-inputs\|--regenerate\|--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path> [--region\|--whole-mesh\|--from-dir]` | 3-way text/YAML merge, grouped OpenFOAM `polyMesh` regional review and validation, and explicit binary or manual conflict resolution |
 | `talos restore [--source\|--staged]` / `talos reset [--soft\|--mixed\|--hard]` / `talos rm` / `talos mv` | Restore files, move HEAD with recovery backups, and stage removals or moves |
 | `talos stash [push\|list\|show\|apply\|pop\|drop\|clear]` / `talos show <rev>[:<path>]` | Save private unfinished work and inspect historical snapshots or artifacts |
 | `talos cherry-pick` / `talos revert` / `talos rebase [-i\|--onto\|--rebase-merges]` | Replay, invert, and reorganize branch history with provenance and optional merge preservation |
@@ -396,12 +396,25 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
-mesh files together with `talos add <case>/constant/polyMesh`. A compatible
-raw-cdc version at the same paths in `HEAD` is required. Talos uses a delta
-only when it verifies byte-for-byte and saves storage; otherwise it uses
-raw-cdc. `talos add --encoding raw-cdc` bypasses delta encoding. Raw bases are
-embedded as chunk references, so restoring a delta never follows a delta chain.
-Clients need `polymesh-delta-v1` support to restore or sync these layouts.
+mesh files together with `talos add <case>/constant/polyMesh`. Consecutive
+revisions reuse verified raw base anchors embedded in flat `polymesh-delta-v1`
+layouts without chaining deltas, and `talos add --encoding raw-cdc` creates an
+explicit raw checkpoint. Talos uses a delta only when it verifies byte-for-byte
+and saves storage; otherwise it uses raw-cdc. Clients need `polymesh-delta-v1`
+support to restore or sync these layouts.
+
+### Reviewing an OpenFOAM merge
+
+Run `talos merge --preview` for a paused merge. Use `talos resolve <polyMesh-dir> --region <ID> --ours`
+or `--theirs` to resolve disputed edits. Review the new candidate, then run
+`talos merge --accept-auto --candidate <ID>`. For a replacement, use
+`talos resolve <polyMesh-dir> --from-dir <directory>` or `--manual` for an in-place result.
+A change to a bound generation input invalidates the affected approval.
+
+A required external `checkMesh` report currently blocks synthesized and imported
+candidates because this build cannot bind that report to the reviewed bytes.
+Coupled time or partition changes need a jointly prepared revision. See the
+[mesh review configuration](docs-site/src/content/docs/reference/configuration.md#openfoam-polymesh-merge-policy).
 
 ### Binary UGRID and other engineering formats
 

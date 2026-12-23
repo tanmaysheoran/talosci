@@ -26,33 +26,107 @@ def transfer_report(direction, remote, branch, snapshot_id) -> dict:
 
 
 def upload_inventory(repo, backend, inventory, report):
+    chunks_needed = []
+    seen_chunks = set()
+    skipped_chunks = set()
+    layouts_to_upload = []
+
+    for content_hash in inventory["layouts"]:
+        local_raw = repo.export_raw_blob("layout", content_hash)
+        local_layout = json.loads(local_raw)
+        key = blob_key("layout", content_hash)
+        if backend.exists(key):
+            remote_layout = json.loads(backend.get(key))
+            if (
+                remote_layout.get("content_hash") != content_hash
+                or remote_layout.get("size_bytes") != local_layout.get("size_bytes")
+            ):
+                raise RuntimeError(f"Remote layout metadata mismatch for {content_hash}.")
+            for chunk in layout_chunk_hashes(remote_layout):
+                if backend.exists(blob_key("chunk", chunk)):
+                    if chunk not in skipped_chunks:
+                        skipped_chunks.add(chunk)
+                        report["chunks_skipped"] += 1
+                        if repo.has_raw_blob("chunk", chunk):
+                            report["bytes_deduplicated"] += len(repo.export_raw_blob("chunk", chunk))
+                elif repo.has_raw_blob("chunk", chunk):
+                    if chunk not in seen_chunks:
+                        seen_chunks.add(chunk)
+                        chunks_needed.append(chunk)
+                else:
+                    raise RuntimeError(
+                        f"Required chunk {chunk} for remote layout {content_hash} is unavailable locally and on the remote."
+                    )
+            report["layouts_skipped"] += 1
+            report["bytes_deduplicated"] += len(local_raw)
+        else:
+            for chunk in layout_chunk_hashes(local_layout):
+                if chunk not in seen_chunks and chunk not in skipped_chunks:
+                    seen_chunks.add(chunk)
+                    chunks_needed.append(chunk)
+            layouts_to_upload.append((content_hash, local_layout.get("size_bytes"), local_raw))
+
     missing = getattr(backend, "missing", None)
     missing_chunks = (
-        missing([blob_key("chunk", ch) for ch in inventory["chunks"]]) if missing else None
+        missing([blob_key("chunk", ch) for ch in chunks_needed]) if missing else None
     )
-
-    for kind in ("chunk", "layout", "object"):
-        for hash_id in inventory[kind + "s"]:
-            key = blob_key(kind, hash_id)
-            present = (
-                key not in missing_chunks
-                if kind == "chunk" and missing_chunks is not None
-                else backend.exists(key)
+    for hash_id in chunks_needed:
+        key = blob_key("chunk", hash_id)
+        present = key not in missing_chunks if missing_chunks is not None else backend.exists(key)
+        local = repo.has_raw_blob("chunk", hash_id)
+        if present:
+            report["chunks_skipped"] += 1
+            if local:
+                report["bytes_deduplicated"] += len(repo.export_raw_blob("chunk", hash_id))
+            continue
+        if not local:
+            raise RuntimeError(
+                f"Required chunk {hash_id} is unavailable locally and on the remote."
             )
-            local = repo.has_raw_blob(kind, hash_id)
-            if present:
-                report[kind + "s_skipped"] += 1
-                if local:
-                    report["bytes_deduplicated"] += len(repo.export_raw_blob(kind, hash_id))
-                continue
-            if not local:
-                raise RuntimeError(
-                    f"Required {kind} {hash_id} is unavailable locally and on the remote."
-                )
-            raw = repo.export_raw_blob(kind, hash_id)
+        raw = repo.export_raw_blob("chunk", hash_id)
+        backend.put(key, raw)
+        report["chunks_transferred"] += 1
+        report["bytes_transferred"] += len(raw)
+
+    for content_hash, expected_size, raw in layouts_to_upload:
+        key = blob_key("layout", content_hash)
+        try:
             backend.put(key, raw)
-            report[kind + "s_transferred"] += 1
+            report["layouts_transferred"] += 1
             report["bytes_transferred"] += len(raw)
+        except Exception:
+            if not backend.exists(key):
+                raise
+            winner = json.loads(backend.get(key))
+            if (
+                winner.get("content_hash") != content_hash
+                or winner.get("size_bytes") != expected_size
+            ):
+                raise RuntimeError(f"Concurrent remote layout mismatch for {content_hash}.")
+            for chunk in layout_chunk_hashes(winner):
+                if not backend.exists(blob_key("chunk", chunk)):
+                    raise RuntimeError(
+                        f"Concurrent remote layout for {content_hash} is missing chunk {chunk}."
+                    )
+            report["layouts_skipped"] += 1
+            report["bytes_deduplicated"] += len(raw)
+
+    for hash_id in inventory["objects"]:
+        key = blob_key("object", hash_id)
+        local = repo.has_raw_blob("object", hash_id)
+        if backend.exists(key):
+            report["objects_skipped"] += 1
+            if local:
+                report["bytes_deduplicated"] += len(repo.export_raw_blob("object", hash_id))
+            continue
+        if not local:
+            raise RuntimeError(
+                f"Required object {hash_id} is unavailable locally and on the remote."
+            )
+        raw = repo.export_raw_blob("object", hash_id)
+        backend.put(key, raw)
+        report["objects_transferred"] += 1
+        report["bytes_transferred"] += len(raw)
 
 
 def layout_chunk_hashes(layout: dict) -> list[str]:
@@ -111,7 +185,24 @@ def download_revision(repo, backend, tip, lazy, report):
 
     seen_chunks = set()
     for content, defer in sorted(layouts.items(), key=lambda item: item[1]):
-        for chunk in layout_chunk_hashes(json.loads(ensure("layout", content))):
+        pending_layout_raw = None
+        if repo.has_raw_blob("layout", content):
+            local_raw = repo.export_raw_blob("layout", content)
+            layout = json.loads(local_raw)
+            local_ok = defer or all(
+                repo.has_raw_blob("chunk", ch) or backend.exists(blob_key("chunk", ch))
+                for ch in layout_chunk_hashes(layout)
+            )
+            if local_ok:
+                report["layouts_skipped"] += 1
+                report["bytes_deduplicated"] += len(local_raw)
+            else:
+                pending_layout_raw = backend.get(blob_key("layout", content))
+                layout = json.loads(pending_layout_raw)
+        else:
+            pending_layout_raw = backend.get(blob_key("layout", content))
+            layout = json.loads(pending_layout_raw)
+        for chunk in layout_chunk_hashes(layout):
             if chunk in seen_chunks:
                 continue
             seen_chunks.add(chunk)
@@ -119,6 +210,10 @@ def download_revision(repo, backend, tip, lazy, report):
                 report["lazy_chunks_deferred"] += 1
             else:
                 ensure("chunk", chunk)
+        if pending_layout_raw is not None:
+            repo.import_raw_blob("layout", content, pending_layout_raw)
+            report["layouts_transferred"] += 1
+            report["bytes_transferred"] += len(pending_layout_raw)
 
     for snapshot_id in visited:
         repo.index_imported_snapshot(snapshot_id)

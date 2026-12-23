@@ -178,6 +178,7 @@ export interface ApiClient {
     options?: { after?: number },
   ): Promise<void>;
   mutate?<T>(repo: string, path: string, body?: unknown, method?: string): Promise<T>;
+  uploadForm?<T>(repo: string, path: string, form: FormData): Promise<T>;
   repoData?<T>(repo: string, path: string, query?: Record<string, string>): Promise<T>;
   account?<T>(path: string, body?: unknown, method?: string): Promise<T>;
   updateProfile?(profile: { display_name?: string | null; email?: string | null }): Promise<{ user: Session["user"] }>;
@@ -279,6 +280,12 @@ export class HttpApiClient implements ApiClient {
     });
   mutate = <T,>(repo: string, path: string, body?: unknown, method?: string) =>
     this.write<T>(this.endpoint(repo, path), body, method);
+  uploadForm = <T,>(repo: string, path: string, form: FormData) =>
+    this.json<T>(this.endpoint(repo, path), undefined, {
+      method: "POST",
+      headers: { "X-Talos-Request": "1" },
+      body: form,
+    });
   repoData = <T,>(repo: string, path: string, query?: Record<string, string>) =>
     this.json<T>(this.endpoint(repo, path), query);
   fileUrl = (repo: string, rev: string, path: string) =>

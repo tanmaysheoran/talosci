@@ -17,6 +17,8 @@ from talos_ci.server import (
     admin,
     auth,
     files,
+    mesh_merge_routes,
+    mesh_merges,
     models,
     projects,
     pulls,
@@ -50,6 +52,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         app.state.jobs.bind_loop(asyncio.get_running_loop())
         app.state.jobs.recover(app.state.projects)
+        mesh_merges.reconcile_pending_merges_on_startup(app.state.projects)
         if settings.allow_docker_workers and app.state.docker_capability.get("available"):
             cleanup_orphaned_containers()
 
@@ -157,6 +160,7 @@ def create_app(
     app.include_router(files.router)
     app.include_router(runs.router)
     app.include_router(writes.router)
+    app.include_router(mesh_merge_routes.router)
     app.include_router(references.router)
     app.include_router(uploads.router)
     app.include_router(models.router)

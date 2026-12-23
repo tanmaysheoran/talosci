@@ -185,6 +185,10 @@ impl TalosRepo {
             return Err(invalid("another operation is pending"));
         }
         if action == "abort" {
+            if let Some(op) = self.index.active_mesh_operation()? {
+                self.check_mesh_abort(&op)?;
+                self.index.delete_mesh_operation(&op.operation_id)?;
+            }
             self.replace_tree(
                 work,
                 &self.entries(Some(state.original))?,
@@ -215,6 +219,10 @@ impl TalosRepo {
         if action == "skip" {
             if state.phase != "conflict" || state.no_commit {
                 return Err(invalid("skip requires a conflicted commit"));
+            }
+            if let Some(op) = self.index.active_mesh_operation()? {
+                self.check_mesh_abort(&op)?;
+                self.index.delete_mesh_operation(&op.operation_id)?;
             }
             self.replace_tree(
                 work,
@@ -248,17 +256,51 @@ impl TalosRepo {
                 } else {
                     (parent, Some(step.revision))
                 };
-                let (_, conflicts) = self.apply_delta(work, base, incoming)?;
-                if !conflicts.is_empty() {
+                let outcome = self.apply_delta_with_mesh(
+                    work,
+                    crate::repo::merge::polymesh::orchestrate::DeltaContext {
+                        kind,
+                        strategy: "default",
+                        source_rev: &step.revision.to_hex(),
+                        target_ref: state.branch.as_ref().map(|b| format!("refs/heads/{b}")),
+                        expected_target: Some(state.expected),
+                        source_ref: None,
+                        expected_source: incoming,
+                        base_snapshot: base,
+                        ours_snapshot: Some(state.expected),
+                        theirs_snapshot: incoming,
+                        base_evidence_json: "{}".into(),
+                        lazy: state.lazy.clone(),
+                        sparse: Vec::new(),
+                        squash: false,
+                        actor: self.effective_author(),
+                        allow_persist_pending: true,
+                    },
+                )?;
+                if !outcome.conflicts.is_empty() || outcome.pending_mesh.is_some() {
                     state.phase = "conflict".into();
                     self.save_sequence(&state)?;
-                    return Ok(
-                        json!({"status":"conflict","conflicts":conflicts,"snapshot_id":state.expected}),
-                    );
+                    return Ok(json!({
+                        "status": "conflict",
+                        "conflicts": outcome.conflicts,
+                        "mesh_merge": outcome.pending_mesh,
+                        "snapshot_id": state.expected
+                    }));
                 }
+            } else {
+                self.apply_ready_mesh_operation(work)?;
             }
             if !self.index.list_conflicts()?.is_empty() {
                 return Err(invalid("resolve pending conflicts before continuing"));
+            }
+            if let Some(op) = self.index.active_mesh_operation()? {
+                let final_entries = self.staged_entries()?;
+                let (retire, _) = self.verify_mesh_ready_for_commit(&final_entries)?;
+                if let Some(op_id) = retire {
+                    self.index.delete_mesh_operation(&op_id)?;
+                } else {
+                    self.index.delete_mesh_operation(&op.operation_id)?;
+                }
             }
             if !state.no_commit {
                 snap.parents = vec![state.expected];

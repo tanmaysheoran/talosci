@@ -1,7 +1,55 @@
 use super::*;
+use crate::cas::ENCODING_RAW_CDC;
+use crate::mesh::meta::compute_semantic_meta_from_stl;
+use crate::mesh::stl::parse_binary_stl;
 use workspace::file_mode;
 
+fn should_try_mesh_codec(
+    rel_path: &str,
+    kind: ArtifactKind,
+    codec_cfg: &MeshCodecConfig,
+    existing_fallback: Option<&str>,
+) -> bool {
+    if !codec_cfg.enabled || existing_fallback.is_some() {
+        return false;
+    }
+    if codec_cfg.ugrid && ugrid::is_ugrid_path(rel_path) {
+        return true;
+    }
+    kind == ArtifactKind::CadStl
+        || Path::new(rel_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("stl"))
+}
+
 impl TalosRepo {
+    pub(in crate::repo) fn reusable_layout(
+        &self,
+        content_hash: &Hash,
+        expected_size: u64,
+    ) -> Result<Option<(Layout, Option<String>)>> {
+        let Some(row) = self.index.get_layout(content_hash)? else {
+            return Ok(None);
+        };
+        let layout = self.load_layout(content_hash)?;
+        if layout.size_bytes != expected_size {
+            return Err(TalosError::InvalidOperation(format!(
+                "indexed layout size {} disagrees with expected size {} for {}",
+                layout.size_bytes, expected_size, content_hash
+            )));
+        }
+        if layout
+            .referenced_chunks()
+            .iter()
+            .all(|chunk| self.chunks.exists(chunk))
+        {
+            Ok(Some((layout, row.fallback_reason)))
+        } else {
+            Ok(None)
+        }
+    }
+
     pub(in crate::repo) fn ingest_link(
         &self,
         rel: &str,
@@ -42,7 +90,50 @@ impl TalosRepo {
         bytes: &[u8],
         codec_cfg: &MeshCodecConfig,
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
+        self.ingest_bytes_with_policy(rel_path, bytes, codec_cfg, false)
+    }
+
+    pub(in crate::repo) fn ingest_bytes_with_policy(
+        &self,
+        rel_path: &str,
+        bytes: &[u8],
+        codec_cfg: &MeshCodecConfig,
+        force_replace_layout: bool,
+    ) -> Result<(Hash, Artifact, String, Option<String>)> {
         let kind = ArtifactKind::classify(rel_path, bytes);
+        if !force_replace_layout {
+            let content_hash = Hash::of_bytes(bytes);
+            if let Some((existing, fallback_reason)) =
+                self.reusable_layout(&content_hash, bytes.len() as u64)?
+            {
+                let reuse = existing.encoding_name() != ENCODING_RAW_CDC
+                    || !should_try_mesh_codec(
+                        rel_path,
+                        kind,
+                        codec_cfg,
+                        fallback_reason.as_deref(),
+                    );
+                if reuse {
+                    let semantic_meta = (kind == ArtifactKind::CadStl)
+                        .then(|| parse_binary_stl(bytes).ok())
+                        .flatten()
+                        .map(|stl| compute_semantic_meta_from_stl(&stl));
+                    let artifact = Artifact::new(
+                        kind,
+                        existing.size_bytes,
+                        existing.content_hash,
+                        semantic_meta.map(serde_json::to_value).transpose()?,
+                    );
+                    let artifact_id = self.objects.put(&artifact)?;
+                    return Ok((
+                        artifact_id,
+                        artifact,
+                        existing.encoding_name().to_string(),
+                        fallback_reason,
+                    ));
+                }
+            }
+        }
         let outcome = encode_file(rel_path, kind, bytes, codec_cfg, &self.chunks)?;
         let fallback = outcome
             .fallback_reason

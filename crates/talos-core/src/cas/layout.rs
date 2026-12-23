@@ -157,6 +157,14 @@ pub enum LayoutBody {
     },
 }
 
+/// Partitioned streams of a validated `polymesh-delta-v1` layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PartitionedPolyMeshV1 {
+    pub role: PolyMeshRole,
+    pub bases: Vec<(PolyMeshStream, Vec<ChunkRef>)>,
+    pub patch: (PolyMeshStream, Vec<ChunkRef>),
+}
+
 /// Top-level canonical JSON `Layout` object stored in `.talos/store/objects/`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Layout {
@@ -237,10 +245,26 @@ impl Layout {
 
     /// Check encoding-specific metadata before any of it is trusted.
     pub(crate) fn validate(&self) -> Result<()> {
-        match &self.body {
-            LayoutBody::UgridV1 { .. } => crate::mesh::ugrid::validate(self).map(|_| ()),
-            _ => self.validate_polymesh_delta(),
+        if self.obj_type != "layout" || self.schema_version != 1 {
+            return Err(TalosError::MeshCodec("invalid layout header".into()));
         }
+        match &self.body {
+            LayoutBody::RawCdc { chunks } => validate_raw_cdc_chunks(self.size_bytes, chunks),
+            LayoutBody::UgridV1 { .. } => crate::mesh::ugrid::validate(self).map(|_| ()),
+            LayoutBody::PolyMeshDeltaV1 { .. } => self.validate_polymesh_delta(),
+            LayoutBody::MeshCellsV1 { .. } => Ok(()),
+        }
+    }
+
+    pub(crate) fn validate_raw_cdc_stream(&self) -> Result<&[ChunkRef]> {
+        if self.obj_type != "layout" || self.schema_version != 1 {
+            return Err(TalosError::MeshCodec("invalid raw layout header".into()));
+        }
+        let LayoutBody::RawCdc { chunks } = &self.body else {
+            return Err(TalosError::MeshCodec("expected a raw-cdc layout".into()));
+        };
+        validate_polymesh_chunks(self.size_bytes, chunks)?;
+        Ok(chunks)
     }
 
     pub(crate) fn polymesh_delta_v1(
@@ -265,7 +289,7 @@ impl Layout {
         }
     }
 
-    pub(crate) fn validate_polymesh_delta(&self) -> Result<()> {
+    pub(crate) fn split_polymesh_v1(&self) -> Result<PartitionedPolyMeshV1> {
         let LayoutBody::PolyMeshDeltaV1 {
             role,
             base,
@@ -273,7 +297,9 @@ impl Layout {
             chunks,
         } = &self.body
         else {
-            return Ok(());
+            return Err(TalosError::MeshCodec(
+                "expected a polyMesh delta layout".into(),
+            ));
         };
         if self.obj_type != "layout"
             || self.schema_version != 1
@@ -285,7 +311,8 @@ impl Layout {
             ));
         }
         let mut remaining = chunks.as_slice();
-        for stream in base.iter().chain(std::iter::once(patch)) {
+        let mut bases = Vec::with_capacity(base.len());
+        for stream in base {
             let count = stream.chunk_count as usize;
             if count == 0 || count > remaining.len() {
                 return Err(TalosError::MeshCodec(
@@ -294,14 +321,28 @@ impl Layout {
             }
             let (refs, tail) = remaining.split_at(count);
             validate_polymesh_chunks(stream.size, refs)?;
+            bases.push((stream.clone(), refs.to_vec()));
             remaining = tail;
         }
-        if !remaining.is_empty() {
+        let patch_count = patch.chunk_count as usize;
+        if patch_count == 0 || patch_count != remaining.len() {
             return Err(TalosError::MeshCodec(
-                "unassigned polyMesh delta chunks".into(),
+                "invalid or unassigned polyMesh delta chunks".into(),
             ));
         }
-        Ok(())
+        validate_polymesh_chunks(patch.size, remaining)?;
+        Ok(PartitionedPolyMeshV1 {
+            role: *role,
+            bases,
+            patch: (patch.clone(), remaining.to_vec()),
+        })
+    }
+
+    pub(crate) fn validate_polymesh_delta(&self) -> Result<()> {
+        if !matches!(self.body, LayoutBody::PolyMeshDeltaV1 { .. }) {
+            return Ok(());
+        }
+        self.split_polymesh_v1().map(|_| ())
     }
 
     /// Return every chunk hash referenced by this layout (used by `talos gc` and remote sync).
@@ -332,6 +373,30 @@ impl Layout {
         }
         hashes
     }
+}
+
+pub(crate) fn validate_raw_cdc_chunks(size: u64, chunks: &[ChunkRef]) -> Result<()> {
+    if size == 0 {
+        if !chunks.is_empty() {
+            return Err(TalosError::MeshCodec(
+                "empty raw-cdc layout cannot reference chunks".into(),
+            ));
+        }
+        return Ok(());
+    }
+    let mut offset = 0u64;
+    for chunk in chunks {
+        if chunk.offset != offset || chunk.size == 0 {
+            return Err(TalosError::MeshCodec("invalid raw-cdc chunk range".into()));
+        }
+        offset = offset
+            .checked_add(chunk.size)
+            .ok_or_else(|| TalosError::MeshCodec("raw-cdc chunk range overflow".into()))?;
+    }
+    if offset != size {
+        return Err(TalosError::MeshCodec("invalid raw-cdc stream size".into()));
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_polymesh_chunks(size: u64, chunks: &[ChunkRef]) -> Result<()> {

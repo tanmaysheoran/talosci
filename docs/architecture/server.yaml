@@ -2,6 +2,11 @@ schema_version: 1
 subsystem: server
 purpose: Serve authenticated workspaces, review decisions, transfers and job status.
 invariants:
+- Pin the named source and target, compare live policy and scope mutations to the active review. A prepared
+  scratch snapshot survives lock failures. Recover a missing publication receipt only when the target equals
+  that exact snapshot. Hosted squash commits the staged tree with a single parent.
+- Use the live scratch operation generation when a decision outlives the state file write. Read-only
+  requests expose publication status. An authorized completion request records the receipt and closes the review.
 - At application startup mount installed HTTP plugin routers under /api/repos/{repo}/ with the open_repo
   dependency and existing authentication middleware. Reject conflicting host operations. Plugins must enforce
   write permissions, branch protection and run quotas for mutations.
@@ -74,9 +79,12 @@ modules:
       visibility: public
       purpose: Signal active local or remote worker cancellation and persist terminal cancelled run status.
 tests:
+- path: tests/integration/test_mesh_publication.py
+- path: tests/integration/test_hosted_mesh_merge.py
 - path: tests/integration/test_plugin_server.py
 - path: tests/integration/test_server_api.py
 sources:
+  tests/integration/test_mesh_publication.py: Check deleted sources, changed policy, stale tabs, locked squash retries and recovery of interrupted decisions and receipts.
   tests/plugins/talos_fixture/web/style.css: Supply an optional stylesheet for asset delivery checks.
   tests/plugins/talos_fixture/web/index.js: Supply a packaged test module for asset delivery checks.
   tests/plugins/talos_fixture/routes.py: Provide a repository-scoped router for hosted access checks.
@@ -95,6 +103,8 @@ sources:
   python/talos_ci/server/demo.py: Export a read-only Workbench dataset with available report formats.
   python/talos_ci/server/files.py: Read immutable project files directly from the snapshot store.
   python/talos_ci/server/lapsim_api.py: Forward historical API imports to talos_lapsim_plugin.lapsim_api.
+  python/talos_ci/server/mesh_merge_routes.py: Expose hosted HTTP endpoints for mesh regions, 3D previews, candidate approval, regeneration, and zip uploads.
+  python/talos_ci/server/mesh_merges.py: Coordinate durable hosted branch and PR scratch merges, atomic state persistence, and receipt recovery.
   python/talos_ci/server/models.py: Analyze shared geometry and optionally obtain plugin legality margins.
   python/talos_ci/server/projects.py: Project discovery and repo-scoped dependencies.
   python/talos_ci/server/pulls.py: Evaluate reviews, validation runs and merge readiness against the current
@@ -122,6 +132,7 @@ sources:
   python/talos_ci/server/workspaces.py: Prepare isolated execution workspaces and pin their shared storage
     dependencies.
   python/talos_ci/server/writes.py: Branch and snapshot mutations against isolated staging areas.
+  tests/integration/test_hosted_mesh_merge.py: Verify hosted PR mesh review persistence across restarts, RBAC enforcement, upload security, and lock modes.
   tests/integration/test_models.py: Verify 3D model analysis, unit normalization, and ruleset legality routes.
   tests/integration/test_pulls_and_webhooks.py: Verify pull request lifecycle, branch policy, 3D pins, auto-CI, and signed webhooks.
   tests/integration/test_rules_tracks_gc_sso.py: Verify custom regulation rules, track imports, retention GC, and SSO routes.
@@ -133,6 +144,7 @@ sources:
 length_exceptions:
   python/talos_ci/server/collab_store.py: Review persistence and migrations share a connection policy and closely
     coupled table definitions.
+  python/talos_ci/server/mesh_merges.py: Durable scratch merge startup, freshness verification, PR completion, and receipt reconciliation share one lifecycle state machine.
   python/talos_ci/server/models.py: Model normalization and export endpoints share artifact selection, unit
     inference and conversion policy.
   python/talos_ci/server/pulls.py: Review state, validation and merge authorization share the same checks against

@@ -64,6 +64,28 @@ talos checkout --no-gpu main
 
 `RAYON_NUM_THREADS` controls the CPU worker pool. Raw and UGRID batch sizes are capped separately.
 
+## OpenFOAM polyMesh merge policy
+
+Configure grouped OpenFOAM `polyMesh` merge behavior under `[merge.mesh]` or via `talos config`:
+
+```toml
+[merge.mesh]
+auto_merge = "independent"       # off | review | independent
+overlapping_regions = "review"   # review | validated
+require_validation = true        # mandatory; cannot be disabled
+allow_local_remesh = false       # opt-in disjoint interior cavity replacement
+allow_permutation = false        # opt-in verified label permutation matching
+require_check_mesh = false       # true requires trusted external evidence
+unknown_origin = "review"        # review | block
+authoritative_paths = ["case/constant/polyMesh"]
+```
+
+With `unknown_origin = "block"`, a successful geometry check alone cannot authorize synthesis.
+With `require_check_mesh = true`, synthesis and replacement stay blocked until a trusted
+validator can bind a report to the exact reviewed files. This build provides native validation
+and has no external report binding. Existing whole-side selections remain available for
+eligible direct meshes. A stale generated mesh requires updated inputs and a validated replacement.
+
 ## Example projects
 
 `talos init --example` and the Workbench's New project page list the examples that installed plugins provide. To offer your own, set `TALOS_EXAMPLES_DIR` to a directory that holds one folder per example, each with a `talos.yaml`. Yours takes precedence when the names match.

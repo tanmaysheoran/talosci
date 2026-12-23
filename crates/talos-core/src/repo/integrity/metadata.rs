@@ -25,6 +25,23 @@ impl Check {
             self.add("snapshot", index.stash_gc_roots(Some(i64::MIN))?.0);
         }
         self.add("derivation", index.list_derivation_ids()?);
+        if table_exists(index, "mesh_roots")? {
+            for (kind, id) in index.all_mesh_roots()? {
+                match kind.as_str() {
+                    "snapshot" => self.add("snapshot", [id]),
+                    "artifact" => self.add("artifact:required", [id]),
+                    "derivation" => self.add("derivation", [id]),
+                    "chunk" => {
+                        self.required.insert(id);
+                    }
+                    other => {
+                        self.report
+                            .errors
+                            .insert(format!("unknown mesh root kind '{other}'"));
+                    }
+                }
+            }
+        }
         if table_exists(index, "gc_pins")? {
             for (kind, id) in index.gc_pins()? {
                 match kind {

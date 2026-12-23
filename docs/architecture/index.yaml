@@ -7,6 +7,8 @@ invariants:
   receipt must commit together.
 - Schema v3 backs up v1/v2 indexes before adding staged modes, full conflict sides and linked-worktree
   registration. Per-worktree tables share one SQLite transaction with refs, layouts and recovery receipts.
+- Schema v4 backs up v3 indexes before adding durable mesh merge operations, groups, immutable candidates,
+  append-only decisions, GC roots, and multi-receipt derivation lookup rows.
 modules:
 - path: crates/talos-core/src/index/schema.rs
   responsibility: Back up legacy databases and run versioned SQLite migrations inside an immediate transaction.
@@ -59,6 +61,7 @@ sources:
     isolated staging, stat, conflict and replay tables in the shared index.
   crates/talos-core/src/index/locks.rs: Record exclusive path ownership with branch, reason and acquisition
     time.
+  crates/talos-core/src/index/mesh_merges.rs: Persist workspace-scoped mesh merge operations, groups, candidates, decisions, and GC roots.
   crates/talos-core/src/index/mod.rs: WAL-mode SQLite metadata index stored at `.talos/index.sqlite`.
   crates/talos-core/src/index/reflog.rs: Record HEAD and recovery movements and query history by qualified reference.
   crates/talos-core/src/index/refs.rs: Compare and update references atomically with recovery metadata and
@@ -72,6 +75,7 @@ sources:
   crates/talos-core/src/index/schema_v2.sql: Persist workspace markers, replay progress and replacement snapshot
     relationships.
   crates/talos-core/src/index/schema_v3.sql: Preserve staged tree modes and conflict-side metadata, and register linked worktrees.
+  crates/talos-core/src/index/schema_v4.sql: Add durable mesh merge operation, candidate, decision, root, and derivation receipt tables.
   crates/talos-core/src/index/snapshots.rs: Store snapshot metadata and directed parent edges for identity
     lookups.
   crates/talos-core/src/index/staging.rs: Maintain per-path additions, replacements and deletions over the
@@ -81,3 +85,5 @@ sources:
   crates/talos-core/src/index/tests.rs: Verify WAL migration backups, transactional reflog rollbacks, and schema checks.
   crates/talos-core/src/index/working_stat.rs: Cache tracked file identity, modification time, size and hydration
     state.
+length_exceptions:
+  crates/talos-core/src/index/mesh_merges.rs: Mesh operation, group, candidate, decision and GC root queries share one transactional SQLite schema.

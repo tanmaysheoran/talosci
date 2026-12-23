@@ -5,6 +5,7 @@ Start with the [concise backlog](../FUTURE_ENHANCEMENTS.md) for priorities and d
 | Area | Start here | Find a specific task |
 |---|---|---|
 | Engineering file support | [Codec design and build order](codec/README.md) | [Extension, filename and collision index](codec/extensions.md) |
+| OpenFOAM mesh history and merging | [Enhancement 1.0 handoff](../../enhancement-1.0.md) | [Build order](../../enhancement-1.0.md#14-implementation-sequence), [verification](../../enhancement-1.0.md#15-verification-matrix) and [performance follow-up](../../enhancement-1.0.md#16-performance-handoff) |
 
 ## How to take a task
 

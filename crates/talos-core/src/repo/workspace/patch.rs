@@ -137,6 +137,8 @@ impl TalosRepo {
                 return Ok(());
             }
             let input = self.patch_input(path)?;
+            let paths = BTreeSet::from([input.path.clone()]);
+            self.guard_mesh_paths_on_stage(&paths)?;
             if let Some(lock) = self.index.get_lock(&input.path)? {
                 if !self.owns_lock(&lock.owner)
                     || self.read_head()?.0.as_deref() != Some(&lock.branch)
@@ -161,7 +163,7 @@ impl TalosRepo {
                     && he.mode == input.mode
                 {
                     self.index.delete_staging(&input.path)?;
-                    return Ok(());
+                    return self.invalidate_mesh_inputs(&paths);
                 }
             }
             self.stage_entry_op(
@@ -173,7 +175,8 @@ impl TalosRepo {
                     hydration: input.hydration,
                 }),
                 head_entries.contains_key(&input.path),
-            )
+            )?;
+            self.invalidate_mesh_inputs(&paths)
         })
     }
 

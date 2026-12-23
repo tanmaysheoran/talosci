@@ -6,13 +6,10 @@ import type { Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import type { ThemeSpec } from "../../themes";
 import type { BranchInfo } from "../../types";
+import { MeshMergeReview } from "./MeshMergeReview";
+import type { PendingMergeState } from "./meshMergeTypes";
 
-interface PendingMerge {
-  status: string;
-  parent?: string;
-  source?: string;
-  conflicts: { path: string; kind: string; text?: string }[];
-}
+type PendingMerge = PendingMergeState;
 
 export interface BranchActionsProps {
   client: ApiClient;
@@ -93,7 +90,13 @@ export function BranchActions(host: BranchActionsProps) {
     if (result) { form.reset(); setTarget(result.name); selectHead?.(result.name); setNotice(`Created ${result.name}.`); }
   }
 
-  const conflicted = pending.data?.status === "conflict";
+  const conflicted = pending.data?.status === "conflict" || Boolean(pending.data?.pending);
+  const reviewVersion = pending.data?.operation_id
+    ? { operation_id: pending.data.operation_id, expected_generation: pending.data.generation }
+    : {};
+  const ordinaryConflicts = (pending.data?.conflicts ?? []).filter(
+    (c) => !(pending.data?.mesh_merge && c.kind === "binary:mesh.openfoam"),
+  );
   return (
     <section className="section-panel account-form">
       <h2>Branch operations</h2>
@@ -144,8 +147,19 @@ export function BranchActions(host: BranchActionsProps) {
       {(error || pending.error) && <span role="alert">{error || pending.error}</span>}
       {notice && <span role="status">{notice}</span>}
       {conflicted && <div className="account-form">
-        <h3>Resolve merge conflicts</h3>
-        {pending.data?.conflicts.map(({ path, kind, text }) => <div className="account-row" key={path}>
+        {pending.data?.operation_id && (
+          <MeshMergeReview
+            client={client}
+            repo={repo}
+            branch={branch}
+            theme={host.theme}
+            pending={pending.data}
+            ordinaryConflictCount={ordinaryConflicts.length}
+            onUpdated={refreshMetadata}
+          />
+        )}
+        {ordinaryConflicts.length > 0 && <h3>Resolve merge conflicts</h3>}
+        {ordinaryConflicts.map(({ path, kind, text }) => <div className="account-row" key={path}>
           <span>{path} · {kind}</span>
           {path.toLowerCase().endsWith(".stl") && <button type="button" className="btn" onClick={() => setPreview(preview === path ? "" : path)}>Compare meshes</button>}
           {!/^binary/.test(kind) && <button type="button" className="btn" disabled={busy}
@@ -162,22 +176,22 @@ export function BranchActions(host: BranchActionsProps) {
           {resolution?.path === path && <label>Resolved contents
             <textarea rows={10} value={resolution.text} onChange={e => setResolution({ path, text: e.target.value })} />
             <button type="button" className="btn" disabled={busy} onClick={async () => {
-              if (await mutate("resolve", "POST", { branch, path, side: "manual", text: resolution.text })) {
+              if (await mutate("resolve", "POST", { branch, path, side: "manual", text: resolution.text, ...reviewVersion })) {
                 setResolution(null);
               }
             }}>Save resolution</button>
           </label>}
           {(["ours", "theirs"] as const).map((side) => <button type="button" className="btn" key={side} disabled={busy}
-            onClick={() => void mutate("resolve", "POST", { branch, path, side })}>Choose {side}</button>)}
+            onClick={() => void mutate("resolve", "POST", { branch, path, side, ...reviewVersion })}>Choose {side}</button>)}
         </div>)}
-        {pending.data && pending.data.conflicts.some(({ path }) => path === preview) &&
+        {pending.data && ordinaryConflicts.some(({ path }) => path === preview) &&
           <ConflictPreview {...host} merge={pending.data} path={preview} />}
-        <div className="account-row">
-          <button type="button" className="btn btn-primary" disabled={busy || Boolean(pending.data?.conflicts.length)} onClick={async () => {
+        {!pending.data?.operation_id && <div className="account-row">
+          <button type="button" className="btn btn-primary" disabled={busy || Boolean(ordinaryConflicts.length)} onClick={async () => {
             if (await mutate(query, "PUT")) setNotice("Merged successfully.");
           }}>Finish merge</button>
           <button type="button" className="btn" disabled={busy} onClick={() => void mutate(query, "DELETE")}>Cancel merge</button>
-        </div>
+        </div>}
       </div>}
     </section>
   );

@@ -71,6 +71,13 @@ impl TalosRepo {
 
         let (_, head_snap_opt) = self.read_head()?;
         let entries = self.overlay(head_snap_opt, staged)?;
+        let (retire_mesh_op, carried_derivs) = self.verify_mesh_ready_for_commit(&entries)?;
+        let mut all_derivations = derivations;
+        for did in carried_derivs {
+            if !all_derivations.contains(&did) {
+                all_derivations.push(did);
+            }
+        }
         let tree = Tree::new(entries.into_values().collect());
         let tree_id = self.objects.put(&tree)?;
 
@@ -88,7 +95,7 @@ impl TalosRepo {
             obj_type: "snapshot".to_string(),
             parents,
             tree_id,
-            derivations,
+            derivations: all_derivations,
             gate_summary: gate_summary.unwrap_or_default(),
             author: author
                 .map(str::to_string)
@@ -123,6 +130,9 @@ impl TalosRepo {
 
         if merge_head_path.exists() {
             fs::remove_file(&merge_head_path)?;
+        }
+        if let Some(op_id) = retire_mesh_op {
+            self.index.delete_mesh_operation(&op_id)?;
         }
 
         Ok(snap_id)

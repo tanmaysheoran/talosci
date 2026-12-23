@@ -89,12 +89,7 @@ pub(crate) fn download_with_selection(
     layouts.sort_by_key(|&(_, (_, defer))| defer);
     let mut seen_chunks = BTreeSet::new();
     for (content, (size, defer)) in layouts {
-        let layout = transfer.layout(&content)?;
-        if layout.size_bytes != size {
-            return Err(TalosError::InvalidOperation(format!(
-                "layout size does not match artifact {content}"
-            )));
-        }
+        let (layout, pending_layout_raw) = transfer.resolve_layout(&content, size, defer)?;
         for chunk in layout.referenced_chunks() {
             if !seen_chunks.insert(chunk) {
                 continue;
@@ -104,6 +99,11 @@ pub(crate) fn download_with_selection(
                     mode.promises.chunks.insert(chunk);
                 }
             }
+        }
+        if let Some(raw) = pending_layout_raw {
+            repo.import_raw_blob("layout", &content, &raw)?;
+            transfer.report.layouts_transferred += 1;
+            transfer.report.bytes_transferred += raw.len() as u64;
         }
     }
     for id in snapshots {
@@ -173,17 +173,55 @@ impl Download<'_> {
         Ok(serde_json::from_slice(&raw)?)
     }
 
-    fn layout(&mut self, id: &Hash) -> Result<Layout> {
+    fn resolve_layout(
+        &mut self,
+        id: &Hash,
+        size: u64,
+        defer: bool,
+    ) -> Result<(Layout, Option<Vec<u8>>)> {
         if self.repo.has_raw_blob("layout", id)? {
-            self.report.layouts_skipped += 1;
-            self.report.bytes_deduplicated += self.repo.export_raw_blob("layout", id)?.len() as u64;
-        } else {
-            let raw = self.backend.get(&layout_key(id))?;
-            self.repo.import_raw_blob("layout", id, &raw)?;
-            self.report.layouts_transferred += 1;
-            self.report.bytes_transferred += raw.len() as u64;
+            let local = self.repo.load_layout(id)?;
+            if local.size_bytes != size {
+                return Err(TalosError::InvalidOperation(format!(
+                    "layout size does not match artifact {id}"
+                )));
+            }
+            let local_satisfiable = if defer {
+                true
+            } else {
+                let mut ok = true;
+                for chunk in local.referenced_chunks() {
+                    if !self.repo.has_raw_blob("chunk", &chunk)?
+                        && !self.backend.exists(&chunk_key(&chunk))?
+                    {
+                        ok = false;
+                        break;
+                    }
+                }
+                ok
+            };
+            if local_satisfiable {
+                self.report.layouts_skipped += 1;
+                self.report.bytes_deduplicated +=
+                    self.repo.export_raw_blob("layout", id)?.len() as u64;
+                return Ok((local, None));
+            }
         }
-        self.repo.load_layout(id)
+        let raw = self.backend.get(&layout_key(id))?;
+        let remote: Layout = serde_json::from_slice(&raw)?;
+        if remote.content_hash != *id {
+            return Err(TalosError::ContentHashMismatch {
+                expected: id.to_hex(),
+                actual: remote.content_hash.to_hex(),
+            });
+        }
+        if remote.size_bytes != size {
+            return Err(TalosError::InvalidOperation(format!(
+                "layout size does not match artifact {id}"
+            )));
+        }
+        remote.validate()?;
+        Ok((remote, Some(raw)))
     }
 
     fn chunk(&mut self, id: &Hash, defer: bool) -> Result<bool> {

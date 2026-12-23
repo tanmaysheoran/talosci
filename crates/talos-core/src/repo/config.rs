@@ -15,12 +15,14 @@ pub const DEFAULT_LAZY_THRESHOLD_BYTES: u64 = 50 * 1024 * 1024;
 
 mod global;
 mod identity;
+mod mesh_merge;
 
 #[cfg(test)]
 mod tests;
 
 pub use global::{global_config_dir, global_config_path, GlobalConfig};
 pub use identity::{format_author, validate_user_email, validate_user_name, UserSection};
+pub use mesh_merge::{MergeMeshSection, MergeSection, MeshRecipePolicy};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ComputeSection {
@@ -142,6 +144,8 @@ pub struct RepoConfig {
     pub editor: Option<String>,
     #[serde(default)]
     pub codec: CodecSection,
+    #[serde(default, skip_serializing_if = "MergeSection::is_default")]
+    pub merge: MergeSection,
     #[serde(default, skip_serializing_if = "ComputeSection::is_empty")]
     pub compute: ComputeSection,
     #[serde(default)]
@@ -176,7 +180,9 @@ impl RepoConfig {
             return Ok(Self::default());
         }
         let text = fs::read_to_string(path)?;
-        Ok(toml::from_str(&text)?)
+        let config: Self = toml::from_str(&text)?;
+        config.merge.mesh.validate()?;
+        Ok(config)
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -187,6 +193,9 @@ impl RepoConfig {
     pub fn get_key(&self, key: &str) -> Result<Option<String>> {
         if let Some(val) = global::get_shared_key(&self.user, &self.editor, &self.compute, key) {
             return Ok(val);
+        }
+        if let Some(val) = self.merge.mesh.get_key(key) {
+            return Ok(Some(val));
         }
         match key {
             "gc.retention_days" => Ok(Some(self.gc.retention_days.to_string())),
@@ -206,6 +215,9 @@ impl RepoConfig {
             key,
             value,
         )? {
+            return Ok(());
+        }
+        if self.merge.mesh.set_key(key, value)? {
             return Ok(());
         }
         match key {
@@ -231,6 +243,9 @@ impl RepoConfig {
         if let Some(changed) =
             global::unset_shared_key(&mut self.user, &mut self.editor, &mut self.compute, key)
         {
+            return Ok(changed);
+        }
+        if let Some(changed) = self.merge.mesh.unset_key(key) {
             return Ok(changed);
         }
         match key {

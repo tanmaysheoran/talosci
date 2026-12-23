@@ -26,6 +26,10 @@ pub use history::BranchTracking;
 mod workspace;
 use workspace::Workspace;
 mod merge;
+pub use merge::polymesh::{
+    CandidateDescriptor, CandidateOutputEntry, ExportedMeshInputs, MergeReportV2, MeshGroupSummary,
+    MeshMergeReport, MeshOutcome, MeshPreviewPayload, MeshRegionsPage,
+};
 mod storage;
 mod sync;
 mod types;

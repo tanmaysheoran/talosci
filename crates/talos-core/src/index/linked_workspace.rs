@@ -59,6 +59,10 @@ impl SqliteIndex {
     pub(crate) fn unregister_worktree(&self) -> Result<()> {
         debug_assert!(self.worktree_id > 0);
         self.conn.execute(
+            "DELETE FROM mesh_operations WHERE workspace_id=?",
+            [self.worktree_id],
+        )?;
+        self.conn.execute(
             "DELETE FROM linked_worktrees WHERE id=?",
             [self.worktree_id],
         )?;

@@ -273,7 +273,7 @@ def pull_remote(
             )
         if repo.current_branch() != branch:
             raise RuntimeError(f"Switch to '{branch}' before merging its remote history.")
-        details = repo.merge(tip)
+        details = repo.merge_v2(f"refs/remotes/{_tracking_name(remote_name)}/{source}")
         report["status"] = f"merged:{details['status']}"
         report["merge_report"] = details
     return report

@@ -14,6 +14,8 @@ import { useResource } from "../core/useResource";
 import { DiffReviewPage } from "./DiffReviewPage";
 import { ModelComparePage } from "./ModelComparePage";
 import type { PullSummary } from "./PullsPage";
+import { MeshMergeReview } from "../viewers/review/MeshMergeReview";
+import type { PendingMergeState } from "../viewers/review/meshMergeTypes";
 
 interface PrReview {
   id: number;
@@ -116,13 +118,34 @@ export const PullDetailPage: React.FC = () => {
     });
   }
 
+  const loadPendingMerge = useCallback(async () => {
+    if (!client.repoData || !pr?.pending_merge) return null;
+    const state = await client.repoData<PendingMergeState>(repo, `merge?branch=${encodeURIComponent(pr.target_branch)}`);
+    if (state.pr_number !== pr.number || state.operation_id !== pr.pending_merge.operation_id) {
+      throw new Error("The pending merge has changed. Reload the pull request.");
+    }
+    return state;
+  }, [client, repo, pr?.number, pr?.target_branch, pr?.pending_merge?.operation_id, pr?.pending_merge?.generation, version]);
+  const pendingMergeRes = useResource(
+    pr?.pending_merge ? loadPendingMerge : null,
+    `pr-merge:${repo}:${prNumber}:${pr?.pending_merge?.operation_id}:${pr?.pending_merge?.generation ?? 0}`,
+  );
+
   async function handleMerge(adminOverride = false) {
     if (!pr || !client.mutate || busy) return;
+    const mutate = client.mutate;
     await run(async () => {
-      await client.mutate!(repo, `pulls/${pr.number}/merge`, { admin_override: adminOverride });
+      const res = await mutate<{ pending?: boolean; status?: string }>(
+        repo,
+        `pulls/${pr.number}/merge`,
+        { admin_override: adminOverride },
+      );
       refresh();
       prRes.reload();
-    }, { notice: `Merged #${pr.number} into ${pr.target_branch}.` });
+      if (res?.pending) {
+        pendingMergeRes.reload();
+      }
+    }, { notice: `Updated merge status for #${pr.number} targeting ${pr.target_branch}.` });
   }
 
   async function handleToggleClose() {
@@ -257,7 +280,7 @@ export const PullDetailPage: React.FC = () => {
                   ) : (
                     <p className="delta-good">All required checks and approvals are satisfied.</p>
                   )}
-                  {canWrite && pr.state === "open" && !staticDemo && (
+                  {canWrite && pr.state === "open" && !staticDemo && !pr.pending_merge && (
                     <div className="inline-actions">
                       <button
                         type="button"
@@ -278,6 +301,26 @@ export const PullDetailPage: React.FC = () => {
                         </button>
                       )}
                     </div>
+                  )}
+                  {pr.pending_merge && pendingMergeRes.error && <p role="alert">{pendingMergeRes.error}</p>}
+                  {pr.pending_merge && pendingMergeRes.data?.operation_id && (
+                    <MeshMergeReview
+                      client={client}
+                      repo={repo}
+                      branch={pr.target_branch}
+                      theme={theme}
+                      pending={pendingMergeRes.data}
+                      ordinaryConflictCount={
+                        (pendingMergeRes.data.conflicts ?? []).filter(
+                          (c) => c.kind !== "binary:mesh.openfoam",
+                        ).length
+                      }
+                      onUpdated={() => {
+                        refresh();
+                        prRes.reload();
+                        pendingMergeRes.reload();
+                      }}
+                    />
                   )}
                 </>
               )}

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
-from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -11,22 +9,13 @@ from pydantic import BaseModel, Field
 
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.collab_store import CollabStore
+from talos_ci.server.mesh_merges import merge_root, read_merge_state, start_branch_merge
 from talos_ci.server.projects import Repository
 from talos_ci.server.runs import JobManager, RunRequest, check_worker_policy
 from talos_ci.server.webhooks import (
     schedule_repo_webhooks,
 )
-from talos_ci.server.workspaces import (
-    branch_name,
-    branch_tip,
-    initialize_workspace,
-    protect_branch,
-    publish_snapshot,
-    release_workspace,
-    repo_lock,
-    safe_path,
-)
-from talos_ci.server.writes import merge_root
+from talos_ci.server.workspaces import branch_name, branch_tip
 from talos_ci.vcs import TalosRepository
 
 from .collab_settings import _collab, settings_router
@@ -202,6 +191,17 @@ def _enrich_pr(
     if policy["require_passing_gates"] and gates_ok is not True:
         blockers.append("Required CI gates have not passed on the latest revision.")
 
+    pending_state = read_merge_state(merge_root(repository, pr["target_branch"]))
+    pending_merge = None
+    if pending_state and pending_state.get("pr_number") == pr["number"]:
+        pending_merge = {
+            "branch": pending_state["branch"],
+            "operation_id": pending_state.get("operation_id"),
+            "generation": pending_state.get("generation"),
+            "actor": pending_state.get("actor"),
+            "source_branch": pending_state.get("source_branch"),
+        }
+
     out = {
         **pr,
         "head_snapshot": head_tip,
@@ -214,6 +214,7 @@ def _enrich_pr(
         "policy": policy,
         "mergeable": len(blockers) == 0,
         "blockers": blockers,
+        "pending_merge": pending_merge,
     }
     if include_threads:
         out["reviews"] = store.list_reviews(pr["number"])
@@ -423,71 +424,31 @@ def merge_pull(
         raise HTTPException(409, "Cannot merge pull request: " + "; ".join(enriched["blockers"]))
 
     target = branch_name(pr["target_branch"])
-    protect_branch(target, role)
-    location = merge_root(repository, target)
-    with repo_lock(repository):
-        if location.exists():
-            raise HTTPException(409, "Another merge is already pending on the target branch.")
-        parent = branch_tip(repository, target)
-        source = branch_tip(repository, pr["source_branch"])
-        if parent is None or source is None:
-            raise HTTPException(404, "Source or target branch has no snapshots.")
-        try:
-            for entry in repository.snapshot_tree(source)["entries"]:
-                safe_path(repository.root, entry["path"])
-        except (RuntimeError, ValueError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-
-        scratch_path = location / "worktree"
-        scratch_path.mkdir(parents=True)
-        try:
-            scratch = initialize_workspace(repository, scratch_path, parent, branch=target)
-            report = scratch.merge(source, author=user.commit_author)
-            if report["status"] == "conflict":
-                raise HTTPException(
-                    409,
-                    f"Merge conflict in {len(report.get('conflicts', []))} file(s); resolve via Compare/Branches merge.",
-                )
-            merged_snap = report.get("snapshot_id") or parent
-            if merged_snap != parent:
-                publish_snapshot(repository, scratch, target, parent, merged_snap, user.username)
-        except HTTPException:
-            raise
-        except (RuntimeError, OSError, ValueError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        finally:
-            shutil.rmtree(location, ignore_errors=True)
-            if not location.exists():
-                release_workspace(repository, scratch_path)
-
-    updated = store.update_pr(
-        number,
-        state="merged",
-        head_snapshot=source,
-        base_snapshot=parent,
-        merged_at=datetime.now(UTC).isoformat(),
-        merged_by=user.username,
-        merge_snapshot_id=merged_snap,
+    result = start_branch_merge(
+        request=request,
+        repo=repo,
+        repository=repository,
+        user=user,
+        role=role,
+        branch=target,
+        source_rev=pr["source_branch"],
+        strategy="default",
+        pr_number=number,
+        admin_override=can_override,
     )
-    schedule_repo_webhooks(
-        repository.root,
-        repo,
-        "pr.merged",
-        {
-            "summary": f"PR #{number} merged into {target} by {user.username}: {pr['title']}",
-            "fields": {
-                "PR": f"#{number}",
-                "Target": target,
-                "Snapshot": merged_snap[:12],
-                "Merged by": user.username,
-            },
-        },
-        loop=request.app.state.jobs._loop,
-    )
+    if result.get("pending") or result.get("status") == "conflict":
+        return {
+            **result,
+            "pr_number": number,
+            "pull": _enrich_pr(request, repository, store, store.get_pr(number) or pr, include_threads=True),
+        }
     return {
-        "status": "merged",
-        "snapshot_id": merged_snap,
-        "pull": _enrich_pr(request, repository, store, updated or pr, include_threads=True),
+        "status": result.get("status", "merged"),
+        "snapshot_id": result.get("snapshot_id"),
+        "published_snapshot": result.get("published_snapshot") or result.get("snapshot_id"),
+        "pending": False,
+        "pull": result.get("pull")
+        or _enrich_pr(request, repository, store, store.get_pr(number) or pr, include_threads=True),
     }
 
 

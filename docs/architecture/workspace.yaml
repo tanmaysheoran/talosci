@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: workspace
 purpose: Coordinate working files and staged content across repository transitions.
 invariants:
+- Guard every pending mesh descendant during staging, restore and hunk selection. Refresh changed input bindings
+  and revoke only affected groups. Journal planned fingerprints for safe cancellation of mixed text and mesh conflicts.
 - Hold the writer lock through preparation, publication and cleanup. Check path components and locks, decode
   into transition/new-*, persist journal.json and rename affected originals to old-*. Link prepared files without
   replacement. The SQLite workspace_commit marker decides whether reopening retires the journal or rolls back.

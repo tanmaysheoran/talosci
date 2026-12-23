@@ -303,7 +303,7 @@ fn deltas_roundtrip_across_checkpoints_gc_and_fresh_eager_and_lazy_pulls() {
     let inspect = repo.mesh_inspect(&by_name["faces"].path).unwrap();
     assert_eq!(inspect.encoding, ENCODING_POLYMESH_DELTA_V1);
     let layout = repo.load_layout(&by_name["faces"].content_hash).unwrap();
-    let LayoutBody::PolyMeshDeltaV1 { patch, .. } = layout.body else {
+    let LayoutBody::PolyMeshDeltaV1 { ref patch, .. } = layout.body else {
         panic!("expected a topology delta");
     };
     assert_eq!(inspect.total_codec_bytes, Some(patch.size));
@@ -325,11 +325,78 @@ fn deltas_roundtrip_across_checkpoints_gc_and_fresh_eager_and_lazy_pulls() {
 
     let third = make_mesh(CELLS, 2);
     write_mesh(&repo, &third);
-    assert_raw(&add_mesh(&repo));
-    let checkpoint = commit(&repo, "Checkpoint after a delta");
+    let third_added = add_mesh(&repo);
+    for report in &third_added {
+        let name = report.path.rsplit_once('/').unwrap().1;
+        let expected = if DELTA_FILES.contains(&name) {
+            ENCODING_POLYMESH_DELTA_V1
+        } else {
+            "raw-cdc"
+        };
+        assert_eq!(report.encoding, expected, "consecutive delta {name}");
+    }
+    let third_faces = repo.load_layout(&Hash::of_bytes(&third["faces"])).unwrap();
+    let LayoutBody::PolyMeshDeltaV1 {
+        base: third_base, ..
+    } = third_faces.body
+    else {
+        panic!("expected consecutive flat topology delta");
+    };
+    let LayoutBody::PolyMeshDeltaV1 {
+        base: second_base, ..
+    } = layout.body
+    else {
+        panic!("expected second revision topology delta");
+    };
+    assert_eq!(
+        third_base, second_base,
+        "consecutive delta must reference R0 raw streams directly"
+    );
+    let consecutive = commit(&repo, "Consecutive flat delta after a delta");
     without_workspace_mesh(&repo);
     repo.checkout("main", false, true).unwrap();
     assert_workspace(&repo, &third);
+
+    let forced_raw = repo
+        .add(
+            &[MESH.into()],
+            &AddOptions {
+                force_raw_cdc: true,
+                ..AddOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(forced_raw.len(), DELTA_FILES.len());
+    assert_raw(&forced_raw);
+    assert!(repo.status().unwrap().staged.is_empty());
+
+    let fourth = make_mesh(CELLS, 3);
+    write_mesh(&repo, &fourth);
+    let fourth_added = add_mesh(&repo);
+    for report in &fourth_added {
+        let name = report.path.rsplit_once('/').unwrap().1;
+        let expected = if DELTA_FILES.contains(&name) {
+            ENCODING_POLYMESH_DELTA_V1
+        } else {
+            "raw-cdc"
+        };
+        assert_eq!(report.encoding, expected, "post-checkpoint delta {name}");
+    }
+    let LayoutBody::PolyMeshDeltaV1 {
+        base: fourth_base, ..
+    } = repo
+        .load_layout(&Hash::of_bytes(&fourth["faces"]))
+        .unwrap()
+        .body
+    else {
+        panic!("expected post-checkpoint topology delta");
+    };
+    assert_eq!(fourth_base[0].hash, Hash::of_bytes(&third["points"]));
+    let checkpoint = commit(&repo, "Delta anchored to explicit raw checkpoint");
+    without_workspace_mesh(&repo);
+    repo.checkout("main", false, true).unwrap();
+    assert_workspace(&repo, &fourth);
+    let _ = consecutive;
 
     let (_, mut isolated) = repo.get_snapshot(&second.to_hex()).unwrap();
     isolated.parents.clear();
@@ -406,5 +473,7 @@ fn deltas_roundtrip_across_checkpoints_gc_and_fresh_eager_and_lazy_pulls() {
     assert_eq!(fs::read(&dest).unwrap(), b"keep me");
 }
 
+#[path = "polymesh_vcs/consecutive.rs"]
+mod consecutive;
 #[path = "polymesh_vcs/fallback.rs"]
 mod fallback;

@@ -9,6 +9,12 @@ impl TalosRepo {
                 )));
             }
         }
+        if let Some(op) = self.index.active_mesh_operation()? {
+            return Err(TalosError::InvalidOperation(format!(
+                "mesh {} operation ({}) is pending in phase '{}'; review, continue, or abort first",
+                op.kind, op.operation_id, op.phase
+            )));
+        }
         Ok(())
     }
 

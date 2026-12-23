@@ -194,56 +194,130 @@ impl TalosRepo {
         Ok(())
     }
 
+    fn merge_stash_tree(
+        &self,
+        base_snap: Hash,
+        head_snap: Option<Hash>,
+        side_snap: Hash,
+        base: &Entries,
+        head: &Entries,
+        side: &Entries,
+    ) -> Result<Entries> {
+        let discovery = self.discover_mesh_groups(base, head, side)?;
+        let mut merged = head.clone();
+        for path in base
+            .keys()
+            .chain(side.keys())
+            .filter(|p| !discovery.consumed_paths.contains(*p))
+            .collect::<BTreeSet<_>>()
+        {
+            if base.get(path) == side.get(path) || head.get(path) == side.get(path) {
+                continue;
+            }
+            let target = if head.get(path) != base.get(path) {
+                match self.combine_entries(path, base.get(path), head.get(path), side.get(path))? {
+                    merge::CombineOutcome::Merged(m) => Some(m),
+                    merge::CombineOutcome::Conflict(_, _) => {
+                        return Err(TalosError::MergeConflict(path.clone()));
+                    }
+                }
+            } else {
+                side.get(path).cloned()
+            };
+            match target {
+                Some(entry) => {
+                    merged.insert(path.clone(), entry);
+                }
+                None => {
+                    merged.remove(path);
+                }
+            }
+        }
+
+        let empty_choices = BTreeMap::new();
+        for group in &discovery.groups {
+            let comp_id =
+                crate::cas::serialize_canonical(&(base_snap, side_snap, &group.dir_path))?.0;
+            let planned = self.plan_mesh_group(
+                group,
+                Some(base_snap),
+                head_snap,
+                Some(side_snap),
+                &merged,
+                &empty_choices,
+                &comp_id,
+            )?;
+            if planned.decision.outcome != crate::repo::MeshOutcome::AutoMerged {
+                return Err(TalosError::MergeConflict(format!(
+                    "stash mesh group '{}' requires review or resolution ({})",
+                    group.dir_path,
+                    planned.decision.outcome.as_str()
+                )));
+            }
+            for out in planned.outputs {
+                if out.deleted {
+                    merged.remove(&out.path);
+                } else if let Some(aid) = out.artifact_id {
+                    merged.insert(
+                        out.path.clone(),
+                        TreeEntry {
+                            path: out.path,
+                            artifact_id: aid,
+                            mode: out.mode.unwrap_or_else(|| "0644".into()),
+                            hydration: out.hydration.unwrap_or(Hydration::Eager),
+                        },
+                    );
+                }
+            }
+        }
+        Ok(merged)
+    }
+
     pub fn stash_apply(&self, n: usize, pop: bool, index: bool) -> Result<()> {
         self.transition(|work| {
             self.require_idle()?;
             self.require_clean()?;
             let item = self.stash_at(n)?;
-            let head = self.entries(self.read_head()?.1)?;
+            let head_snap = self.read_head()?.1;
+            let head = self.entries(head_snap)?;
             let base = self.entries(Some(item.base))?;
             let staged = self.entries(Some(item.staged))?;
             let saved = self.entries(Some(item.workspace))?;
-            let mut next = head.clone();
-            for path in base
+
+            let target_worktree =
+                self.merge_stash_tree(item.base, head_snap, item.workspace, &base, &head, &saved)?;
+            let target_index = if index {
+                Some(self.merge_stash_tree(
+                    item.base,
+                    head_snap,
+                    item.staged,
+                    &base,
+                    &head,
+                    &staged,
+                )?)
+            } else {
+                None
+            };
+
+            for path in head
                 .keys()
-                .chain(saved.keys())
-                .chain(staged.keys())
+                .chain(target_worktree.keys())
                 .collect::<BTreeSet<_>>()
             {
-                if base.get(path) == saved.get(path)
-                    && (!index || staged.get(path) == base.get(path))
-                {
+                if head.get(path) == target_worktree.get(path) {
                     continue;
                 }
-                let target =
-                    if head.get(path) != base.get(path) && head.get(path) != saved.get(path) {
-                        match self.combine_entries(
-                            path,
-                            base.get(path),
-                            head.get(path),
-                            saved.get(path),
-                        )? {
-                            merge::CombineOutcome::Merged(merged) => Some(merged),
-                            merge::CombineOutcome::Conflict(_, _) => {
-                                return Err(TalosError::MergeConflict(path.clone()))
-                            }
-                        }
-                    } else {
-                        saved.get(path).cloned()
-                    };
-                work.prepare(path, target.as_ref(), head.contains_key(path), false)?;
-                if index {
-                    if let Some(entry) = staged.get(path) {
-                        next.insert(path.clone(), entry.clone());
-                    } else {
-                        next.remove(path);
-                    }
-                }
+                work.prepare(
+                    path,
+                    target_worktree.get(path),
+                    head.contains_key(path),
+                    false,
+                )?;
                 self.index.delete_working_stat(path)?;
             }
             work.apply()?;
-            if index {
-                self.stage_difference(&head, &next)?;
+            if let Some(next_index) = target_index {
+                self.stage_difference(&head, &next_index)?;
             }
             if pop {
                 self.drop_saved(Some(item.id))?;

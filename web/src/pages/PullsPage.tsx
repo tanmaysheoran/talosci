@@ -32,6 +32,13 @@ export interface PullSummary {
   };
   mergeable: boolean;
   blockers: string[];
+  pending_merge?: {
+    branch: string;
+    operation_id?: string | null;
+    generation?: number;
+    actor?: string;
+    source_branch?: string;
+  } | null;
 }
 
 export const PullsPage: React.FC = () => {

@@ -85,6 +85,9 @@ pub(crate) fn upload_inventory(
     name: &str,
     inventory: &SyncInventory,
 ) -> Result<SyncReport> {
+    use crate::cas::Layout;
+    use std::collections::BTreeSet;
+
     let mut report = SyncReport {
         direction: "push".into(),
         remote: remote_name.into(),
@@ -101,49 +104,126 @@ pub(crate) fn upload_inventory(
         bytes_deduplicated: 0,
     };
 
-    for (kind, hashes, key, transferred, skipped) in [
-        (
-            "chunk",
-            &inventory.chunks,
-            chunk_key as fn(&Hash) -> String,
-            &mut report.chunks_transferred,
-            &mut report.chunks_skipped,
-        ),
-        (
-            "layout",
-            &inventory.layouts,
-            layout_key,
-            &mut report.layouts_transferred,
-            &mut report.layouts_skipped,
-        ),
-        (
-            "object",
-            &inventory.objects,
-            object_key,
-            &mut report.objects_transferred,
-            &mut report.objects_skipped,
-        ),
-    ] {
-        for hash in hashes {
-            let remote_key = key(hash);
-            if backend.exists(&remote_key)? {
-                *skipped += 1;
-                if repo.has_raw_blob(kind, hash)? {
-                    report.bytes_deduplicated += repo.export_raw_blob(kind, hash)?.len() as u64;
-                }
-                continue;
-            }
-            if !repo.has_raw_blob(kind, hash)? {
+    let mut chunks_needed = BTreeSet::new();
+    let mut skipped_chunks = BTreeSet::new();
+    let mut layouts_to_upload = Vec::new();
+    let mut verified_remote_layouts = BTreeSet::new();
+
+    for content_hash in &inventory.layouts {
+        let local_layout = repo.load_layout(content_hash)?;
+        let remote_key = layout_key(content_hash);
+        if backend.exists(&remote_key)? {
+            let raw = backend.get(&remote_key)?;
+            let remote_layout: Layout = serde_json::from_slice(&raw)?;
+            if remote_layout.content_hash != *content_hash
+                || remote_layout.size_bytes != local_layout.size_bytes
+            {
                 return Err(TalosError::InvalidOperation(format!(
-                    "required {kind} {hash} is unavailable locally and on the remote"
+                    "remote layout metadata mismatch for {content_hash}"
                 )));
             }
-            let raw = repo.export_raw_blob(kind, hash)?;
-            backend.put(&remote_key, &raw)?;
-            *transferred += 1;
-            report.bytes_transferred += raw.len() as u64;
+            remote_layout.validate()?;
+            for chunk in remote_layout.referenced_chunks() {
+                if backend.exists(&chunk_key(&chunk))? {
+                    if skipped_chunks.insert(chunk) {
+                        report.chunks_skipped += 1;
+                        if repo.has_raw_blob("chunk", &chunk)? {
+                            report.bytes_deduplicated +=
+                                repo.export_raw_blob("chunk", &chunk)?.len() as u64;
+                        }
+                    }
+                } else if repo.has_raw_blob("chunk", &chunk)? {
+                    chunks_needed.insert(chunk);
+                } else {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "required chunk {chunk} for remote layout {content_hash} is unavailable locally and on the remote"
+                    )));
+                }
+            }
+            verified_remote_layouts.insert(*content_hash);
+            report.layouts_skipped += 1;
+            report.bytes_deduplicated += repo.export_raw_blob("layout", content_hash)?.len() as u64;
+        } else {
+            for chunk in local_layout.referenced_chunks() {
+                if !skipped_chunks.contains(&chunk) {
+                    chunks_needed.insert(chunk);
+                }
+            }
+            layouts_to_upload.push((*content_hash, local_layout.size_bytes));
         }
     }
 
+    for hash in &chunks_needed {
+        let remote_key = chunk_key(hash);
+        if backend.exists(&remote_key)? {
+            report.chunks_skipped += 1;
+            if repo.has_raw_blob("chunk", hash)? {
+                report.bytes_deduplicated += repo.export_raw_blob("chunk", hash)?.len() as u64;
+            }
+            continue;
+        }
+        if !repo.has_raw_blob("chunk", hash)? {
+            return Err(TalosError::InvalidOperation(format!(
+                "required chunk {hash} is unavailable locally and on the remote"
+            )));
+        }
+        let raw = repo.export_raw_blob("chunk", hash)?;
+        backend.put(&remote_key, &raw)?;
+        report.chunks_transferred += 1;
+        report.bytes_transferred += raw.len() as u64;
+    }
+
+    for (content_hash, expected_size) in layouts_to_upload {
+        let remote_key = layout_key(&content_hash);
+        let raw = repo.export_raw_blob("layout", &content_hash)?;
+        match backend.put(&remote_key, &raw) {
+            Ok(()) => {
+                report.layouts_transferred += 1;
+                report.bytes_transferred += raw.len() as u64;
+            }
+            Err(_) if backend.exists(&remote_key)? => {
+                let winner_raw = backend.get(&remote_key)?;
+                let winner: Layout = serde_json::from_slice(&winner_raw)?;
+                if winner.content_hash != content_hash || winner.size_bytes != expected_size {
+                    return Err(TalosError::InvalidOperation(format!(
+                        "concurrent remote layout mismatch for {content_hash}"
+                    )));
+                }
+                winner.validate()?;
+                for chunk in winner.referenced_chunks() {
+                    if !backend.exists(&chunk_key(&chunk))? {
+                        return Err(TalosError::InvalidOperation(format!(
+                            "concurrent remote layout for {content_hash} is missing chunk {chunk}"
+                        )));
+                    }
+                }
+                report.layouts_skipped += 1;
+                report.bytes_deduplicated += raw.len() as u64;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+
+    for hash in &inventory.objects {
+        let remote_key = object_key(hash);
+        if backend.exists(&remote_key)? {
+            report.objects_skipped += 1;
+            if repo.has_raw_blob("object", hash)? {
+                report.bytes_deduplicated += repo.export_raw_blob("object", hash)?.len() as u64;
+            }
+            continue;
+        }
+        if !repo.has_raw_blob("object", hash)? {
+            return Err(TalosError::InvalidOperation(format!(
+                "required object {hash} is unavailable locally and on the remote"
+            )));
+        }
+        let raw = repo.export_raw_blob("object", hash)?;
+        backend.put(&remote_key, &raw)?;
+        report.objects_transferred += 1;
+        report.bytes_transferred += raw.len() as u64;
+    }
+
+    let _ = verified_remote_layouts;
     Ok(report)
 }

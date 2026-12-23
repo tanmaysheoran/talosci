@@ -2,6 +2,12 @@ schema_version: 1
 subsystem: merge
 purpose: Compare trees and replay deltas with explicit conflict resolution.
 invariants:
+- A semantic group consumes all descendants across the three trees. Block ambiguous addressing and cross-branch
+  time or partition dependencies before per-directory selection. Candidate geometry never authorizes a policy conflict.
+- Approval and publication independently verify the canonical descriptor, private evidence, live policy, named refs,
+  staged input IDs and complete output inventory. Manual imports validate a private copy and in-place results must
+  still match the accepted bytes and modes. A required external check without trusted evidence blocks synthesis.
+- Abort restores only operation-owned changes from the journal, including text markers. Retire evidence after commit.
 - Combine only eligible text or structured data. Store unresolved base, ours and theirs identities in the index.
   Persist branch, expected tip and step cursor after each transition. A changed replacement tree loses gates
   and derivations, and the rewrite map identifies the operator without charging compute twice.
@@ -57,10 +63,14 @@ modules:
     visibility: public
     purpose: Return a typed RepoDiffReport between two revisions by delegating to the unified compare engine.
 tests:
+- path: tests/test_mesh_review_guards.py
+- path: crates/talos-core/tests/polymesh_merge.rs
 - path: tests/test_workspace_history.py
 - path: tests/test_cli_worktree_history.py
 - path: tests/test_cli_workspace_regressions.py
 sources:
+  tests/test_mesh_review_guards.py: Reproduce unsafe abort, stale inputs, policy changes, extra members, missing evidence and in-place approval races.
+  crates/talos-core/src/repo/merge/polymesh/guards.rs: Check evidence integrity, effective policy, input identity, inventory and operation ownership before publication or abort.
   crates/talos-core/src/diff/mod.rs: Structured YAML/JSON numeric diff (% delta) and deterministic 3-way structured
     merge (PLAN.md §1.5).
   crates/talos-core/src/repo/diff.rs: Compute committed and read-only workspace STL geometry diffs and delegate typed revision diffs to compare.
@@ -69,9 +79,31 @@ sources:
   crates/talos-core/src/repo/merge/graph_rebase.rs: Persist a merge-preserving replay plan, parent mapping and per-step recovery state.
   crates/talos-core/src/repo/merge/mod.rs: Connect conflict resolution and the replay sequencer to the three-way
     merge engine.
+  crates/talos-core/src/repo/merge/polymesh/adoption.rs: Handle explicit whole-mesh side selection and validated manual or directory mesh replacement adoption.
+  crates/talos-core/src/repo/merge/polymesh/candidate.rs: Define canonical candidate descriptors, side-file persistence, and versioned v2 merge reports.
+  crates/talos-core/src/repo/merge/polymesh/groups.rs: Discover logical OpenFOAM polyMesh groups, unambiguous merge bases, and relocated or coupled meshes.
+  crates/talos-core/src/repo/merge/polymesh/mod.rs: Wire grouped OpenFOAM mesh merge planning, provenance, policy, preview, and publication modules.
+  crates/talos-core/src/repo/merge/polymesh/orchestrate.rs: Orchestrate unified ordinary and grouped polyMesh three-way deltas and versioned merge APIs.
+  crates/talos-core/src/repo/merge/polymesh/plan.rs: Plan regional point and disjoint local cavity merges with mandatory validation and candidate output staging.
+  crates/talos-core/src/repo/merge/polymesh/plan_coords.rs: Plan verified stable-label and permutation coordinate merges and persist synthesized points via multi-parent anchors.
+  crates/talos-core/src/repo/merge/polymesh/policy.rs: Evaluate repository mesh merge policy to classify auto-merge, review, conflict, or regeneration outcomes.
+  crates/talos-core/src/repo/merge/polymesh/preview.rs: Build bounded triangulated 3D mesh merge previews and export portable offline regeneration manifests.
+  crates/talos-core/src/repo/merge/polymesh/provenance.rs: Verify strict derivation provenance and detect stale generated mesh inputs across branches.
+  crates/talos-core/src/repo/merge/polymesh/publication.rs: Enforce freshness, bypass guards, staged inventory verification, and safe abort for pending mesh operations.
+  crates/talos-core/src/repo/merge/polymesh/resolution.rs: Inspect pending operations, resolve individual regions, approve immutable candidates, and revalidate groups.
   crates/talos-core/src/repo/merge/rewrite.rs: Preserve authorship, propagate validation invalidation, and record rewrite provenance for replacement snapshots.
   crates/talos-core/src/repo/merge/sequencer.rs: Validate ordered replay instructions and persist progress
     across restarts, edit pauses, and conflicts.
+  crates/talos-core/tests/polymesh_merge.rs: Verify end-to-end disjoint, interacting, and conflicting OpenFOAM mesh merge workflows in TalosRepo.
+  crates/talos-core/tests/polymesh_merge/edge_cases.rs: Verify stale source movement, safe abort, multi-receipt GC survival, verified permutation, and graph rebase.
+  crates/talos-core/tests/polymesh_merge/fixtures.rs: Build synthetic binary OpenFOAM tet-strip fixtures for repository mesh merge integration tests.
+  crates/talos-core/tests/polymesh_merge/workflows.rs: Verify stale generated meshes, export-adopt recovery, replay, stash index, and local cavity merges.
 length_exceptions:
   crates/talos-core/src/repo/merge/engine.rs: Non-fast-forward merges, replay deltas and merge abort share
     the workspace transaction and conflict representation.
+  crates/talos-core/src/repo/merge/polymesh/adoption.rs: Whole-group side selection and validated replacement directory adoption share candidate descriptor assembly.
+  crates/talos-core/src/repo/merge/polymesh/orchestrate.rs: Unified ordinary-file and grouped polyMesh delta orchestration shares one transactional workspace staging pass.
+  crates/talos-core/src/repo/merge/polymesh/plan.rs: Provenance, correspondence, local cavity composition, and mandatory validation share one group planning pass.
+  crates/talos-core/src/repo/merge/polymesh/publication.rs: Freshness checks, bypass guards, staged inventory verification, and safe abort share workspace fingerprint state.
+  crates/talos-core/src/repo/merge/polymesh/resolution.rs: Region inspection, per-region recomposition, candidate approval, and revalidation share active operation state.
+  crates/talos-core/src/repo/merge/sequencer.rs: Replay instruction planning, mesh-aware conflict pauses, continuation, and abort share one sequencer state machine.

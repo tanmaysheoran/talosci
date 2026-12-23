@@ -23,6 +23,15 @@ impl TalosRepo {
     pub fn resolve(&self, raw_path: &str, side: &str) -> Result<()> {
         self.transition(|work| {
             let rel = self.normalize_rel_path(raw_path)?;
+            if let Some(op) = self.index.active_mesh_operation()? {
+                let meta: crate::repo::merge::polymesh::candidate::MeshOperationMetadata =
+                    serde_json::from_str(&op.metadata_json)?;
+                if meta.consumed_mesh_paths.iter().any(|p| p == &rel) {
+                    return Err(TalosError::MergeConflict(format!(
+                        "'{rel}' is part of a pending polyMesh group; use `talos resolve <polyMesh-dir> --region <id> --{side}` or `--whole-mesh --{side}`"
+                    )));
+                }
+            }
             let conflict = self.index.get_conflict(&rel)?.ok_or_else(|| {
                 TalosError::InvalidOperation(format!("no unresolved conflict at '{rel}'"))
             })?;
@@ -62,7 +71,8 @@ impl TalosRepo {
             } else {
                 self.index.delete_working_stat(&rel)?;
             }
-            self.index.delete_conflict(&rel).map(|_| ())
+            self.index.delete_conflict(&rel)?;
+            self.invalidate_mesh_inputs(&BTreeSet::from([rel]))
         })
     }
 }

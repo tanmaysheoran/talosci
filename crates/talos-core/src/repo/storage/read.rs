@@ -1,6 +1,77 @@
 use super::*;
+use crate::polymesh::revision::{
+    discover_group_dir, GenerationEvidence, MeshGroupKey, MeshMember, MeshMemberRole, MeshRevision,
+};
 
 impl TalosRepo {
+    /// Collect a representation-independent `MeshRevision` from a pinned tree map without writing to the repo.
+    pub fn read_mesh_revision(
+        &self,
+        entries: &BTreeMap<String, TreeEntry>,
+        dir_path: &str,
+        evidence: GenerationEvidence,
+    ) -> Result<Option<MeshRevision>> {
+        let Some(group_key) = MeshGroupKey::from_dir(dir_path) else {
+            return Ok(None);
+        };
+        let mut members = Vec::new();
+        for (path, entry) in entries {
+            let Some((found_dir, member_rel)) = discover_group_dir(path) else {
+                continue;
+            };
+            if found_dir != group_key.dir_path {
+                continue;
+            }
+            let art = self.get_artifact(&entry.artifact_id)?;
+            members.push(MeshMember {
+                relative_path: path.clone(),
+                member_path: member_rel.clone(),
+                artifact_id: entry.artifact_id,
+                content_hash: art.content_hash,
+                size: art.size_bytes,
+                mode: entry.mode.clone(),
+                role: MeshMemberRole::classify(&member_rel),
+            });
+        }
+        if members.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(MeshRevision::from_members(
+            group_key, members, evidence,
+        )?))
+    }
+
+    /// Materialize all members of a `MeshRevision` into a private directory with full verification and zero repo writes.
+    pub fn materialize_mesh_revision_readonly(
+        &self,
+        revision: &MeshRevision,
+        dest_dir: &Path,
+    ) -> Result<()> {
+        fs::create_dir_all(dest_dir)?;
+        let mut decoder = PolyMeshDecoder::default();
+        for member in &revision.inventory {
+            if member.mode == workspace::file_mode::LINK {
+                return Err(TalosError::InvalidOperation(format!(
+                    "refusing to materialize symbolic link inside polyMesh at '{}'",
+                    member.relative_path
+                )));
+            }
+            let layout = self.load_layout(&member.content_hash)?;
+            if layout.size_bytes != member.size {
+                return Err(TalosError::InvalidOperation(format!(
+                    "layout size mismatch for '{}'",
+                    member.relative_path
+                )));
+            }
+            let dest = dest_dir.join(&member.member_path);
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            decode_layout_to_file_with_cache(&layout, &self.chunks, &dest, &mut decoder)?;
+        }
+        Ok(())
+    }
+
     /// Read an `Artifact` metadata object by ID.
     pub fn get_artifact(&self, artifact_id: &Hash) -> Result<Artifact> {
         self.objects.get(artifact_id)

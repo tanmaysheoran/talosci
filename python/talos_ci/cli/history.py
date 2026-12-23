@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.table import Table
 
@@ -179,34 +181,111 @@ def diff(
 def merge(
     abort: bool = typer.Option(False, "--abort"),
     resume: bool = typer.Option(False, "--continue"),
+    preview: bool = typer.Option(False, "--preview", help="Inspect active pending mesh merge."),
+    accept_auto: bool = typer.Option(
+        False, "--accept-auto", help="Approve and apply a validated mesh merge candidate."
+    ),
+    candidate: str | None = typer.Option(
+        None, "--candidate", help="Full immutable candidate ID to approve."
+    ),
+    export_inputs: Path | None = typer.Option(
+        None, "--export-inputs", help="Export merged generation inputs to an empty directory."
+    ),
+    regenerate: bool = typer.Option(
+        False, "--regenerate", help="Run optional mesh-only regeneration for a pending group."
+    ),
+    group: str | None = typer.Option(
+        None, "--group", help="Target polyMesh group path for export or regeneration."
+    ),
+    recipe: str | None = typer.Option(
+        None, "--recipe", help="Approved mesh generation recipe profile."
+    ),
     ff_only: bool = typer.Option(False, "--ff-only"),
     no_ff: bool = typer.Option(False, "--no-ff"),
     squash: bool = typer.Option(False, "--squash"),
     branch_name: str | None = typer.Argument(None, help="Branch or revision to merge into HEAD."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Merge text and structured data, or explicitly resolve conflicting CAD artifacts."""
+    """Merge text, structured configs, CAD, and grouped OpenFOAM meshes."""
+    from .mesh_merge_render import render_mesh_merge, run_accept_auto, run_regenerate, select_group
+
+    modes = sum((abort, resume, preview, accept_auto, export_inputs is not None, regenerate, bool(branch_name)))
+    strat_count = sum((ff_only, no_ff, squash))
+    if modes != 1:
+        raise typer.BadParameter(
+            "Choose exactly one of a revision, --preview, --accept-auto, --export-inputs, --regenerate, --continue, or --abort."
+        )
+    if strat_count > 1 or (strat_count > 0 and not branch_name):
+        raise typer.BadParameter("Merge strategy flags require a branch or revision argument.")
+    if candidate is not None and not accept_auto:
+        raise typer.BadParameter("--candidate requires --accept-auto.")
+    if group is not None and not (export_inputs is not None or regenerate):
+        raise typer.BadParameter("--group requires --export-inputs or --regenerate.")
+    if recipe is not None and not regenerate:
+        raise typer.BadParameter("--recipe requires --regenerate.")
+
     repo = _open_repo()
-    if (
-        sum((abort, resume, bool(branch_name))) != 1
-        or sum((ff_only, no_ff, squash, abort, resume)) > 1
-    ):
-        raise typer.BadParameter("Choose a revision with one strategy, --abort or --continue.")
+    if preview:
+        pending = repo.pending_mesh_merge()
+        if pending is None:
+            if as_json:
+                _emit_json({"schema_version": 2, "pending": False, "mesh_merge": None})
+                return
+            err_console.print("[red]error:[/red] no pending mesh merge in progress")
+            raise typer.Exit(1)
+        if as_json:
+            pages = {
+                item["path"]: repo.mesh_merge_regions(item["path"], limit=100)
+                for item in pending["groups"] if item["region_count"]
+            }
+            _emit_json({"schema_version": 2, "pending": True, "mesh_merge": pending, "regions": pages})
+            return
+        render_mesh_merge(repo, pending)
+        return
+    if accept_auto:
+        run_accept_auto(repo, candidate, as_json=as_json)
+        return
+    if export_inputs is not None:
+        pending = repo.pending_mesh_merge()
+        if pending is None:
+            err_console.print("[red]error:[/red] no pending mesh merge to export")
+            raise typer.Exit(1)
+        selected = select_group(pending, group)
+        exported = repo.export_mesh_inputs(selected["path"], export_inputs)
+        if as_json:
+            _emit_json(exported)
+            return
+        console.print(
+            f"Exported {len(exported['exported_files'])} input(s) for [bold]{exported['group_key']}[/bold] "
+            f"to [cyan]{exported['destination']}[/cyan]"
+        )
+        console.print(f"Manifest: {exported['manifest_path']}")
+        return
+    if regenerate:
+        run_regenerate(repo, group, recipe, as_json=as_json)
+        return
+
     strategy = "ff-only" if ff_only else "no-ff" if no_ff else "squash" if squash else "default"
     rep = (
-        repo.merge_abort()
+        repo.finish_merge_v2(abort=True)
         if abort
-        else repo.merge_continue()
+        else repo.finish_merge_v2(abort=False)
         if resume
-        else repo.merge(branch_name, strategy=strategy)
+        else repo.merge_v2(branch_name, strategy=strategy)
     )
     if as_json:
         _emit_json(rep)
-    elif rep["status"] == "conflict":
-        console.print("[bold red]Merge paused with conflicts:[/bold red]")
-        for c in rep["conflicts"]:
-            console.print(f"  {c['path']} ({c['kind']})")
-        console.print("Resolve with --ours, --theirs or --manual, then run `talos merge --continue`.")
+    elif rep["status"] == "conflict" or rep.get("pending"):
+        if rep.get("mesh_merge"):
+            render_mesh_merge(repo, rep["mesh_merge"])
+        ordinary = [c for c in rep["conflicts"] if c["kind"] != "binary:mesh.openfoam"]
+        if ordinary:
+            console.print("[bold red]Merge paused with conflicts:[/bold red]")
+            for c in ordinary:
+                console.print(f"  {c['path']} ({c['kind']})")
+            console.print(
+                "Resolve with --ours, --theirs or --manual, then run `talos merge --continue`."
+            )
         raise typer.Exit(1)
     else:
         snap = rep["snapshot_id"][:12] if rep["snapshot_id"] else ""
@@ -215,17 +294,40 @@ def merge(
 
 @app.command()
 def resolve(
-    path: str = typer.Argument(..., help="Conflicted path to resolve."),
+    path: str = typer.Argument(..., help="Conflicted path or polyMesh group directory to resolve."),
     manual: bool = typer.Option(False, "--manual"),
     as_json: bool = typer.Option(False, "--json"),
     ours: bool = typer.Option(False, "--ours", help="Keep current branch version."),
     theirs: bool = typer.Option(False, "--theirs", help="Take incoming branch version."),
+    base: bool = typer.Option(False, "--base", help="Keep common base values for a mesh region or group."),
+    region: str | None = typer.Option(None, "--region", help="Stable mesh region ID to resolve."),
+    whole_mesh: bool = typer.Option(
+        False, "--whole-mesh", help="Explicitly choose one entire side for a polyMesh group."
+    ),
+    from_dir: Path | None = typer.Option(
+        None, "--from-dir", help="Adopt a validated replacement polyMesh directory."
+    ),
 ) -> None:
-    """Resolve a binary CAD or structured config merge conflict."""
+    """Resolve a file conflict or a pending grouped OpenFOAM polyMesh conflict."""
+    from .mesh_merge_render import run_mesh_resolve
+
+    repo = _open_repo()
+    if run_mesh_resolve(
+        repo,
+        path,
+        ours=ours,
+        theirs=theirs,
+        base=base,
+        manual=manual,
+        region=region,
+        whole_mesh=whole_mesh,
+        from_dir=from_dir,
+        as_json=as_json,
+    ):
+        return
     if sum((ours, theirs, manual)) != 1:
         err_console.print("[red]error:[/red] specify exactly one of --ours, --theirs or --manual")
         raise typer.Exit(2)
-    repo = _open_repo()
     side = "manual" if manual else "ours" if ours else "theirs"
     repo.resolve(path, side)
     if as_json:

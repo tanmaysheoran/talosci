@@ -37,8 +37,8 @@ talos gpu
 | `talos checkout <revision>` | Materialize a snapshot into the workspace |
 | `talos hydrate <paths...>` | Materialize lazy artifacts on demand |
 | `talos diff <rev_a> <rev_b> [--heatmap] [--json]` | Compare YAML values and geometry between snapshots |
-| `talos merge <branch>` | Structured three-way merge for YAML/JSON; explicit conflict flow for CAD |
-| `talos resolve <path>` | Resolve a binary CAD or structured config conflict |
+| `talos merge <branch>` | Three-way merge for YAML/JSON, CAD, and grouped OpenFOAM `polyMesh` directories (`--preview`, `--accept-auto`, `--export-inputs`, `--regenerate`) |
+| `talos resolve <path>` | Resolve a file conflict or a grouped `polyMesh` conflict (`--region`, `--whole-mesh`, `--from-dir`, `--manual`) |
 | `talos lock <path>` / `talos unlock <path>` | Coordinate edits to a shared binary CAD file |
 | `talos gc [--dry-run]` | Remove unreachable chunks, objects and snapshots |
 
@@ -82,7 +82,8 @@ References include branch names, tags, unique snapshot prefixes, `HEAD~2` for tw
 
 - Inspect `talos reflog [REF]` or `talos reflog --all --json`. Use `talos branch rescue 'experiment@{0}'` to recover the latest tip after deleting experiment.
 - Save private changes with `talos stash push -u -m "trial"`. Use `list`, `show`, `apply`, `pop`, `drop` or `clear`. The default selector is `stash@{0}`. Add `--index` to restore the staging split. A conflicted pop retains the stash.
-- Merge with `talos merge experiment`. Choose `--ff-only`, `--no-ff` or `--squash`. Squash stages a single-parent result for a later commit. Resolve with `talos resolve PATH --ours`, `--theirs` or `--manual` after editing text, then use `talos merge --continue` or `talos merge --abort`.
+- Merge with `talos merge experiment`. Choose `--ff-only`, `--no-ff` or `--squash`. Squash stages a single-parent result for a later commit. For OpenFOAM `polyMesh` directories, inspect paused proposals with `talos merge --preview`, approve validated candidates with `talos merge --accept-auto --candidate <ID>`, resolve regions with `talos resolve <polyMesh-dir> --region <ID> --ours|--theirs|--base`, or select an entire side with `--whole-mesh`. Resolve ordinary files with `talos resolve PATH --ours`, `--theirs` or `--manual` after editing text, then use `talos merge --continue` or `talos merge --abort`.
+- Use `talos resolve <polyMesh-dir> --manual` for an in-place replacement, or `--from-dir <directory>` to import a complete mesh. Review the replacement before accepting. If you change a generation input, inspect the updated review and supply a fresh result.
 - Use `talos revert REV` to apply the inverse change or `talos cherry-pick REV` to replay it. Cherry-pick accepts a linear `A..B` range. Add `--no-commit` to leave changes staged. Select a merge parent with `-m 1` or `-m 2`.
 - Use `talos commit --amend` to edit the message in `core.editor`, `--no-edit` to keep it, or `-m "new message"`. Earlier revisions remain immutable. Revalidate changed engineering inputs.
 - Use `talos rebase main`, `talos rebase --onto main old-base experiment` or `talos rebase -i HEAD~5` for linear ranges. Reorder the lines and use each revision once. Choose pick, reword, edit, squash, fixup or drop. For reword, edit the message on that line. For edit, amend or record additional commits before continuing. Use `talos rebase --rebase-merges main` to preserve merges in the checked-out branch.

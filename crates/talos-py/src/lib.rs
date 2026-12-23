@@ -235,6 +235,7 @@ impl NativeRepo {
 
 mod history;
 mod interchange;
+mod mesh_merge;
 mod recovery;
 mod storage;
 mod sync;

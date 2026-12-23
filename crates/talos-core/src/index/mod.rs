@@ -12,6 +12,7 @@ mod derivations;
 mod layouts;
 mod linked_workspace;
 mod locks;
+mod mesh_merges;
 mod reflog;
 mod refs;
 mod retention;
@@ -27,6 +28,7 @@ mod tests;
 pub use branches::BranchUpstream;
 pub use derivations::DerivationEdgeRow;
 pub use layouts::LayoutIndexRow;
+pub use mesh_merges::{MeshCandidateRow, MeshDecisionRow, MeshGroupRow, MeshOperationRow};
 pub use reflog::ReflogEntry;
 pub use refs::RefRow;
 pub use retention::GcPinKind;
@@ -80,6 +82,11 @@ impl SqliteIndex {
              DELETE FROM operations;
              DELETE FROM operation_steps;
              DELETE FROM workspace_commit;
+             DELETE FROM mesh_roots;
+             DELETE FROM mesh_decisions;
+             DELETE FROM mesh_candidates;
+             DELETE FROM mesh_groups;
+             DELETE FROM mesh_operations;
              COMMIT;",
         )?;
         Ok(())

@@ -14,7 +14,7 @@ Talos keeps every original file byte-for-byte. A **codec** changes how those byt
 | `raw-cdc` | Any file | Always | Universal fallback; content-defined chunking plus Zstandard framing |
 | `mesh-cells-v1` | Binary STL | On by default | Order- and rotation-invariant canonical triangles; store/restore exact bytes |
 | `ugrid-v1` | Binary AFLR3 volume mesh (`.b8`, `.lb8`, `.b4`, `.lb4`, unambiguous `.ugrid`) | `codec.ugrid true` | Requires no previous revision; unsupported inputs use raw |
-| `polymesh-delta-v1` | Compatible OpenFOAM `polyMesh` revision | `codec.polymesh_delta true` with a raw base in `HEAD` | Stores a patch against the previous mesh; never chains deltas |
+| `polymesh-delta-v1` | Compatible OpenFOAM `polyMesh` revision | `codec.polymesh_delta true` with a coherent raw anchor in `HEAD` or embedded in a flat v1 delta | Stores flat consecutive deltas anchored to verified raw streams; never chains deltas |
 
 The normal mesh size window is above 64 KiB and up to 2 GiB by default. `codec.mesh.max_bytes` lowers that ceiling. A specialized encoder falls back to `raw-cdc` when a file is ineligible, fails verification, or would not save storage.
 

@@ -3,6 +3,13 @@ migration_baseline: []
 planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
+  openfoam_mesh_history:
+    status: P3-11 foundation implemented. External validation, generation receipts and real-data qualification remain open.
+    verification: [tests/test_mesh_review_guards.py, tests/integration/test_mesh_publication.py]
+    handoff: ../enhancement-1.0.md
+    related_proposals: [P3-11, P4-16]
+    scope: Flat polyMesh storage, regional three-way merge, regeneration, validation and review.
+    follow_up: Measure codec and checkout performance separately after correctness qualification.
   engineering_formats:
     status: Proposed. For current support follow artifact_ingest, mesh_preview and step_iges_preview below.
     common_plan: future enhancement plans/codec/README.md

@@ -28,7 +28,7 @@ Because of this split, a file can be re-encoded without changing history. Keep i
 | `talos mesh inspect` output | `mesh::inspect_layout` in `mesh/mod.rs` |
 | STL codec | `mesh/` (`canon.rs`, `segment.rs`, `cell.rs`, `normals.rs`, `aux.rs`, `ord.rs`, `head.rs`) |
 | UGRID codec | `mesh/ugrid.rs`, with an optional GPU plugin in `mesh/ugrid/cuda.rs` |
-| OpenFOAM polyMesh delta | `polymesh/` (matching, topology, points), `cas/polymesh_delta.rs` (decoder), `repo/polymesh_delta.rs` (directory prepass during `add`) |
+| OpenFOAM polyMesh delta | `polymesh/` (matching, topology, points, views, validation, composition), `cas/polymesh_delta.rs` (decoder), `repo/polymesh_delta/` (consecutive anchor selection and directory prepass during `add`) |
 | File classification | `ArtifactKind::classify` in `objects/mod.rs` |
 | Codec settings and `talos config` keys | `CodecSection`, `MeshCodecSection` and `get_key`/`set_key`/`unset_key` in `repo/config.rs` |
 | Ingest entry point | `TalosRepo::add` and `ingest_bytes_with_config` in `repo/mod.rs` |

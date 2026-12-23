@@ -2,7 +2,6 @@
 
 import json
 import shutil
-from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -11,14 +10,24 @@ from pydantic import BaseModel, Field
 
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.commits import CommitPlan, commit_changes
+from talos_ci.server.mesh_merges import (
+    check_merge_version,
+    enrich_merge_payload,
+    finalize_branch_merge,
+    merge_for_write,
+    merge_root,
+    published_merge_payload,
+    read_merge_state,
+    start_branch_merge,
+    validate_freshness,
+    write_merge_state,
+)
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import (
     branch_name,
     branch_tip,
     enforce_locks,
-    initialize_workspace,
     protect_branch,
-    publish_snapshot,
     release_workspace,
     repo_lock,
     safe_path,
@@ -54,17 +63,18 @@ class Merge(BaseModel):
 class Resolve(BaseModel):
     branch: str
     path: str
-    side: Literal["ours", "theirs","manual"]
-    text: str | None = Field(None,max_length=2_000_000)
+    side: Literal["ours", "theirs", "manual", "base"]
+    text: str | None = Field(None, max_length=2_000_000)
+    region: str | None = Field(default=None, max_length=128)
+    whole_mesh: bool = False
+    operation_id: str | None = None
+    expected_generation: int | None = None
+    request_id: str | None = Field(default=None, max_length=128)
 
 
 class Lock(BaseModel):
     path: str
     reason: str = Field(default="", max_length=1024)
-
-
-def merge_root(repo: TalosRepository, branch: str) -> Path:
-    return repo.root / ".talos" / "workbench-merges" / sha256(branch.encode()).hexdigest()
 
 
 def path_at(root: Path, path: str) -> Path:
@@ -166,91 +176,36 @@ def _refresh_reviews(request,repo,repository,branch,snapshot,actor):
     )
 
 
-def _conflict_payload(scratch: TalosRepository) -> list[dict]:
-    items = []
-    for conflict in scratch.status()["conflicts"]:
-        entry = dict(conflict)
-        if not conflict["kind"].startswith("binary"):
-            target = path_at(scratch.root, conflict["path"])
-            if target.is_file():
-                try:
-                    entry["text"] = target.read_text(encoding="utf-8")
-                except UnicodeDecodeError:
-                    pass
-        items.append(entry)
-    return items
-
-
 @router.get("/merge")
-def pending_merge(branch: str, repository: Repository) -> dict:
+def pending_merge(
+    repo: str, branch: str, repository: Repository, request: Request, user: CurrentUser
+) -> dict:
     location = merge_root(repository, branch_name(branch))
     with repo_lock(repository):
-        if not (location / "state.json").is_file():
-            return {"status": "none", "conflicts": []}
-        state = json.loads((location / "state.json").read_text())
+        state = read_merge_state(location)
+        if state is None:
+            return {"schema_version": 2, "status": "none", "pending": False, "conflicts": [], "mesh_merge": None}
+        if state.get("published_snapshot") or (
+            state.get("prepared_snapshot") and branch_tip(repository, state["branch"]) == state["prepared_snapshot"]
+        ):
+            return published_merge_payload(request, repo, user, state)
         scratch = TalosRepository.open(location / "worktree")
-        return {**state, "status": "conflict", "conflicts": _conflict_payload(scratch)}
+        return enrich_merge_payload(request, repo, user, scratch, state)
 
 
 @router.post("/merge")
 def merge(repo: str, body: Merge, repository: Repository, request: Request, user: CurrentUser) -> dict:
     role = require_repo_role(request, user, repo, "write")
-    branch = branch_name(body.branch)
-    protect_branch(branch, role)
-    location = merge_root(repository, branch)
-    with repo_lock(repository):
-        if location.exists():
-            raise HTTPException(409, "A merge is already pending on this branch.")
-        parent = branch_tip(repository, branch)
-        if parent is None:
-            raise HTTPException(404, "Target branch has no snapshots.")
-        try:
-            source = repository.get_snapshot(body.source)["id"]
-            for entry in repository.snapshot_tree(source)["entries"]:
-                safe_path(repository.root, entry["path"])
-        except (RuntimeError, ValueError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        scratch_path = location / "worktree"
-        scratch_path.mkdir(parents=True)
-        keep = False
-        try:
-            scratch = initialize_workspace(repository, scratch_path, parent, branch=branch)
-            report = scratch.merge(source, author=user.commit_author, strategy=body.strategy)
-            if report["status"] == "squashed":
-                report["snapshot_id"] = scratch.commit(f"Squash {body.source} into {branch}", author=user.commit_author)
-            if report["status"] == "conflict":
-                state = {
-                    "branch": branch,
-                    "parent": parent,
-                    "source": source,
-                    "source_branch": body.source,
-                    "strategy": body.strategy,
-                    "actor": user.username,
-                }
-                (location / "state.json").write_text(json.dumps(state))
-                keep = True
-                return {**report, **state, "conflicts": _conflict_payload(scratch)}
-            if report["snapshot_id"] != parent:
-                publish_snapshot(repository, scratch, branch, parent, report["snapshot_id"], user.username)
-                _refresh_reviews(request, repo, repository, branch, report["snapshot_id"], user.username)
-            return report
-        except (RuntimeError, OSError, ValueError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        finally:
-            if not keep:
-                shutil.rmtree(location)
-                release_workspace(repository, scratch_path)
-
-
-def merge_for_write(repository: Repository, branch: str, actor: str, role: str) -> tuple[Path, dict]:
-    location = merge_root(repository, branch)
-    try:
-        state = json.loads((location / "state.json").read_text())
-    except FileNotFoundError as exc:
-        raise HTTPException(404, "No merge is pending on this branch.") from exc
-    if state["actor"] != actor and role != "admin":
-        raise HTTPException(403, "This merge belongs to another user.")
-    return location, state
+    return start_branch_merge(
+        request=request,
+        repo=repo,
+        repository=repository,
+        user=user,
+        role=role,
+        branch=body.branch,
+        source_rev=body.source,
+        strategy=body.strategy,
+    )
 
 
 @router.post("/resolve")
@@ -258,11 +213,51 @@ def resolve(repo: str, body: Resolve, repository: Repository, request: Request, 
     role = require_repo_role(request, user, repo, "write")
     branch = branch_name(body.branch)
     protect_branch(branch, role)
+    if body.region is not None and body.whole_mesh:
+        raise HTTPException(422, "Cannot combine region and whole_mesh resolution.")
     with repo_lock(repository):
         location, state = merge_for_write(repository, branch, user.username, role)
-        if branch_tip(repository, branch) != state["parent"]:
-            raise HTTPException(409, "Branch moved since the merge started. Cancel the merge and try again.")
+        check_merge_version(state, body.operation_id)
+        validate_freshness(repository, state)
         scratch = TalosRepository.open(location / "worktree")
+        if body.region is not None:
+            if body.side == "manual":
+                raise HTTPException(422, "Region resolution requires ours, theirs, or base.")
+            try:
+                updated = scratch.resolve_mesh_region(
+                    body.path,
+                    body.region,
+                    body.side,
+                    expected_generation=body.expected_generation,
+                    actor=user.username,
+                    request_id=body.request_id,
+                )
+            except RuntimeError as exc:
+                status = 409 if "stale" in str(exc).lower() else 422
+                raise HTTPException(status, str(exc)) from exc
+            state["generation"] = updated["generation"]
+            write_merge_state(location, state)
+            return enrich_merge_payload(request, repo, user, scratch, state)
+        if body.whole_mesh:
+            if body.side == "manual":
+                raise HTTPException(422, "Whole-mesh resolution requires ours, theirs, or base.")
+            try:
+                updated = scratch.resolve_mesh_whole_group(
+                    body.path,
+                    body.side,
+                    expected_generation=body.expected_generation,
+                    actor=user.username,
+                    request_id=body.request_id,
+                )
+            except RuntimeError as exc:
+                status = 409 if "stale" in str(exc).lower() else 422
+                raise HTTPException(status, str(exc)) from exc
+            state["generation"] = updated["generation"]
+            write_merge_state(location, state)
+            return enrich_merge_payload(request, repo, user, scratch, state)
+        check_merge_version(state, body.operation_id, body.expected_generation)
+        if body.side == "base":
+            raise HTTPException(422, "Side 'base' requires region or whole_mesh.")
         target = path_at(scratch.root, body.path)
         if body.side == "manual":
             conflict = next((c for c in scratch.status()["conflicts"] if c["path"] == body.path), None)
@@ -272,43 +267,52 @@ def resolve(repo: str, body: Resolve, repository: Repository, request: Request, 
             target.write_text(body.text, encoding="utf-8")
         try:
             scratch.resolve(body.path, body.side)
-            return {**state, "status": "conflict", "conflicts": _conflict_payload(scratch)}
+            return enrich_merge_payload(request, repo, user, scratch, state)
         except RuntimeError as exc:
             raise HTTPException(422, str(exc)) from exc
 
 
 @router.put("/merge")
-def complete_merge(repo: str, branch: str, repository: Repository, request: Request, user: CurrentUser) -> dict:
+def complete_merge(
+    repo: str, branch: str, repository: Repository, request: Request, user: CurrentUser,
+    operation_id: str | None = None, expected_generation: int | None = None,
+) -> dict:
     role = require_repo_role(request, user, repo, "write")
-    branch = branch_name(branch)
-    protect_branch(branch, role)
-    with repo_lock(repository):
-        location, state = merge_for_write(repository, branch, user.username, role)
-        if branch_tip(repository, branch) != state["parent"]:
-            raise HTTPException(409, "Branch moved since the merge started.")
-        scratch = TalosRepository.open(location / "worktree")
-        status = scratch.status()
-        if status["conflicts"]:
-            raise HTTPException(409, "Resolve all conflicts before completing the merge.")
-        enforce_locks(repository, {item["path"] for item in status["staged"]}, user.username)
-        verb = "Squash" if state.get("strategy") == "squash" else "Merge"
-        snapshot = scratch.commit(
-            f"{verb} {state['source'][:12]} into {branch}", author=user.commit_author
-        )
-        publish_snapshot(repository, scratch, branch, state["parent"], snapshot, user.username)
-        _refresh_reviews(request, repo, repository, branch, snapshot, user.username)
-        shutil.rmtree(location)
-        release_workspace(repository, location / "worktree")
-        return {"status": "merged", "snapshot_id": snapshot, "conflicts": []}
+    return finalize_branch_merge(
+        request=request,
+        repo=repo,
+        repository=repository,
+        user=user,
+        role=role,
+        branch=branch,
+        operation_id=operation_id,
+        expected_generation=expected_generation,
+    )
 
 
 @router.delete("/merge")
-def cancel_merge(repo: str, branch: str, repository: Repository, request: Request, user: CurrentUser) -> dict:
+def cancel_merge(
+    repo: str, branch: str, repository: Repository, request: Request, user: CurrentUser,
+    operation_id: str | None = None, expected_generation: int | None = None,
+) -> dict:
     role = require_repo_role(request, user, repo, "write")
     with repo_lock(repository):
-        location, _ = merge_for_write(repository, branch_name(branch), user.username, role)
-        shutil.rmtree(location)
-        release_workspace(repository, location / "worktree")
+        location, state = merge_for_write(repository, branch_name(branch), user.username, role)
+        check_merge_version(state, operation_id, expected_generation)
+        if state.get("published_snapshot") or (
+            state.get("prepared_snapshot") and branch_tip(repository, state["branch"]) == state["prepared_snapshot"]
+        ):
+            raise HTTPException(409, "Merge already published. Finish bookkeeping instead.")
+        worktree = location / "worktree"
+        if (worktree / ".talos" / "index.sqlite").is_file():
+            try:
+                scratch = TalosRepository.open(worktree)
+                if scratch.pending_mesh_merge() is not None:
+                    scratch.finish_merge_v2(abort=True)
+            except RuntimeError:
+                pass
+        shutil.rmtree(location, ignore_errors=True)
+        release_workspace(repository, worktree)
     return {"ok": True}
 
 

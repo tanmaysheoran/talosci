@@ -113,3 +113,4 @@ sources:
 length_exceptions:
   crates/talos-core/src/audit/mod.rs: Receipt schema, canonical field order and verification remain together
     for hash chain compatibility.
+  crates/talos-core/src/repo/gc.rs: Root discovery across snapshots, pins, pending mesh operations and retention windows shares one reachability sweep.

@@ -107,7 +107,9 @@ def initialize_workspace(
     workspace = TalosRepository.open(root)
     if parent and branch:
         workspace.set_branch_ref(branch, parent)
-    parent_paths = [entry["path"] for entry in source.snapshot_tree(parent)["entries"]] if parent else []
+    parent_entries = source.snapshot_tree(parent)["entries"] if parent else []
+    mode_by_path = {entry["path"]: entry.get("mode", "0644") for entry in parent_entries}
+    parent_paths = [entry["path"] for entry in parent_entries]
     if materialize is not None:
         wanted = set(materialize) | {".talosignore"}
         paths = [p for p in parent_paths if p in wanted]
@@ -121,13 +123,25 @@ def initialize_workspace(
         dest = safe_path(root, path)
         if working:
             original_path = safe_path(source.root, path)
+            if original_path.is_symlink():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(os.readlink(original_path), dest)
+                continue
             if not original_path.is_file():
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(original_path, dest)
+            shutil.copymode(original_path, dest)
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(source.read_snapshot_file(parent, path))
+            raw = source.read_snapshot_file(parent, path)
+            mode = mode_by_path.get(path, "0644")
+            if mode == "120000":
+                os.symlink(raw.decode("utf-8"), dest)
+            else:
+                dest.write_bytes(raw)
+                if mode == "0755":
+                    dest.chmod(0o755)
     return workspace
 
 
@@ -168,6 +182,7 @@ def enforce_locks(source: TalosRepository, changes: set[str], actor: str) -> Non
 def publish_snapshot(
     source: TalosRepository, scratch: TalosRepository, branch: str,
     parent: str | None, snapshot: str, actor: str, *, new_branch: bool = False,
+    expected_source: tuple[str, str] | None = None,
 ) -> None:
     with repo_lock(source):
         expected_tip = None if new_branch else parent
@@ -176,14 +191,26 @@ def publish_snapshot(
                 409,
                 "Branch already exists." if new_branch else "Branch moved since the selected snapshot.",
             )
-        new = {entry["path"]: entry["artifact_id"] for entry in scratch.snapshot_tree(snapshot)["entries"]}
-        old = {
-            entry["path"]: entry["artifact_id"] for entry in source.snapshot_tree(parent)["entries"]
-        } if parent else {}
+        if expected_source is not None:
+            src_branch, src_expected = expected_source
+            if branch_tip(source, src_branch) != src_expected:
+                raise HTTPException(
+                    409,
+                    f"Source branch '{src_branch}' moved since the merge started.",
+                )
+        new_entries = scratch.snapshot_tree(snapshot)["entries"]
+        old_entries = source.snapshot_tree(parent)["entries"] if parent else []
+        new = {entry["path"]: (entry["artifact_id"], entry.get("mode", "0644")) for entry in new_entries}
+        old = {entry["path"]: (entry["artifact_id"], entry.get("mode", "0644")) for entry in old_entries}
         changes = {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
         enforce_locks(source, changes, actor)
         for path in changes & new.keys():
-            import_artifact_layout(source, scratch, new[path])
+            import_artifact_layout(source, scratch, new[path][0])
+        for item in scratch.snapshot_derivations(snapshot):
+            deriv = item["derivation"]
+            for artifact in (*deriv["inputs"].values(), *deriv["outputs"].values()):
+                import_artifact_layout(source, scratch, artifact)
+            source.index_imported_derivation(item["id"])
         source.index_imported_snapshot(snapshot)
         if not source.compare_and_swap_branch(
             branch, expected_tip, snapshot, actor=actor, operation="workbench_publish"

@@ -235,6 +235,7 @@ impl TalosRepo {
         run: impl FnOnce(&mut Workspace<'_>) -> Result<T>,
     ) -> Result<T> {
         let _guard = self.write_lock()?;
+        let active_mesh = self.index.active_mesh_operation()?;
         let db = self.index.connection();
         db.execute_batch(&self.index.local_sql("DELETE FROM {workspace_commit};"))?;
         let tx = rusqlite::Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
@@ -274,12 +275,27 @@ impl TalosRepo {
             Ok(output)
         })();
         self.recover_workspace()?;
+        if result.is_ok() {
+            if let Some(op) = active_mesh {
+                if self.index.active_mesh_operation()?.is_none() {
+                    self.cleanup_mesh_side_dir(&op.operation_id);
+                }
+            }
+        }
         self.flush_pending_ref_audit()?;
         result
     }
 }
 
 impl Workspace<'_> {
+    pub(in crate::repo) fn planned_fingerprints(&self) -> BTreeMap<String, Option<Hash>> {
+        self.journal
+            .changes
+            .iter()
+            .map(|c| (c.path.clone(), c.after))
+            .collect()
+    }
+
     fn persist(&self) -> Result<()> {
         atomic_write(
             &self.dir.join("journal.json"),

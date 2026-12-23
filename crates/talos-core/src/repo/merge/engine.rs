@@ -36,8 +36,25 @@ impl TalosRepo {
                     "unknown merge strategy".into(),
                 ));
             }
+            let (branch_opt, _) = self.read_head()?;
             let ours = self.resolve_rev("HEAD")?;
             let theirs = self.resolve_rev(rev)?;
+            let source_ref = {
+                let candidates = if rev.starts_with("refs/") {
+                    vec![rev.to_string()]
+                } else {
+                    vec![format!("refs/heads/{rev}"), format!("refs/remotes/{rev}")]
+                };
+                let mut matched = None;
+                for candidate in candidates {
+                    if self.index.get_ref(&candidate)? == Some(theirs) {
+                        matched = Some(candidate);
+                        break;
+                    }
+                }
+                matched
+            };
+            let target_ref = branch_opt.as_ref().map(|b| format!("refs/heads/{b}"));
             let lca = self.find_lca(ours, theirs)?;
             if lca == Some(theirs) {
                 return Ok(MergeReport::done("already_up_to_date", Some(ours), vec![]));
@@ -45,7 +62,7 @@ impl TalosRepo {
             if lca == Some(ours) && matches!(strategy, "default" | "ff-only") {
                 self.validate_snapshot(&theirs.to_hex(), "merge-fast-forward")?;
                 self.replace_tree(work, &self.entries(Some(theirs))?, !lazy.is_empty(), false)?;
-                self.publish_head(self.read_head()?.0.as_deref(), theirs, "merge")?;
+                self.publish_head(branch_opt.as_deref(), theirs, "merge")?;
                 return Ok(MergeReport::done("fast_forward", Some(theirs), vec![]));
             }
             if strategy == "ff-only" {
@@ -53,15 +70,68 @@ impl TalosRepo {
                     "merge requires a merge commit".into(),
                 ));
             }
-            let (merged_paths, conflicts) = self.apply_delta(work, lca, Some(theirs))?;
+            let mesh_base = self.find_mesh_merge_base(ours, theirs)?;
+            let (resolved_base, base_evidence_json) = match mesh_base {
+                crate::repo::merge::polymesh::groups::MeshMergeBase::None => {
+                    (lca, serde_json::json!({ "kind": "none" }).to_string())
+                }
+                crate::repo::merge::polymesh::groups::MeshMergeBase::Unique(id) => (
+                    Some(id),
+                    serde_json::json!({ "kind": "unique", "base": id }).to_string(),
+                ),
+                crate::repo::merge::polymesh::groups::MeshMergeBase::Equivalent {
+                    chosen,
+                    candidates,
+                } => (
+                    Some(chosen),
+                    serde_json::json!({
+                        "kind": "equivalent",
+                        "chosen": chosen,
+                        "candidates": candidates,
+                    })
+                    .to_string(),
+                ),
+                crate::repo::merge::polymesh::groups::MeshMergeBase::Ambiguous { candidates } => {
+                    return Err(TalosError::MergeConflict(format!(
+                        "ambiguous_merge_base: {} incomparable merge bases with differing polyMesh inventories",
+                        candidates.len()
+                    )));
+                }
+            };
             let squash = strategy == "squash";
+            let outcome = self.apply_delta_with_mesh(
+                work,
+                crate::repo::merge::polymesh::orchestrate::DeltaContext {
+                    kind: if squash { "squash" } else { "merge" },
+                    strategy,
+                    source_rev: rev,
+                    target_ref,
+                    expected_target: Some(ours),
+                    source_ref,
+                    expected_source: Some(theirs),
+                    base_snapshot: resolved_base,
+                    ours_snapshot: Some(ours),
+                    theirs_snapshot: Some(theirs),
+                    base_evidence_json,
+                    lazy: lazy.clone(),
+                    sparse: status.sparse_excluded.clone(),
+                    squash,
+                    actor: author
+                        .map(str::to_string)
+                        .unwrap_or_else(|| self.effective_author()),
+                    allow_persist_pending: true,
+                },
+            )?;
+            let merged_paths = outcome.merged_paths;
+            let conflicts = outcome.conflicts;
+            let has_pending_mesh = outcome.pending_mesh.is_some();
             if !squash {
                 atomic_write(
                     &self.talos_dir.join(MERGE_HEAD_FILE),
                     theirs.to_hex().as_bytes(),
                 )?;
             }
-            if !conflicts.is_empty() {
+            if !conflicts.is_empty() || has_pending_mesh {
                 let paths = merged_paths
                     .iter()
                     .cloned()
@@ -93,89 +163,12 @@ impl TalosRepo {
                 &format!("Merge '{rev}'"),
                 author,
                 ActorType::Human,
-                vec![],
+                outcome.carried_derivations,
                 None,
                 vec![],
             )?;
             Ok(MergeReport::done("merged", Some(id), merged_paths))
         })
-    }
-
-    pub(in crate::repo) fn apply_delta(
-        &self,
-        work: &mut Workspace,
-        base: Option<Hash>,
-        incoming: Option<Hash>,
-    ) -> Result<(Vec<String>, Vec<ConflictRecord>)> {
-        let base = self.entries(base)?;
-        let ours = self.staged_entries()?;
-        let theirs = self.entries(incoming)?;
-        let mut changes = BTreeMap::new();
-        let mut conflicts = Vec::new();
-        let sparse = self.sparse_rules()?;
-        let promises = self.promises()?;
-        for path in base.keys().chain(theirs.keys()).collect::<BTreeSet<_>>() {
-            let b = base.get(path);
-            let o = ours.get(path);
-            let t = theirs.get(path);
-            if o == t || b == t {
-                continue;
-            }
-            let entry = if b == o {
-                theirs.get(path).cloned()
-            } else {
-                match self.combine_entries(path, b, o, t)? {
-                    CombineOutcome::Merged(entry) => Some(entry),
-                    CombineOutcome::Conflict(kind, marked) => {
-                        if let Some(bytes) = marked.filter(|_| sparse.includes(path)) {
-                            let mode = o.map_or("0644", |e| e.mode.as_str());
-                            work.prepare_mode_bytes(path, &bytes, mode, o.is_some(), false)?;
-                        }
-                        let conflict = ConflictRecord {
-                            path: path.clone(),
-                            base_artifact_id: b.map(|e| e.artifact_id),
-                            ours_artifact_id: o.map(|e| e.artifact_id),
-                            theirs_artifact_id: t.map(|e| e.artifact_id),
-                            kind,
-                        };
-                        self.index.upsert_conflict(&conflict)?;
-                        self.index.set_conflict_entries(path, o, t)?;
-                        conflicts.push(conflict);
-                        continue;
-                    }
-                }
-            };
-            let materialize = if let Some(entry) = &entry {
-                let previously_deferred = entry.hydration == Hydration::Lazy
-                    && self
-                        .index
-                        .get_working_stat(path)?
-                        .is_some_and(|stat| !stat.hydrated);
-                sparse.includes(path)
-                    && !previously_deferred
-                    && !self.is_filtered(entry, &promises)?
-            } else {
-                false
-            };
-            if materialize || o.is_some() {
-                work.prepare(
-                    path,
-                    entry.as_ref().filter(|_| materialize),
-                    o.is_some(),
-                    false,
-                )?;
-            }
-            changes.insert(path.clone(), (entry, materialize));
-        }
-        work.apply()?;
-        for (path, (entry, materialize)) in &changes {
-            self.stage_entry(path, entry.as_ref())?;
-            match entry {
-                Some(e) => self.refresh_stat(e, *materialize)?,
-                None => self.index.delete_working_stat(path)?,
-            }
-        }
-        Ok((changes.into_keys().collect(), conflicts))
     }
 
     pub(in crate::repo) fn combine_entries(
@@ -339,42 +332,55 @@ impl TalosRepo {
                 ));
             }
             if abort {
-                let old = self.entries(Some(head))?;
-                for path in &state.paths {
-                    let entry = old
-                        .get(path)
-                        .filter(|_| !state.lazy.contains(path) && !state.sparse.contains(path));
-                    work.prepare(path, entry, true, true)?;
-                }
-                work.apply()?;
-                for path in &state.paths {
-                    self.index.delete_staging(path)?;
-                    self.index.delete_conflict(path)?;
-                    self.index.delete_working_stat(path)?;
-                    if let Some(e) = old.get(path) {
-                        self.refresh_stat(
-                            e,
-                            !state.lazy.contains(path) && !state.sparse.contains(path),
-                        )?;
+                let had_mesh = self.abort_active_mesh_operation(work)?;
+                if !had_mesh {
+                    let old = self.entries(Some(head))?;
+                    for path in &state.paths {
+                        let entry = old
+                            .get(path)
+                            .filter(|_| !state.lazy.contains(path) && !state.sparse.contains(path));
+                        work.prepare(path, entry, true, true)?;
+                    }
+                    work.apply()?;
+                    for path in &state.paths {
+                        self.index.delete_staging(path)?;
+                        self.index.delete_conflict(path)?;
+                        self.index.delete_working_stat(path)?;
+                        if let Some(e) = old.get(path) {
+                            self.refresh_stat(
+                                e,
+                                !state.lazy.contains(path) && !state.sparse.contains(path),
+                            )?;
+                        }
                     }
                 }
                 if pending.try_exists()? {
                     fs::remove_file(pending)?;
                 }
-            } else if !self.index.list_conflicts()?.is_empty() {
-                return Err(TalosError::MergeConflict(
-                    "resolve pending conflicts first".into(),
-                ));
-            } else if !state.squash {
-                let id = self.commit_staged(
-                    &format!("Merge {}", state.incoming),
-                    None,
-                    ActorType::Human,
-                    vec![],
-                    None,
-                    vec![],
-                )?;
-                return Ok(MergeReport::done("merged", Some(id), state.paths));
+            } else {
+                let mut all_paths = state.paths.clone();
+                let applied_mesh = self.apply_ready_mesh_operation(work)?;
+                all_paths.extend(applied_mesh);
+                all_paths.sort();
+                all_paths.dedup();
+                if !self.index.list_conflicts()?.is_empty() {
+                    return Err(TalosError::MergeConflict(
+                        "resolve pending conflicts first".into(),
+                    ));
+                }
+                if !state.squash {
+                    let id = self.commit_staged(
+                        &format!("Merge {}", state.incoming),
+                        None,
+                        ActorType::Human,
+                        vec![],
+                        None,
+                        vec![],
+                    )?;
+                    return Ok(MergeReport::done("merged", Some(id), all_paths));
+                } else if let Some(op) = self.index.active_mesh_operation()? {
+                    self.index.delete_mesh_operation(&op.operation_id)?;
+                }
             }
             if state_path.try_exists()? {
                 fs::remove_file(state_path)?;

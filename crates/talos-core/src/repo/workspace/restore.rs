@@ -4,13 +4,23 @@ use super::*;
 impl TalosRepo {
     pub fn unstage(&self, paths: &[String]) -> Result<()> {
         self.transition(|_| {
-            if paths.is_empty() {
-                return self.index.clear_staging();
+            let targets = if paths.is_empty() {
+                self.index
+                    .list_staging()?
+                    .into_iter()
+                    .map(|row| row.path)
+                    .collect()
+            } else {
+                paths
+                    .iter()
+                    .map(|p| self.normalize_rel_path(p))
+                    .collect::<Result<BTreeSet<_>>>()?
+            };
+            self.guard_mesh_paths_on_stage(&targets)?;
+            for path in &targets {
+                self.index.delete_staging(path)?;
             }
-            for raw in paths {
-                self.index.delete_staging(&self.normalize_rel_path(raw)?)?;
-            }
-            Ok(())
+            self.invalidate_mesh_inputs(&targets)
         })
     }
 
@@ -27,6 +37,7 @@ impl TalosRepo {
                 .iter()
                 .map(|p| self.normalize_rel_path(p))
                 .collect::<Result<BTreeSet<_>>>()?;
+            self.guard_mesh_paths_on_stage(&paths)?;
             for path in &paths {
                 let target = from.get(path);
                 if target.is_none() && !current.contains_key(path) && !head.contains_key(path) {
@@ -49,7 +60,9 @@ impl TalosRepo {
                     )?;
                 }
             }
-            if !staged {
+            if staged {
+                self.invalidate_mesh_inputs(&paths)?;
+            } else {
                 work.apply()?;
                 for path in &paths {
                     self.index.delete_working_stat(path)?;

@@ -2,6 +2,7 @@ schema_version: 1
 subsystem: bindings
 purpose: Expose the Rust repository through NativeRepo and TalosRepository.
 invariants:
+- Expose the native canonical mesh policy digest to hosted callers for comparisons against the authoritative repository.
 - Resolve optional components on demand and preserve old import paths through explicit module aliases.
 - The Python object owns a native handle. PyO3 methods acquire its guard before borrowing TalosRepo. Return
   owned JSON, strings or byte buffers and map Rust failures to Python exceptions. Optional extras load only
@@ -117,6 +118,7 @@ sources:
   crates/talos-py/src/changes.rs: Bind reset, restore, rm, mv, compare, hunk staging, stash, and sequencer operations to PyO3.
   crates/talos-py/src/history.rs: Bind commit, branch, log, snapshot, derivation, and lineage queries to PyO3.
   crates/talos-py/src/lib.rs: Define NativeRepo mutex helpers, error mapping, global config, and top-level PyO3 exports.
+  crates/talos-py/src/mesh_merge.rs: Bind grouped OpenFOAM mesh merge, preview, region resolution, and approval methods to PyO3.
   crates/talos-py/src/recovery.rs: Bind revision resolution, tags, reflog, branch tracking, and strategy merges to PyO3.
   crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, and audit ledger methods to PyO3.
   crates/talos-py/src/sync.rs: Bind remotes, raw blob transfer, inventory collection, and CAS branch updates to PyO3.
@@ -127,6 +129,7 @@ sources:
   python/talos_ci/__init__.py: TalosCI version control and optional simulation tooling for engineering models.
   python/talos_ci/_optional.py: Check optional modules lazily and distinguish local plugin setup from host-only installs.
   python/talos_ci/changes.py: Wrap workspace diff, patch staging, reset, restore, rm, mv, and stash native bindings.
+  python/talos_ci/mesh_merge.py: Wrap grouped OpenFOAM mesh merge review, preview, region resolution, and export bindings.
   python/talos_ci/references.py: Branch, release, recovery and remote operations on a native repository.
   python/talos_ci/replay.py: Expose ordered replay plans, history replacement and restart controls to Python.
   python/talos_ci/vcs.py: Own NativeRepo and expose typed Python repository operations.
