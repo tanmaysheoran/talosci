@@ -34,7 +34,7 @@ impl TalosRepo {
                 objects_set.insert(entry.artifact_id);
                 let art: Artifact = self.objects.get(&entry.artifact_id)?;
                 layouts_set.insert(art.content_hash);
-                let layout = self.load_layout(&art.content_hash)?;
+                let layout = self.inventory_layout(&art)?;
                 for ch in layout.referenced_chunks() {
                     if entry.hydration == Hydration::Lazy {
                         lazy_chunks.insert(ch);
@@ -51,7 +51,7 @@ impl TalosRepo {
                     objects_set.insert(*aid);
                     let art: Artifact = self.objects.get(aid)?;
                     layouts_set.insert(art.content_hash);
-                    let layout = self.load_layout(&art.content_hash)?;
+                    let layout = self.inventory_layout(&art)?;
                     eager_chunks.extend(layout.referenced_chunks());
                 }
             }
@@ -72,6 +72,17 @@ impl TalosRepo {
             chunks: all_chunks.into_iter().collect(),
             lazy_chunks: only_lazy,
         })
+    }
+
+    fn inventory_layout(&self, artifact: &Artifact) -> Result<Layout> {
+        let layout = self.load_layout(&artifact.content_hash)?;
+        if layout.size_bytes != artifact.size_bytes {
+            return Err(TalosError::InvalidOperation(format!(
+                "layout size does not match artifact content {}",
+                artifact.content_hash
+            )));
+        }
+        Ok(layout)
     }
 
     pub fn has_raw_blob(&self, kind: &str, h: &Hash) -> Result<bool> {

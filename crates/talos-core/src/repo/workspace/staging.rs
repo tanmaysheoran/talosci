@@ -26,10 +26,11 @@ impl TalosRepo {
             .filter(|path| !head_tree_entries.contains_key(path))
             .collect::<HashSet<_>>();
         let mut targets: BTreeSet<String> = BTreeSet::new();
+        let mut prefixes: Vec<String> = Vec::new();
         for raw in raw_paths {
             let trimmed = raw.trim();
             if trimmed == "." || trimmed == "./" || trimmed.is_empty() {
-                targets.extend(self.walk_workspace(&ignore)?);
+                prefixes.push(String::new());
                 targets.extend(head_tree_entries.keys().chain(&staged_additions).cloned());
                 continue;
             }
@@ -41,17 +42,21 @@ impl TalosRepo {
                 .chain(&staged_additions)
                 .filter(|path| path.starts_with(&prefix));
             if fs::symlink_metadata(&abs).is_ok_and(|meta| meta.is_dir()) {
-                targets.extend(
-                    self.walk_workspace(&ignore)?
-                        .into_iter()
-                        .filter(|r| r.starts_with(&prefix)),
-                );
                 targets.extend(tracked.cloned());
+                prefixes.push(prefix);
             } else if !file_mode::present(&abs)? && tracked.clone().next().is_some() {
                 targets.extend(tracked.cloned());
             } else {
                 targets.insert(rel);
             }
+        }
+        if !prefixes.is_empty() {
+            prefixes.sort();
+            prefixes.dedup_by(|next, kept| next.starts_with(kept.as_str()));
+            targets.extend(self.walk_workspace(&ignore)?.into_iter().filter(|path| {
+                let after = prefixes.partition_point(|prefix| prefix <= path);
+                after > 0 && path.starts_with(&prefixes[after - 1])
+            }));
         }
         targets.retain(|rel| {
             !rel.split('/').any(ignore::reserved)

@@ -521,7 +521,7 @@ Fetch with `talos fetch origin` before merging or rebasing. Ordinary pushes requ
 
 On Unix, Talos syncs new and newly adopted content and its directories before publishing a dependent branch, tag or index record. This needs storage that honors sync requests, so keep backups. See [when a write is saved](docs-site/src/content/docs/handbook/store.md#when-is-a-write-saved), [what to do if one fails](docs-site/src/content/docs/handbook/restore.md#if-a-storage-write-fails) and the [qualification report](reports/cas-power-loss-durability.html).
 
-Hosted batch transfers are [available for isolated testing](./docs/DEPLOYMENT.md#testing-hosted-batch-transfers). They are disabled by default. Ordinary sync commands continue to use the existing transport.
+Hosted batch transfers are [available for isolated testing](./docs/DEPLOYMENT.md#testing-hosted-batch-transfers). The default client uses `TALOS_TRANSFER_MODE=legacy`. Set `auto` to negotiate a compatible path or `batch` to require it. A hosted `--depth` or `--filter blob:none` clone acquires only the chosen branch and requires `subset-v1` on the server. An unsupported explicit selection fails before clone initialization. See the [hosted transfer examples](./docs-site/src/content/docs/handbook/interchange.md#hosted-transfers).
 
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).
 

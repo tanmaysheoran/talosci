@@ -147,6 +147,8 @@ class HttpRemoteBackend:
 
     def request(self, method: str, path: str, **kwargs) -> httpx.Response:
         target = f"{self.base}/{path}" if path else self.base
+        if self._batch is not None:
+            kwargs["follow_redirects"] = False
         try:
             return self.client.request(
                 method,
@@ -163,6 +165,8 @@ class HttpRemoteBackend:
         return response_ok(response, origin=self.origin)
 
     def repo_info(self) -> dict:
+        if self._batch is not None and not self._batch.closed:
+            return self._batch.metadata
         return self._ok(self.request("GET", "")).json()
 
     def blob_path(self, key: str) -> str:
@@ -196,13 +200,21 @@ class HttpRemoteBackend:
         return result
 
     def list_refs(self) -> dict[str, str]:
-        info = self.repo_info()
-        refs = {
-            checked_ref(f"refs/heads/{branch['name']}"): checked_hash(branch["target"])
-            for branch in info["branches"]
-        }
-        for tag in info.get("tags", []):
-            refs[checked_ref(f"refs/tags/{tag['name']}")] = checked_hash(tag["target"])
+        return self.metadata_refs(self.repo_info())
+
+    @staticmethod
+    def metadata_refs(info: dict) -> dict[str, str]:
+        refs = {}
+        for prefix, entries in (("heads", info.get("branches")), ("tags", info.get("tags", []))):
+            if not isinstance(entries, list) or any(
+                not isinstance(row, dict) or not isinstance(row.get("name"), str) for row in entries
+            ):
+                raise ValueError("Invalid remote reference list.")
+            for row in entries:
+                name = checked_ref(f"refs/{prefix}/{row['name']}")
+                if name in refs:
+                    raise ValueError("Duplicate remote reference.")
+                refs[name] = checked_hash(row.get("target"))
         return refs
 
     def ensure_tags(self) -> None:
@@ -215,7 +227,10 @@ class HttpRemoteBackend:
         return None if response.status_code == 404 else checked_tag(self._ok(response).json(), name)
 
     def publish_tag(self, tag: dict) -> None:
-        self._ok(self.request("PUT", "tags", json=checked_tag(tag, tag["name"])))
+        expected = checked_tag(tag, tag["name"])
+        response = self._ok(self.request("PUT", "tags", json=expected))
+        if self._batch is not None and response.json() != expected:
+            raise ValueError("Invalid tag acknowledgment.")
 
     def get_ref(self, ref_name: str) -> str | None:
         checked_ref(ref_name)
@@ -248,7 +263,9 @@ class HttpRemoteBackend:
         }
         if force:
             payload["force_with_lease"] = True
-        self._ok(self.request("PUT", "refs", json=payload))
+        response = self._ok(self.request("PUT", "refs", json=payload))
+        if self._batch is not None and response.json() != {"target": target}:
+            raise ValueError("Invalid branch acknowledgment.")
 
     def compare_and_swap_ref(
         self, ref_name: str, expected_old: str | None, target_hex: str

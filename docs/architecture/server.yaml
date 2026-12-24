@@ -186,6 +186,8 @@ length_exceptions:
     authenticated server and project fixtures.
 design_notes:
   python/talos_ci/server/transfer_api.py:
+  - Advertise subset-v1 only when explicitly configured with operational probe and read methods.
+    Selection uses the same authorized page routes and native client policy. No new endpoint.
   - ServerSettings.transfer_capabilities defaults to empty. Intersect TALOS_TRANSFER_CAPABILITIES
     with native binding support. Mount before generic blob routes only in account mode. Recheck the
     capability on each call and the write role after receiving an upload. Existing authentication,

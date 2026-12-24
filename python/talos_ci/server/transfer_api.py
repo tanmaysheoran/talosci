@@ -17,6 +17,7 @@ from talos_ci.remote.negotiation import (
     PROBE,
     PROTOCOL_LIMITS,
     READ,
+    SUBSET,
     WRITE,
     ByteBudget,
     CapacityError,
@@ -62,12 +63,15 @@ _REQUIRED_METHODS = {
 def capabilities(settings: ServerSettings) -> list[str]:
     if settings.mode != "server":
         return []
-    return [
+    enabled = [
         name
         for name, methods in _REQUIRED_METHODS.items()
         if name in settings.transfer_capabilities
         and all(callable(getattr(NativeRepo, method, None)) for method in methods)
     ]
+    if SUBSET in settings.transfer_capabilities and PROBE in enabled and READ in enabled:
+        enabled.append(SUBSET)
+    return enabled
 
 
 class _Phases:

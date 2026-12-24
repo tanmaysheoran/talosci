@@ -258,6 +258,26 @@ modules:
     - The repository's offline configuration is enforced.
     - Workspace writes are handled by the guarded Rust hydration path.
 tests:
+- path: crates/talos-core/tests/outgoing_history.rs
+  scenarios:
+  - Extract the same ordered chunk dependencies from valid encodings, rejecting wrong keys, lengths and malformed layouts.
+- path: tests/integration/test_batch_push.py
+  scenarios:
+  - Upload more than 2048 keys per namespace, share chunks, repair old holes and validate complete race winners over TLS.
+  - Reject uncertain delivery, incomplete alternate layouts, lost lazy data and immutable conflicts before publishing a branch.
+- path: tests/integration/test_batch_publication.py
+  scenarios:
+  - Check strict and automatic selection, concurrent branch and lock changes, lost ref and tag responses and local tracking races.
+- path: tests/integration/test_batch_fetch.py
+  scenarios:
+  - Compare TLS clone and fetch reports, then exercise dirty and divergent pull, forced transitions, branch renames and cancellation.
+- path: tests/integration/test_batch_clone.py
+  scenarios:
+  - Share discovery across the full branch set and preserve occupied, replaced and symlinked clone destinations.
+- path: tests/integration/test_hosted_subset.py
+  scenarios:
+  - Restrict branch and payload selection before checkout, hydrate selected paths, and deepen or complete the original tracking target.
+  - Retain promises when subset support disappears. Restore through legacy hydration and subsequent unshallow after service returns.
 - path: tests/integration/test_hosted_acquisition.py
 - path: crates/talos-core/tests/hosted_selection.rs
   scenarios:
@@ -309,6 +329,18 @@ tests:
   scenarios:
   - Check pinned wire vectors, native payload identities, incremental reads, malformed frames, continuation, control limits and memory credits.
 sources:
+  crates/talos-core/src/repo/sync/outgoing.rs: Validate selected layout metadata, logical length and exact chunk dependencies for immutable uploads.
+  crates/talos-core/tests/outgoing_history.rs: Check layout identity, logical size, encoding, unique dependency order and malformed history inputs.
+  python/talos_ci/remote/hosted.py: Select negotiated hosted operations, reconcile uncertain publication and stage full or selected clones.
+  python/talos_ci/remote/send.py: Plan and send missing immutable members in dependency order and preserve legacy upload counters.
+  python/talos_ci/remote/layout_winners.py: Validate selected remote layouts and require a complete winner after an indexed layout conflict.
+  python/talos_ci/remote/receive.py: Feed authorized probe windows and ordered pages to a pinned native acquisition and release the handle on every exit.
+  python/talos_ci/remote/subset.py: Negotiate explicit branch selection, deepen the recorded tracking tip or fetch its full closure.
+  tests/integration/test_batch_publication.py: Check capability combinations, publication readback, lease and lock competition and inconsistent artifact sizes.
+  tests/integration/test_batch_push.py: Compare TLS batch push with legacy transfers, including chunk reuse, layout races, page limits and lost acknowledgments.
+  tests/integration/test_batch_fetch.py: Exercise TLS clone, fetch, pull, prune, tracking races, interrupted reads and receiver cleanup.
+  tests/integration/test_batch_clone.py: Compare advertised branch discovery and reports and reject a competing change to the clone destination.
+  tests/integration/test_hosted_subset.py: Verify selected hosted acquisition, deferred content, exact-path hydration and completion at the recorded tip.
   tests/integration/test_hosted_acquisition.py: Connect the private acquisition API to TLS batch reads, test interrupted selection, competing layouts, mesh restoration and retry.
   crates/talos-core/src/repo/sync/acquire.rs: Bind native selection and limits to an observed tracking state, issue ordered requests and finalize under a single write guard.
   crates/talos-core/src/repo/sync/frontier.rs: Collect breadth-first snapshot generations and typed object waves, aggregating artifact visits and eager requirements.
@@ -371,6 +403,8 @@ sources:
   tests/integration/test_safe_remotes.py: Verify fetch isolation, force-with-lease policy, S3 preconditions, and annotated tag transport.
   tests/integration/test_interchange_cli.py: Cover Git, SSH, hooks, signing, assemblies, bundles, shallow clones and patch exchange through the CLI.
 length_exceptions:
+  tests/integration/test_hosted_subset.py: Compare selected history, promises, deepen and hydration on one merged graph against a native and hosted TLS peer.
+  python/talos_ci/remote/sync.py: Preserve the public orchestration and shared tracking, lease, prune and backend lifetime rules across both hosted transports and plugins.
   tests/test_acquisition.py: A single scripted page source and legacy report oracle cover operation ownership, filtering, linked worktrees and failure cleanup.
   crates/talos-core/src/repo/sync/acquire.rs: The operation specification, legal request and response transitions and terminal publication share a single private state.
   crates/talos-core/src/repo/sync/receive.rs: Layout selection and guarded installation share the same effective winner, spill ownership and coverage checks.
@@ -384,7 +418,53 @@ length_exceptions:
   tests/integration/test_interchange_cli.py: Keep conversion, signed offline releases and authenticated SSH transfer together as CLI interchange acceptance tests.
   tests/test_transfer_frames.py: Framing, control messages, negotiation and incremental memory-credit tests share fixed protocol vectors and helpers.
 design_notes:
+  python/talos_ci/remote/hydrate.py:
+  - Prefer the current branch's upstream. Probe only the deduplicated missing chunks for exact paths.
+    Fetch present chunks in negotiated pages, continuing after an indexed disappearance with remaining
+    records. Use lexical path normalization so a replaced symlink leaf cannot select another file.
+    Allow another configured remote for ordinary missing content. Stop on denial, corrupted
+    bytes or failed durability. Native hydration alone edits the workspace and retires promises.
+  python/talos_ci/remote/hosted.py:
+  - Only the built-in HTTP backend consults TALOS_TRANSFER_MODE. Default legacy skips negotiation.
+    Auto can use the legacy adapter before transfer on unsupported peers. Batch requires probe and
+    read, plus write for uploads. Explicit subset operations also require subset-v1 in auto or batch.
+  - Never replay a conditional publication. On a lost response report uncertainty and a separate
+    fresh observation; tracking stays unchanged. A confirmed remote update can still lose the
+    subsequent local tracking compare-and-swap. Keep branch and tag publication outside batch pages.
+  python/talos_ci/remote/send.py:
+  - Use the complete inventory after snapshot validation, including derivation inputs and outputs.
+    Retain typed unique keys and lengths. Compare the logical length of every artifact to the selected
+    layout. Use the remote winner's chunk dependencies, preserving legacy duplicate skipped events
+    and zero local byte credit for missing lazy data. Recheck outgoing bytes against measured lengths.
+  - Write one homogeneous page at a time, in chunk, layout, object order. Only a legal oversized member
+    uses an individual PUT. An ambiguous write must be reconciled before another attempt. A confirmed
+    page is still subject to independent full server verification and the original conditional update.
+  python/talos_ci/remote/layout_winners.py:
+  - Only an indexed immutable layout conflict can select an alternate representation. Validate it,
+    check all of its own dependencies and require acknowledgments for the other records, including
+    the earlier prefix. Stop after 64 layout races. A visible key cannot excuse failed confirmation.
+  crates/talos-core/src/repo/sync/outgoing.rs:
+  - TalosRepo::inspect_outgoing_layout verifies the content identity, expected logical size when
+    supplied and native layout structure. Deduplicate referenced chunks in first-reference order.
+  crates/talos-core/src/repo/sync/remotes.rs:
+  - HostedClone holds private sibling storage and the identity of an initially empty destination.
+    Only publish after successful acquisition and guarded checkout. Recheck the destination and use
+    the native directory installation barriers. Compare both staging directory handles on cleanup.
+    Cancel only the owned temporary tree. A parent sync failure after rename may leave an installed
+    destination. Inspect it before another attempt.
+  python/talos_ci/remote/receive.py:
+  - Hold one GC pin per target. Close every page iterator and cancel the single-use handle even on
+    failure. Native finalization alone confirms, indexes and conditionally updates branch tracking.
+  python/talos_ci/remote/subset.py:
+  - Resolve explicit selected clones against authorized discovery before initializing a destination.
+    Limit acquisition to the chosen branch. Deepen and unshallow target the tracking value observed
+    before negotiation, independent of the current server tip. Keep file and SSH selection native.
   python/talos_ci/remote/sync.py:
+  - With batch enabled, use one operation's authorized metadata for branch discovery, default
+    selection and tag capability checks. Capture tracking before discovery. A normal clone fetches
+    all heads even with an explicit branch. Pull integrates only after successful fetch. A dirty
+    checkout can prevent integration after tracking has advanced. Compare a named remote's URL
+    after acquisition registration and verify its configuration before pruning even on empty discovery.
   - For fetch with built-in HTTP branch enumeration, capture local tracking before discovery and use
     its checked branch tips once within the same invocation. Retain conditional tracking updates and
     prune only when requested. Named reads without discovery and external backends keep their own ref call.
@@ -407,7 +487,7 @@ design_notes:
     Use Layout::referenced_chunks for every encoding and recheck selected IDs before publication.
   python/talos_ci/remote/batch_http.py:
   - HttpRemoteBackend.batch negotiates only when explicitly requested. Keep the pool owner and original
-    repository origin, disable redirects and reject broken advertisements. Ordinary sync retains the
+    repository origin, disable redirects and reject broken advertisements. Legacy mode retains
     existing calls. Read requests get at most two retries; writes require explicit reconciliation.
   - Consume one ordered page at a time. Release credits on advance, close or failure. Use individual
     GET only for an explicit indexed single_required response. Callers handle oversized writes.

@@ -138,3 +138,38 @@ impl NativeRepo {
         self.call_json(|r| r.fetch_subset(remote, branch, depth, blobless, deepen))
     }
 }
+
+#[pyclass(module = "talos_ci._native")]
+struct CloneDestination {
+    pending: Option<talos_core::repo::HostedClone>,
+}
+
+#[pymethods]
+impl CloneDestination {
+    fn publish(&mut self) -> PyResult<()> {
+        self.pending
+            .take()
+            .ok_or_else(|| to_py_err("clone destination already consumed"))?
+            .publish()
+            .map_err(repo_err)
+    }
+
+    fn cancel(&mut self) {
+        self.pending = None;
+    }
+}
+
+#[pymethods]
+impl NativeRepo {
+    #[staticmethod]
+    fn _prepare_clone(dest: PathBuf) -> PyResult<(CloneDestination, PathBuf)> {
+        let pending = talos_core::repo::HostedClone::prepare(&dest).map_err(repo_err)?;
+        let root = pending.root();
+        Ok((
+            CloneDestination {
+                pending: Some(pending),
+            },
+            root,
+        ))
+    }
+}

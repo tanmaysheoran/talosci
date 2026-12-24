@@ -116,7 +116,7 @@ List live tags with `talos tag --list`, create a lightweight tag with `talos tag
 | --- | --- |
 | `talos fsck [--repo PATH] [--json]` | Check refs, objects, layouts and chunks without modifying the repository. It reports what is present now and does not sync files to disk |
 | `talos git import SOURCE DEST` / `talos git export DEST` | Convert complete local Git history, preserve safe symlinks and report mappings and losses |
-| `talos clone SOURCE DEST --depth N --filter blob:none` | Limit ancestry or omit chunk bodies on filesystem and SSH remotes |
+| `talos clone SOURCE DEST --depth N --filter blob:none` | Select history on filesystem, SSH or [opted-in hosted remotes](/handbook/interchange/#hosted-transfers) |
 | `talos fetch --deepen N` / `talos fetch --unshallow` | Extend or complete the recorded history without changing snapshot IDs |
 | `talos archive REV OUTPUT` / `talos bundle create\|verify\|restore` | Export historical files or move a verifiable release offline |
 | `talos signature sign\|verify\|trust\|untrust` | Sign snapshot or tag IDs and verify them against local trust |

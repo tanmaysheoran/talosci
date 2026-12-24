@@ -1,12 +1,12 @@
 """Synchronize immutable releases independently of branch references."""
 
+from talos_ci.remote.hosted import publish_once, select_batch, upload
 from talos_ci.remote.protocol import checked_tag
 from talos_ci.remote.sync import _spec, open_backend
 from talos_ci.remote.transfer import (
     download_revision,
     transfer_pin,
     transfer_report,
-    upload_inventory,
 )
 
 
@@ -15,6 +15,7 @@ def push_tags(repo, remote, *, client=None) -> dict:
     repo.check_remote_allowed(spec["url"])
     reports = []
     with open_backend(spec, client) as backend:
+        batch = select_batch(backend, write=True)
         if backend is not None:
             if not hasattr(backend, "publish_tag"):
                 raise RuntimeError("Remote does not support conditional tag creation.")
@@ -31,8 +32,16 @@ def push_tags(repo, remote, *, client=None) -> dict:
             with transfer_pin(repo, target):
                 repo._native.validate_snapshot(target, "push-tag")
                 inventory = repo.collect_sync_inventory(target)
-                upload_inventory(repo, backend, inventory, report)
-                backend.publish_tag(tag)
+                upload(repo, backend, batch, inventory, report)
+                if batch is None:
+                    backend.publish_tag(tag)
+                else:
+                    publish_once(
+                        lambda tag=tag: backend.publish_tag(tag),
+                        lambda tag=tag: (backend.get_tag(tag["name"]) or {}).get("target"),
+                        f"refs/tags/{tag['name']}",
+                        target,
+                    )
             reports.append(report)
     return {"direction": "push", "remote": remote, "tags": reports}
 

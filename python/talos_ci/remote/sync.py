@@ -9,6 +9,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from urllib.parse import urlparse
 
+from talos_ci.remote.hosted import publish_once, select_batch, upload
 from talos_ci.remote.http import HttpRemoteBackend
 from talos_ci.remote.protocol import RefObservation, checked_hash, checked_ref
 from talos_ci.remote.s3_backend import S3SigV4Backend
@@ -16,7 +17,6 @@ from talos_ci.remote.transfer import (
     download_revision,
     transfer_pin,
     transfer_report,
-    upload_inventory,
 )
 from talos_ci.vcs import TalosRepository
 
@@ -123,6 +123,7 @@ def push_remote(
         legacy_cas = getattr(backend, "compare_and_swap_ref", None)
         if publish is None and legacy_cas is None:
             raise RuntimeError("Remote does not support conditional ref updates.")
+        batch = select_batch(backend, write=True)
         if lease is not None:
             ensure_lease = getattr(backend, "ensure_force_with_lease", None)
             if ensure_lease is not None:
@@ -151,7 +152,7 @@ def push_remote(
             if ensure is not None:
                 ensure()
             report = transfer_report("push", remote_name, branch, tip)
-            upload_inventory(repo, backend, inventory, report)
+            upload(repo, backend, batch, inventory, report)
             preserve = getattr(backend, "preserve_displaced", None)
             if lease is not None and lease != tip and preserve:
                 preserve(
@@ -166,15 +167,29 @@ def push_remote(
                         }
                     ).encode()
                 )
-            if publish is not None:
+            if batch is not None:
+                publish_once(
+                    lambda: publish(ref_name, observed, tip, force=lease is not None),
+                    lambda: backend.get_ref(ref_name),
+                    ref_name,
+                    tip,
+                )
+            elif publish is not None:
                 publish(ref_name, observed, tip, force=lease is not None)
             else:
                 legacy_cas(ref_name, observed.tip, tip)
-            repo.record_remote_ref(tracking, branch, tracking_before, tip)
+            recorded = repo.record_remote_ref(tracking, branch, tracking_before, tip)
+            if not recorded and batch is not None:
+                raise RuntimeError(
+                    f"Remote published {tip}, but tracking ref '{tracking}/{branch}' changed. "
+                    "Fetch to reconcile."
+                )
     return report
 
 
-def _fetch_branch(repo, backend, remote, branch, lazy, *, discovered=None):
+def _fetch_branch(
+    repo, backend, remote, branch, lazy, *, discovered=None, batch=None, expected_url=None
+):
     if backend is None:
         return repo.fetch_local_remote(remote, branch=branch, lazy=lazy)
     tracking = _tracking_name(remote)
@@ -185,6 +200,23 @@ def _fetch_branch(repo, backend, remote, branch, lazy, *, discovered=None):
         expected, tip = discovered
     if tip is None:
         raise ValueError(f"Remote ref not found: {remote}/{branch}")
+    if batch is not None:
+        from talos_ci.remote.receive import receive_branch
+
+        report = receive_branch(
+            repo,
+            batch,
+            {
+                "remote": tracking,
+                "branch": branch,
+                "expected": expected,
+                "target": tip,
+                "selection": {"mode": "full", "lazy": lazy},
+            },
+            expected_url=expected_url,
+        )
+        report["remote"] = remote
+        return report
     report = transfer_report("fetch", remote, branch, tip)
     with transfer_pin(repo, tip):
         download_revision(repo, backend, tip, lazy, report)
@@ -226,22 +258,44 @@ def fetch_remote(
         tracking = _tracking_name(remote)
         with open_backend(spec, s3_client) as backend:
             discover = branch is None or prune or tags
-            reuse = discover and type(backend) is HttpRemoteBackend
-            before = repo.remote_tracking_refs(tracking) if prune or reuse else {}
-            refs = _discover(repo, backend, remote) if discover else {}
+            hosted = type(backend) is HttpRemoteBackend
+            selected = _branch(repo, branch) if branch is not None else None
+            before = repo.remote_tracking_refs(tracking) if prune or (hosted and discover) else {}
+            if hosted and not discover:
+                before[selected] = repo.get_ref(f"refs/remotes/{tracking}/{selected}")
+            batch = select_batch(backend)
+            refs = _discover(repo, backend, remote) if discover or batch is not None else {}
             branches = [
                 ref.removeprefix("refs/heads/") for ref in refs if ref.startswith("refs/heads/")
             ]
-            for item in [_branch(repo, branch)] if branch is not None else branches:
+            for item in [selected] if selected is not None else branches:
                 ref = checked_ref(f"refs/heads/{item}")
-                observed = (before.get(item), refs[ref]) if reuse and ref in refs else None
-                reports.append(_fetch_branch(repo, backend, remote, item, lazy, discovered=observed))
+                observed = None
+                if hosted:
+                    tip = refs.get(ref)
+                    if tip is None and batch is None:
+                        tip = backend.get_ref(ref)
+                    observed = before.get(item), tip
+                reports.append(
+                    _fetch_branch(
+                        repo,
+                        backend,
+                        remote,
+                        item,
+                        lazy,
+                        discovered=observed,
+                        batch=batch,
+                        expected_url=spec["url"] if remote == tracking else None,
+                    )
+                )
             if tags:
                 from talos_ci.remote.tags import fetch_tags
 
                 fetched_tags.extend(fetch_tags(repo, backend, remote, refs, lazy))
             if not prune:
                 continue
+            if batch is not None and remote == tracking and _spec(repo, remote) != spec:
+                raise RuntimeError("Configured remote changed before prune.")
             for name, expected in before.items():
                 if name not in branches and repo.delete_remote_ref(tracking, name, expected):
                     pruned.append(f"{tracking}/{name}")
@@ -323,6 +377,11 @@ def clone_remote(
 
     spec = {"url": source_url, "endpoint": endpoint, "region": region}
     with open_backend(spec, s3_client) as backend:
+        batch = select_batch(backend)
+        if batch is not None:
+            from talos_ci.remote.hosted import clone_history
+
+            return clone_history(batch, spec, target_dest, branch, lazy=lazy)
         chosen = branch or (
             backend.repo_info().get("default_branch")
             if isinstance(backend, HttpRemoteBackend)

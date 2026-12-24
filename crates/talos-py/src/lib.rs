@@ -268,6 +268,7 @@ mod blob_sizes;
 mod history;
 mod interchange;
 mod mesh_merge;
+mod outgoing;
 mod recovery;
 mod storage;
 mod sync;

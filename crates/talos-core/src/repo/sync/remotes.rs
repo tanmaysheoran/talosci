@@ -115,3 +115,97 @@ impl TalosRepo {
         Ok((repo, report))
     }
 }
+
+pub struct HostedClone {
+    temp: tempfile::TempDir,
+    owner: same_file::Handle,
+    staged: same_file::Handle,
+    dest: PathBuf,
+    existing: Option<same_file::Handle>,
+}
+
+impl HostedClone {
+    pub fn prepare(dest: &Path) -> Result<Self> {
+        let parent = dest
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let name = dest.file_name().ok_or_else(|| {
+            TalosError::InvalidOperation("clone requires a destination name".into())
+        })?;
+        durability::establish_directory(parent)?;
+        let parent = parent.canonicalize()?;
+        let dest = parent.join(name);
+        let existing = empty_directory(&dest)?;
+        let mut builder = tempfile::Builder::new();
+        builder.prefix(".talos-clone-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(fs::Permissions::from_mode(0o700));
+        }
+        let temp = builder.tempdir_in(parent)?;
+        let owner = same_file::Handle::from_path(temp.path())?;
+        let root = temp.path().join("result");
+        fs::create_dir(&root)?;
+        let staged = same_file::Handle::from_path(&root)?;
+        Ok(Self {
+            temp,
+            dest,
+            existing,
+            owner,
+            staged,
+        })
+    }
+
+    pub fn root(&self) -> PathBuf {
+        self.temp.path().join("result")
+    }
+
+    pub fn publish(self) -> Result<()> {
+        let root = self.root();
+        if !self.owns_staging() || !fs::symlink_metadata(root.join(TALOS_DIR))?.is_dir() {
+            return Err(TalosError::InvalidOperation("clone is incomplete".into()));
+        }
+        if empty_directory(&self.dest)? != self.existing {
+            return Err(TalosError::InvalidOperation(
+                "clone destination changed".into(),
+            ));
+        }
+        durability::publish_directory(&root, &self.dest)
+    }
+
+    fn owns_staging(&self) -> bool {
+        same_directory(self.temp.path(), &self.owner) && same_directory(&self.root(), &self.staged)
+    }
+}
+
+impl Drop for HostedClone {
+    fn drop(&mut self) {
+        if !self.owns_staging() {
+            self.temp.disable_cleanup(true);
+            if same_directory(self.temp.path(), &self.owner) {
+                let _ = fs::remove_dir(self.temp.path());
+            }
+        }
+    }
+}
+
+fn same_directory(path: &Path, expected: &same_file::Handle) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+        && same_file::Handle::from_path(path).is_ok_and(|handle| &handle == expected)
+}
+
+fn empty_directory(path: &Path) -> Result<Option<same_file::Handle>> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+        Ok(meta) if meta.is_dir() && fs::read_dir(path)?.next().is_none() => {
+            Ok(Some(same_file::Handle::from_path(path)?))
+        }
+        Ok(_) => Err(TalosError::InvalidOperation(format!(
+            "clone destination '{}' must be an empty directory",
+            path.display()
+        ))),
+    }
+}

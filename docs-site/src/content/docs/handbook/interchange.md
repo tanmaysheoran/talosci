@@ -56,7 +56,27 @@ talos fetch --deepen 4
 talos fetch --unshallow
 ```
 
-`--depth` counts generations inclusively from the tip, across all merge parents. `blob:none` fetches metadata and omits chunk bodies; use `hydrate` to fetch and materialize selected paths. These options work for filesystem and SSH CAS remotes. Deepening uses the recorded tracking tip, preserves existing object IDs and does not change the working tree. `--unshallow` downloads the full closure for that tip, including chunks. Use regular `fetch` to discover newly published tips. Some operations that require a complete graph, such as garbage collection, refuse to proceed while parents are missing.
+`--depth` counts generations inclusively from the tip, across all merge parents. `blob:none` fetches metadata and omits chunk bodies; use `hydrate` to fetch and materialize selected paths. These options work for filesystem, SSH and opted-in hosted remotes. Deepening uses the recorded tracking tip, preserves existing object IDs and does not change the working tree. `--unshallow` downloads the full closure for that tip, including chunks. Use regular `fetch` to discover newly published tips. Some operations that require a complete graph, such as garbage collection, refuse to proceed while parents are missing.
+
+### Hosted transfers
+
+The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. With `auto`, it asks the server about batch support and falls back to the original transport when that support is absent. With `batch`, it requires a compatible server. These settings leave filesystem, SSH and S3 transfers unchanged.
+
+A normal hosted clone still fetches the other advertised branches even when you specify `--branch`. Use a depth or a filter to select just one branch. An explicit subset requires both an opted-in client and a server advertising `subset-v1`. An unsupported subset fails before the destination is initialized.
+
+```sh
+export TALOS_TRANSFER_MODE=batch
+talos clone https://talos.example.com/model ./model --branch main --depth 1 --filter blob:none
+cd model
+talos hydrate geometry/wing.stl
+talos fetch --deepen 2
+talos fetch --unshallow
+talos hydrate
+```
+
+Pass exact tracked file names to `hydrate`. Deepening extends the recorded tip and preserves filtering. Unshallowing acquires all data for the recorded history. Neither step checks out new files. Run `hydrate` to materialize remaining deferred files in the current checkout. Ordinary fetch can widen a partial clone by acquiring full history and payloads, including other branches if you omit the branch. Use `fetch --unshallow` to retire the subset policy explicitly.
+
+If a push reports an uncertain remote update, fetch and inspect the remote state before trying again. A successful fetch can also be followed by a failed pull if a local edit blocks integration. Check `talos status` before resolving the conflict.
 
 ## Validate changes and install a custom driver
 

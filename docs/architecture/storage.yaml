@@ -191,9 +191,6 @@ length_exceptions:
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
-  crates/talos-core/src/cas/store.rs:
-  - Transfer counters use the byte length of the stored export. Logical size measures the decoded artifact.
-    The stored length supplies no proof of chunk identity, durability or publication eligibility.
   crates/talos-core/src/cas/durability.rs:
   - The order for new content is temporary write, file sync, no-replace install, then a sync of each directory
     from the parent to the root. A failure after install leaves the complete file visible and reports
@@ -246,6 +243,8 @@ design_notes:
   crates/talos-core/src/cas/objects.rs:
   - FsObjectStore::at binds the integrity checker to an existing object path without creating missing directories.
   crates/talos-core/src/cas/store.rs:
+  - Transfer counters use the byte length of the stored export. Logical size measures the decoded artifact.
+    The stored length supplies no proof of chunk identity, durability or publication eligibility.
   - verify_frame streams Zstd output into the logical digest and hashes raw payloads in place when
     only identity is needed. Do not retain expanded bytes during import, confirmation or verified
     framed export. Preserve all members of concatenated frames and the existing installation barriers.

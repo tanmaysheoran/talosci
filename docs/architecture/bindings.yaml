@@ -127,6 +127,7 @@ tests:
 - path: tests/test_acquisition.py
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/outgoing.rs: Validate provided layout bytes through the native selector and return deduplicated chunk identities to the sender.
   crates/talos-py/src/acquisition.rs: Own a single-consumer native acquisition, convert typed keys, pages and probe results and release state on failure, cancellation and finish.
   crates/talos-py/src/unchanged.rs: Compare owned hashes and remote state or perform a native branch lookup and return an unverified observation as JSON.
   crates/talos-py/src/blob_sizes.rs: Validate typed length batches at the Python boundary and return native results as integers or None in request order.
@@ -157,6 +158,11 @@ length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
 design_notes:
+  crates/talos-py/src/outgoing.rs:
+  - Hold the immutable Python bytes owner for the duration of native validation. Return owned chunk strings.
+  crates/talos-py/src/interchange.rs:
+  - NativeRepo::_prepare_clone returns a private one-use destination handle and the staging path.
+    Publish consumes the handle even if installation fails. Cancellation only drops pending state.
   crates/talos-py/src/acquisition.rs:
   - Keep a strong owner reference and reject calls on a different NativeRepo. The operation mutex
     precedes the repository mutex, with the GIL released. Accept only actual Boolean answers and

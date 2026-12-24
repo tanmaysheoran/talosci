@@ -203,7 +203,9 @@ def hydrate(
     paths: list[str] = typer.Argument(None, help="Lazy paths to materialize (omit for all)."),
     gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
 ) -> None:
-    """Materialize lazy unhydrated artifacts locally."""
+    """Materialize deferred files. Specify exact paths or omit them for all included files.
+
+    For HTTPS, set TALOS_TRANSFER_MODE to legacy (default), auto or batch."""
     repo = _mesh_repo(ctx, gpu)
     done = repo.hydrate(paths or [])
     for p in done:

@@ -206,7 +206,16 @@ flows:
   - storage
   - mesh
   - polymesh
+  hosted_history_selection:
+  - cli
+  - remotes
+  - bindings
+  - workspace
+  - server
+  - storage
+  - index
   hosted_batch_transport:
+  - cli
   - remotes
   - server
   - bindings

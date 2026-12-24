@@ -10,9 +10,7 @@ from .application import _emit_json, _open_repo, app, console, err_console, remo
 @remote_app.command("add")
 def remote_add(
     name: str = typer.Argument(..., help="Remote alias (e.g. origin)."),
-    url: str = typer.Argument(
-        ..., help="Remote URL (`file:///path`, `ssh://host/path`, or `s3://bucket/prefix`)."
-    ),
+    url: str = typer.Argument(..., help="Remote URL (filesystem, HTTPS, SSH or S3)."),
     endpoint: str | None = typer.Option(
         None, "--endpoint", help="Custom S3 endpoint URL (for MinIO or Cloudflare R2)."
     ),
@@ -88,7 +86,7 @@ def push(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Push deduplicated CAS chunks, layouts, objects, and branch ref to a remote."""
+    """Push verified history. Set TALOS_TRANSFER_MODE to legacy (default), auto or batch for HTTPS."""
     from talos_ci.remote import push_remote
 
     repo = _open_repo(repo_path)
@@ -139,7 +137,7 @@ def pull(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Pull deduplicated CAS chunks, layouts, objects, and branch ref from a remote."""
+    """Fetch and integrate a branch. HTTPS uses TALOS_TRANSFER_MODE=legacy, auto or batch."""
     from talos_ci.remote import pull_remote
 
     repo = _open_repo(repo_path)
@@ -174,16 +172,23 @@ def clone(
         False, "--lazy", help="Perform lazy clone (defer heavy artifact chunks)."
     ),
     depth: int | None = typer.Option(
-        None, "--depth", min=1, help="Limit parent history (filesystem or SSH)."
+        None,
+        "--depth",
+        min=1,
+        help="Limit parent history on filesystem, SSH or opted-in HTTPS remotes.",
     ),
     filter_spec: str | None = typer.Option(
-        None, "--filter", help="Use blob:none to omit all chunk payloads (filesystem or SSH)."
+        None,
+        "--filter",
+        help="Use blob:none to defer payloads on filesystem, SSH or opted-in HTTPS remotes.",
     ),
     endpoint: str | None = typer.Option(None, "--endpoint", help="Custom S3 endpoint URL."),
     region: str | None = typer.Option(None, "--region", help="S3 region."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Clone a Talos repository from a local/NFS, SSH, S3/R2/MinIO, or Talos HTTP remote."""
+    """Clone from filesystem, SSH, S3 or Talos HTTP.
+
+    HTTPS subsets require TALOS_TRANSFER_MODE=auto or batch and server subset-v1 support."""
     from talos_ci.remote import clone_remote
     from talos_ci.remote.sync import default_clone_dest
 
@@ -199,14 +204,24 @@ def clone(
                 "--depth and --filter cannot be combined with --lazy or S3 options"
             )
         root = dest or default_clone_dest(source_url)
-        rep = _run_remote(
-            branch,
-            lambda: json.loads(
-                NativeRepo.clone_subset_json(
-                    source_url, str(root), branch or "main", depth, bool(filter_spec)
-                )
-            ),
-        )
+        if source_url.startswith(("http://", "https://")):
+            from talos_ci.remote.subset import clone_subset_http
+
+            rep = _run_remote(
+                branch,
+                lambda: clone_subset_http(source_url, root, branch, depth, bool(filter_spec)),
+            )
+        elif "://" in source_url and not source_url.startswith(("file://", "ssh://")):
+            raise typer.BadParameter("selected history requires a filesystem, SSH or Talos HTTP remote")
+        else:
+            rep = _run_remote(
+                branch,
+                lambda: json.loads(
+                    NativeRepo.clone_subset_json(
+                        source_url, str(root), branch or "main", depth, bool(filter_spec)
+                    )
+                ),
+            )
     else:
         cloned_repo, rep = _run_remote(
             branch,
@@ -244,7 +259,10 @@ def fetch(
     ),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Download remote history without changing the current workspace."""
+    """Download remote history without changing the current workspace.
+
+    For HTTPS, set TALOS_TRANSFER_MODE to legacy (default), auto or batch.
+    Deepening and unshallowing a hosted branch require subset-v1."""
     from talos_ci.remote import fetch_remote
 
     repo = _open_repo()
@@ -274,9 +292,18 @@ def fetch(
         name = remote or (upstream["remote"] if upstream else "origin")
         ref = branch or (upstream["branch"] if upstream else current)
         ref = ref.removeprefix("refs/heads/")
-        item = _run_remote(
-            ref, lambda: json.loads(repo._native.fetch_subset_json(name, ref, deepen, False, True))
-        )
+        if "://" in name:
+            raise typer.BadParameter("deepening needs a configured remote name")
+        spec = repo.remote_list().get(name, {})
+        if spec.get("url", "").startswith(("http://", "https://")):
+            from talos_ci.remote.subset import deepen_http
+
+            item = _run_remote(ref, lambda: deepen_http(repo, name, ref, deepen))
+        else:
+            item = _run_remote(
+                ref,
+                lambda: json.loads(repo._native.fetch_subset_json(name, ref, deepen, False, True)),
+            )
         report = {"direction": "fetch", "reports": [item], "pruned": [], "tags": []}
     else:
         report = _run_remote(

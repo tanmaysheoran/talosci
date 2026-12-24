@@ -27,13 +27,36 @@ docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead
 
 ### Testing hosted batch transfers
 
-The default server advertises the existing sync methods. For isolated HTTPS tests, set `TALOS_TRANSFER_CAPABILITIES` in the **server process** to a comma-separated list of `batch-probe-v1`, `batch-read-v1` and `batch-write-v1`. Restart with accounts enabled. Start with probe alone. Verify the capability list and `batch_v1` limits in authenticated `GET /v1/repos/{repo}` before testing each additional method. A missing native method suppresses the dependent capability. Local and standalone Workbench instances never mount these routes.
+Both ends opt in. The server defaults to individual transfers and the existing chunk-presence check. Use a disposable HTTPS deployment with accounts enabled. Set `TALOS_TRANSFER_CAPABILITIES` in the server process, restart, and inspect `capabilities` and `batch_v1` in the authenticated `GET /v1/repos/{repo}` response after each step:
 
-The opt-in adapter uses the same origin, credentials and connection pool. The ordinary CLI sync commands still use the existing transport. The new routes are `POST /v1/repos/{repo}/transfer/{probe,read,write}`. Limit access to an isolated deployment: these switches apply to every repository it serves. Existing project roles and session protections apply. Readers can probe and download; writers can store immutable data. Reference publication retains its separate checks.
+1. Enable `batch-probe-v1` to test typed presence checks.
+2. Add `batch-read-v1` for full fetch, pull, clone and hydration.
+3. Add `batch-write-v1` for immutable uploads before the existing conditional publication request.
+4. Only after full history works, add `subset-v1` for explicit shallow and filtered clones, deepen and unshallow. This capability requires both probe and read.
+
+The final server setting for testing all four is:
+
+```sh
+export TALOS_TRANSFER_CAPABILITIES=batch-probe-v1,batch-read-v1,batch-write-v1,subset-v1
+```
+
+These switches affect every project on the deployment. Missing native methods suppress the dependent capabilities. Local and standalone Workbench instances never mount the routes. The adapter uses `POST /v1/repos/{repo}/transfer/{probe,read,write}` on the existing origin and connection pool. Existing role and session checks apply. The server still verifies the inventory and enforces branch policy, leases and path locks at publication.
+
+Set `TALOS_TRANSFER_MODE` in the **client** process:
+
+| Value | Built-in hosted behavior |
+| --- | --- |
+| `legacy` (default) | Use the original sync requests. Hosted subset operations are unavailable. |
+| `auto` | Negotiate for this operation. Use legacy sync if required capabilities are absent before transfer. An explicit subset request always requires subset support. |
+| `batch` | Require the capabilities for the requested direction. Use this for measurements to detect unsupported servers. |
+
+Uploads require probe, read and write because an existing encoding may reference different chunks. Fetch and clone require probe and read. Ref and tag updates stay on their original endpoints. Tag downloads use the original graph walk. A legal individual blob can require its own request when framing would exceed the page limit.
 
 Allow identity encoding, streamed requests and responses, up to 256 KiB of control JSON and up to 64 MiB per framed body. Each process admits up to eight pages and 128 MiB of reserved page data, with up to two pages and one upload per repository. A page larger than the normal 32 MiB repository allowance reserves that repository's payload budget exclusively. Budget additional memory for Python, TLS, native verification, serialization and proxy buffers. Set proxy timeouts to allow repository confirmation. A 429 means the service is busy.
 
-A failed write may leave an immutable prefix. Recheck presence and explicitly reconcile those records before proceeding. Never automatically repeat an upload or reference update after a lost reply. To disable the routes, let active operations finish, unset the variable and restart the server. Keep stored data, promises, receipts and the original sync routes intact.
+A failed write may leave an immutable prefix. Reconcile using a new push after checking the failure. For an uncertain branch or tag update, the client reports a fresh observation if it can read one. That observation cannot identify the writer. Fetch and check tracking and audit history before any new push. A competing tracking update after confirmed publication also requires reconciliation. Never replay publication automatically.
+
+For rollback, stop starting new subset clones. Keep probe, read and `subset-v1` available for existing partial clients until they have completed `fetch --unshallow` and hydrated the desired files. Let active operations finish or cancel them. Set clients to `legacy`, unset the server capability list and restart the service. Preserve the old routes, promises, recovery receipts and stored data.
 
 ## 2. Single Sign-On (OIDC & GitHub OAuth2)
 

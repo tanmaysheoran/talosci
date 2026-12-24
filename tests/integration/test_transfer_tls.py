@@ -41,7 +41,12 @@ def test_only_recognized_environment_switches_enable_routes(tmp_path, monkeypatc
     assert ServerSettings().transfer_capabilities == ()
     monkeypatch.setenv("TALOS_TRANSFER_CAPABILITIES", f" {PROBE}, subset-v1, {READ}, {PROBE} ")
     settings = ServerSettings(data_dir=tmp_path, accounts_enabled=True)
-    assert capabilities(settings) == [PROBE, READ]
+    assert capabilities(settings) == [PROBE, READ, "subset-v1"]
+    for partial in [(PROBE,), (READ,), (WRITE,), ()]:
+        config = ServerSettings(
+            data_dir=tmp_path, accounts_enabled=True, transfer_capabilities=(*partial, "subset-v1")
+        )
+        assert capabilities(config) == list(partial)
     assert not capabilities(ServerSettings(data_dir=tmp_path))
 
 
