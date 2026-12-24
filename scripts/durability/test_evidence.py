@@ -5,8 +5,17 @@ from tempfile import TemporaryDirectory
 
 import verify
 from cases import (
-    CASES, CONTROLS, FILESYSTEMS, TRACKING_REF, allowed_tips, candidate_tip,
-    expected_cases, judge, old_tip, shard_of,
+    CASES,
+    CONTROLS,
+    FILESYSTEMS,
+    REPLAY_CASES,
+    TRACKING_REF,
+    allowed_tips,
+    candidate_tip,
+    expected_cases,
+    judge,
+    old_tip,
+    shard_of,
 )
 from qualify import recovery_observations
 
@@ -39,13 +48,15 @@ def record(filesystem, case_id, repetition):
         "candidate_tip": NEW, "allowed_tips": allowed, "recovered_tip": allowed[-1],
         "sqlite_check": "ok", "required_missing": [], "unexpected_integrity_errors": [],
         "expected_deferred": [], "actual_deferred": [], "verified_files": 1, "verified_bytes": 1,
-        "retried": True, "problems": [], "result": "passed",
+        "retried": case_id in REPLAY_CASES, "problems": [], "result": "passed",
+        "retry": {"repeated": case_id in REPLAY_CASES, "collected": case.repository == "work",
+                  "cleared_locks": 0},
     }
 
 
 def write_run(root, filesystem, selected=None):
     run = root / filesystem
-    manifest = {}
+    manifest = {"ahead": {"work": {"state": {"tip": NEW, "refs": {TRACKING_REF: OLD}}}}}
     for case_id, repetition in expected_cases(filesystem, selected):
         case = CASES[case_id]
         directory = run / "cases" / f"{case_id}-{repetition}"
@@ -55,11 +66,11 @@ def write_run(root, filesystem, selected=None):
             "tip": NEW if case.site in {"ahead", "rewritten"} else OLD,
             "refs": {TRACKING_REF: OLD},
         }
-        baseline = manifest.setdefault(case.site, {}).setdefault(
+        manifest.setdefault(case.site, {}).setdefault(
             case.repository, {"state": state, "source_tip": NEW},
         )
         checkpoint = {"checkpoint": case.checkpoint, "trail": ["cut"], "output": {"candidate": NEW}}
-        old, new = old_tip(case, state), candidate_tip(case, baseline, checkpoint)
+        old, new = old_tip(case, state), candidate_tip(case, manifest, checkpoint)
         allowed = allowed_tips(case, old, new)
         entry.update(old_tip=old, candidate_tip=new, allowed_tips=allowed, checkpoint_trail=["cut"])
         raw = {"raw": {"quick_check": "ok", "integrity_check": "ok"}, "leftovers": []}
@@ -68,7 +79,7 @@ def write_run(root, filesystem, selected=None):
             "report": {"deferred": []}, "unexpected": [], "orphan_explanations": [],
         }
         verified = {"recovered_tip": allowed[-1], "verified_files": 1, "verified_bytes": 1}
-        retried = {"repeated": True, "collected": True, "cleared_locks": 0}
+        retried = entry["retry"]
         entry.update(recovery_observations(raw, integrity, verified, retried))
         logs = {
             "exercise": [
@@ -128,7 +139,7 @@ class Evidence(unittest.TestCase):
         self.assertEqual(report["problems"], [])
         self.assertEqual(report["gate"], "passed")
         self.assertEqual({name: item["passed"] for name, item in report["filesystems"].items()},
-                         {"ext4": 34, "xfs": 34})
+                         {"ext4": 44, "xfs": 44})
 
     def test_missing_evidence_is_rejected(self):
         with TemporaryDirectory() as empty:
@@ -213,6 +224,20 @@ class Evidence(unittest.TestCase):
         log.write_text("".join(json.dumps({**entry, "nonce": nonce}) + "\n" for entry in entries))
         self.assert_rejected("boot nonce")
 
+    def test_publication_must_return_the_prepared_revision(self):
+        path = self.root / "ext4/cases/C33-1/exercise-events.jsonl"
+        log = verify.events(path)
+        log[-1]["output"]["candidate"] = OLD
+        path.write_text("".join(json.dumps(event) + "\n" for event in log))
+        self.assert_rejected("intended source tip")
+
+    def test_publication_cannot_choose_its_own_expected_revision(self):
+        manifest = self.root / "ext4/baseline/manifest.json"
+        data = json.loads(manifest.read_text())
+        data["ahead"]["work"]["state"]["tip"] = OLD
+        manifest.write_text(json.dumps(data))
+        self.assert_rejected("ext4: C33-1: the recorded tips do not match")
+
     def test_record_cannot_replace_the_intended_fetch_tip(self):
         self.edit("ext4/cases/C22-1/record.json", candidate_tip=OLD, recovered_tip=OLD,
                   allowed_tips=[OLD])
@@ -249,7 +274,7 @@ class Judgement(unittest.TestCase):
             "recovered_tip": OLD, "candidate_tip": None, "sqlite_check": "failed",
             "required_missing": ["chunk"], "unexpected_integrity_errors": ["error"],
             "actual_deferred": ["chunk"], "verified_files": 0, "verified_bytes": 0,
-            "retried": False, "case_id": "C99",
+            "retried": True, "case_id": "C99",
         }
         good = record("ext4", "C13", 1)
         self.assertEqual(judge(good, environment("ext4")), [])
@@ -259,6 +284,21 @@ class Judgement(unittest.TestCase):
                 missing = {key: item for key, item in good.items() if key != field}
                 self.assertTrue(judge(missing, environment("ext4")))
 
+    def test_replay_and_collection_are_independent(self):
+        for case, repeated, collected in (
+            ("C30", True, True), ("C33", False, True), ("C34", False, False)
+        ):
+            with self.subTest(case):
+                entry = record("ext4", case, 1)
+                self.assertIs(entry["retried"], repeated)
+                self.assertIs(entry["retry"]["collected"], collected)
+                self.assertEqual(judge(entry, environment("ext4")), [])
+                for key in ("repeated", "collected"):
+                    retry = dict(entry["retry"])
+                    retry[key] = not retry[key]
+                    changed = {**entry, "retried": retry["repeated"], "retry": retry}
+                    self.assertTrue(judge(changed, environment("ext4")))
+
     def test_only_an_unfinished_ref_change_allows_both_tips(self):
         ambiguous = [case.id for case in CASES.values() if case.tips == "either"]
         self.assertEqual(ambiguous, ["C18"])
@@ -266,7 +306,7 @@ class Judgement(unittest.TestCase):
     def test_matrix_has_the_required_interruptions(self):
         for filesystem in FILESYSTEMS:
             cases = expected_cases(filesystem)
-            self.assertEqual((len(cases), len({case for case, _ in cases})), (34, 24))
+            self.assertEqual((len(cases), len({case for case, _ in cases})), (44, 34))
             shards = [shard_of(cases, index, 2) for index in range(2)]
             self.assertEqual(sorted(shards[0] + shards[1]), cases)
         for invalid in (lambda: expected_cases("tmpfs"), lambda: expected_cases("ext4", ["C99"])):

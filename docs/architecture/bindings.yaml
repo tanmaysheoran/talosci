@@ -138,6 +138,8 @@ sources:
   crates/talos-py/src/mesh_merge.rs: Bind grouped OpenFOAM mesh merge, preview, region resolution, and approval methods to PyO3.
   crates/talos-py/src/recovery.rs: Bind revision resolution, tags, reflog, branch tracking, and strategy merges to PyO3.
   crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, and audit ledger methods to PyO3.
+  crates/talos-py/src/installation.rs: Bound and borrow the immutable chunk page and return ordered outcomes or the first rejected member.
+  crates/talos-py/src/publication.rs: Collect the repository's own hosted inventory through the guarded native handle.
   crates/talos-py/src/sync.rs: Bind remotes, raw blob transfer, inventory collection, and CAS branch updates to PyO3.
   crates/talos-py/src/transport.rs: Bind fetch, tag sync, fast-forward integration, force-with-lease, and GC pins to PyO3.
   crates/talos-py/src/workspace.rs: Bind init, open, status, add, checkout, hydrate, locks, and artifact reads to PyO3.
@@ -158,6 +160,16 @@ length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
 design_notes:
+  crates/talos-py/src/installation.rs:
+  - Check the Python list length before allocating. Hold each immutable bytes object separately
+    through allow_threads so replacing list members cannot invalidate the borrowed frame slices.
+    Translate errors after dropping the native mutex. An indexed rejection returns no successes.
+  crates/talos-py/src/publication.rs:
+  - Release the GIL for the guarded walk. Drop native guards before error conversion or JSON
+    serialization. Preflight contains metadata only and carries no authorization to update a ref.
+  - NativeRepo::_publish_hosted_branch and NativeRepo::_publish_hosted_tag accept targets, never a
+    proof supplied by Python. Report stale CAS separately from PublicationLockError and post-commit
+    PublicationAuditError. Preserve StorageDurabilityError for failed confirmation.
   crates/talos-py/src/outgoing.rs:
   - Hold the immutable Python bytes owner for the duration of native validation. Return owned chunk strings.
   crates/talos-py/src/interchange.rs:

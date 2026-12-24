@@ -85,6 +85,9 @@ modules:
       visibility: public
       purpose: Signal active local or remote worker cancellation and persist terminal cancelled run status.
 tests:
+- path: tests/integration/test_group_install.py
+- path: tests/integration/test_publish_once.py
+- path: tests/integration/test_publication_modes.py
 - path: tests/integration/test_batch_server.py
 - path: tests/integration/test_transfer_tls.py
 - path: tests/integration/test_mesh_publication.py
@@ -95,7 +98,11 @@ tests:
 sources:
   python/talos_ci/server/transfer_api.py: Serve hosted probe, read and write POSTs with bounded bodies and identity encoding, and report timing by phase.
   python/talos_ci/server/transfer_limits.py: Reserve page, writer, waiter and byte capacity per process and repository with bounded admission waits.
-  python/talos_ci/server/transfer_store.py: Plan ordered pages, verify members before sending and import or confirm one immutable key at a time.
+  python/talos_ci/server/transfer_store.py: Plan ordered pages, verify members before sending and route ordered writes to singleton or bounded chunk installation.
+  tests/integration/test_group_install.py: Check bounded native page installs and replay, including invalid members and storage failures.
+  tests/integration/test_publish_once.py: Verify publication preflight on branch and tag routes with existing confirmation and historical validation.
+  tests/integration/test_publication_modes.py: Check mode changes, late locks, inherited lazy content, reference audit recovery and post-update failures in both publication modes.
+  python/talos_ci/server/publication.py: Apply hosted path checks and full confirmation to a server-derived publication inventory.
   tests/integration/test_batch_server.py: Cover capability gates, authorization, malformed input, conflicts, durability failures, admission and disconnected streams.
   tests/integration/test_transfer_tls.py: Run both endpoints across real TLS and a streaming or buffering proxy, including lost replies and membership revocation.
   tests/integration/test_storage_failure_responses.py: Check that every hosted write, run, network fetch and
@@ -188,6 +195,7 @@ design_notes:
   python/talos_ci/server/transfer_api.py:
   - Advertise subset-v1 only when explicitly configured with operational probe and read methods.
     Selection uses the same authorized page routes and native client policy. No new endpoint.
+  - When grouping is enabled, withhold batch-write-v1 unless NativeRepo._install_chunk_page is available.
   - ServerSettings.transfer_capabilities defaults to empty. Intersect TALOS_TRANSFER_CAPABILITIES
     with native binding support. Mount before generic blob routes only in account mode. Recheck the
     capability on each call and the write role after receiving an upload. Existing authentication,
@@ -196,11 +204,27 @@ design_notes:
     Reserve oversized pages exclusively within that repository. These are page credits; allow separate
     space for transport, decoder and native buffers. Release admission on exceptions and disconnect.
     Include authentication and repository open durations in debug timings without tokens or keys.
+  python/talos_ci/server/publication.py:
+  - TALOS_PUBLICATION_PREFLIGHT=1 affects branch and tag writes on the existing authenticated routes,
+    including legacy clients. Python's per-root RLock orders local handlers. Native locks cover separate
+    file operations. No native guard spans a Python callback and no check result authorizes a later publication.
+  - Within one publication, remember at most 65,536 successful exact path checks and 8,388,608
+    characters. Check every other historical path with safe_path, including
+    removed entries. Discard the set before confirming all chunks, layouts and objects.
+  - Both modes use the same native hosted mutation after indexing. Reconfirm inherited and lazy
+    content under the final guard and recheck path locks inside the branch transaction. A late
+    lock conflict returns HTTP 423. A committed branch or tag with a pending reference receipt
+    returns a sanitized HTTP 500. Reopening drains the existing queue idempotently. Keep push
+    receipts and branch notifications separate. Do not issue a second conditional write.
   python/talos_ci/server/transfer_store.py:
   - Probes are hints. Plan in stored-length slabs, retry length drift before headers, and transmit a
     verified prefix from owned buffers outside the write guard. Validate a complete homogeneous upload
-    before installation. A failed page can leave a durable prefix. Reuse needs identical bytes and
+    before installation. A failed page can leave visible, unconfirmed files. Reuse needs identical bytes and
     native confirmation. Reconcile a lost acknowledgment before resending. No batch endpoint moves a ref.
+  - With TALOS_GROUP_INSTALL=1 split only batch chunk writes into groups of at most 64 files and
+    16 MiB of payload. Use singleton installation for larger members. Translate any failing offset
+    back to the original page and return outcomes only after the whole page succeeds. Client mode,
+    route advertisement and publication preflight are independent. The server switches default off.
   python/talos_ci/server/commits.py:
   - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
     blocked by the scratch workspace's local owner check.

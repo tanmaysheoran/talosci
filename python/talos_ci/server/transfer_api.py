@@ -69,6 +69,12 @@ def capabilities(settings: ServerSettings) -> list[str]:
         if name in settings.transfer_capabilities
         and all(callable(getattr(NativeRepo, method, None)) for method in methods)
     ]
+    if (
+        settings.group_install
+        and WRITE in enabled
+        and not callable(getattr(NativeRepo, "_install_chunk_page", None))
+    ):
+        enabled.remove(WRITE)
     if SUBSET in settings.transfer_capabilities and PROBE in enabled and READ in enabled:
         enabled.append(SUBSET)
     return enabled
@@ -271,7 +277,8 @@ async def write(
 
     def install(records) -> list[Outcome]:
         require_repo_role(request, user, repo, "write")
-        return store_page(repository, records)
+        grouped = request.app.state.projects.settings.group_install
+        return store_page(repository, records, grouped=grouped)
 
     with _protocol_errors():
         ceiling = PROTOCOL_LIMITS.max_body_bytes

@@ -119,7 +119,7 @@ impl SqliteIndex {
         .collect()
     }
 
-    pub(super) fn atomic_ref_change<T>(
+    pub(crate) fn atomic_ref_change<T>(
         &self,
         change: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {

@@ -62,6 +62,8 @@ talos fetch --unshallow
 
 The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. With `auto`, it asks the server about batch support and falls back to the original transport when that support is absent. With `batch`, it requires a compatible server. These settings leave filesystem, SSH and S3 transfers unchanged.
 
+The server checks path locks when you change an executable bit, including when the file contents stay the same. If someone else holds the lock, coordinate with them before pushing. If the server reports a published branch or tag with audit recovery pending, fetch and check the remote reference. Ask the operator to verify the audit history before you push again. Server operators can test grouped chunk writes and publication checks independently. Both experiments default off and use the existing client commands.
+
 A normal hosted clone still fetches the other advertised branches even when you specify `--branch`. Use a depth or a filter to select just one branch. An explicit subset requires both an opted-in client and a server advertising `subset-v1`. An unsupported subset fails before the destination is initialized.
 
 ```sh

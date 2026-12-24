@@ -104,7 +104,10 @@ def serve(
     Install the plugins your pipelines use on the server and remote workers.
     Restart the server after changing plugins. Hosted batch routes are off by default.
     Set TALOS_TRANSFER_CAPABILITIES to a comma-separated list of batch-probe-v1,
-    batch-read-v1 or batch-write-v1 for testing.
+    batch-read-v1, batch-write-v1 or subset-v1 for testing. On a disposable
+    server, TALOS_GROUP_INSTALL=1 groups incoming chunks on batch writes.
+    TALOS_PUBLICATION_PREFLIGHT=1 reuses metadata checks within each hosted
+    branch or tag update, including legacy pushes. Both experiments default off.
     """
     _require_cli_extra("server")
     import uvicorn

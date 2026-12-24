@@ -194,6 +194,14 @@ fn retry(guest: &Guest, scenario: &scenarios::Scenario, site: &Site, known: &Fix
             | "C16"
             | "C17"
             | "C18"
+            | "C25"
+            | "C26"
+            | "C27"
+            | "C28"
+            | "C29"
+            | "C30"
+            | "C31"
+            | "C32"
     );
     let locks = stale_locks(&copy);
     if interrupted {
@@ -208,6 +216,12 @@ fn retry(guest: &Guest, scenario: &scenarios::Scenario, site: &Site, known: &Fix
             }
         }
         (scenario.run)(guest, &copy, &repo).unwrap();
+        if matches!(
+            guest.case.as_str(),
+            "C25" | "C26" | "C27" | "C28" | "C29" | "C30" | "C31" | "C32"
+        ) {
+            transfers::check_chunks(guest, &repo, &mut Verified::default(), true);
+        }
     }
     let mut verified = Verified::default();
     let collected = scenario.repository == "work";

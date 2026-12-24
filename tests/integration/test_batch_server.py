@@ -61,10 +61,10 @@ def _client(app, username=None):
     return client
 
 
-def _hosted(tmp_path, capabilities=ALL):
+def _hosted(tmp_path, capabilities=ALL, **settings):
     app = create_app(
         ServerSettings(
-            data_dir=tmp_path / "data", accounts_enabled=True, transfer_capabilities=capabilities
+            data_dir=tmp_path / "data", accounts_enabled=True, transfer_capabilities=capabilities, **settings
         )
     )
     app.state.accounts.add_user("maintainer", "a safe password", admin=True)
@@ -352,7 +352,7 @@ def test_chunk_encoding_conflicts_are_strict(tmp_path):
 def test_reused_keys_need_confirmation_before_success(
     tmp_path, monkeypatch, caplog, storage_failure, confirmed
 ):
-    _, client, repo = _hosted(tmp_path)
+    _, client, repo = _hosted(tmp_path, group_install=False)
     records = [_chunk(data) for data in (b"first", b"second", b"third")]
     _import(repo, *records)
     with monkeypatch.context() as patch:

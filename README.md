@@ -523,6 +523,8 @@ On Unix, Talos syncs new and newly adopted content and its directories before pu
 
 Hosted batch transfers are [available for isolated testing](./docs/DEPLOYMENT.md#testing-hosted-batch-transfers). The default client uses `TALOS_TRANSFER_MODE=legacy`. Set `auto` to negotiate a compatible path or `batch` to require it. A hosted `--depth` or `--filter blob:none` clone acquires only the chosen branch and requires `subset-v1` on the server. An unsupported explicit selection fails before clone initialization. See the [hosted transfer examples](./docs-site/src/content/docs/handbook/interchange.md#hosted-transfers).
 
+For isolated tests, the server can [group chunk writes or reuse publication checks](./docs/DEPLOYMENT.md#server-experiments). Both switches default off. Hosted pushes also check path locks for executable-bit changes, even when file contents stay the same. Both modes confirm all hosted content before publishing a branch or tag. If the server reports pending audit recovery, fetch and inspect the remote state before pushing again.
+
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).
 
 ## Future enhancements

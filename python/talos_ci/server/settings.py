@@ -61,6 +61,12 @@ class ServerSettings:
         default_factory=lambda: _env_csv("TALOS_TRANSFER_CAPABILITIES")
     )
 
+    group_install: bool = field(default_factory=lambda: os.environ.get("TALOS_GROUP_INSTALL") == "1")
+
+    publication_preflight: bool = field(
+        default_factory=lambda: os.environ.get("TALOS_PUBLICATION_PREFLIGHT") == "1"
+    )
+
     @property
     def mode(self) -> str:
         if self.data_dir is None:

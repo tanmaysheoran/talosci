@@ -219,6 +219,10 @@ impl FsChunkStore {
         self.root.path()
     }
 
+    pub(crate) fn immutable_root(&self) -> &ImmutableRoot {
+        &self.root
+    }
+
     pub fn chunk_path(&self, hash: &Hash) -> PathBuf {
         let (p1, p2) = hash.shard_prefix();
         self.root()

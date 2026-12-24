@@ -7,7 +7,10 @@ invariants:
   Rolling back a later step leaves earlier rows usable.
 - Acquire an immediate transaction and reread user_version before migration. Back up an existing v0 database
   and seed only observed refs. Reject unknown versions. A ref mutation, reflog row, retention update and pending
-  receipt must commit together.
+  receipt must commit together. Hosted branch publication uses SqliteIndex::atomic_ref_change to
+  recheck changed paths against locks and apply the logged CAS and any lease rewrite row within
+  one immediate transaction. Receipt delivery follows commit. Exercise rollback with
+  tests/integration/test_publication_modes.py::test_leased_update_rolls_back_with_its_rewrite_record.
 - Schema v3 backs up v1/v2 indexes before adding staged modes, full conflict sides and linked-worktree
   registration. Per-worktree tables share one SQLite transaction with refs, layouts and recovery receipts.
 - Schema v4 backs up v3 indexes before adding durable mesh merge operations, groups, immutable candidates,

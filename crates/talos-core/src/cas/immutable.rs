@@ -5,8 +5,8 @@ use std::sync::Arc;
 use rayon::prelude::*;
 
 use super::durability::{
-    confirm_contents, ensure_directory, entry_present, establish_directory, install_immutable,
-    sync_parent_chain, DirectoryChain, InstallOutcome,
+    confirm_contents, ensure_directory, entry_present, establish_directory, install_group,
+    install_immutable, sync_parent_chain, DirectoryChain, GroupInstall, InstallOutcome,
 };
 use crate::error::Result;
 
@@ -74,6 +74,15 @@ impl ImmutableRoot {
             }
         }
         self.confirm(&[file], |_, bytes| check(bytes))
+    }
+
+    pub(crate) fn put_group(
+        &self,
+        members: &[(PathBuf, &[u8])],
+        check: impl Fn(usize, &[u8]) -> Result<()>,
+    ) -> Result<GroupInstall> {
+        self.establish()?;
+        install_group(&self.path, members, check)
     }
 
     pub(crate) fn confirm<P: AsRef<Path> + Sync>(

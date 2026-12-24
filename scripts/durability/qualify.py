@@ -57,7 +57,8 @@ class Qualification:
             "baseline": site["state"],
             "deferred": site["deferred"],
             "published": source,
-            "source_tip": site.get("source_tip"),
+            "source_tip": (self.manifest["ahead"]["work"]["state"]["tip"]
+                           if case.id == "C33" else site.get("source_tip")),
             "output": checkpoint.get("output"),
             "candidate": checkpoint.get("candidate"),
             "generated": [generated["text"]] if generated else [],
@@ -116,7 +117,9 @@ class Qualification:
         checkpoint = boot.require("checkpoint")
         baseline = self.manifest[case.site][case.repository]
         old = old_tip(case, baseline["state"])
-        candidate = candidate_tip(case, baseline, checkpoint)
+        candidate = candidate_tip(case, self.manifest, checkpoint)
+        if case.id == "C33" and checkpoint["output"]["candidate"] != candidate:
+            raise GuestFailure("the publication returned another revision")
         record |= {
             "checkpoint_observed": True,
             "guest_killed_by_controller": boot.killed,
@@ -186,7 +189,7 @@ def recovery_observations(raw: dict, integrity: dict, verified: dict, retried: d
         "orphan_explanations": integrity["orphan_explanations"],
         "verified_files": verified["verified_files"],
         "verified_bytes": verified["verified_bytes"],
-        "retried": True,
+        "retried": retried["repeated"],
         "retry": {key: retried[key] for key in ("repeated", "collected", "cleared_locks")},
     }
 

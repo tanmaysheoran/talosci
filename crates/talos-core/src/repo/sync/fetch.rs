@@ -169,6 +169,18 @@ impl TalosRepo {
         let _guard = self.write_lock()?;
         self.ensure_branch_available(branch)?;
         self.confirm_snapshot(target, Scope::Local)?;
+        let changed = self.replace_leased_branch(branch, expected, target, actor)?;
+        self.flush_pending_ref_audit()?;
+        Ok(changed)
+    }
+
+    pub(super) fn replace_leased_branch(
+        &self,
+        branch: &str,
+        expected: &Hash,
+        target: &Hash,
+        actor: &str,
+    ) -> Result<bool> {
         let changed = self.index.compare_and_swap_ref_logged(
             &format!("refs/heads/{branch}"),
             Some(expected),
@@ -194,7 +206,6 @@ impl TalosRepo {
                 &Utc::now().to_rfc3339(),
             )?;
         }
-        self.flush_pending_ref_audit()?;
         Ok(changed)
     }
 

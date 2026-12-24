@@ -1,6 +1,9 @@
 schema_version: 1
 subsystem: research
 purpose: Reproduce storage and simulation experiments and present measured results.
+planning_references:
+  proposed_same_file_stress: ../../enhancement plans/3-transfer-performance/same-file-stress.md
+  schedule: P4-20 is deferred until all transfer waves are complete. No stress results are available.
 invariants:
 - Record corpus identities and configurations alongside measurements. Verify reconstructed bytes before comparing
   storage ratios. Keep timing phases and nested measurements distinct. Regenerate published measurements only

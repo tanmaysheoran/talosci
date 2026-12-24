@@ -66,6 +66,17 @@ CASES = {
              tips="candidate", acknowledged=True),
         Case("C23", "source_publication_returned", tips="candidate", acknowledged=True),
         Case("C24", "hydration_returned", repository="partial", acknowledged=True),
+        Case("C25", "page_file_synced"),
+        Case("C26", "page_first_install"),
+        Case("C27", "page_last_install"),
+        Case("C28", "page_before_directory_sync"),
+        Case("C29", "page_root_synced"),
+        Case("C30", "page_returned", acknowledged=True),
+        Case("C31", "page_before_index"),
+        Case("C32", "page_indexed"),
+        Case("C33", "page_publication_returned", tips="candidate", acknowledged=True),
+        Case("C34", "acquisition_returned", repository="receiver", selected="tracking",
+             tips="candidate", acknowledged=True),
     )
 }
 COMPLETED = Case("control-complete", "", site="staged", tips="candidate", acknowledged=True)
@@ -100,7 +111,10 @@ def old_tip(case: Case, state: dict) -> str | None:
     return None
 
 
-def candidate_tip(case: Case, baseline: dict, checkpoint: dict) -> str | None:
+def candidate_tip(case: Case, manifest: dict, checkpoint: dict) -> str | None:
+    if case.id == "C33":
+        return manifest["ahead"]["work"]["state"]["tip"]
+    baseline = manifest[case.site][case.repository]
     if case.selected in {"remote", "ssh"}:
         return baseline["state"]["tip"]
     if case.selected == "tracking":
@@ -113,6 +127,12 @@ def candidate_tip(case: Case, baseline: dict, checkpoint: dict) -> str | None:
 
 def allowed_tips(case: Case, old: str | None, candidate: str | None) -> list[str | None]:
     return {"old": [old], "candidate": [candidate], "either": [old, candidate]}[case.tips]
+
+
+REPLAY_CASES = frozenset({
+    "C01", "C02", "C03", "C04", "C05", "C07", "C10", "C11", "C12", "C16", "C17", "C18",
+    "C25", "C26", "C27", "C28", "C29", "C30", "C31", "C32",
+})
 
 
 def judge(record: dict, environment: dict) -> list[str]:
@@ -155,5 +175,13 @@ def judge(record: dict, environment: dict) -> list[str]:
     )
     require(record.get("verified_files", 0) > 0, "no recovered file was compared")
     require(record.get("verified_bytes", 0) > 0, "no recovered bytes were compared")
-    require(record.get("retried") is True, "recovery was not followed by a retry and collection pass")
+    replay = case.id in REPLAY_CASES
+    retry = record.get("retry")
+    if not isinstance(retry, dict):
+        problems.append("recovery actions are missing")
+    else:
+        require(record.get("retried") is replay and retry.get("repeated") is replay,
+                "unexpected operation replay after recovery")
+        require(retry.get("collected") is (case.repository == "work"),
+                "unexpected collection after recovery")
     return problems

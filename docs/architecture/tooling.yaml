@@ -25,6 +25,13 @@ invariants:
 - Each case is defined twice on purpose. scripts/durability/cases.py states what the controller accepts and
   crates/talos-core/src/repo/tests/durability_guest/scenarios.rs states what the guest does.
   scripts/durability/test_harness.py checks that both name the same cases and stop points.
+- The current matrix adds C25–C34 for grouped chunk installation, index and branch publication,
+  and acquisition. It has 44 repetitions per filesystem across 34 cases. Keep the previous report
+  scoped to its original 24 cases. Selected remount runs are diagnostics and cannot qualify release.
+- Use the ahead work repository in the prepared manifest to pin C33's intended branch. Compare
+  checkpoint and recovered tip against it. The retried guest event ends the recovery phase. Its
+  repeated and collected fields report different actions. Validate both against each case and
+  record retried from repeated. C25–C32 repeat and collect, C33 only collects, C34 does neither.
 - reports/cas-power-loss-recovery.json records the full local verifier decision and observations by
   filesystem at the implementation revision. A failed job and its diagnostic replay stay separate from
   the accepted jobs. Reverification needs the original manifests, event logs and case records.

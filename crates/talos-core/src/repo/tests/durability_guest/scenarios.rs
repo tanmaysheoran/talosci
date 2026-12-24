@@ -7,6 +7,7 @@ type Operation = fn(&Guest, &Site, &TalosRepo) -> Result<Value>;
 
 enum Cut {
     At(Event, fn(&Path) -> bool),
+    LastChunk,
     Stored(&'static str),
     Returned,
     Completed,
@@ -140,6 +141,43 @@ pub(super) fn scenario(case: &str) -> Scenario {
             repository: "partial",
             ..local("hydration_returned", Returned, hydrate)
         },
+        "C25" => local(
+            "page_file_synced",
+            At(Event::SyncFile, chunk),
+            transfers::install,
+        ),
+        "C26" => local(
+            "page_first_install",
+            At(Event::Install, chunk),
+            transfers::install,
+        ),
+        "C27" => local("page_last_install", Cut::LastChunk, transfers::install),
+        "C28" => local(
+            "page_before_directory_sync",
+            At(Event::GroupInstalled, |_| true),
+            transfers::install,
+        ),
+        "C29" => local(
+            "page_root_synced",
+            At(Event::GroupConfirmed, |_| true),
+            transfers::install,
+        ),
+        "C30" => local("page_returned", Returned, transfers::install),
+        "C31" => local(
+            "page_before_index",
+            At(Event::ObjectStored, |_| true),
+            transfers::publish,
+        ),
+        "C32" => local(
+            "page_indexed",
+            At(Event::LayoutSelected, |_| true),
+            transfers::publish,
+        ),
+        "C33" => local("page_publication_returned", Returned, transfers::publish),
+        "C34" => Scenario {
+            repository: "receiver",
+            ..local("acquisition_returned", Returned, transfers::acquire)
+        },
         "control-complete" => from("staged", "control_complete", Completed, commit_staged),
         "control-missing-event" => from(
             "staged",
@@ -227,6 +265,15 @@ pub(super) fn exercise(guest: &Arc<Guest>) {
     };
     match scenario.cut {
         At(event, matches) => trace.once(event, Action::After(Arc::new(stop)), matches),
+        Cut::LastChunk => {
+            let count = transfers::members(guest);
+            trace.nth(
+                Event::Install,
+                count - 1,
+                Action::After(Arc::new(stop)),
+                chunk,
+            );
+        }
         Stored(kind) => {
             let observe = observe.clone();
             let stop_at_kind = move || {

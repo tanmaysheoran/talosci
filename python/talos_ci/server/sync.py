@@ -1,13 +1,15 @@
 """Authenticated content-addressed transfer and compare-and-swap refs."""
 
 import json
+import logging
+from contextlib import contextmanager
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.concurrency import run_in_threadpool
 
-from talos_ci._native import StorageDurabilityError
+from talos_ci._native import PublicationAuditError, PublicationLockError, StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import (
@@ -64,6 +66,14 @@ def verified_inventory(repository: Repository, target: str) -> dict:
     return inventory
 
 
+def _publication_inventory(request: Request, repository: Repository, target: str) -> dict:
+    if request.app.state.projects.settings.publication_preflight:
+        from talos_ci.server import publication
+
+        return publication.verified_inventory(repository, target)
+    return verified_inventory(repository, target)
+
+
 def index_inventory(repository: Repository, inventory: dict) -> None:
     for snapshot in inventory["snapshots"]:
         for derivation in repository.get_snapshot(snapshot)["snapshot"]["derivations"]:
@@ -118,6 +128,30 @@ def ref(repository: Repository, branch: str) -> dict:
     return {"target": target}
 
 
+def _pending_receipt(kind: str) -> HTTPException:
+    logging.getLogger(__name__).exception("Pending hosted %s audit receipt", kind)
+    return HTTPException(
+        500,
+        f"The {kind} was published, but reference audit recovery is pending. "
+        "Fetch and inspect the audit history before pushing again.",
+    )
+
+
+@contextmanager
+def _after_publication(stage: str):
+    try:
+        yield
+    except StorageDurabilityError:
+        raise
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Hosted push failed during %s", stage)
+        raise HTTPException(
+            500,
+            f"The branch update succeeded, but {stage} failed. "
+            "Fetch and inspect the audit history before pushing again.",
+        ) from exc
+
+
 @router.put("/refs")
 def update_ref(
     repo: str, body: RefUpdate, repository: Repository, request: Request, user: CurrentUser
@@ -134,7 +168,7 @@ def update_ref(
         if branch_tip(repository, branch) != body.expected_old:
             raise HTTPException(409, "Remote ref changed during push.")
         try:
-            inventory = verified_inventory(repository, body.new)
+            inventory = _publication_inventory(request, repository, body.new)
             if (
                 body.expected_old
                 and not body.force_with_lease
@@ -143,14 +177,14 @@ def update_ref(
                 raise HTTPException(409, "Remote branch has history absent from the push.")
             old = (
                 {
-                    entry["path"]: entry["artifact_id"]
+                    entry["path"]: (entry["artifact_id"], entry["mode"])
                     for entry in repository.snapshot_tree(body.expected_old)["entries"]
                 }
                 if body.expected_old
                 else {}
             )
             new = {
-                entry["path"]: entry["artifact_id"]
+                entry["path"]: (entry["artifact_id"], entry["mode"])
                 for entry in repository.snapshot_tree(body.new)["entries"]
             }
             enforce_locks(
@@ -159,39 +193,32 @@ def update_ref(
                 user.username,
             )
             index_inventory(repository, inventory)
-            updated = (
-                repository.compare_and_swap_branch_with_lease(
-                    branch,
-                    body.expected_old,
-                    body.new,
-                    user.username,
-                )
-                if body.force_with_lease
-                else repository.compare_and_swap_branch(
-                    branch,
-                    body.expected_old,
-                    body.new,
-                    actor=user.username,
-                    operation="remote_push",
-                )
+            updated = repository._native._publish_hosted_branch(
+                branch, body.expected_old, body.new, user.username, body.force_with_lease
             )
             if not updated:
                 raise HTTPException(409, "Remote ref changed during push.")
-            repository.record_push(user.username, branch, body.expected_old, body.new)
+        except PublicationLockError as exc:
+            raise HTTPException(423, str(exc)) from exc
+        except PublicationAuditError as exc:
+            raise _pending_receipt("branch") from exc
         except StorageDurabilityError:
             raise
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(422, str(exc)) from exc
-    from talos_ci.server.pulls import on_branch_updated
+        with _after_publication("recording the push"):
+            repository.record_push(user.username, branch, body.expected_old, body.new)
+    with _after_publication("branch notification"):
+        from talos_ci.server.pulls import on_branch_updated
 
-    on_branch_updated(
-        request,
-        repo,
-        repository,
-        branch=branch,
-        snapshot_id=body.new,
-        actor=user.username,
-    )
+        on_branch_updated(
+            request,
+            repo,
+            repository,
+            branch=branch,
+            snapshot_id=body.new,
+            actor=user.username,
+        )
     return {"target": body.new}
 
 
@@ -219,8 +246,10 @@ def update_tag(
     try:
         checked_ref(f"refs/tags/{body.name}")
         with repo_lock(repository):
-            index_inventory(repository, verified_inventory(repository, body.target))
-            repository.import_remote_tag(body.model_dump())
+            index_inventory(repository, _publication_inventory(request, repository, body.target))
+            repository._native._publish_hosted_tag(body.model_dump_json())
+    except PublicationAuditError as exc:
+        raise _pending_receipt("tag") from exc
     except StorageDurabilityError:
         raise
     except (ValueError, RuntimeError) as exc:

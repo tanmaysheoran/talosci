@@ -266,9 +266,11 @@ impl NativeRepo {
 mod acquisition;
 mod blob_sizes;
 mod history;
+mod installation;
 mod interchange;
 mod mesh_merge;
 mod outgoing;
+mod publication;
 mod recovery;
 mod storage;
 mod sync;
@@ -346,6 +348,14 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add(
         "StorageDurabilityError",
         m.py().get_type::<StorageDurabilityError>(),
+    )?;
+    m.add(
+        "PublicationAuditError",
+        m.py().get_type::<publication::PublicationAuditError>(),
+    )?;
+    m.add(
+        "PublicationLockError",
+        m.py().get_type::<publication::PublicationLockError>(),
     )?;
     m.add_function(wrap_pyfunction!(interchange::serve_ssh, m)?)?;
     Ok(())

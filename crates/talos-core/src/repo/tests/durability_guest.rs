@@ -15,6 +15,7 @@ mod expectations;
 mod operations;
 mod recovery;
 mod scenarios;
+mod transfers;
 
 const BRANCH: &str = "team/wing";
 const REMOTE_REF: &str = "refs/heads/team/wing";
@@ -241,6 +242,51 @@ mod tests {
         rejects("the displaced revision must be fetchable", || {
             expectations::check(&guest, &site, &repo, &expected, &known);
         });
+    }
+
+    #[test]
+    fn transfer_acknowledgments_require_original_frames_and_the_right_tip() {
+        let (_scratch, mut guest) = fixture_guest("C30");
+        let site = guest.site("local");
+        let repo = site.repo();
+        let mut expected = json!({"baseline": describe(&repo)});
+        let known = expectations::Fixtures::load(&guest, &expected);
+        expected["output"] = transfers::install(&guest, &site, &repo).unwrap();
+        expectations::check(&guest, &site, &repo, &expected, &known);
+        let first: Hash = serde_json::from_value(expected["output"]["chunks"][0].clone()).unwrap();
+        fs::remove_file(repo.chunks.chunk_path(&first)).unwrap();
+        rejects("ChunkNotFound", || {
+            expectations::check(&guest, &site, &repo, &expected, &known);
+        });
+
+        guest.case = "C32".into();
+        let trace = Trace::install(&site.base());
+        trace.once(Event::LayoutSelected, Action::Fail(5), |_| true);
+        transfers::publish(&guest, &site, &repo).unwrap_err();
+        drop(trace);
+        expectations::check(&guest, &site, &repo, &expected, &known);
+
+        guest.case = "C33".into();
+        expected["source_tip"] = json!(guest.site("ahead").repo().read_head().unwrap().1);
+        expected["output"] = transfers::publish(&guest, &site, &repo).unwrap();
+        let mut wrong = expected.clone();
+        wrong["source_tip"] = expected["baseline"]["tip"].clone();
+        rejects(
+            "the prepared publication tip must match the returned revision",
+            || {
+                expectations::check(&guest, &site, &repo, &wrong, &known);
+            },
+        );
+        expectations::check(&guest, &site, &repo, &expected, &known);
+
+        guest.case = "C34".into();
+        let receiver = TalosRepo::open(site.base().join("receiver")).unwrap();
+        expected = json!({
+            "baseline": describe(&receiver), "source_tip": repo.read_head().unwrap().1,
+            "published": describe(&repo)
+        });
+        expected["output"] = transfers::acquire(&guest, &site, &receiver).unwrap();
+        expectations::check(&guest, &site, &receiver, &expected, &known);
     }
 
     #[test]

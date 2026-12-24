@@ -267,7 +267,25 @@ pub(super) fn check(
             assert_eq!(selected, base["tip"]);
             verified = clone_matches(site, "ssh", base, &selected, known);
         }
-        "C22" => {
+        "C25" | "C26" | "C27" | "C28" => {
+            assert_eq!(state, *base);
+            transfers::check_chunks(guest, repo, &mut verified, false);
+        }
+        "C29" | "C30" | "C31" | "C32" | "C33" => {
+            if guest.case == "C33" {
+                assert_eq!(
+                    output["candidate"], expected["source_tip"],
+                    "the prepared publication tip must match the returned revision"
+                );
+                committed(guest, base, &state, &expected["source_tip"]);
+            } else if guest.case == "C32" {
+                transfers::check_index(guest, repo, base, &state);
+            } else {
+                assert_eq!(state, *base);
+            }
+            transfers::check_chunks(guest, repo, &mut verified, true);
+        }
+        "C22" | "C34" => {
             let tracking = format!("refs/remotes/origin/{BRANCH}");
             selected = state["refs"][&tracking].clone();
             let intended = &expected["source_tip"];

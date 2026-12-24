@@ -98,6 +98,8 @@ modules:
 tests:
 - path: crates/talos-core/tests/engineering_formats.rs
 - path: crates/talos-core/src/cas/durability/tests.rs
+- path: crates/talos-core/src/cas/immutable/tests/groups.rs
+- path: crates/talos-core/src/repo/tests/durability_guest/transfers.rs
 - path: crates/talos-core/src/cas/immutable/tests.rs
 - path: crates/talos-core/src/cas/immutable/tests/races.rs
 - path: crates/talos-core/src/repo/tests/durability.rs
@@ -105,6 +107,7 @@ tests:
 - path: tests/integration/test_storage_durability.py
 - path: tests/integration/test_storage_failure_responses.py
 sources:
+  crates/talos-core/src/cas/durability/group.rs: Install a sequential page without replacing winners and share the final directory barriers.
   crates/talos-core/src/cas/durability.rs: Make file installation, replacement and confirmation durable
     through their directory entries.
   crates/talos-core/src/cas/durability/directories.rs: Create, open and sync directories, tracking each
@@ -117,6 +120,8 @@ sources:
     or pauses below a test directory, for tests only.
   crates/talos-core/src/cas/durability/tests.rs: Check directory creation, failure context, platform behavior
     and rejection of malformed traces.
+  crates/talos-core/src/cas/immutable/tests/groups.rs: Check grouped barrier order, fault handling, winner validation and fresh adoption on retry.
+  crates/talos-core/src/repo/tests/durability_guest/transfers.rs: Exercise grouped imports, native publication and hosted acquisition inside the crash guest.
   crates/talos-core/src/cas/immutable.rs: Install or adopt content-addressed files under one root and confirm
     reused keys in batches.
   crates/talos-core/src/cas/immutable/tests.rs: Fail each step of chunk and object writes and require fresh
@@ -191,6 +196,17 @@ length_exceptions:
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
+  crates/talos-core/src/cas/durability/group.rs:
+  - Only grouped chunk writes call install_group. Verify new frames in page order and retain the
+    creation barriers, temporary write, file sync and no-clobber install for each member. For both
+    prior and racing winners require an exact frame match, decoded identity and file confirmation
+    before success. Preserve the singleton mismatch response for an existing key. When another
+    writer wins installation, verify its frame before distinguishing invalid data from a valid
+    alternate encoding. Never overwrite either winner.
+    GroupInstalled precedes the deepest-first DirectoryChain sync. GroupConfirmed follows it.
+  - An indexed rejection still barriers the valid prefix. A storage fault anywhere fails the group;
+    installed describes the failing step only. Earlier visible names may lack covering barriers.
+    Preserve them and require fresh confirmation on retry. No acknowledgment, index or ref here.
   crates/talos-core/src/cas/durability.rs:
   - The order for new content is temporary write, file sync, no-replace install, then a sync of each directory
     from the parent to the root. A failure after install leaves the complete file visible and reports
@@ -214,6 +230,14 @@ design_notes:
   - A key is durable only after a file sync, an install and then a completed sync of every edge up to the
     root, all before the dependent event. A reused key needs a confirmation in place of the install. A sync by
     another thread counts only if it was entered after the key was observed.
+  crates/talos-core/src/repo/tests/durability_guest/transfers.rs:
+  - Use the ahead fixture's actual frames and selected layouts. Interrupt file sync, first and last
+    installs, both sides of the final directory barriers, group return, layout indexing and committed
+    publication. Match the returned and recovered branch to the ahead fixture's pre-crash tip,
+    independent of the operation output. Before completion allow absence, checking each surviving
+    frame. Check acknowledged
+    chunks by frame and decoded bytes before retry or collection can repair them. An acknowledged
+    acquisition must reopen with the expected tracking ref, both parents and derivation payloads.
   crates/talos-core/src/cas/immutable.rs:
   - A store root is established once per handle, on its first write or confirmation, so opening or reading a
     store stays free of write barriers. Repository stores confirm the physical path through the project

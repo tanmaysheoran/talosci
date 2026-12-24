@@ -98,11 +98,13 @@ def cross_check(
         ):
             problems.append("the exercise checkpoint does not match the record")
         if (record["old_tip"], record["candidate_tip"]) != (
-            old_tip(case, baseline["state"]), candidate_tip(case, baseline, checkpoint),
+            old_tip(case, baseline["state"]), candidate_tip(case, manifest, checkpoint),
         ):
             problems.append("the recorded tips do not match the baseline and checkpoint")
-        if case.selected == "tracking" and checkpoint["output"]["candidate"] != baseline["source_tip"]:
-            problems.append("the fetch checkpoint does not match the intended source tip")
+        if (case.selected == "tracking" or case.id == "C33") and (
+            checkpoint["output"]["candidate"] != candidate_tip(case, manifest, checkpoint)
+        ):
+            problems.append("the checkpoint does not match the intended source tip")
         if recovery[-2]["status"] != 0:
             problems.append("the recovery verifier did not finish successfully")
         observations = recovery_observations(*recovery[2:5], recovery[-3])

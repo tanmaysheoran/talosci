@@ -203,6 +203,9 @@ sources:
   tests/test_cli_simulation_bisect.py: Bisect a geometry gate with the real simulation CLI in isolated probe repositories.
   tests/test_polymesh_merge_cli.py: Exercise OpenFOAM polyMesh merge bindings, CLI preview, region resolution, export, and pull merge workflows.
 design_notes:
+  python/talos_ci/cli/server.py:
+  - serve describes the four opt-in transfer capabilities and the two separate experimental server
+    settings. ServerSettings reads these once at startup. They never change the client mode.
   python/talos_ci/cli/remotes.py:
   - Route hosted --depth and --filter blob:none through negotiated subset acquisition. Resolve
     --deepen and --unshallow against the configured URL before dispatch. Reject unsupported clone

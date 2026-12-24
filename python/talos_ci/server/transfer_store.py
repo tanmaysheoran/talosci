@@ -137,8 +137,41 @@ def _export(repository: TalosRepository, key: Key, length: int) -> bytes:
     return payload
 
 
-def store_page(repository: TalosRepository, records: Sequence[Record]) -> list[Outcome]:
-    return [_store(repository, index, record) for index, record in enumerate(records)]
+GROUP_FILES = 64
+GROUP_BYTES = 16 * 1024 * 1024
+
+
+def store_page(
+    repository: TalosRepository, records: Sequence[Record], *, grouped: bool = False
+) -> list[Outcome]:
+    if not grouped or any(record.key.kind != "chunk" for record in records):
+        return [_store(repository, index, record) for index, record in enumerate(records)]
+
+    outcomes = []
+    start = 0
+    while start < len(records):
+        group = []
+        size = 0
+        for record in records[start : start + GROUP_FILES]:
+            size += len(record.payload)
+            if size > GROUP_BYTES:
+                break
+            group.append((record.key.hex, record.payload))
+        if not group:
+            outcomes.append(_store(repository, start, records[start]))
+            start += 1
+            continue
+        with repo_lock(repository), storage_errors("batch chunk installation"):
+            installed, bad, conflict = repository._native._install_chunk_page(group)
+            if bad is not None:
+                if conflict:
+                    raise rejection(409, "immutable_conflict", start + bad)
+                raise rejection(422, "invalid_blob", start + bad)
+            if len(installed) != len(group):
+                raise RuntimeError("Incomplete chunk installation result.")
+            outcomes.extend(Outcome.STORED if new else Outcome.IDENTICAL for new in installed)
+        start += len(group)
+    return outcomes
 
 
 def _store(repository: TalosRepository, index: int, record: Record) -> Outcome:

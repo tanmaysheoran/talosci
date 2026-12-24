@@ -3,6 +3,14 @@ migration_baseline: []
 planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
+  transfer_performance:
+    status: Hosted batch push, acquisition, subsets and hydration are opt-in. Grouped chunk installation
+      and publication preflight are independent, disabled server experiments. Legacy is the client default.
+      The handoff lists diagnostic coverage, the loopback fetch regression and remaining qualification gates.
+    progress: ../enhancement plans/3-transfer-performance/PROGRESS.MD
+    proposed_after_all_waves: ../enhancement plans/3-transfer-performance/same-file-stress.md
+    related_proposals: [P0-01, P3-13, P3-17, P4-20]
+    dependencies: [remotes, bindings, server, cli, repository, index, history, storage, research, tooling]
   cas_power_loss_durability:
     status: P0-01 implemented. Local ext4 and XFS qualification passed at 4feac9c. CI and release sign-off remain open.
     verification:
@@ -206,6 +214,14 @@ flows:
   - storage
   - mesh
   - polymesh
+  hosted_transfer_publication:
+  - server
+  - remotes
+  - bindings
+  - repository
+  - storage
+  - index
+  - history
   hosted_history_selection:
   - cli
   - remotes
@@ -252,6 +268,8 @@ flows:
   - tooling
   - repository
   - storage
+  - remotes
+  - index
   publication:
   - cli
   - remotes

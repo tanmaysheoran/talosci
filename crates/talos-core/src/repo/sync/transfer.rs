@@ -4,6 +4,16 @@ use crate::cas::durability::{checkpoint, Event};
 impl TalosRepo {
     /// Collect all deduplicated snapshots, objects, layouts, and chunks reachable from `rev`.
     pub fn collect_sync_inventory(&self, rev: &str) -> Result<SyncInventory> {
+        self.collect_inventory(rev, false)
+    }
+
+    pub(super) fn collect_inventory(&self, rev: &str, deduplicate: bool) -> Result<SyncInventory> {
+        let mut visited_artifacts = HashSet::new();
+        let mut visit = |id: Hash, lazy: bool| {
+            !deduplicate
+                || visited_artifacts.len() >= 65_536
+                || visited_artifacts.insert((id, lazy))
+        };
         let tip = self.resolve_rev(rev)?;
         let promises = self.promises()?;
         let mut visited_snaps: BTreeSet<Hash> = BTreeSet::new();
@@ -31,6 +41,9 @@ impl TalosRepo {
             objects_set.insert(snap.tree_id);
             let tree: Tree = self.objects.get(&snap.tree_id)?;
             for entry in &tree.entries {
+                if !visit(entry.artifact_id, entry.hydration == Hydration::Lazy) {
+                    continue;
+                }
                 objects_set.insert(entry.artifact_id);
                 let art: Artifact = self.objects.get(&entry.artifact_id)?;
                 layouts_set.insert(art.content_hash);
@@ -48,6 +61,9 @@ impl TalosRepo {
                 objects_set.insert(*did);
                 let d: Derivation = self.objects.get(did)?;
                 for aid in d.inputs.values().chain(d.outputs.values()) {
+                    if !visit(*aid, false) {
+                        continue;
+                    }
                     objects_set.insert(*aid);
                     let art: Artifact = self.objects.get(aid)?;
                     layouts_set.insert(art.content_hash);

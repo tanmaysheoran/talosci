@@ -58,6 +58,21 @@ A failed write may leave an immutable prefix. Reconcile using a new push after c
 
 For rollback, stop starting new subset clones. Keep probe, read and `subset-v1` available for existing partial clients until they have completed `fetch --unshallow` and hydrated the desired files. Let active operations finish or cancel them. Set clients to `legacy`, unset the server capability list and restart the service. Preserve the old routes, promises, recovery receipts and stored data.
 
+#### Server experiments
+
+Use one disposable project on a separate server. Each setting affects the entire server process. Start with both variables unset. Install matching Python and native builds. Set exactly one value to `1`, restart and compare the same workload. Then test both together.
+
+| Setting | Scope | What to verify |
+| --- | --- | --- |
+| `TALOS_GROUP_INSTALL=1` | Chunk pages on `batch-write-v1`. Up to 64 frames and 16 MiB of payload per group. Larger individual frames follow the existing single-key path. | A successful response covers the entire page. On failure, some keys can already be visible. Reconcile presence and retry the push after resolving the error. |
+| `TALOS_PUBLICATION_PREFLIGHT=1` | Hosted branch and tag updates, including pushes from legacy clients. Reuses repeated artifact and path checks within one request. | The server still checks historical paths, confirms all selected data, enforces branch policy and checks path locks, including mode changes. |
+
+Both modes require matching server and native builds. Before changing a hosted branch or tag, the server confirms the complete graph again under the repository write lock, including inherited and lazy content. A lock acquired during indexing can still block the branch update.
+
+A branch or tag can be published before its reference receipt is delivered. If delivery fails, HTTP 500 reports pending audit recovery. Resolve the storage problem and reopen the repository so it can finish the queued receipt. A branch update can also succeed before the server records the push or notifies listeners. The audit log may contain the reference update without the separate push receipt. Fetch and check the current reference and audit history before pushing again.
+
+Neither switch advertises a capability. To roll back, drain active writes, unset the variables and restart. Keep the repository, recovery records, locks and promises. For an uncertain reference update, inspect the remote tip and audit history before starting another operation. Rolling back subset service requires the separate completion steps above.
+
 ## 2. Single Sign-On (OIDC & GitHub OAuth2)
 
 Set either or both sets of environment variables before launching `deploy/compose.prod.yaml`:

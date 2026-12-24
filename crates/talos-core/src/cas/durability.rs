@@ -8,6 +8,7 @@ use crate::error::Result;
 
 mod directories;
 mod failure;
+mod group;
 #[cfg(test)]
 pub(crate) mod oracle;
 #[cfg(test)]
@@ -23,6 +24,7 @@ pub(crate) use directories::{
 pub(crate) use failure::after_commit;
 use failure::failure;
 pub use failure::{StorageFailure, StoragePhase};
+pub(crate) use group::{install_group, GroupInstall};
 
 #[cfg(test)]
 use trace::observe;
@@ -36,6 +38,8 @@ pub(crate) enum Event {
     SyncFile,
     Install,
     ConfirmExisting,
+    GroupInstalled,
+    GroupConfirmed,
     ChunkStored,
     ObjectStored,
     LayoutSelected,
