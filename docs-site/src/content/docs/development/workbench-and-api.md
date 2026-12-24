@@ -21,6 +21,7 @@ The server in `python/talos_ci/server/` provides the HTTP and WebSocket API. The
 | `models.py` | CAD model analysis, unit conversion and STEP export |
 | `plugin_routes.py` | Mounts routers from installed plugins and serves `/api/plugins` and their Workbench files |
 | `sync.py` | `/v1/repos/{repo}` CAS sync protocol (accounts mode only) |
+| `transfer_api.py`, `transfer_limits.py`, `transfer_store.py` | Optional [batch requests](/reference/configuration/#hosted-https-transfers) under `/v1/repos/{repo}/transfer/`, request limits and verified storage in accounts mode |
 | `workspaces.py` | Scratch workspaces, repository locks, branch protection helpers |
 | `security.py` | Sliding-window rate limiter and security headers |
 

@@ -108,6 +108,8 @@ Use `talos fetch --check-tip origin main --json` for a single [branch tip compar
 
 Use `talos fetch [REMOTE] [BRANCH]`, `fetch --all` or `fetch --prune` to update tracking refs without checkout. For a deliberate history replacement use `talos push --force-with-lease origin experiment` or `--force-with-lease=experiment:FULL_ID`. The destination must still match. Protected branches reject rewrites.
 
+For HTTPS, [`TALOS_TRANSFER_MODE`](/reference/configuration/#hosted-https-transfers) controls whether the client uses the original requests, negotiates batching or requires it. See [transfer performance](/handbook/transfer-performance/) for timing comparisons and a two-clone test.
+
 List live tags with `talos tag --list`, create a lightweight tag with `talos tag v1.0.0 [REV]`, and remove a local name with `talos tag -d NAME`. Fetch tags with `talos fetch origin --tags`. Publication refuses replacement of a different existing tag.
 
 ## Repository integrity and interchange

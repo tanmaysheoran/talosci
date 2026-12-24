@@ -37,10 +37,10 @@ To remove components, run the install script again and name only the components 
 
 ## Source checkout
 
-You need Rust 1.88 or later with Cargo, [uv](https://docs.astral.sh/uv/), and Python 3.11 or later. The checkout defaults to Python 3.13. The one-line installer follows `main`. For the 0.3 plugin API, use the `refactor/decouple` branch:
+You need Rust 1.88 or later with Cargo, [uv](https://docs.astral.sh/uv/), and Python 3.11 or later. The checkout defaults to Python 3.13. The installer and the commands below use `main`, which includes the 0.3 plugin API and [hosted transfer modes](/reference/configuration/#hosted-https-transfers).
 
 ```bash
-git clone --branch refactor/decouple https://github.com/tanmaysheoran/talosci.git
+git clone --branch main https://github.com/tanmaysheoran/talosci.git
 cd talosci
 uv sync --locked --no-dev
 talos="$PWD/.venv/bin/talos"

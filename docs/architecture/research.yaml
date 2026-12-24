@@ -23,6 +23,7 @@ transfer_limits:
 transfer_study:
   publication:
     article: ../../site/research/transfer-performance/index.html
+    handbook: ../../docs-site/src/content/docs/handbook/transfer-performance.md
     hosted_samples: ../../site/research/transfer-performance/https.csv
     local_samples: ../../site/research/transfer-performance/local.csv
     scope: Four alternating loopback HTTPS pairs at 66a7ab1 compare client modes on one host.

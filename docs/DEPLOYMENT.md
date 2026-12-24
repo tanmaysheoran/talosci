@@ -27,6 +27,8 @@ docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead
 
 ### Testing hosted batch transfers
 
+Use the [handbook comparison](https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server) to test full clones after enabling reads. Measure the operations your team uses separately. In the [loopback HTTPS tests](https://talosci.com/research/transfer-performance/), the one-file push needed fewer requests, while fetching that edit took longer.
+
 Both ends opt in. The server defaults to individual transfers and the existing chunk-presence check. Use a disposable HTTPS deployment with accounts enabled. Set `TALOS_TRANSFER_CAPABILITIES` in the server process, restart, and inspect `capabilities` and `batch_v1` in the authenticated `GET /v1/repos/{repo}` response after each step:
 
 1. Enable `batch-probe-v1` to test typed presence checks.

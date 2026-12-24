@@ -21,7 +21,11 @@ Take the car above. An engineer adds front wheel deflectors and generates a new 
 
 On this run, the **7.60 GB** revision added **1.345 GB** of framed chunks, plus 2.29 MB of layout data. That figure assumes the baseline already exists. [See the measurements](/handbook/benchmark/).
 
-### Where the work happens
+## What happens when you share a revision?
+
+Even if the mesh stays the same, a push needs to find out which files and history the server already has. In a separate test with generated files, batching cut a one-file push from 274 HTTPS requests to 10. [Compare push, clone and fetch times](/handbook/transfer-performance/) and see why small fetches still need work.
+
+## Where the work happens
 
 **Rust core** — Owns repository state, the four storage formats, compression, geometry comparisons, integrity checks and local CUDA dispatch. Talos has its own history and object store.
 

@@ -11,6 +11,8 @@ Checkout starts at the requested snapshot. For each file, Talos resolves its lay
 
 Restoring an OpenFOAM delta requires reading the old streams and the patch, decompressing them, reconstructing the connectivity and writing a full new mesh. You saved space at rest. You still need to write every byte the solver will read.
 
+On Unix, checkout can leave zero-filled regions of raw files as holes on a filesystem that supports sparse files. The file keeps its full length and reads back identically. See the [local disk measurements](/handbook/transfer-performance/#local-disk-use) for padded and random data.
+
 **Lazy checkout** — Mark an artifact lazy when staging, or let the configured size threshold do it. With a lazy checkout its path can remain unmaterialized. `talos hydrate PATH` brings it back. Status distinguishes this from a deletion.
 
 **Remote sync** — Local or network filesystems, S3-compatible storage including R2, and hosted HTTP remotes exchange reachable objects and chunks. Push reuses content already present. Pull and clone bring history to another workspace. Readers need support for each referenced codec.

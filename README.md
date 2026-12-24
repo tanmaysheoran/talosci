@@ -125,11 +125,11 @@ flowchart LR
 
 ## Quick Start
 
-The one-line installer follows `main`. For the TalosCI 0.3 plugin API, start
-from the split branch and follow the [source setup](#1-install-the-vcs-and-make-a-commit):
+The one-line installer follows `main`, which includes the TalosCI 0.3 plugin API.
+For the [source setup](#1-install-the-vcs-and-make-a-commit), clone the same branch.
 
 ```bash
-git clone --branch refactor/decouple https://github.com/tanmaysheoran/talosci.git
+git clone --branch main https://github.com/tanmaysheoran/talosci.git
 cd talosci
 ```
 
@@ -548,7 +548,8 @@ audit recovery, fetch and inspect the remote state before retrying.
 
 [How a one-file push went from 274 requests to 10](https://talosci.com/research/transfer-performance/)
 walks through the [loopback HTTPS measurements](research/benchmarks/transfer_study/README.md#hosted-transfer-diagnostics),
-including the slower one-file fetch. Results on real networks remain open. The [verification lab](research/benchmarks/transfer_limits/README.md)
+including the slower one-file fetch. The [handbook](docs-site/src/content/docs/handbook/transfer-performance.md)
+shows how to compare modes on a test server. Results on real networks remain open. The [verification lab](research/benchmarks/transfer_limits/README.md)
 shows why the server checks stored bytes again on a repeat push.
 
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).

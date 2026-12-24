@@ -39,6 +39,8 @@ planning_references:
     related_proposals: [P3-07, P3-08, P3-09, P3-10, P4-12, P4-13, P4-14]
 hosted_transfers:
   client_guide: ../docs-site/src/content/docs/handbook/interchange.md
+  modes: ../docs-site/src/content/docs/reference/configuration.md#hosted-https-transfers
+  performance_guide: ../docs-site/src/content/docs/handbook/transfer-performance.md
   deployment: DEPLOYMENT.md
   compatibility: ../tests/fixtures/transfer_v1/manifest.json
   transport: The built-in HTTPS client defaults to legacy. Auto negotiates each operation and batch
@@ -342,6 +344,14 @@ flows:
   transfer_research_publication:
   - research
   - tooling
+  transfer_performance_handbook:
+  - tooling
+  - research
+  - cli
+  - remotes
+  - server
+  - workspace
+  - repository
   accelerated_reconstruction:
   - storage
   - polymesh

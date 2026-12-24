@@ -60,7 +60,7 @@ talos fetch --unshallow
 
 ### Hosted transfers
 
-The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. With `auto`, it asks the server about batch support and falls back to the original transport when that support is absent. With `batch`, it requires a compatible server. These settings leave filesystem, SSH and S3 transfers unchanged.
+The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. Use [the transfer settings](/reference/configuration/#hosted-https-transfers) to negotiate support with `auto` or require it with `batch`. In [four paired runs on one machine](/handbook/transfer-performance/#hosted-https-measurements), batching reduced requests for pushes and full clones. Fetching a single edit used the same number of requests and took longer at the median.
 
 The server checks path locks when you change an executable bit, including when the file contents stay the same. If someone else holds the lock, coordinate with them before pushing. If the server reports a published branch or tag with audit recovery pending, fetch and check the remote reference. Ask the operator to verify the audit history before you push again. Server operators can test grouped chunk writes and publication checks independently. Both experiments default off and use the existing client commands.
 

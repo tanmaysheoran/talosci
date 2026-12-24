@@ -45,11 +45,17 @@ full table, while completion can resolve only matching commands. Typer 0.29.3
 has a shortcut for missing optional built-in scalar parameters; custom dispatch
 and other value processing use Typer's normal path.
 
-Transfer reports use bounded, typed stored-length lookups for eligible reused
-CAS keys. The result counts exported bytes; payload and durability confirmation
-still govern publication. `remote/frames.py` and `remote/negotiation.py` implement
-a standalone framed codec and its controls. The client and server transports
-continue to use their existing protocol.
+Transfer reports count the stored bytes that a remote would export. Talos can
+look up the lengths of reused objects in groups without reading their payloads
+for accounting. Publication still requires verification of the stored content.
+
+For the built-in HTTPS client, `python/talos_ci/remote/hosted.py` selects the
+[transfer mode](/reference/configuration/#hosted-https-transfers) per operation.
+The default is `legacy`. When both ends opt in, the client groups checks, reads
+and writes through `python/talos_ci/server/transfer_api.py`. Branch and tag updates
+use the existing conditional requests. The server checks the selected history
+under the repository write lock before publication. See the
+[request counts and timings](/handbook/transfer-performance/#hosted-https-measurements).
 
 Workspace transitions prepare replacements before journal application, then
 compare the actual outgoing bytes and mode with the recorded expectation

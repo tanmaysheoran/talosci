@@ -1,6 +1,15 @@
 schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
+transfer_documentation:
+  handbook: docs-site/src/content/docs/handbook/transfer-performance.md
+  settings: docs-site/src/content/docs/reference/configuration.md
+  behavior: Match the client examples to python/talos_ci/remote/hosted.py select_batch and the
+    server requirements to python/talos_ci/server/transfer_api.py capabilities. Keep explicit
+    subset requirements separate from ordinary auto fallback. Source installation tracks main.
+  verification: Build docs-site and verify the handbook links, the Markdown mirror and llms-full.txt.
+    Compare both tables with the CSV samples under site/research/transfer-performance/ and keep
+    shell timings that include command startup separate from the hosted measurements.
 invariants:
 - scripts/durability/ qualifies acknowledged writes by killing a whole virtual machine and recovering its disk
   on a new boot. scripts/durability/container.sh supplies QEMU, a kernel with matching modules and filesystem
