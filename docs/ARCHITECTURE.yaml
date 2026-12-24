@@ -48,8 +48,9 @@ hosted_transfers:
   experiments: TALOS_GROUP_INSTALL and TALOS_PUBLICATION_PREFLIGHT are independent server settings.
     Neither changes the advertised protocol or bypasses the final confirmation.
   study: ../research/benchmarks/transfer_study/README.md
+  published_results: ../site/research/transfer-performance/index.html
   verification_lab: ../research/benchmarks/transfer_limits/README.md
-  owners: [architecture/remotes.yaml, architecture/server.yaml, architecture/research.yaml]
+  owners: [architecture/remotes.yaml, architecture/server.yaml, architecture/research.yaml, architecture/tooling.yaml]
 external_plugins:
   discovery: python/talos_ci/plugins.py
   workers: python/talos_ci/workers/__init__.py
@@ -338,6 +339,9 @@ flows:
   - storage
   - remotes
   - server
+  transfer_research_publication:
+  - research
+  - tooling
   accelerated_reconstruction:
   - storage
   - polymesh

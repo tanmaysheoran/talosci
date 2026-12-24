@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080b">
+  <title>How a one-file push went from 274 requests to 10 · TalosCI</title>
+  <meta name="description" content="In four paired HTTPS tests on one machine, batching cut median push time from 1,409 ms to 346 ms. See all six operations, the slower fetch and the local disk savings.">
+  <link rel="canonical" href="https://talosci.com/research/transfer-performance/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How a one-file push went from 274 requests to 10">
+  <meta property="og:description" content="Inside TalosCI’s six waves of transfer work, including the fetch that took longer and why batching is still opt-in.">
+  <meta property="og:url" content="https://talosci.com/research/transfer-performance/">
+  <meta property="og:image" content="https://talosci.com/research/transfer-performance/one-file-push.jpg">
+  <meta property="og:image:width" content="1254">
+  <meta property="og:image:height" content="1254">
+  <meta property="og:image:alt" content="Median one-file push time fell from 1,409 ms to 346 ms in four paired loopback HTTPS runs with opt-in batching.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../../styles/sections.css">
+  <link rel="stylesheet" href="../../styles/responsive.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+</head>
+<body>
+  <header class="nav">
+    <nav class="wrap nav__bar" aria-label="Main">
+      <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../favicon.svg">TalosCI</a>
+      <a class="nav__link" href="../">All research</a>
+      <a class="btn btn--primary btn--sm" href="#results">See the data <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+  <main>
+    <article>
+      <header class="wrap intro">
+        <div>
+          <small>Tanmay Sheoran · <time datetime="2026-12-25">25 December 2026</time> · Enhancement 3</small>
+          <h1>How a one-file push went from <span>274 requests to 10</span></h1>
+          <p>I replaced a 16 KiB file with nine bytes and pushed it to TalosCI. The client made 274 HTTPS requests. Then I pushed again without changing a thing. It still made 270.</p>
+          <p>Across four paired runs on one machine, opt-in batching cut the median time to push that edit by <strong>75%, from 1,409 ms to 346 ms</strong>.</p>
+        </div>
+        <figure>
+          <img src="one-file-push.jpg" width="1254" height="1254" fetchpriority="high"
+            alt="Hand-drawn graph of a one-file push over loopback HTTPS. Legacy took 274 requests and batch took 10. Batching is opt-in.">
+        </figure>
+      </header>
+
+      <div class="wrap apply">
+        <h2 class="sec-h2">Where did 274 requests go?</h2>
+        <p>Imagine changing a solver setting in a project where the mesh stays exactly the same. TalosCI can reuse the mesh, but the client still has to find out what the server already holds. A small change can trigger a lot of questions.</p>
+        <p>In my test, 201 requests checked whether individual pieces of history and file data existed. Another 65 read the instructions for putting files back together. Three more checked for missing chunks and read or updated the branch. Only five requests uploaded new file data or history records.</p>
+        <p>Waves 2 and 3 of this six-wave project let the client ask about many items at once. The one-file push needed three grouped checks, one grouped read and three grouped writes. Discovering server support, reading the branch and updating it brought the total to ten.</p>
+        <p>Both modes reported <strong>9,559 bytes transferred</strong>, including the records describing the change. The repeat push sent zero new payload bytes in both modes. Batching brought that second push down to seven requests.</p>
+
+        <section id="results" aria-labelledby="results-title">
+          <h2 class="sec-h2" id="results-title">The same edit took longer to fetch</h2>
+          <p>Fetching the change took six requests either way. The batch fetch took longer in three of the four pairs. Its median rose from 98 to 222 ms. That’s one reason we’re keeping the existing transfer mode as the default.</p>
+          <table>
+            <caption>Wave 3 · Four paired runs over loopback HTTPS</caption>
+            <thead>
+              <tr>
+                <th scope="col" rowspan="2">Operation</th>
+                <th scope="colgroup" colspan="2">Requests</th>
+                <th scope="colgroup" colspan="2">Median (ms)</th>
+              </tr>
+              <tr>
+                <th scope="col">Legacy</th><th scope="col">Batch</th>
+                <th scope="col">Legacy</th><th scope="col">Batch</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Initial push</th><td>332</td><td>9</td><td>6,090</td><td>2,288</td></tr>
+              <tr><th scope="row">Full clone</th><td>200</td><td>6</td><td>5,769</td><td>3,372</td></tr>
+              <tr><th scope="row">One-file push</th><td>274</td><td>10</td><td>1,409</td><td>346</td></tr>
+              <tr><th scope="row">Repeat push</th><td>270</td><td>7</td><td>1,215</td><td>187</td></tr>
+              <tr><th scope="row">Fetch edit</th><td>6</td><td>6</td><td>98</td><td>222</td></tr>
+              <tr><th scope="row">Repeat fetch</th><td>1</td><td>1</td><td>50</td><td>57</td></tr>
+            </tbody>
+          </table>
+          <small><a href="https.csv" download>Download all four pairs (CSV)</a> · Times rounded to the nearest millisecond.</small>
+          <p>I used the release build at <a href="https://github.com/tanmaysheoran/talosci/commit/66a7ab1">66a7ab1</a> with 64 generated files of 16 KiB each, plus the ignore file. I alternated which mode ran first. The transfer reports matched, and I checked the fetched file and the audit history.</p>
+          <p>The client and server ran on the same machine. These timings exclude CLI startup. They tell us what happened on this small repository. We still need independent sessions on separate hosts with real engineering projects and realistic network delays.</p>
+        </section>
+
+        <h2 class="sec-h2">What you get locally today</h2>
+        <p>Wave 1 changed how TalosCI writes and checks files. Both improvements work offline with the default settings.</p>
+        <p><strong>Checkout.</strong> On Unix, TalosCI can leave long runs of zeros as holes in a file. In five trials on ext4, a padded file just over 64 MiB went from about 64 MiB of allocated disk space to 1 MiB. It read back byte for byte. The same test with random data saved no space.</p>
+        <p><strong>Integrity checks.</strong> For files stored with the default raw codec, <code>talos fsck</code> can verify the data as it streams through. On a generated test repository, median time fell from 319 to 76 ms. The median sampled peak for temporary disk space fell from 16.3 MiB to 296 KiB.</p>
+        <small><a href="local.csv" download>Download the local samples (CSV)</a> · Five runs per build on Linux, comparing 3fc54dd with e592605. Sampling can miss short peaks. Disk savings depend on the filesystem and the file contents.</small>
+
+        <h2 class="sec-h2">Which checks can we skip?</h2>
+        <p>In Waves 4 and 5, I tried grouping disk writes and reusing checks within a push. One repeat push went from 260 historical path checks to 65. But with both experiments enabled, the median push for three edits rose from 375 to 484 ms. Neither experiment showed a reliable overall time saving in the <a href="https://github.com/tanmaysheoran/talosci/blob/83003d7/enhancement%20plans/3-transfer-performance/PROGRESS.MD#https-timing-with-identical-history">separate five-block test</a>. Both stay off.</p>
+        <p>Wave 6 tested a shortcut. Could the server trust a list of previously verified files if the branch hadn’t moved? I deleted or replaced stored data in six test repositories. The saved list still matched in all six. <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/transfer_limits#results">Live checks caught every case</a>. TalosCI still verifies the required history before publishing a branch or tag.</p>
+        <h2 class="sec-h2">What you can try today</h2>
+        <p>To see if a branch has moved, run <code>talos fetch --check-tip origin main</code>. It leaves your local repository untouched. Use a normal fetch when you need to download and verify the history.</p>
+        <p>The default HTTPS mode is <code>legacy</code>. To try batching, <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers">enable batch support on a test server</a> and run <code>TALOS_TRANSFER_MODE=batch talos push origin main</code> against that server. This command requires batch support and publishes your branch.</p>
+        <footer>
+          <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/transfer_study#hosted-transfer-diagnostics">Read the benchmark methods ↗</a>
+          <a href="../">All TalosCI research →</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

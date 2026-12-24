@@ -546,9 +546,9 @@ The server checks path locks even for mode-only changes and confirms the entire
 required history before publishing a branch or tag. If a push reports pending
 audit recovery, fetch and inspect the remote state before retrying.
 
-The [transfer study](research/benchmarks/transfer_study/README.md#hosted-transfer-diagnostics)
-found fewer requests for full pushes and clones, and a slower one-file fetch on
-loopback. Results on real networks remain open. The [verification lab](research/benchmarks/transfer_limits/README.md)
+[How a one-file push went from 274 requests to 10](https://talosci.com/research/transfer-performance/)
+walks through the [loopback HTTPS measurements](research/benchmarks/transfer_study/README.md#hosted-transfer-diagnostics),
+including the slower one-file fetch. Results on real networks remain open. The [verification lab](research/benchmarks/transfer_limits/README.md)
 shows why the server checks stored bytes again on a repeat push.
 
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).

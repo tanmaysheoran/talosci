@@ -179,7 +179,7 @@ sources:
   scripts/quality/symbols.cjs: Use the TypeScript compiler to locate named declarations and comment spans.
   site-src/comparison.html: Provide the showcase 3D geometry comparison section fragment for site/index.html.
   site-src/header.html: Provide the showcase document head, navigation bar, and hero markup fragment.
-  site-src/installation.html: Provide the showcase storage benchmark, installation selector, FAQ, and footer markup fragment.
+  site-src/installation.html: Link the storage benchmark to the transfer performance article and provide installation, FAQ and footer markup.
   site-src/plugins.html: Provide the showcase modular host and independent simulation plugin repositories section fragment.
   site-src/tour.html: Provide the interactive product tour section markup fragment for site/index.html.
   site-src/workbench.html: Provide the interactive parameter and review workbench showcase section fragment.

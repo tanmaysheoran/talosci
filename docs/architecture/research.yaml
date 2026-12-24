@@ -21,6 +21,16 @@ transfer_limits:
   - A pair compares preflight with the additional cost of rebuilding and checking a catalog. Lookup alone
     consumes a previously supplied inventory. Known-key confirmation omits discovery. Neither times a push.
 transfer_study:
+  publication:
+    article: ../../site/research/transfer-performance/index.html
+    hosted_samples: ../../site/research/transfer-performance/https.csv
+    local_samples: ../../site/research/transfer-performance/local.csv
+    scope: Four alternating loopback HTTPS pairs at 66a7ab1 compare client modes on one host.
+      The six operations have matching transfer reports. Payload counts exclude protocol overhead.
+      The local series compares five Linux ext4 samples per measurement at 3fc54dd and e592605.
+    verification: Compare the article and graph with per-mode medians rounded to whole milliseconds.
+      Keep the one-file fetch regression visible. Report checkout allocation separately from logical size
+      and sampled verification scratch. The later three-edit server experiments have a separate baseline.
   historical_export: 5f1e90e6fb0dbf2926da81f7e7de377cb790e6cefcd65233fd979e80934085b8:research/results/git-lfs.json
   status: Local harness implemented. Full baseline measurements and product qualification remain open.
   guide: ../../research/benchmarks/transfer_study/README.md
@@ -275,7 +285,7 @@ sources:
   site/research/codecs/study.js: Drive the interactive codec pipeline explorer and re-export mutation comparisons from recorded measurements.
   site/research/compare.css: Style interactive cross-codec benchmark tables, filters, and chart panels.
   site/research/compare.js: Render interactive storage and throughput comparisons from published research datasets.
-  site/research/index.html: Publish the research landing page linking storage, UGRID, and OpenFOAM CUDA studies.
+  site/research/index.html: Feature the hosted transfer results alongside storage, UGRID and OpenFOAM CUDA studies.
   site/research/lossless-ugrid/index.html: Publish the lossless AFLR3 UGRID storage study report and figures.
   site/research/lossless-ugrid/measurements.js: Store recorded NASA UGRID trial measurements consumed by the interactive study charts.
   site/research/lossless-ugrid/study.css: Style the lossless UGRID research article layout, callouts, and interactive charts.
@@ -284,6 +294,8 @@ sources:
   site/research/openfoam-cuda/study.css: Style the OpenFOAM CUDA study narrative, phase tables, and interactive figures.
   site/research/openfoam-cuda/study.js: Render interactive CPU versus CUDA polyMesh phase timing charts for the study page.
   site/research/research.css: Define shared typography, paper grid, and figure styles across published research articles.
+  site/research/transfer-performance/index.html: Explain the six waves of transfer work with measured results, limitations and downloadable samples.
+  site/research/transfer-performance/study.css: Lay out the graph, article and responsive request and timing comparisons.
   tests/test_transfer_limits_lab.py: Exercise membership, failure recovery and real storage invalidation in temporary repositories.
   tests/test_transfer_study.py: Test transfer study workflows, evidence custody, verdicts, recovery and historical
     replay.
