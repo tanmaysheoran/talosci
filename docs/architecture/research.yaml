@@ -2,12 +2,73 @@ schema_version: 1
 subsystem: research
 purpose: Reproduce storage and simulation experiments and present measured results.
 planning_references:
-  proposed_same_file_stress: ../../enhancement plans/3-transfer-performance/same-file-stress.md
-  schedule: P4-20 is deferred until all transfer waves are complete. No stress results are available.
+  backlog: ../FUTURE_ENHANCEMENTS.md
+  qualification: P4-17 requires matched datasets, repeated sessions, shaped links and multiple hosts.
+    P4-20 covers repeated edits, competing writers and recovery on one file. Both remain open.
+transfer_limits:
+  status: Component study only. Loose files can change without invalidating the modeled generation.
+  guide: ../../research/benchmarks/transfer_limits/README.md
+  decision: Preserve full graph verification. An unchanged tip and catalog cannot rule out missing
+    or replaced historical objects, layouts or chunks. Rebuilding the catalog adds a verified read of each frame.
+  invocation: Run python -m transfer_limits.study on Linux with research/benchmarks on PYTHONPATH,
+    the hosted dependencies and matching release bindings. Only generated temporary repositories are used.
+  boundaries:
+  - No listener, runtime import by Talos, persistent proof, pack file or authorization of a reference update.
+  - A separate trusted anchor and repository generation are assumptions of the model. Catalog membership
+    cannot detect out-of-band mutation, collection, changes to promises or an uncoordinated legacy writer.
+  - Hosted publication preflight includes path and storage checks. Native hosted publication rechecks the graph
+    under its own write guard. Neither a ref observation nor a catalog hit can replace that guard.
+  - A pair compares preflight with the additional cost of rebuilding and checking a catalog. Lookup alone
+    consumes a previously supplied inventory. Known-key confirmation omits discovery. Neither times a push.
+transfer_study:
+  historical_export: 5f1e90e6fb0dbf2926da81f7e7de377cb790e6cefcd65233fd979e80934085b8:research/results/git-lfs.json
+  status: Local harness implemented. Full baseline measurements and product qualification remain open.
+  guide: ../../research/benchmarks/transfer_study/README.md
+  dataset_pins: ../../research/benchmarks/transfer_study/datasets.json
+  entry_point: Run python -m transfer_study with research/benchmarks on PYTHONPATH. research/benchmarks/transfer_study/cli.py
+    main dispatches prepare, run, summarize, verify and compare.
+  requirements:
+  - Linux with procfs, pidfd_open (kernel 5.3 or newer), the child subreaper prctl and flock on the results filesystem.
+  - Python 3.13. The harness uses only the standard library.
+  - Git with http-backend, switch and sparse-checkout set --no-cone. The LFS arm also needs git-lfs.
+  - A Talos arm needs an environment with talos beside its python and the native extension built from the measured
+    revision. HTTP runs need the server dependencies, and hosted Talos lock units need curl.
+  - Corpus inputs and work roots need a real disk. tmpfs and ramfs are refused. DrivAer needs about 15.34 GB free
+    for preparation, then at least 63.30 GB free on the same filesystem and 6.5 GiB of available memory.
+  thresholds:
+    source: research/benchmarks/transfer_study/verdict.py THRESHOLDS
+    labels: Apply to the 95% interval of the median paired ratio. Faster has an upper bound below 1.00, at least
+      as fast has one up to 1.00 and competitive has one up to 1.05. Behind has a lower bound above 1.05. A faster
+      cell is material at an upper bound up to 0.90. Other intervals are inconclusive.
+    samples: A speed label needs 10 valid pairs over two sessions, or 30 pairs when the baseline median is under one second.
+      The bootstrap draws 10,000 resamples per family member, stratified by session.
+    freeze: Each run manifest records the thresholds. compare refuses runs with other thresholds, inputs, builds,
+      hosts, limits or harness digests.
+  limits:
+  - Servers are host processes on loopback without containers, TLS or added network delay. LAN and shaped HTTPS
+    profiles are not implemented.
+  - research/benchmarks/transfer_study/git_http.py is a laboratory server. verdict.py gives no speed label to
+    HTTP cells with a Git or Git LFS arm. Product claims need a pinned Git LFS host.
+  - Hosted shallow and partial Talos clones are skipped unless the server advertises subset-v1.
+  - The relay adds a local proxy hop. Direct mode omits byte and connection counts. Empty command, disk and relay
+    controls do not measure all instrumentation overhead. Filesystem transfers can share inodes across repositories.
+  - Cache eviction drops file pages under the named roots. Metadata caches stay warm.
+  - Client peak memory cannot read below the launcher floor. Server peak memory covers the main process, and
+    server CPU time follows the kernel clock tick.
+  - Disk high water samples free space on the whole filesystem, so other writers can affect it.
+  - Results describe one host, dataset and profile. Historical rows cannot be compared as a contender. Replay
+    checks the original 155 matched pairs, 147 lower Git LFS medians, 525 verified restores and DrivAer fsck
+    failure against the archived export from 5f1e90e6fb0dbf2926da81f7e7de377cb790e6cefcd65233fd979e80934085b8.
 invariants:
 - Record corpus identities and configurations alongside measurements. Verify reconstructed bytes before comparing
   storage ratios. Keep timing phases and nested measurements distinct. Regenerate published measurements only
   from their recorded sources.
+- Keep transfer study inputs, work and results in separate directories outside the source tree. Refuse overlaps
+  and symlinked roots. Recursive cleanup needs an owner marker naming the current run.
+- Check prepared inputs against datasets.json or the fixture definition before use, and hash every blob again
+  after each unit that runs. Never link to or modify the corpus.
+- Keep failed, blocked, interrupted and skipped transfer units in the evidence. Verify restores outside the timed
+  interval. A speed label needs a complete paired schedule and equal recorded work.
 modules:
 - path: crates/talos-core/examples/polymesh_vcs_bench.rs
   responsibility: Benchmark end-to-end TalosRepo ingestion, checkout verification, and storage footprint on corpus polyMesh revisions.
@@ -27,8 +88,111 @@ modules:
   - name: main
     visibility: public
     purpose: Validate recorded experiment inputs and render SVG/PNG benchmark figures deterministically.
+- path: research/benchmarks/transfer_study/cli.py
+  responsibility: Parse transfer study actions and map their results to exit codes.
+  functions:
+  - name: main
+    visibility: public
+    purpose: Run one action and return 0 complete, 1 failed, 2 refused or 3 blocked.
+- path: research/benchmarks/transfer_study/corpus.py
+  responsibility: Build and check immutable inputs from fixtures or pinned corpus data.
+  functions:
+  - name: prepare
+    visibility: public
+    purpose: Copy and verify one dataset into a private directory named by its input digest.
+  - name: load_prepared
+    visibility: public
+    purpose: Check a prepared manifest, its definition and its blob set before use.
+  - name: guard
+    visibility: public
+    purpose: Hash every prepared blob again to prove the inputs did not change.
+- path: research/benchmarks/transfer_study/custody.py
+  responsibility: Protect roots, workspaces and evidence for each transfer study run.
+  functions:
+  - name: separate_roots
+    visibility: internal
+    purpose: Refuse overlapping, symlinked or protected input, work and result roots.
+  - name: seal_run
+    visibility: internal
+    purpose: Record the final journal head, manifest digest and attachment digests.
+  - name: load_run
+    visibility: public
+    purpose: Check a run against its plan digest, record chain and seal.
+  types:
+  - name: Workspace
+    visibility: internal
+    purpose: Create and remove the marked unit directories of one run.
+  - name: Journal
+    visibility: internal
+    purpose: Append synchronized records that each hash the previous record.
+- path: research/benchmarks/transfer_study/runner.py
+  responsibility: Plan, execute, resume and seal transfer study units.
+  functions:
+  - name: run
+    visibility: public
+    purpose: Create or resume one run under an exclusive lock on its results directory.
+  - name: preflight
+    visibility: internal
+    purpose: Check disk, memory and filesystem requirements before each unit.
+  - name: schedule
+    visibility: internal
+    purpose: Shuffle arm order within each trial and unit kind from the recorded seed.
+- path: research/benchmarks/transfer_study/launcher.py
+  responsibility: Time one command in a small process and stop anything it leaves behind.
+  functions:
+  - name: adopt_orphans
+    visibility: internal
+    purpose: Make the launcher the subreaper for detached descendants of the command.
+  - name: main
+    visibility: internal
+    purpose: Start the command, enforce its timeout and write its resource usage.
+- path: research/benchmarks/transfer_study/summary.py
+  responsibility: Validate recorded operations and reduce them to metric distributions.
+  functions:
+  - name: classify
+    visibility: internal
+    purpose: Attach every invalidity reason and the comparable metrics to each operation.
+  - name: summarize_runs
+    visibility: internal
+    purpose: Preserve unfinished units and refuse to pool duplicate runs or incompatible inputs, builds and profiles.
+- path: research/benchmarks/transfer_study/verdict.py
+  responsibility: Pair candidate and baseline trials and apply the frozen thresholds.
+  functions:
+  - name: compare
+    visibility: public
+    purpose: Label each cell from compatible sealed runs with complete schedules.
+- path: research/benchmarks/transfer_study/historical.py
+  responsibility: Replay the recorded Git LFS study without treating it as new evidence.
+  functions:
+  - name: replay
+    visibility: public
+    purpose: Recompute historical medians, counts and failures and list every mismatch.
+- path: research/benchmarks/transfer_limits/generation.py
+  responsibility: Model a checked member catalog scoped to a hypothetical immutable generation.
+  functions:
+  - name: seal
+    visibility: internal
+    purpose: Bind the complete typed inventory and each previously verified encoding to a separate digest.
+  - name: matches
+    visibility: internal
+    purpose: Check the canonical catalog against the supplied digest, generation and complete membership.
+- path: research/benchmarks/transfer_limits/study.py
+  responsibility: Measure the hosted graph check and exact-byte catalog reconstruction in private histories.
+  functions:
+  - name: exercise
+    visibility: internal
+    purpose: Alternate the two checks, reopen the generated repository and verify its history and catalog.
+  - name: revalidate
+    visibility: internal
+    purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: tests/test_transfer_limits_lab.py
+  verifies: Check canonical membership, damaged and stale catalogs, loose-file removal or replacement,
+    paired measurement order and complete recovery of the generated branching history.
 - path: crates/talos-core/tests/m6_measurements.rs
+- path: tests/test_transfer_study.py
+  verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
+    and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
   crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
   crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
@@ -60,6 +224,41 @@ sources:
     prefixes.
   research/benchmarks/series.py: 'Storage-only sweep: increasingly widespread perturbations, same anchor and
     permutation.'
+  research/benchmarks/transfer_limits/fixtures.py: Generate and verify short and branching histories including lazy and derived data.
+  research/benchmarks/transfer_limits/generation.py: Check exact encoded identities and typed closure against a modeled generation.
+  research/benchmarks/transfer_limits/study.py: Compare hosted preflight, catalog rebuild, lookup and known-key confirmation.
+  research/benchmarks/transfer_study/__init__.py: Mark the transfer study directory as an importable package.
+  research/benchmarks/transfer_study/__main__.py: Run the transfer study command line as a module.
+  research/benchmarks/transfer_study/cli.py: Parse the five study actions and check evidence for exposed credentials
+    or home paths.
+  research/benchmarks/transfer_study/corpus.py: Copy pinned corpus data into immutable inputs and validate prepared
+    manifests.
+  research/benchmarks/transfer_study/custody.py: Separate roots, own workspaces, chain and seal evidence, and redact
+    recorded values.
+  research/benchmarks/transfer_study/fixtures.py: Generate the deterministic smoke and medium histories with merge,
+    deletion and mode changes.
+  research/benchmarks/transfer_study/git_http.py: Serve Git and basic LFS objects and locks from a loopback laboratory
+    server.
+  research/benchmarks/transfer_study/historical.py: Replay the original Git LFS result and reconcile its stored summary.
+  research/benchmarks/transfer_study/launcher.py: Supervise one timed command and report its time, memory and disk
+    use.
+  research/benchmarks/transfer_study/measure.py: Run commands through the launcher and collect client, server and
+    disk measurements.
+  research/benchmarks/transfer_study/probes.py: Measure command startup and hosted path lock behavior.
+  research/benchmarks/transfer_study/remote_flow.py: Drive push, clone, pull, switch, fetch and edit operations
+    against one remote.
+  research/benchmarks/transfer_study/runner.py: Plan paired units, check resources, recover interrupted runs and
+    seal results.
+  research/benchmarks/transfer_study/servers.py: Start isolated loopback servers and bound their measurement windows.
+  research/benchmarks/transfer_study/summary.py: Reject defective operations and summarize valid metrics and storage
+    footprints.
+  research/benchmarks/transfer_study/systems.py: Define the study adapter interface and its Git and Git LFS implementations.
+  research/benchmarks/transfer_study/talos_system.py: Drive the installed Talos command and identify its exact build.
+  research/benchmarks/transfer_study/trees.py: Validate prepared paths and verify restored bytes, modes and LFS
+    pointers.
+  research/benchmarks/transfer_study/verdict.py: Compare paired trials and assign labels from frozen thresholds.
+  research/benchmarks/transfer_study/wire.py: Count relay bytes and connections and correlate server access logs.
+  research/benchmarks/transfer_study/workflow.py: Execute one isolated unit and record its checked operations.
   research/benchmarks/ugrid.py: Reproduce the v5 NASA storage breakdown and worker-count check on Linux.
   research/benchmarks/ugrid_gpu.py: Time CPU and CUDA ugrid-v1 add and checkout on the selected benchmark inputs.
   research/benchmarks/ugrid_large.py: Pinned large inputs for the CUDA comparison. Read only the public data
@@ -85,19 +284,73 @@ sources:
   site/research/openfoam-cuda/study.css: Style the OpenFOAM CUDA study narrative, phase tables, and interactive figures.
   site/research/openfoam-cuda/study.js: Render interactive CPU versus CUDA polyMesh phase timing charts for the study page.
   site/research/research.css: Define shared typography, paper grid, and figure styles across published research articles.
+  tests/test_transfer_limits_lab.py: Exercise membership, failure recovery and real storage invalidation in temporary repositories.
+  tests/test_transfer_study.py: Test transfer study workflows, evidence custody, verdicts, recovery and historical
+    replay.
 safety:
   crates/talos-core/examples/raw_cdc_delta.rs:
     measure_file:
     - The input inode must stay unchanged and untruncated throughout the read-only mapping.
 length_exceptions:
+  research/benchmarks/transfer_study/corpus.py: Copying, pin checks and manifest validation stay together so preparation
+    and later loading apply the same input definition.
+  tests/test_transfer_study.py: One module shares the complete smoke run and synthetic evidence builders across
+    workflow, custody and verdict tests.
   research/benchmarks/vehicles.py: Vehicle parameter sets and evaluation procedures remain together for reproducible
     cross-vehicle comparisons.
   scripts/benchmark_polymesh_delta.py: The benchmark checks reconstructed output identity and measures time
     in one controlled execution.
 design_notes:
+  research/benchmarks/transfer_limits/generation.py:
+  - seal sorts each unique typed key list and includes snapshots, the tip and lazy membership. Layout keys
+    name logical content while the SHA-256 member digest covers the actual serialized layout. The digest
+    is a laboratory comparison only. Native identities and existing codecs are unchanged.
+  - matches requires the independently supplied anchor, a complete ordered set of members and exact
+    canonical bytes. If the anchor, membership and generation remain stale together, the catalog can still
+    match. Reject persistent reuse because the loose store has no authoritative generation fence.
+  research/benchmarks/transfer_limits/study.py:
+  - verified_frames gets lengths in groups of at most 1,024 and reads each frame through
+    NativeRepo._export_verified_blob. The disposable store has a single writer. Separate preflight
+    and export calls do not provide an atomic view of an active repository.
+  - Each graph needs a setup record, all alternating pairs and a verified reopen with identical catalog
+    bytes. Lookup-only and confirmation-only controls run after each pair. Memory covers the whole process.
   research/benchmarks/baselines.py:
   - A small GNU time process spawns the codec, so its reported RSS does not inherit Python's own much larger
     RSS floor during the child's pre-exec interval.
+  research/benchmarks/transfer_study/launcher.py:
+  - adopt_orphans calls prctl through ctypes.CDLL(None), which uses the libc already loaded in the process. It
+    passes integers only, so no pointer, buffer or ownership crosses the boundary. A nonzero result raises OSError
+    from the errno that ctypes saved.
+  - PR_SET_CHILD_SUBREAPER applies to the launcher and is not inherited through fork. Detached descendants of
+    the command reparent to the launcher, which reaps them or kills them after a grace period.
+  - The launcher opens a pidfd before it waits, so the child PID cannot be reused while it is watched. The inherited
+    lifeline pipe becomes readable when the controller exits, and the launcher then stops the command.
+  - The isolated launcher stays small because the measured child inherits its RSS floor. Each result records that
+    floor.
+  research/benchmarks/transfer_study/corpus.py:
+  - git_entries drops only names listed in the pin. Case variants stay as ordinary files and are recorded. Preparation
+    refuses a path that is new in a revision and hidden by its ignore rules. A later ignore rule preserves a
+    tracked file carried forward from the immediately preceding tree.
+  research/benchmarks/transfer_study/runner.py:
+  - Resume requires an unchanged plan, including the work directory's device and inode digest. A nonblocking
+    lock on the run directory covers the journal, scratch cleanup and seal. Resume closes interrupted units
+    as failures and starts only untouched units. Missing or damaged owner markers require manual inspection.
+    The occupancy check can see working directories and open descriptors accessible through procfs.
+  research/benchmarks/transfer_study/summary.py:
+  - Multiple live runs pass the same compatibility check as compare. The summarize command writes the available
+    records and returns failure when any operation is invalid or any unit is missing, interrupted, failed or blocked.
+  research/benchmarks/transfer_study/servers.py:
+  - Unique health requests mark both ends of a measurement window in the access log. Requests outside the window,
+    including setup and the markers, are not counted.
+  research/benchmarks/transfer_study/talos_system.py:
+  - Filesystem checks read and delete refs/heads files in the remote directly. Changes to that layout must update
+    this adapter and remote_flow.py.
+  research/benchmarks/transfer_study/verdict.py:
+  - An unchanged Talos fetch rechecks stored history while Git compares references, so fetch.noop has no speed
+    ratio between them.
+  tests/test_transfer_study.py:
+  - The complete smoke needs git-lfs and talos beside the test Python. Historical replay needs TRANSFER_ORIGINAL_JSON.
+    Missing requirements skip those tests, so a passing run alone does not prove that coverage.
   research/benchmarks/colab_ugrid.py:
   - Jupyter's stderr may not have a file descriptor. Forward build logs through Python and reserve stdout for
     the JSON returned by `colab run`.

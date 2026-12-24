@@ -1,6 +1,6 @@
 # Future enhancement plans
 
-Start with the [concise backlog](../FUTURE_ENHANCEMENTS.md) for priorities and delivery status. This directory holds proposed implementation work. Its presence does not imply that a reader, codec or command ships with Talos.
+Start with the [concise backlog](../FUTURE_ENHANCEMENTS.md) for priorities and delivery status. For hosted transfers, see the [deployment guide](../DEPLOYMENT.md#testing-hosted-batch-transfers) and [benchmark methods](../../research/benchmarks/transfer_study/README.md). The plans below cover areas with outstanding design or qualification work.
 
 | Area | Start here | Find a specific task |
 |---|---|---|

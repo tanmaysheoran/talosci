@@ -1,0 +1,107 @@
+{
+  "schema": "talos-transfer-datasets/1",
+  "provenance": "Pins ported from research/datasets/git-lfs.json at 5f1e90e6fb0dbf2926da81f7e7de377cb790e6cefcd65233fd979e80934085b8. Paths are relative to the external corpus directory. Corpus data stays outside this repository under each listed license.",
+  "datasets": {
+    "ahmedml": {
+      "title": "AhmedML runs",
+      "kind": "files",
+      "license": "CC-BY-SA-4.0",
+      "source_url": "https://huggingface.co/datasets/neashton/ahmedml",
+      "lfs_extensions": ["vtp"],
+      "subset": ["boundary.vtp"],
+      "revisions": [
+        {"label": "run_1", "manifest_sha256": "a5b31f89e01b7cc728acdef6e866288ec613b354e3e8f2d103501d5a6fa9fdbe", "files": {
+          "boundary.vtp": {"path": "ahmedml/run_1/boundary_1.vtp", "bytes": 82725933, "sha256": "776faca99bab750f34d3658a75126fbc5f2fdc4e358d1d949425d674fe90ca86"},
+          "geo_parameters.csv": {"path": "ahmedml/run_1/geo_parameters_1.csv", "bytes": 283, "sha256": "4c1fcd18d4c3135348b803209a78f891227b30da18925e9bd5f8c067ba96960a"}}},
+        {"label": "run_2", "manifest_sha256": "d7a638bed2481f56d9ce776c8a999b38c377267e17c43a9fe1bd7150dad5167b", "files": {
+          "boundary.vtp": {"path": "ahmedml/run_2/boundary_2.vtp", "bytes": 94599041, "sha256": "5558fda9475c1101da11aff51429d38d400ba06a128cecbe9f8b7bb2c5516309"},
+          "geo_parameters.csv": {"path": "ahmedml/run_2/geo_parameters_2.csv", "bytes": 280, "sha256": "4681168af1cf5f265252b75bf1c5c277d36bf68189d20e5ca9b06f513d861c41"}}}
+      ]
+    },
+    "starccm-grid": {
+      "title": "STAR-CCM+ grid levels",
+      "kind": "files",
+      "license": "CC-BY-4.0",
+      "source_url": "https://zenodo.org/records/23754110",
+      "lfs_extensions": ["sim"],
+      "subset": null,
+      "revisions": [
+        {"label": "coarse", "manifest_sha256": "fe0c3d9fe8119e5cc178ebec14877f5b5ae142b24abbe5b3a8a9a3fd3497040d", "files": {
+          "model.sim": {"path": "starccm/grid-levels/COARSE SP.sim", "bytes": 32259252, "sha256": "a5b396b333e8150d5cd38f1c51438a2c2d5d70d87b3f19be24162c66178bf7c2"}}},
+        {"label": "medium", "manifest_sha256": "fb5f6fb9d674710f403d9cf7237ad383d9334b77551f8e74de037e1b502986fb", "files": {
+          "model.sim": {"path": "starccm/grid-levels/MEDIUM SP.sim", "bytes": 32259768, "sha256": "7498e7f0f19bd24919b3d30c74566877ec964b562cfa5b9d620a725dbf52426f"}}},
+        {"label": "fine", "manifest_sha256": "3216ca136be542d85094ea10c15b147dba51419afe7cc708ee7e101302a5efd9", "files": {
+          "model.sim": {"path": "starccm/grid-levels/FINE SP.sim", "bytes": 32260228, "sha256": "b1eb1b93f399307ef0523c2d2a87d7029633eaaeec688dbf3249c4f9d1c19b46"}}}
+      ]
+    },
+    "starccm-depth": {
+      "title": "STAR-CCM+ water depths",
+      "kind": "files",
+      "license": "CC-BY-4.0",
+      "source_url": "https://zenodo.org/records/19790509",
+      "lfs_extensions": ["sim"],
+      "subset": null,
+      "revisions": [
+        {"label": "deep", "manifest_sha256": "fde929a496f6fdab69bf1bdf50e43cc056c8cca656866eb01b0a518a8c0a1d01", "files": {
+          "model.sim": {"path": "starccm/water-depths/SP_DEEP WATER.sim", "bytes": 21170271, "sha256": "262923b74a967b06b4a099391fe9d77b6a79a0238264d5621deaf751b74f56a7"}}},
+        {"label": "h4t", "manifest_sha256": "b6fc2662af31dcbc2d28449438170dcbd9cd8c34f0ac0f90b83b07c516142571", "files": {
+          "model.sim": {"path": "starccm/water-depths/H=4T-SP.sim", "bytes": 22251754, "sha256": "1e449a42dfd720a346d1690ac512f3d29e967246c9b8f9f90fc21532379e3db5"}}},
+        {"label": "h3t", "manifest_sha256": "16c4a30166e434bc92fa75dc567f43ae5ecae5ad2fda6ddb43929c9d896b142b", "files": {
+          "model.sim": {"path": "starccm/water-depths/SP-H=3T.sim", "bytes": 22349160, "sha256": "903a979273a0bc9b1530802a6772a7d1f21062d4ff698c10edcb669b315c0b86"}}},
+        {"label": "h2t", "manifest_sha256": "2d12c6c06f0eb3c34cec14867572697f113741c7c7aa106917ec75e7177ee195", "files": {
+          "model.sim": {"path": "starccm/water-depths/SP_ H=2T.sim", "bytes": 24822433, "sha256": "879453e6c38deb5f93cc6f7678b333092b148f746e2014931ce588229e0ec26b"}}}
+      ]
+    },
+    "formula-history": {
+      "title": "Formula 1000 history",
+      "kind": "git-history",
+      "license": "Ludemann Engineering Attribution-ShareAlike International Public License v1.0",
+      "source_url": "https://github.com/LudemannEngineering/Formula-1000-Race-Car",
+      "source": "vehicles/formula-history",
+      "drop": [".gitattributes"],
+      "lfs_extensions": ["cwr", "dxf", "jpg", "pdf", "psd", "sldasm", "sldblk", "slddrw", "sldprt", "step", "xlsx", "zip"],
+      "subset": ["STEP/"],
+      "revisions": [
+        {"commit": "9b4073f81e142f2a6dcd10cfe60ddf9e3e7de316", "manifest_sha256": "a5c8744f7e54d3b272a6d28741a5dc1e4146c461c909200871e5a38882c49a1b"},
+        {"commit": "8e8dfc7d6d288b1e19839d9cd02119c864fd9390", "manifest_sha256": "9209c5f7dc95f8ef03954b387b76f20ff94e19f3ab5d0a337892b7e10db21c51"},
+        {"commit": "37670eca5bca909699982ccccdc3b7e7b369dbe2", "manifest_sha256": "3c3951fa8a693c81d1e9d8ceab973b4822180142f94741cf172116ae85b60527"},
+        {"commit": "7726b2b2bbc4d6b2625613ece9933e07fde76c0c", "manifest_sha256": "828d1ca1b5f26ff6a365201315f93c31cbdda9bef855d63a21546e67202c0ec1"},
+        {"commit": "8734e287495580ebf29162ce15e4d8cbff264d75", "manifest_sha256": "2ac2b9ffbe0cff9baa70380813f73a167b6eb01053f758550deca903450e21d6"},
+        {"commit": "c863d4912b1619d5f23d36408f896b96196cf421", "manifest_sha256": "dc43b45ee0d612de1be33b0cc7e164deb5f3f9001c88bf4895c4a381ccb470df"},
+        {"commit": "a051735c058ae4fa605d3e03b3c572bd6bdb382d", "manifest_sha256": "59ca9c38d78b9f08e9648bc798e52101e0ec9a7f0a16eaa947aa21b8cd1e6954"},
+        {"commit": "3d8479159a4f6e0d70cd7022318bb62f2b33c081", "manifest_sha256": "0942529719a45b07c810a6ea0498c91390e55ecbf921772bcbfefdb7ff354afb"},
+        {"commit": "bd2d219ef7f4fa05c90c184750477ef3648d17f4", "manifest_sha256": "dbc79820a7d5a92b256a351b7619a0fcbf13d10b6dfbe9d676b3e33d9cd79764"},
+        {"commit": "018ceba02f9bf412649c96acea238f998f65ff36", "manifest_sha256": "ca65e13f60f0b96e7beb658b4b3c05f5397774d1b32b41fa254b541242703060"},
+        {"commit": "a5422d3245f94f233e1818a9e88a6414ee5547ee", "manifest_sha256": "eb3f6c70321d1374195d7ea8102a89e527c8978e7b4273ff639aba857bd56931"}
+      ]
+    },
+    "drivaer": {
+      "title": "DrivAer 2a to 2b",
+      "kind": "files",
+      "license": "unspecified (public workshop download; do not redistribute)",
+      "source_url": "https://autocfd.org/case2/",
+      "lfs_paths": ["constant/polyMesh/*"],
+      "subset": ["constant/polyMesh/points"],
+      "talos_config": {"codec.polymesh_delta": "true"},
+      "memory_floor_bytes": 6979321856,
+      "revisions": [
+        {"label": "2a", "manifest_sha256": "ea680b44f698da91f4ab67d01bba19f4fad686d8b11f81ee267f146f52584df1", "files": {
+          "constant/polyMesh/boundary": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/boundary", "bytes": 6200, "sha256": "fb8af8d56ff9f30bde3d03695892df101e45a5b32ae650ce23741bdf186c5d9f"},
+          "constant/polyMesh/cellZones": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/cellZones", "bytes": 1490, "sha256": "8b51172d9a2a3ed07605ffeaa2377246c1b7c391e6c1d4df8cbae2dad598ba91"},
+          "constant/polyMesh/faceZones": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/faceZones", "bytes": 1488, "sha256": "cf04b8db0ca27b8e25c1ce2d963339cbb2350ee5a80c4c65a2637d91b5930390"},
+          "constant/polyMesh/faces": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/faces", "bytes": 4103660466, "sha256": "3b7c70a0170c627252e7609706b9f9bef11b94253ebfe6b43d9e063ded91d2ca"},
+          "constant/polyMesh/neighbour": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/neighbour", "bytes": 817542453, "sha256": "d0ccac584b0752abe04026db3e74ded669c355dc2b2875aaae9a8c6bff797bc3"},
+          "constant/polyMesh/owner": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/owner", "bytes": 817542449, "sha256": "6735577486784d75b2ab36d1fd7e9b7a56063e13f8cbba9a769ed4e9281791d8"},
+          "constant/polyMesh/points": {"path": "autocfd5-drivaer/extracted/2a/Case_2a_DrivAer_Notchback_baseline_COARSE_OF/constant/polyMesh/points", "bytes": 1730338592, "sha256": "a499cc4f70d79795684a888671551772d93b1507a1c0b80468fcbf606169f05b"}}},
+        {"label": "2b", "manifest_sha256": "9e8f16c067d52da109cf1cad092ca936a54497ae8f28694e575fc26627e90d73", "files": {
+          "constant/polyMesh/boundary": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/boundary", "bytes": 6299, "sha256": "ece011654bd8c2f0cd7f2d39373863260f32757452ecbbfb2cc7bd3421e048fb"},
+          "constant/polyMesh/cellZones": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/cellZones", "bytes": 1508, "sha256": "8cb5ba11198bb11ea1f068ab91deebb465f9f20e6eba0aab0e0cedd77aabf52b"},
+          "constant/polyMesh/faceZones": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/faceZones", "bytes": 1506, "sha256": "7c17b17b758ed4cf857d14e6716798813d4a206eebf21cabfde5ecebb3832c75"},
+          "constant/polyMesh/faces": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/faces", "bytes": 4175299564, "sha256": "484ceefc2327fd7dd3df98022b1cba89bc2603f5ce02b2b304dd05d578bbf4ed"},
+          "constant/polyMesh/neighbour": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/neighbour", "bytes": 831826639, "sha256": "5c4da114a9b6886b2eee3ddc77ce25ae1d381f3cbed635b7caf343c56be10e0e"},
+          "constant/polyMesh/owner": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/owner", "bytes": 831826635, "sha256": "a527ab652c18824da75cfce1e795820ca9e8f1ab85e63c3d9fa7cc6bff4d3d92"},
+          "constant/polyMesh/points": {"path": "autocfd5-drivaer/extracted/2b/Case_2a_DrivAer_Notchback_deflectors_COARSE/constant/polyMesh/points", "bytes": 1759932218, "sha256": "5bd355989f7675b4b24a974ba7ce19663b74fa81da52de9e847130d76fd0b919"}}}
+      ]
+    }
+  }
+}

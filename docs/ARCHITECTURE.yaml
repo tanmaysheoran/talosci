@@ -4,13 +4,13 @@ planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
   transfer_performance:
-    status: Hosted batch push, acquisition, subsets and hydration are opt-in. Grouped chunk installation
-      and publication preflight are independent, disabled server experiments. Legacy is the client default.
-      The handoff lists diagnostic coverage, the loopback fetch regression and remaining qualification gates.
-    progress: ../enhancement plans/3-transfer-performance/PROGRESS.MD
-    proposed_after_all_waves: ../enhancement plans/3-transfer-performance/same-file-stress.md
-    related_proposals: [P0-01, P3-13, P3-17, P4-20]
-    dependencies: [remotes, bindings, server, cli, repository, index, history, storage, research, tooling]
+    status: Qualification is open for hosted rollout, crash recovery, representative workloads
+      and multi-host measurements. The storage and publication experiments remain disabled by default.
+    related_proposals: [P0-01, P3-11, P3-12, P3-13, P3-17, P3-18, P4-16, P4-17, P4-18, P4-20]
+    scope: Hosted and native sync, local operations, mesh reconstruction and same-file contention.
+    dependencies: [remotes, bindings, server, cli, workspace, repository, index, history, storage, mesh, polymesh, research, tooling]
+    exit_criteria: Compare equivalent verified workloads across independent sessions. Cover mixed versions,
+      failure recovery, ext4 and XFS remounts, shaped HTTPS and two hosts before rollout.
   cas_power_loss_durability:
     status: P0-01 implemented. Local ext4 and XFS qualification passed at 4feac9c. CI and release sign-off remain open.
     verification:
@@ -37,6 +37,19 @@ planning_references:
     storage: future enhancement plans/codec/storage.md
     verification: future enhancement plans/codec/verification.md
     related_proposals: [P3-07, P3-08, P3-09, P3-10, P4-12, P4-13, P4-14]
+hosted_transfers:
+  client_guide: ../docs-site/src/content/docs/handbook/interchange.md
+  deployment: DEPLOYMENT.md
+  compatibility: ../tests/fixtures/transfer_v1/manifest.json
+  transport: The built-in HTTPS client defaults to legacy. Auto negotiates each operation and batch
+    requires the relevant advertised capabilities. Explicit subsets require subset-v1 and select one branch.
+  verification: A tip comparison observes a reference only. Publication confirms all required stored content
+    under the native write lock, including reused and lazy data. There is no persistent verification cache.
+  experiments: TALOS_GROUP_INSTALL and TALOS_PUBLICATION_PREFLIGHT are independent server settings.
+    Neither changes the advertised protocol or bypasses the final confirmation.
+  study: ../research/benchmarks/transfer_study/README.md
+  verification_lab: ../research/benchmarks/transfer_limits/README.md
+  owners: [architecture/remotes.yaml, architecture/server.yaml, architecture/research.yaml]
 external_plugins:
   discovery: python/talos_ci/plugins.py
   workers: python/talos_ci/workers/__init__.py
@@ -173,9 +186,14 @@ subsystems:
     dependencies:
     - mesh
     - polymesh
+    - cli
+    - bindings
+    - remotes
+    - server
   tooling:
     document: architecture/tooling.yaml
     inventory: architecture/tooling.symbols.yaml
+    task_wrap_up: ../AGENTS.md#wrap-up
     dependencies: []
 flows:
   artifact_ingest:
@@ -305,6 +323,21 @@ flows:
   - cli
   - server
   - workers
+  transfer_verification_lab:
+  - research
+  - bindings
+  - remotes
+  - server
+  - storage
+  transfer_study:
+  - research
+  - cli
+  - bindings
+  - workspace
+  - history
+  - storage
+  - remotes
+  - server
   accelerated_reconstruction:
   - storage
   - polymesh

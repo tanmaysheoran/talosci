@@ -1,12 +1,25 @@
 schema_version: 1
 subsystem: remotes
 purpose: Synchronize verified histories and tags, convert Git history, and exchange portable Talos releases and changes.
+hosted_transfers:
+  configuration: ../DEPLOYMENT.md
+  usage: ../../docs-site/src/content/docs/handbook/interchange.md
+  protocol_fixtures: ../../tests/fixtures/transfer_v1/manifest.json
+  publication_checks: server.yaml
+  measurements: research.yaml
+  rollout: ../FUTURE_ENHANCEMENTS.md
 dependencies:
 - storage
 - history
 - workspace
 - index
 invariants:
+- The hosted client defaults to legacy. In auto mode it can choose legacy before the first transfer
+  if required capabilities are absent. A required batch or subset operation cannot silently widen scope.
+  Read and write pages carry immutable data. Conditional ref publication uses the existing control routes.
+- A matching tip or encoded length is insufficient evidence of intact history. After indexing, native
+  publication checks the full graph under the repository write lock. Reconcile an uncertain update
+  against the current reference and audit state before starting a new push.
 - Push confirms every reused key and lets each new key finish its own directory chain before the reference
   changes. confirm_for_publication carries this duty for adapters. Its default accepts the storage contract of
   the service. The SSH server repeats the confirmation for the complete graph because each request is a
@@ -201,9 +214,23 @@ modules:
   - Independent storage writes remain outside Talos branch policy.
   references:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html
+- path: python/talos_ci/remote/http.py
+  responsibility: Reuse an HTTP client for authenticated repository operations and query missing chunks in batches.
+  types:
+  - name: HttpRemoteBackend
+    kind: class
+    purpose: Exchange individual CAS blobs and conditionally publish hosted references.
+    methods:
+    - name: missing
+      purpose: Query up to 2048 chunk hashes per request using the chunk-only presence route.
+    - name: close
+      purpose: Close the operation's client only when the backend owns it.
 - path: python/talos_ci/server/sync.py
   responsibility: Authorize and validate hosted HTTP sync and enforce database-level reference compare-and-swap.
   functions:
+  - name: verified_inventory
+    visibility: public
+    purpose: Check complete hosted dependencies and tree paths and confirm stored bytes before indexing.
   - name: update_ref
     visibility: public
     purpose: Publish an authorized remote update and record its actor and displaced tip.
@@ -224,6 +251,8 @@ modules:
     purpose: Create a new client repository and check out the selected branch.
     invariants:
     - Existing destinations must be directories with no entries.
+    - A full hosted clone acquires the other advertised branch heads before integrating the chosen branch.
+      An explicit depth or filter selects only the chosen branch and records its upstream.
   - name: pull_remote
     visibility: public
     purpose: Fetch before guarded fast-forward or explicit merge integration.
@@ -233,6 +262,12 @@ modules:
 - path: python/talos_ci/remote/transfer.py
   responsibility: Transfer complete snapshot graphs and keep network transfers visible to local garbage collection.
   functions:
+  - name: upload_inventory
+    visibility: public
+    purpose: Check remote layouts and their required chunks before sending missing data and objects.
+  - name: download_revision
+    visibility: public
+    purpose: Walk snapshot parents and derivations and confirm reused keys before indexing imported records.
   - name: transfer_pin
     visibility: public
     purpose: Protect the imported or exported snapshot for the duration of a network operation.
