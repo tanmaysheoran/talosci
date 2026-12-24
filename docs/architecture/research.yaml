@@ -26,7 +26,8 @@ transfer_study:
     handbook: ../../docs-site/src/content/docs/handbook/transfer-performance.md
     hosted_samples: ../../site/research/transfer-performance/https.csv
     local_samples: ../../site/research/transfer-performance/local.csv
-    scope: Four alternating loopback HTTPS pairs at 66a7ab1 compare client modes on one host.
+    scope: Four alternating loopback HTTPS pairs at 66a7ab1 compare explicit legacy and batch modes
+      on one host. Keep these timings distinct from the current client's auto negotiation default.
       The six operations have matching transfer reports. Payload counts exclude protocol overhead.
       The local series compares five Linux ext4 samples per measurement at 3fc54dd and e592605.
     verification: Compare the article and graph with per-mode medians rounded to whole milliseconds.

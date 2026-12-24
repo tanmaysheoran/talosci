@@ -70,13 +70,15 @@ Set `TALOS_TRANSFER_MODE` in the client environment. It applies to the built-in 
 
 | Value | Behavior |
 | --- | --- |
-| `legacy` (default) | Use the original requests without negotiating batching. |
-| `auto` | Check support for each operation. If a required capability is missing, use legacy before starting an ordinary transfer. |
+| `auto` (default) | Negotiate batching per operation. If a required capability is missing, use legacy requests before starting an ordinary transfer. |
+| `legacy` | Use the original requests without negotiating batching. |
 | `batch` | Require support for this operation. Stop if the server lacks a required capability. |
 
-For example, to allow batching for just one fetch in a POSIX shell, run `TALOS_TRANSFER_MODE=auto talos fetch origin main`.
+For example, to turn off batching for one fetch in a POSIX shell, run `TALOS_TRANSFER_MODE=legacy talos fetch origin main`.
 
-The server advertises capabilities configured through `TALOS_TRANSFER_CAPABILITIES`. Batch downloads require `batch-probe-v1` and `batch-read-v1`. Uploads also require `batch-write-v1`. A [shallow or filtered hosted clone](/handbook/interchange/#hosted-transfers) requires `auto` or `batch` plus `subset-v1`. An explicit subset never falls back to a full clone.
+Account servers advertise `batch-probe-v1` and `batch-read-v1` for downloads plus `batch-write-v1` for uploads by default when the native bindings support them. Set `TALOS_TRANSFER_CAPABILITIES` to replace that list on startup. An empty string disables batching. Unset the variable to restore the defaults.
+
+The extra capability `subset-v1` stays off by default. A [shallow or filtered hosted clone](/handbook/interchange/#hosted-transfers) requires `auto` or `batch` plus `subset-v1`. An explicit subset never falls back to a full clone.
 
 Leave the separate server experiments `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset for normal use. Batching works independently of both. See [server setup and rollback](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers) and [how to compare modes](/handbook/transfer-performance/#compare-modes-on-a-test-server).
 

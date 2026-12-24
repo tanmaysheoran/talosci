@@ -8,6 +8,7 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       TALOS_ACCOUNTS: "${TALOS_ACCOUNTS:-false}"
+      TALOS_TRANSFER_CAPABILITIES:
     volumes:
       - talos-data:/data
     init: true

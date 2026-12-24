@@ -14,7 +14,7 @@ dependencies:
 - workspace
 - index
 invariants:
-- The hosted client defaults to legacy. In auto mode it can choose legacy before the first transfer
+- The hosted client defaults to auto. It can choose legacy before the first transfer
   if required capabilities are absent. A required batch or subset operation cannot silently widen scope.
   Read and write pages carry immutable data. Conditional ref publication uses the existing control routes.
 - A matching tip or encoded length is insufficient evidence of intact history. After indexing, native
@@ -390,7 +390,7 @@ sources:
   tests/integration/test_batch_publication.py: Check capability combinations, publication readback, lease and lock competition and inconsistent artifact sizes.
   tests/integration/test_batch_push.py: Compare TLS batch push with legacy transfers, including chunk reuse, layout races, page limits and lost acknowledgments.
   tests/integration/test_batch_fetch.py: Exercise TLS clone, fetch, pull, prune, tracking races, interrupted reads and receiver cleanup.
-  tests/integration/test_batch_clone.py: Compare advertised branch discovery and reports and reject a competing change to the clone destination.
+  tests/integration/test_batch_clone.py: Verify default TLS push, clone and unchanged fetch, read-only batch capability, legacy overrides, discovery and destination races.
   tests/integration/test_hosted_subset.py: Verify selected hosted acquisition, deferred content, exact-path hydration and completion at the recorded tip.
   tests/integration/test_hosted_acquisition.py: Connect the private acquisition API to TLS batch reads, test interrupted selection, competing layouts, mesh restoration and retry.
   crates/talos-core/src/repo/sync/acquire.rs: Bind native selection and limits to an observed tracking state, issue ordered requests and finalize under a single write guard.
@@ -402,7 +402,7 @@ sources:
   python/talos_ci/remote/unchanged.py: Check remote policy and built-in ownership, read one selected branch and pass it to the native comparison.
   python/talos_ci/remote/batch_http.py: Negotiate a scoped adapter, split typed requests, stream ordered pages and classify incomplete writes.
   python/talos_ci/remote/scheduling.py: Bound a single active exchange, timeouts, cancellation, jitter and Retry-After across read attempts.
-  tests/integration/test_unchanged_fetch.py: Compare observation with verified fetch, including races, ACLs, missing and corrupt data, lazy hydration, tags and prune.
+  tests/integration/test_unchanged_fetch.py: Compare observation with verified fetch, covering legacy confirmation calls, races, ACLs, missing and corrupt data, lazy hydration, tags and prune.
   tests/test_batch_http.py: Exercise client negotiation and legacy compatibility, prefix reads, strict replies, byte credits, deadlines and write uncertainty.
   tests/test_transfer_frames.py: Check pinned wire vectors, native payload identities, incremental reads, malformed frames, continuation, control limits and memory credits.
   tests/test_blob_sizes.py: Check typed binding input, mixed-wheel fallback, counters, continued confirmation and failure before leased publication.
@@ -491,8 +491,8 @@ design_notes:
     Allow another configured remote for ordinary missing content. Stop on denial, corrupted
     bytes or failed durability. Native hydration alone edits the workspace and retires promises.
   python/talos_ci/remote/hosted.py:
-  - Only the built-in HTTP backend consults TALOS_TRANSFER_MODE. Default legacy skips negotiation.
-    Auto can use the legacy adapter before transfer on unsupported peers. Batch requires probe and
+  - Only the built-in HTTP backend consults TALOS_TRANSFER_MODE. Legacy explicitly skips negotiation.
+    Default auto selects a transport per operation. Batch requires probe and
     read, plus write for uploads. Explicit subset operations also require subset-v1 in auto or batch.
   - Never replay a conditional publication. On a lost response report uncertainty and a separate
     fresh observation; tracking stays unchanged. A confirmed remote update can still lose the

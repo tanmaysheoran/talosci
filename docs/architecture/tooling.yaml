@@ -7,6 +7,8 @@ transfer_documentation:
   behavior: Match the client examples to python/talos_ci/remote/hosted.py select_batch and the
     server requirements to python/talos_ci/server/transfer_api.py capabilities. Keep explicit
     subset requirements separate from ordinary auto fallback. Source installation tracks main.
+    compose.yaml and deploy/compose.prod.yaml forward TALOS_TRANSFER_CAPABILITIES by name so an
+    unset value keeps the server defaults and an empty string disables the routes.
   verification: Build docs-site and verify the handbook links, the Markdown mirror and llms-full.txt.
     Compare both tables with the CSV samples under site/research/transfer-performance/ and keep
     shell timings that include command startup separate from the hosted measurements.

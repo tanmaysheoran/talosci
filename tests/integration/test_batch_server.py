@@ -139,7 +139,7 @@ def _storage_failed(response, caplog, tmp_path):
 
 def test_capabilities_need_hosting_configuration_and_native_support(tmp_path, monkeypatch):
     hosted = partial(ServerSettings, data_dir=tmp_path, accounts_enabled=True)
-    assert transfer_api.capabilities(hosted()) == []
+    assert transfer_api.capabilities(hosted(transfer_capabilities=())) == []
     assert transfer_api.capabilities(hosted(transfer_capabilities=(WRITE, READ, PROBE))) == [*ALL]
     assert transfer_api.capabilities(hosted(transfer_capabilities=(READ,))) == [READ]
     assert transfer_api.capabilities(ServerSettings(transfer_capabilities=ALL)) == []

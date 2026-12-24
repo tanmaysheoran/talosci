@@ -18,6 +18,14 @@ def _env_csv(name: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in raw.split(",") if part.strip())
 
 
+def _transfer_capabilities() -> tuple[str, ...]:
+    if "TALOS_TRANSFER_CAPABILITIES" in os.environ:
+        return _env_csv("TALOS_TRANSFER_CAPABILITIES")
+    from talos_ci.remote.negotiation import PROBE, READ, WRITE
+
+    return PROBE, READ, WRITE
+
+
 def config_dir() -> Path:
     override = os.environ.get("TALOS_CONFIG_DIR", "").strip()
     if override:
@@ -57,9 +65,7 @@ class ServerSettings:
     github_client_secret: str | None = field(default_factory=lambda: os.environ.get("TALOS_GITHUB_CLIENT_SECRET"))
     github_allowed_orgs: tuple[str, ...] = field(default_factory=lambda: _env_csv("TALOS_GITHUB_ALLOWED_ORGS"))
 
-    transfer_capabilities: tuple[str, ...] = field(
-        default_factory=lambda: _env_csv("TALOS_TRANSFER_CAPABILITIES")
-    )
+    transfer_capabilities: tuple[str, ...] = field(default_factory=_transfer_capabilities)
 
     group_install: bool = field(default_factory=lambda: os.environ.get("TALOS_GROUP_INSTALL") == "1")
 

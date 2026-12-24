@@ -12,7 +12,7 @@ def select_batch(backend, *, write=False, subset=False):
             raise ValueError("Selected hosted history requires a built-in Talos HTTP remote.")
         return None
 
-    mode = os.environ.get("TALOS_TRANSFER_MODE", "legacy")
+    mode = os.environ.get("TALOS_TRANSFER_MODE", "auto")
     if mode not in {"legacy", "auto", "batch"}:
         raise ValueError("TALOS_TRANSFER_MODE must be legacy, auto or batch.")
     if mode == "legacy":

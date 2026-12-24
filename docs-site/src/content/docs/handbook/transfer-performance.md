@@ -7,7 +7,7 @@ sidebar:
 
 Pushing one changed file took **274 HTTPS requests in legacy mode and 10 with batching**. The median time fell from 1,409 ms to 346 ms. Fetching the same edit took six requests in either mode and took longer with batching.
 
-These are measurements from one machine. The built-in HTTPS client still defaults to `legacy`. The [local disk savings](#local-disk-use) apply offline with the default settings.
+Talos now batches transfers by default on compatible HTTPS servers. The client checks support for each operation and falls back to legacy requests when the server lacks support. The measurements below come from one machine. The [local disk savings](#local-disk-use) apply offline with the default settings.
 
 ## Choose the operation
 
@@ -40,14 +40,14 @@ These times exclude CLI startup. The client and server shared a host, so the res
 
 ### Compare modes on a test server
 
-Ask the operator to [enable batch transfers](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers) on a disposable HTTPS server. Use the same project at a fixed revision and two unused destination paths. Replace the example URL with the project URL.
+Use an HTTPS test server with accounts enabled. Check the [server capabilities](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers) if you have an older installation or a custom configuration. Use the same project at a fixed revision and two unused destination paths. Replace the example URL with the project URL.
 
 ```sh
 time env TALOS_TRANSFER_MODE=legacy talos clone https://talos.example.com/model ./model-legacy
 time env TALOS_TRANSFER_MODE=batch talos clone https://talos.example.com/model ./model-batch
 ```
 
-Use `batch` for this comparison so an unsupported server stops the test. [Auto mode](/reference/configuration/#hosted-https-transfers) can fall back to legacy. Check that both clones restored the same files and branch tips. Repeat with fresh paths and reverse the order to reduce the effect of warm caches. The shell’s elapsed time includes CLI startup.
+Use `batch` for this comparison so an unsupported server stops the test. The [default auto mode](/reference/configuration/#hosted-https-transfers) can fall back to legacy. Check that both clones restored the same files and branch tips. Repeat with fresh paths and reverse the order to reduce the effect of warm caches. The shell’s elapsed time includes CLI startup.
 
 ## Local disk use
 

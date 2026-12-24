@@ -51,8 +51,10 @@ for accounting. Publication still requires verification of the stored content.
 
 For the built-in HTTPS client, `python/talos_ci/remote/hosted.py` selects the
 [transfer mode](/reference/configuration/#hosted-https-transfers) per operation.
-The default is `legacy`. When both ends opt in, the client groups checks, reads
-and writes through `python/talos_ci/server/transfer_api.py`. Branch and tag updates
+The default is `auto`. With a compatible server, the client groups checks, reads
+and writes through `python/talos_ci/server/transfer_api.py`. Account servers advertise
+these capabilities by default. Unsupported ordinary transfers fall back to legacy
+before the first transfer request. Branch and tag updates
 use the existing conditional requests. The server checks the selected history
 under the repository write lock before publication. See the
 [request counts and timings](/handbook/transfer-performance/#hosted-https-measurements).

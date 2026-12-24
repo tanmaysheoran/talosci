@@ -340,7 +340,8 @@ def test_discovery_cannot_replace_tracking_moved_during_the_request(hosted):
     assert peer.get_ref("refs/remotes/origin/main") == hosted.tip
 
 
-def test_verified_noop_fetch_confirms_everything_without_payload_requests(hosted, monkeypatch):
+def test_legacy_noop_fetch_confirms_everything_without_payload_requests(hosted, monkeypatch):
+    monkeypatch.setenv("TALOS_TRANSFER_MODE", "legacy")
     peer = hosted.peer
     (peer.root / "a.txt").write_bytes(b"unsaved edit\n")
     inventory = peer.collect_sync_inventory(hosted.tip)

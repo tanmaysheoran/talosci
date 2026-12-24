@@ -27,16 +27,19 @@ docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead
 
 ### Testing hosted batch transfers
 
-Use the [handbook comparison](https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server) to test full clones after enabling reads. Measure the operations your team uses separately. In the [loopback HTTPS tests](https://talosci.com/research/transfer-performance/), the one-file push needed fewer requests, while fetching that edit took longer.
+The built-in HTTPS client negotiates batching by default. Account servers advertise batch checks, reads and writes when the native bindings support them. Older clients can still use the original endpoints. After upgrading, check `capabilities` and `batch_v1` in the authenticated `GET /v1/repos/{repo}` response.
 
-Both ends opt in. The server defaults to individual transfers and the existing chunk-presence check. Use a disposable HTTPS deployment with accounts enabled. Set `TALOS_TRANSFER_CAPABILITIES` in the server process, restart, and inspect `capabilities` and `batch_v1` in the authenticated `GET /v1/repos/{repo}` response after each step:
+Use the [handbook comparison](https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server) to test full clones on a disposable project. Measure the operations your team uses separately. In the [loopback HTTPS tests](https://talosci.com/research/transfer-performance/), the one-file push needed fewer requests, while fetching that edit took longer.
 
-1. Enable `batch-probe-v1` to test typed presence checks.
-2. Add `batch-read-v1` for full fetch, pull, clone and hydration.
-3. Add `batch-write-v1` for immutable uploads before the existing conditional publication request.
-4. Only after full history works, add `subset-v1` for explicit shallow and filtered clones, deepen and unshallow. This capability requires both probe and read.
+Set `TALOS_TRANSFER_CAPABILITIES` in the **server** environment to replace the default list. Restart the server after changing the value. Both Compose files pass through this variable. Recreate the service to apply a new environment.
 
-The final server setting for testing all four is:
+| Server value | Available operations |
+| --- | --- |
+| Unset (default) | `batch-probe-v1,batch-read-v1,batch-write-v1` for ordinary hosted transfers |
+| Empty string | Disable all batch routes and retain legacy sync |
+| `batch-probe-v1,batch-read-v1` | Batch downloads with legacy uploads for clients in auto mode |
+
+To offer shallow and filtered history, add `subset-v1` explicitly. It requires both probe and read support. This example retains all three defaults and adds subsets.
 
 ```sh
 export TALOS_TRANSFER_CAPABILITIES=batch-probe-v1,batch-read-v1,batch-write-v1,subset-v1
@@ -48,8 +51,8 @@ Set `TALOS_TRANSFER_MODE` in the **client** process:
 
 | Value | Built-in hosted behavior |
 | --- | --- |
-| `legacy` (default) | Use the original sync requests. Hosted subset operations are unavailable. |
-| `auto` | Negotiate for this operation. Use legacy sync if required capabilities are absent before transfer. An explicit subset request always requires subset support. |
+| `auto` (default) | Negotiate per operation. Use legacy sync if required capabilities are absent before transfer. An explicit subset request always requires subset support. |
+| `legacy` | Use the original sync requests. Hosted subset operations are unavailable. |
 | `batch` | Require the capabilities for the requested direction. Use this for measurements to detect unsupported servers. |
 
 Uploads require probe, read and write because an existing encoding may reference different chunks. Fetch and clone require probe and read. Ref and tag updates stay on their original endpoints. Tag downloads use the original graph walk. A legal individual blob can require its own request when framing would exceed the page limit.
@@ -58,7 +61,7 @@ Allow identity encoding, streamed requests and responses, up to 256 KiB of contr
 
 A failed write may leave an immutable prefix. Reconcile using a new push after checking the failure. For an uncertain branch or tag update, the client reports a fresh observation if it can read one. That observation cannot identify the writer. Fetch and check tracking and audit history before any new push. A competing tracking update after confirmed publication also requires reconciliation. Never replay publication automatically.
 
-For rollback, stop starting new subset clones. Keep probe, read and `subset-v1` available for existing partial clients until they have completed `fetch --unshallow` and hydrated the desired files. Let active operations finish or cancel them. Set clients to `legacy`, unset the server capability list and restart the service. Preserve the old routes, promises, recovery receipts and stored data.
+For rollback, stop starting new subset clones. Keep probe, read and `subset-v1` available for existing partial clients until they have completed `fetch --unshallow` and hydrated the desired files. Let active operations finish or cancel them. Switch clients that require `batch` to `auto` or `legacy`. Set `TALOS_TRANSFER_CAPABILITIES=""` and restart the service. Unsetting the variable restores the three default capabilities. Preserve the old routes, promises, recovery receipts and stored data.
 
 #### Server experiments
 

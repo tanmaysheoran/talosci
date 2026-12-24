@@ -9,12 +9,12 @@
   <link rel="canonical" href="https://talosci.com/research/transfer-performance/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="How a one-file push went from 274 requests to 10">
-  <meta property="og:description" content="Inside TalosCI’s six waves of transfer work, including the fetch that took longer and why batching is still opt-in.">
+  <meta property="og:description" content="TalosCI now batches HTTPS transfers by default on compatible servers. See the push and clone gains and the small fetch that took longer.">
   <meta property="og:url" content="https://talosci.com/research/transfer-performance/">
   <meta property="og:image" content="https://talosci.com/research/transfer-performance/one-file-push.jpg">
   <meta property="og:image:width" content="1254">
   <meta property="og:image:height" content="1254">
-  <meta property="og:image:alt" content="Median one-file push time fell from 1,409 ms to 346 ms in four paired loopback HTTPS runs with opt-in batching.">
+  <meta property="og:image:alt" content="Median one-file push time fell from 1,409 ms to 346 ms in four paired loopback HTTPS runs with batching.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../styles/base.css">
   <link rel="stylesheet" href="../../styles/sections.css">
@@ -36,12 +36,12 @@
         <div>
           <small>Tanmay Sheoran · <time datetime="2026-12-25">25 December 2026</time> · Enhancement 3</small>
           <h1>How a one-file push went from <span>274 requests to 10</span></h1>
-          <p>I replaced a 16 KiB file with nine bytes and pushed it to TalosCI. The client made 274 HTTPS requests. Then I pushed again without changing a thing. It still made 270.</p>
-          <p>Across four paired runs on one machine, opt-in batching cut the median time to push that edit by <strong>75%, from 1,409 ms to 346 ms</strong>.</p>
+          <p>I replaced a 16 KiB file with nine bytes and pushed it using TalosCI’s legacy client mode. It made 274 HTTPS requests. Then I pushed again without changing a thing. It still made 270.</p>
+          <p>Across four paired runs on one machine, batching cut the median time to push that edit by <strong>75%, from 1,409 ms to 346 ms</strong>. TalosCI now batches transfers by default on compatible HTTPS servers.</p>
         </div>
         <figure>
           <img src="one-file-push.jpg" width="1254" height="1254" fetchpriority="high"
-            alt="Hand-drawn graph of a one-file push over loopback HTTPS. Legacy took 274 requests and batch took 10. Batching is opt-in.">
+            alt="Hand-drawn graph of a one-file push over loopback HTTPS. Legacy took 274 requests and batch took 10.">
         </figure>
       </header>
 
@@ -54,7 +54,7 @@
 
         <section id="results" aria-labelledby="results-title">
           <h2 class="sec-h2" id="results-title">The same edit took longer to fetch</h2>
-          <p>Fetching the change took six requests either way. The batch fetch took longer in three of the four pairs. Its median rose from 98 to 222 ms. That’s one reason we’re keeping the existing transfer mode as the default.</p>
+          <p>Fetching the change took six requests either way. The batch fetch took longer in three of the four pairs. Its median rose from 98 to 222 ms. If your team mostly fetches small edits, compare both modes on your own server.</p>
           <table>
             <caption>Wave 3 · Four paired runs over loopback HTTPS</caption>
             <thead>
@@ -91,9 +91,10 @@
         <h2 class="sec-h2">Which checks can we skip?</h2>
         <p>In Waves 4 and 5, I tried grouping disk writes and reusing checks within a push. One repeat push went from 260 historical path checks to 65. But with both experiments enabled, the median push for three edits rose from 375 to 484 ms. Neither experiment showed a reliable overall time saving in the <a href="https://github.com/tanmaysheoran/talosci/blob/83003d7/enhancement%20plans/3-transfer-performance/PROGRESS.MD#https-timing-with-identical-history">separate five-block test</a>. Both stay off.</p>
         <p>Wave 6 tested a shortcut. Could the server trust a list of previously verified files if the branch hadn’t moved? I deleted or replaced stored data in six test repositories. The saved list still matched in all six. <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/transfer_limits#results">Live checks caught every case</a>. TalosCI still verifies the required history before publishing a branch or tag.</p>
-        <h2 class="sec-h2">What you can try today</h2>
+        <h2 class="sec-h2">What changes on your next push?</h2>
+        <p>With an updated client and account server, run your usual <code>talos push origin main</code>. The client defaults to <code>auto</code>. It checks what the server supports for each operation and uses the legacy requests if support is missing. The server still verifies the history before updating the branch.</p>
         <p>To see if a branch has moved, run <code>talos fetch --check-tip origin main</code>. It leaves your local repository untouched. Use a normal fetch when you need to download and verify the history.</p>
-        <p>The default HTTPS mode is <code>legacy</code>. To try batching, <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers">enable batch support on a test server</a> and run <code>TALOS_TRANSFER_MODE=batch talos push origin main</code> against that server. This command requires batch support and publishes your branch.</p>
+        <p>To use the previous behavior for one fetch, run <code>TALOS_TRANSFER_MODE=legacy talos fetch origin main</code>. To require batching for a comparison, use <code>TALOS_TRANSFER_MODE=batch</code>. The <a href="https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server">handbook</a> shows how to time two fresh clones.</p>
         <footer>
           <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/transfer_study#hosted-transfer-diagnostics">Read the benchmark methods ↗</a>
           <a href="../">All TalosCI research →</a>

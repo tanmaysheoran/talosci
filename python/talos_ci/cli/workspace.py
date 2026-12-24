@@ -205,7 +205,7 @@ def hydrate(
 ) -> None:
     """Materialize deferred files. Specify exact paths or omit them for all included files.
 
-    For HTTPS, set TALOS_TRANSFER_MODE to legacy (default), auto or batch."""
+    For HTTPS, set TALOS_TRANSFER_MODE to auto (default), legacy or batch."""
     repo = _mesh_repo(ctx, gpu)
     done = repo.hydrate(paths or [])
     for p in done:

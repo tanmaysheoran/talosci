@@ -104,7 +104,7 @@ sources:
   tests/integration/test_publication_modes.py: Check mode changes, late locks, inherited lazy content, reference audit recovery and post-update failures in both publication modes.
   python/talos_ci/server/publication.py: Apply hosted path checks and full confirmation to a server-derived publication inventory.
   tests/integration/test_batch_server.py: Cover capability gates, authorization, malformed input, conflicts, durability failures, admission and disconnected streams.
-  tests/integration/test_transfer_tls.py: Run both endpoints across real TLS and a streaming or buffering proxy, including lost replies and membership revocation.
+  tests/integration/test_transfer_tls.py: Check default and overridden capabilities and run TLS through streaming or buffering proxies with lost replies and membership revocation.
   tests/integration/test_storage_failure_responses.py: Check that every hosted write, run, network fetch and
     hydration reports a storage failure as itself and changes nothing.
   tests/integration/test_storage_durability.py: Check typed errors, repeated uploads, blocked reference
@@ -146,7 +146,7 @@ sources:
     files per repository.
   python/talos_ci/server/runs.py: Schedule, cancel and persist execution of project simulation jobs.
   python/talos_ci/server/security.py: Production HTTP security headers and sliding-window rate limiter.
-  python/talos_ci/server/settings.py: Resolve Docker defaults at server configuration time so HTTP remotes can read config_dir without loading workers.
+  python/talos_ci/server/settings.py: Resolve transfer and Docker defaults at settings construction so HTTP remotes can import config_dir without a circular import or loading workers.
   python/talos_ci/server/sqlite_store.py: Provide shared WAL-mode SQLite connection and UTC timestamp helpers for server stores.
   python/talos_ci/server/sso.py: OIDC (PKCE + JWKS RS256/ES256) and GitHub OAuth2 single sign-on routes.
   python/talos_ci/server/studies.py: Forward historical CFD study imports to talos_openfoam.studies.
@@ -196,8 +196,9 @@ design_notes:
   - Advertise subset-v1 only when explicitly configured with operational probe and read methods.
     Selection uses the same authorized page routes and native client policy. No new endpoint.
   - When grouping is enabled, withhold batch-write-v1 unless NativeRepo._install_chunk_page is available.
-  - ServerSettings.transfer_capabilities defaults to empty. Intersect TALOS_TRANSFER_CAPABILITIES
-    with native binding support. Mount before generic blob routes only in account mode. Recheck the
+  - ServerSettings.transfer_capabilities defaults to probe, read and write. An explicit list replaces
+    the defaults and an empty environment value or tuple disables the routes. Intersect with native
+    binding support. Mount before generic blob routes only in account mode. Recheck the
     capability on each call and the write role after receiving an upload. Existing authentication,
     origin, session header, project scope and storage error handling apply to every request.
   - Admit at most eight active pages and 128 MiB per process, two pages and one writer per repository.
@@ -224,7 +225,7 @@ design_notes:
   - With TALOS_GROUP_INSTALL=1 split only batch chunk writes into groups of at most 64 files and
     16 MiB of payload. Use singleton installation for larger members. Translate any failing offset
     back to the original page and return outcomes only after the whole page succeeds. Client mode,
-    route advertisement and publication preflight are independent. The server switches default off.
+    route advertisement and publication preflight are independent. Grouping and preflight default off.
   python/talos_ci/server/commits.py:
   - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
     blocked by the scratch workspace's local owner check.

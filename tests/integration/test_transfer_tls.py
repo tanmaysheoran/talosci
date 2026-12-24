@@ -20,25 +20,26 @@ from talos_ci.server import ServerSettings, create_app
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "transfer_v1"
 
 
-def hosted(root, capabilities=()):
-    app = create_app(
-        ServerSettings(
-            data_dir=root,
-            accounts_enabled=True,
-            transfer_capabilities=capabilities,
-        )
-    )
+def hosted(root, capabilities=None):
+    options = {} if capabilities is None else {"transfer_capabilities": capabilities}
+    app = create_app(ServerSettings(data_dir=root, accounts_enabled=True, **options))
     app.state.accounts.add_user("owner", "temporary password", admin=True)
     token = app.state.accounts.issue_token("owner", "transfer")["token"]
     repo = TalosRepository.init(root / "repos" / "wing")
     return app, token, repo
 
 
-def test_only_recognized_environment_switches_enable_routes(tmp_path, monkeypatch):
+def test_default_capabilities_and_environment_overrides(tmp_path, monkeypatch):
     from talos_ci.server.transfer_api import capabilities
 
     monkeypatch.delenv("TALOS_TRANSFER_CAPABILITIES", raising=False)
-    assert ServerSettings().transfer_capabilities == ()
+    settings = ServerSettings(data_dir=tmp_path, accounts_enabled=True)
+    assert capabilities(settings) == [PROBE, READ, WRITE]
+    assert not capabilities(ServerSettings())
+    assert not capabilities(ServerSettings(data_dir=tmp_path))
+    monkeypatch.setenv("TALOS_TRANSFER_CAPABILITIES", "")
+    assert not capabilities(ServerSettings(data_dir=tmp_path, accounts_enabled=True))
+    assert capabilities(settings) == [PROBE, READ, WRITE]
     monkeypatch.setenv("TALOS_TRANSFER_CAPABILITIES", f" {PROBE}, subset-v1, {READ}, {PROBE} ")
     settings = ServerSettings(data_dir=tmp_path, accounts_enabled=True)
     assert capabilities(settings) == [PROBE, READ, "subset-v1"]
@@ -51,7 +52,7 @@ def test_only_recognized_environment_switches_enable_routes(tmp_path, monkeypatc
 
 
 def test_discovery_uses_head_without_scanning_the_workspace(tmp_path, monkeypatch):
-    app, token, repo = hosted(tmp_path)
+    app, token, repo = hosted(tmp_path, ())
     client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
 
     def forbidden(*args):

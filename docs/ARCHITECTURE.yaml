@@ -4,13 +4,13 @@ planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
   transfer_performance:
-    status: Qualification is open for hosted rollout, crash recovery, representative workloads
-      and multi-host measurements. The storage and publication experiments remain disabled by default.
+    status: Hosted batching defaults to automatic negotiation. Qualification remains open for small fetches,
+      crash recovery, representative workloads and multi-host measurements. Server experiments remain disabled by default.
     related_proposals: [P0-01, P3-11, P3-12, P3-13, P3-17, P3-18, P4-16, P4-17, P4-18, P4-20]
     scope: Hosted and native sync, local operations, mesh reconstruction and same-file contention.
     dependencies: [remotes, bindings, server, cli, workspace, repository, index, history, storage, mesh, polymesh, research, tooling]
     exit_criteria: Compare equivalent verified workloads across independent sessions. Cover mixed versions,
-      failure recovery, ext4 and XFS remounts, shaped HTTPS and two hosts before rollout.
+      failure recovery, ext4 and XFS remounts, shaped HTTPS and two hosts.
   cas_power_loss_durability:
     status: P0-01 implemented. Local ext4 and XFS qualification passed at 4feac9c. CI and release sign-off remain open.
     verification:
@@ -43,8 +43,11 @@ hosted_transfers:
   performance_guide: ../docs-site/src/content/docs/handbook/transfer-performance.md
   deployment: DEPLOYMENT.md
   compatibility: ../tests/fixtures/transfer_v1/manifest.json
-  transport: The built-in HTTPS client defaults to legacy. Auto negotiates each operation and batch
-    requires the relevant advertised capabilities. Explicit subsets require subset-v1 and select one branch.
+  transport: The built-in HTTPS client defaults to auto. Account servers advertise supported probe,
+    read and write capabilities by default. Ordinary transfers can fall back to legacy before transfer.
+    Explicit batch mode requires support. Hosted subsets require separate subset-v1 opt-in and select one branch.
+  overrides: TALOS_TRANSFER_MODE=legacy bypasses negotiation. An explicitly empty TALOS_TRANSFER_CAPABILITIES
+    disables server batching. Removing it restores the defaults.
   verification: A tip comparison observes a reference only. Publication confirms all required stored content
     under the native write lock, including reused and lazy data. There is no persistent verification cache.
   experiments: TALOS_GROUP_INSTALL and TALOS_PUBLICATION_PREFLIGHT are independent server settings.

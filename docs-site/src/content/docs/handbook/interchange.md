@@ -60,14 +60,13 @@ talos fetch --unshallow
 
 ### Hosted transfers
 
-The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. Use [the transfer settings](/reference/configuration/#hosted-https-transfers) to negotiate support with `auto` or require it with `batch`. In [four paired runs on one machine](/handbook/transfer-performance/#hosted-https-measurements), batching reduced requests for pushes and full clones. Fetching a single edit used the same number of requests and took longer at the median.
+The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=auto`. It batches ordinary transfers when the server supports the operation and falls back to legacy requests when support is missing. Use [the transfer settings](/reference/configuration/#hosted-https-transfers) to require batching or force legacy mode. In [four paired runs on one machine](/handbook/transfer-performance/#hosted-https-measurements), batching reduced requests for pushes and full clones. Fetching a single edit used the same number of requests and took longer at the median.
 
 The server checks path locks when you change an executable bit, including when the file contents stay the same. If someone else holds the lock, coordinate with them before pushing. If the server reports a published branch or tag with audit recovery pending, fetch and check the remote reference. Ask the operator to verify the audit history before you push again. Server operators can test grouped chunk writes and publication checks independently. Both experiments default off and use the existing client commands.
 
-A normal hosted clone still fetches the other advertised branches even when you specify `--branch`. Use a depth or a filter to select just one branch. An explicit subset requires both an opted-in client and a server advertising `subset-v1`. An unsupported subset fails before the destination is initialized.
+A normal hosted clone still fetches the other advertised branches even when you specify `--branch`. Use a depth or a filter to select just one branch. An explicit subset requires `auto` or `batch` and a server advertising `subset-v1`. This extra server capability stays off by default. An unsupported subset fails before the destination is initialized.
 
 ```sh
-export TALOS_TRANSFER_MODE=batch
 talos clone https://talos.example.com/model ./model --branch main --depth 1 --filter blob:none
 cd model
 talos hydrate geometry/wing.stl

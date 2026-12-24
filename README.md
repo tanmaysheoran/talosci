@@ -527,17 +527,21 @@ To see whether a branch moved, run `talos fetch --check-tip origin main`. It com
 the remote tip with local tracking and leaves the repository untouched. Run
 `talos fetch origin main` to download and verify the history, even when the tips match.
 
-The built-in HTTPS client defaults to `TALOS_TRANSFER_MODE=legacy`. On a
-[server with batch transfers enabled](docs/DEPLOYMENT.md#testing-hosted-batch-transfers),
-`auto` negotiates support for each operation and `batch` requires it. For example:
+Batching is the default for compatible hosted transfers. The built-in HTTPS client
+uses `TALOS_TRANSFER_MODE=auto` and checks support for each operation. Account servers
+advertise batch checks, reads and writes by default. If support is missing, ordinary
+transfers use the legacy requests. Your usual commands stay the same.
 
-```sh
-TALOS_TRANSFER_MODE=auto talos fetch origin main
-TALOS_TRANSFER_MODE=batch talos push origin main
+```bash
+talos fetch origin main
+talos push origin main
 ```
 
+Use `TALOS_TRANSFER_MODE=legacy` to skip negotiation or `TALOS_TRANSFER_MODE=batch`
+to require batching. See [server defaults and rollback](docs/DEPLOYMENT.md#testing-hosted-batch-transfers).
+
 A hosted clone with `--depth` or `--filter blob:none` selects one branch and requires
-`subset-v1`. If the server lacks support, the clone stops before initialization.
+`subset-v1`, which remains off by default. If the server lacks support, the clone stops before initialization.
 See [how to deepen a clone and hydrate files](docs-site/src/content/docs/handbook/interchange.md#hosted-transfers).
 
 Leave `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset outside

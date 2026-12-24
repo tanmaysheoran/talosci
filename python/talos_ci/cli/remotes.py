@@ -86,7 +86,7 @@ def push(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Push verified history. Set TALOS_TRANSFER_MODE to legacy (default), auto or batch for HTTPS."""
+    """Push verified history. HTTPS uses TALOS_TRANSFER_MODE=auto (default), legacy or batch."""
     from talos_ci.remote import push_remote
 
     repo = _open_repo(repo_path)
@@ -137,7 +137,7 @@ def pull(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Fetch and integrate a branch. HTTPS uses TALOS_TRANSFER_MODE=legacy, auto or batch."""
+    """Fetch and integrate a branch. HTTPS uses TALOS_TRANSFER_MODE=auto (default), legacy or batch."""
     from talos_ci.remote import pull_remote
 
     repo = _open_repo(repo_path)
@@ -188,7 +188,8 @@ def clone(
 ) -> None:
     """Clone from filesystem, SSH, S3 or Talos HTTP.
 
-    HTTPS subsets require TALOS_TRANSFER_MODE=auto or batch and server subset-v1 support."""
+    HTTPS uses TALOS_TRANSFER_MODE=auto (default), legacy or batch.
+    Subsets require auto or batch and server subset-v1 support."""
     from talos_ci.remote import clone_remote
     from talos_ci.remote.sync import default_clone_dest
 
@@ -261,7 +262,7 @@ def fetch(
 ) -> None:
     """Download remote history without changing the current workspace.
 
-    For HTTPS, set TALOS_TRANSFER_MODE to legacy (default), auto or batch.
+    For HTTPS, set TALOS_TRANSFER_MODE to auto (default), legacy or batch.
     Deepening and unshallowing a hosted branch require subset-v1."""
     from talos_ci.remote import fetch_remote
 

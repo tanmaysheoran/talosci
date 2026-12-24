@@ -1,9 +1,64 @@
 from pathlib import Path
 
+import httpx
 import pytest
 from talos_ci import TalosRepository
 from talos_ci.remote import clone_remote, fetch_remote, pull_remote, push_remote
+from talos_ci.remote.http import save_credential
 from test_batch_publication import URL, _client, _source
+from test_transfer_tls import hosted, serve_tls
+
+
+@pytest.mark.parametrize(
+    ("server", "client_mode", "upload", "download"),
+    [
+        (None, None, True, True),
+        ("", None, False, False),
+        ("batch-probe-v1,batch-read-v1", None, False, True),
+        (None, "legacy", False, False),
+    ],
+)
+def test_default_https_sync(tmp_path, monkeypatch, server, client_mode, upload, download):
+    monkeypatch.setenv("TALOS_CONFIG_DIR", str(tmp_path / "config"))
+    for name, value in (
+        ("TALOS_TRANSFER_CAPABILITIES", server),
+        ("TALOS_TRANSFER_MODE", client_mode),
+    ):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    app, token, remote = hosted(tmp_path / "server")
+    paths = []
+    with (
+        serve_tls(tmp_path, app) as (url, context),
+        httpx.Client(verify=context, trust_env=False) as client,
+    ):
+        client.event_hooks["request"].append(lambda req: paths.append(req.url.path))
+        save_credential(url, token)
+        source = TalosRepository.init(tmp_path / "source")
+        source.remote_add("origin", url)
+        (source.root / "wing").write_bytes(b"verified bytes")
+        source.add(["wing"])
+        tip = source.commit("first")
+        push_remote(source, s3_client=client)
+        assert ("/v1/repos/wing/transfer/write" in paths) is upload
+        assert ("/v1/repos/wing/transfer/probe" in paths) is upload
+        assert remote.get_ref("refs/heads/main") == tip
+        paths.clear()
+        dest, report = clone_remote(url, tmp_path / "dest", s3_client=client)
+        assert ("/v1/repos/wing/transfer/read" in paths) is download
+        assert report["snapshot_id"] == tip
+        assert (dest.root / "wing").read_bytes() == b"verified bytes"
+        paths.clear()
+        (dest.root / "wing").write_bytes(b"local edit")
+        (repeat,) = fetch_remote(dest, "origin", branch="main", s3_client=client)["reports"]
+        if download:
+            assert paths == ["/v1/repos/wing"]
+        assert repeat["snapshot_id"] == tip
+        assert repeat["bytes_transferred"] == 0
+        assert (dest.root / "wing").read_bytes() == b"local edit"
+        assert remote.audit_verify()["valid"] and dest.audit_verify()["valid"]
 
 
 @pytest.mark.parametrize("race", ["sentinel", "replacement", "symlink", "new"])
@@ -74,8 +129,6 @@ def test_legacy_and_batch_exact_transfers(tmp_path, monkeypatch):
 
 
 def test_interrupted_clone_leaves_only_the_original_destination(tmp_path, monkeypatch):
-    import httpx
-
     client, _, calls = _client(tmp_path, monkeypatch)
     source, target = _source(tmp_path / "src")
     push_remote(source, s3_client=client)
