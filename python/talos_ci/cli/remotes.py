@@ -227,6 +227,11 @@ def clone(
 def fetch(
     remote: str | None = typer.Argument(None),
     branch: str | None = typer.Argument(None),
+    check_tip: bool = typer.Option(
+        False,
+        "--check-tip",
+        help="Compare one named remote and branch with local tracking, without fetching or verifying content.",
+    ),
     all_remotes: bool = typer.Option(False, "--all"),
     prune: bool = typer.Option(False, "--prune"),
     lazy: bool = typer.Option(False, "--lazy"),
@@ -243,6 +248,22 @@ def fetch(
     from talos_ci.remote import fetch_remote
 
     repo = _open_repo()
+    if check_tip:
+        if not remote or not branch or any([all_remotes, prune, lazy, tags, deepen, unshallow]):
+            raise typer.BadParameter("use --check-tip REMOTE BRANCH without other fetch modes")
+        from talos_ci.remote.unchanged import check_tip as observe
+
+        observation = _run_remote(branch, lambda: observe(repo, remote, branch))
+        if as_json:
+            _emit_json(observation)
+        else:
+            status = observation["status"]
+            console.print(
+                f"{remote}/{branch}: {status}. Content was not verified.", markup=False
+            )
+            if status != "same":
+                console.print(f"Run talos fetch {remote} {branch} to fetch this branch.", markup=False)
+        return
     if deepen is not None or unshallow:
         import json
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::cas::durability::{checkpoint, Event};
 use crate::remote::{download_with_selection, validate_ref, Selection};
 
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Promises {
     pub(crate) parents: BTreeMap<Hash, BTreeSet<Hash>>,
@@ -40,6 +40,57 @@ impl Promises {
         self.parents
             .get(child)
             .is_some_and(|set| set.contains(parent))
+    }
+
+    pub(in crate::repo) fn require_depth(depth: Option<usize>) -> Result<()> {
+        if depth == Some(0) {
+            return Err(invalid("fetch depth must be positive"));
+        }
+        Ok(())
+    }
+
+    pub(in crate::repo) fn selection(
+        &self,
+        tracking: &str,
+        depth: Option<usize>,
+        blobless: bool,
+        deepen: bool,
+    ) -> Result<(Option<usize>, bool)> {
+        if !deepen {
+            return Ok((depth, blobless));
+        }
+        let depth = match (depth, self.depth.get(tracking)) {
+            (Some(extra), Some(previous)) => Some(
+                previous
+                    .checked_add(extra)
+                    .ok_or_else(|| invalid("depth overflow"))?,
+            ),
+            (Some(_), None) => return Err(invalid("tracking history is not shallow")),
+            (None, _) => None,
+        };
+        let inherited = depth.is_some() && self.filtered.contains(tracking);
+        Ok((depth, blobless || inherited))
+    }
+
+    pub(in crate::repo) fn record_policy(
+        &mut self,
+        tracking: &str,
+        depth: Option<usize>,
+        blobless: bool,
+    ) {
+        if blobless {
+            self.filtered.insert(tracking.to_owned());
+        } else {
+            self.filtered.remove(tracking);
+        }
+        match depth {
+            Some(depth) => {
+                self.depth.insert(tracking.to_owned(), depth);
+            }
+            None => {
+                self.depth.remove(tracking);
+            }
+        }
     }
 }
 
@@ -122,9 +173,7 @@ impl TalosRepo {
     ) -> Result<SyncReport> {
         let ref_name = format!("refs/heads/{branch}");
         validate_ref(&ref_name)?;
-        if depth == Some(0) {
-            return Err(invalid("fetch depth must be positive"));
-        }
+        Promises::require_depth(depth)?;
         let tracking = format!("refs/remotes/{remote}/{branch}");
         let _guard = self.write_lock()?;
         let expected = self.get_ref(&tracking)?;
@@ -138,21 +187,7 @@ impl TalosRepo {
         };
         let previous = self.promises()?;
         let mut promises = previous.clone();
-        let depth = if deepen {
-            match (depth, promises.depth.get(&tracking)) {
-                (Some(extra), Some(previous)) => Some(
-                    previous
-                        .checked_add(extra)
-                        .ok_or_else(|| invalid("depth overflow"))?,
-                ),
-                (Some(_), None) => return Err(invalid("tracking history is not shallow")),
-                (None, _) => None,
-            }
-        } else {
-            depth
-        };
-        let blobless =
-            blobless || (deepen && depth.is_some() && promises.filtered.contains(&tracking));
+        let (depth, blobless) = previous.selection(&tracking, depth, blobless, deepen)?;
         let selection = Selection {
             depth,
             blobless,
@@ -160,22 +195,28 @@ impl TalosRepo {
         };
         let acquired =
             download_with_selection(self, &*backend, remote, branch, tip, false, Some(selection))?;
-        if blobless {
-            promises.filtered.insert(tracking.clone());
-        } else {
-            promises.filtered.remove(&tracking);
+        promises.record_policy(&tracking, depth, blobless);
+        self.publish_subset(&previous, promises, &acquired.snapshots, || {
+            acquired.index(self)
+        })?;
+        if !self.record_tracking_ref(remote, branch, expected.as_ref(), &tip, &acquired.proven)? {
+            return Err(invalid(format!(
+                "tracking ref '{tracking}' changed during fetch"
+            )));
         }
-        match depth {
-            Some(depth) => {
-                promises.depth.insert(tracking.clone(), depth);
-            }
-            None => {
-                promises.depth.remove(&tracking);
-            }
-        }
+        Ok(acquired.report)
+    }
+
+    pub(in crate::repo) fn publish_subset(
+        &self,
+        previous: &Promises,
+        mut promises: Promises,
+        snapshots: &BTreeSet<Hash>,
+        index: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         let mut absent = BTreeSet::new();
         for parent in promises.parents.values().flatten() {
-            if acquired.snapshots.contains(parent) {
+            if snapshots.contains(parent) {
                 continue;
             }
             if self.holds_snapshot(parent)? {
@@ -194,15 +235,9 @@ impl TalosRepo {
             }
         }
         self.save_promise_additions(&promises)?;
-        acquired.index(self)?;
-        self.confirm_retired_promises(&previous, &promises)?;
-        promises.save(&self.common_dir)?;
-        if !self.record_tracking_ref(remote, branch, expected.as_ref(), &tip, &acquired.proven)? {
-            return Err(invalid(format!(
-                "tracking ref '{tracking}' changed during fetch"
-            )));
-        }
-        Ok(acquired.report)
+        index()?;
+        self.confirm_retired_promises(previous, &promises)?;
+        promises.save(&self.common_dir)
     }
 
     pub fn clone_subset(

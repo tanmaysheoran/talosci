@@ -1,7 +1,12 @@
 schema_version: 1
 subsystem: history
 purpose: Resolve revisions and record immutable snapshots with provenance.
+planning_references:
+  time_zones: ../FUTURE_ENHANCEMENTS.md
 invariants:
+- Local snapshot creation records UTC. Git imports preserve the recorded numeric offset. Transfers
+  keep the stored timestamp and identity. TalosRepo::log sorts timestamp strings and the Python
+  since filter compares text. Mixed-offset ordering and author-local display are open under P3-19.
 - Confirm the complete snapshot graph before a branch, tag, detached HEAD, stash or receipt names it. Bisect
   probes hold a deliberately partial graph, so they publish a detached HEAD for the probe tree without
   confirming its ancestry.

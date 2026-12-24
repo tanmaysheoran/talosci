@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import RLock
+from time import perf_counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -160,7 +161,11 @@ def open_repo(
     projects: Annotated[ProjectRegistry, Depends(registry)],
 ) -> TalosRepository:
     require_repo_role(request, user, repo, "read")
-    return projects.open(repo)
+    started = perf_counter()
+    repository = projects.open(repo)
+    if hasattr(request.state, "authentication_seconds"):
+        request.state.repository_seconds = perf_counter() - started
+    return repository
 
 
 Repository = Annotated[TalosRepository, Depends(open_repo)]

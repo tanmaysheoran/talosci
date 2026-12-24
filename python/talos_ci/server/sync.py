@@ -72,24 +72,33 @@ def index_inventory(repository: Repository, inventory: dict) -> None:
 
 
 @router.get("")
-def repo_metadata(repository: Repository) -> dict:
+def repo_metadata(repository: Repository, request: Request) -> dict:
     branches = repository.branches()
-    status = repository.status()
+    current = repository.current_branch()
     branch_names = [b["name"] for b in branches]
     if "main" in branch_names:
         default_branch = "main"
-    elif status.get("branch") and status["branch"] in branch_names:
-        default_branch = status["branch"]
+    elif current in branch_names:
+        default_branch = current
     elif branch_names:
         default_branch = branch_names[0]
     else:
-        default_branch = status.get("branch") or "main"
-    return {
+        default_branch = current or "main"
+    metadata = {
         "default_branch": default_branch,
         "capabilities": ["force-with-lease-v1", "tags-v1"],
         "tags": repository.tag_list(),
         "branches": [{"name": b["name"], "target": b["target"]} for b in branches],
     }
+    settings = request.app.state.projects.settings
+    if settings.transfer_capabilities:
+        from talos_ci.remote.negotiation import PROTOCOL_LIMITS
+        from talos_ci.server.transfer_api import capabilities
+
+        if enabled := capabilities(settings):
+            metadata["capabilities"].extend(enabled)
+            metadata["batch_v1"] = PROTOCOL_LIMITS.advertisement()
+    return metadata
 
 
 @router.post("/chunks/missing")

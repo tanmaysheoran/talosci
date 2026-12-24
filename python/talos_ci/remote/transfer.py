@@ -208,9 +208,19 @@ def download_revision(repo, backend, tip, lazy, report):
     layouts = {}
     pending = [checked_hash(tip)]
 
+    artifact_metadata = {}
+
     def register(artifact_id, defer):
-        artifact = json.loads(ensure_object(artifact_id))
-        content = checked_hash(artifact["content_hash"])
+        if artifact_id in artifact_metadata:
+            content, length = artifact_metadata[artifact_id]
+            reused["object"].add(artifact_id)
+            report["objects_skipped"] += 1
+            report["bytes_deduplicated"] += length
+        else:
+            raw = ensure_object(artifact_id)
+            content = checked_hash(json.loads(raw)["content_hash"])
+            if len(artifact_metadata) < 8192:
+                artifact_metadata[artifact_id] = content, len(raw)
         layouts[content] = layouts.get(content, True) and defer
 
     while pending:

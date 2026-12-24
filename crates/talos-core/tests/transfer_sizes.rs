@@ -13,6 +13,39 @@ use talos_core::repo::{AddOptions, TalosRepo};
 use talos_core::{Result, TalosError};
 
 #[test]
+fn measured_read_verifies_the_exact_encoded_frame_and_all_decoded_members() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = TalosRepo::init(temp.path(), false).unwrap();
+    let raw = vec![23; 1 << 20];
+    let encoded = zstd::stream::encode_all(raw.as_slice(), 3).unwrap();
+    let frame = [&[1][..], &encoded, &encoded].concat();
+    let key = Hash::of_bytes(&raw.repeat(2));
+    let size = frame.len() as u64;
+    repo.import_raw_blob("chunk", &key, &frame).unwrap();
+    assert_eq!(
+        repo.export_verified_blob("chunk", &key, size).unwrap(),
+        frame
+    );
+    for wrong in [0, size - 1, size + 1, (64 << 20) + 1] {
+        assert!(repo.export_verified_blob("chunk", &key, wrong).is_err());
+    }
+    let chunks = FsChunkStore::new(temp.path().join(".talos/store/chunks")).unwrap();
+    let file = chunks.chunk_path(&key);
+    for invalid in [
+        &frame[..frame.len() - 1],
+        &frame[..1 + encoded.len()],
+        &[2],
+        &[],
+    ] {
+        fs::write(&file, invalid).unwrap();
+        assert!(repo
+            .export_verified_blob("chunk", &key, invalid.len() as u64)
+            .is_err());
+        assert!(repo.confirm_raw_blobs("chunk", &[key]).is_err());
+    }
+}
+
+#[test]
 fn lengths_match_verbatim_exports_in_request_order() {
     let temp = tempfile::tempdir().unwrap();
     let repo = TalosRepo::init(temp.path(), false).unwrap();

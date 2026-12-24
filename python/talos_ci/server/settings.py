@@ -57,6 +57,10 @@ class ServerSettings:
     github_client_secret: str | None = field(default_factory=lambda: os.environ.get("TALOS_GITHUB_CLIENT_SECRET"))
     github_allowed_orgs: tuple[str, ...] = field(default_factory=lambda: _env_csv("TALOS_GITHUB_ALLOWED_ORGS"))
 
+    transfer_capabilities: tuple[str, ...] = field(
+        default_factory=lambda: _env_csv("TALOS_TRANSFER_CAPABILITIES")
+    )
+
     @property
     def mode(self) -> str:
         if self.data_dir is None:

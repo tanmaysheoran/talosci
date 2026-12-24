@@ -263,6 +263,7 @@ impl NativeRepo {
     }
 }
 
+mod acquisition;
 mod blob_sizes;
 mod history;
 mod interchange;
@@ -271,6 +272,7 @@ mod recovery;
 mod storage;
 mod sync;
 mod transport;
+mod unchanged;
 mod workspace;
 mod workspace_history;
 

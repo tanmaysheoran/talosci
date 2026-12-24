@@ -206,6 +206,18 @@ flows:
   - storage
   - mesh
   - polymesh
+  hosted_batch_transport:
+  - remotes
+  - server
+  - bindings
+  - storage
+  - index
+  remote_tip_observation:
+  - cli
+  - remotes
+  - bindings
+  - server
+  - index
   remote_transfer_accounting:
   - cli
   - remotes

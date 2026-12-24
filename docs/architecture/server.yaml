@@ -85,12 +85,19 @@ modules:
       visibility: public
       purpose: Signal active local or remote worker cancellation and persist terminal cancelled run status.
 tests:
+- path: tests/integration/test_batch_server.py
+- path: tests/integration/test_transfer_tls.py
 - path: tests/integration/test_mesh_publication.py
 - path: tests/integration/test_hosted_mesh_merge.py
 - path: tests/integration/test_plugin_server.py
 - path: tests/integration/test_server_api.py
 - path: tests/integration/test_storage_failure_responses.py
 sources:
+  python/talos_ci/server/transfer_api.py: Serve hosted probe, read and write POSTs with bounded bodies and identity encoding, and report timing by phase.
+  python/talos_ci/server/transfer_limits.py: Reserve page, writer, waiter and byte capacity per process and repository with bounded admission waits.
+  python/talos_ci/server/transfer_store.py: Plan ordered pages, verify members before sending and import or confirm one immutable key at a time.
+  tests/integration/test_batch_server.py: Cover capability gates, authorization, malformed input, conflicts, durability failures, admission and disconnected streams.
+  tests/integration/test_transfer_tls.py: Run both endpoints across real TLS and a streaming or buffering proxy, including lost replies and membership revocation.
   tests/integration/test_storage_failure_responses.py: Check that every hosted write, run, network fetch and
     hydration reports a storage failure as itself and changes nothing.
   tests/integration/test_storage_durability.py: Check typed errors, repeated uploads, blocked reference
@@ -155,6 +162,7 @@ sources:
   tests/integration/test_workbench_hosted.py: Verify hosted workspace isolation, scratch merges, permissions, and audit attribution.
   tests/workbench_smoke.py: Verify hosted CLI sync and guarded MCP execution with a zero-stage project or the installed racing example.
 length_exceptions:
+  tests/integration/test_batch_server.py: In-process authorization and storage fault cases share the same hosted fixtures and capacity accounting as socket-level stream tests.
   tests/integration/test_storage_durability.py: Native, CLI and hosted checks share one hosted project fixture
     and one set of storage fault helpers.
   python/talos_ci/server/writes.py: Snapshot writes, reverts and restores share the same permission checks,
@@ -177,6 +185,20 @@ length_exceptions:
   tests/integration/test_rules_tracks_gc_sso.py: Hosted policy and retention regression cases share the same
     authenticated server and project fixtures.
 design_notes:
+  python/talos_ci/server/transfer_api.py:
+  - ServerSettings.transfer_capabilities defaults to empty. Intersect TALOS_TRANSFER_CAPABILITIES
+    with native binding support. Mount before generic blob routes only in account mode. Recheck the
+    capability on each call and the write role after receiving an upload. Existing authentication,
+    origin, session header, project scope and storage error handling apply to every request.
+  - Admit at most eight active pages and 128 MiB per process, two pages and one writer per repository.
+    Reserve oversized pages exclusively within that repository. These are page credits; allow separate
+    space for transport, decoder and native buffers. Release admission on exceptions and disconnect.
+    Include authentication and repository open durations in debug timings without tokens or keys.
+  python/talos_ci/server/transfer_store.py:
+  - Probes are hints. Plan in stored-length slabs, retry length drift before headers, and transmit a
+    verified prefix from owned buffers outside the write guard. Validate a complete homogeneous upload
+    before installation. A failed page can leave a durable prefix. Reuse needs identical bytes and
+    native confirmation. Reconcile a lost acknowledgment before resending. No batch endpoint moves a ref.
   python/talos_ci/server/commits.py:
   - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
     blocked by the scratch workspace's local owner check.

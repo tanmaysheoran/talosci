@@ -5,6 +5,19 @@ use super::*;
 
 #[pymethods]
 impl NativeRepo {
+    fn _export_verified_blob<'py>(
+        &self,
+        py: Python<'py>,
+        kind: &str,
+        hash_hex: &str,
+        length: u64,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let hash = Hash::from_hex(hash_hex).map_err(repo_err)?;
+        let bytes =
+            py.allow_threads(|| self.call(|repo| repo.export_verified_blob(kind, &hash, length)))?;
+        Ok(PyBytes::new(py, &bytes))
+    }
+
     fn _stored_lengths(
         &self,
         kind: &str,

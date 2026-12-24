@@ -246,6 +246,9 @@ design_notes:
   crates/talos-core/src/cas/objects.rs:
   - FsObjectStore::at binds the integrity checker to an existing object path without creating missing directories.
   crates/talos-core/src/cas/store.rs:
+  - verify_frame streams Zstd output into the logical digest and hashes raw payloads in place when
+    only identity is needed. Do not retain expanded bytes during import, confirmation or verified
+    framed export. Preserve all members of concatenated frames and the existing installation barriers.
   - Chunk and framed writes go through ImmutableRoot. An existing key is decoded and verified, not compared by
     frame, because two valid frames can hold the same content.
   - FsChunkStore::at binds the integrity checker to an existing chunk path without creating directories and selects CPU verification.

@@ -34,6 +34,7 @@ mod storage;
 pub(crate) use storage::Proven;
 use storage::{ChunkOrigin, Confirmation, Scope};
 mod sync;
+pub use sync::*;
 mod types;
 pub use types::*;
 #[cfg(test)]

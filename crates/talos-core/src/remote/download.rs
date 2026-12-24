@@ -60,6 +60,7 @@ pub(crate) fn download_with_selection(
         backend,
         reused: Proven::default(),
         proven: Proven::default(),
+        artifacts: BTreeMap::new(),
         arrived: Vec::new(),
         arrived_bytes: 0,
         report: SyncReport {
@@ -88,7 +89,7 @@ pub(crate) fn download_with_selection(
         if !snapshots.insert(id) {
             continue;
         }
-        let snapshot: Snapshot = transfer.object(&id, "snapshot")?;
+        let (snapshot, _): (Snapshot, _) = transfer.object(&id, "snapshot")?;
         for parent in snapshot.parents {
             if let Some(mode) = &mut selection {
                 if mode.depth.is_some_and(|depth| level >= depth) {
@@ -98,17 +99,17 @@ pub(crate) fn download_with_selection(
             }
             pending.push_back((parent, level + 1));
         }
-        let tree: Tree = transfer.object(&snapshot.tree_id, "tree")?;
+        let (tree, _): (Tree, _) = transfer.object(&snapshot.tree_id, "tree")?;
         for entry in tree.entries {
-            let artifact = transfer.object(&entry.artifact_id, "artifact")?;
+            let artifact = transfer.artifact(&entry.artifact_id)?;
             let defer = blobless || (lazy && entry.hydration == Hydration::Lazy);
             add_layout(&mut layouts, artifact, defer)?;
         }
         for id in snapshot.derivations {
             if derivations.insert(id) {
-                let record: Derivation = transfer.object(&id, "derivation")?;
+                let (record, _): (Derivation, _) = transfer.object(&id, "derivation")?;
                 for id in record.inputs.values().chain(record.outputs.values()) {
-                    add_layout(&mut layouts, transfer.object(id, "artifact")?, blobless)?;
+                    add_layout(&mut layouts, transfer.artifact(id)?, blobless)?;
                 }
             }
         }
@@ -149,16 +150,13 @@ pub(crate) fn download_with_selection(
 
 fn add_layout(
     layouts: &mut BTreeMap<Hash, (u64, bool)>,
-    artifact: Artifact,
+    (content, size): (Hash, u64),
     defer: bool,
 ) -> Result<()> {
-    let prior = layouts
-        .entry(artifact.content_hash)
-        .or_insert((artifact.size_bytes, defer));
-    if prior.0 != artifact.size_bytes {
+    let prior = layouts.entry(content).or_insert((size, defer));
+    if prior.0 != size {
         return Err(TalosError::InvalidOperation(format!(
-            "inconsistent artifact size for {}",
-            artifact.content_hash
+            "inconsistent artifact size for {content}"
         )));
     }
     prior.1 &= defer;
@@ -170,6 +168,7 @@ struct Download<'a> {
     backend: &'a dyn RemoteBackend,
     reused: Proven,
     proven: Proven,
+    artifacts: BTreeMap<Hash, (Hash, u64, u64)>,
     arrived: Vec<(Hash, Vec<u8>)>,
     arrived_bytes: usize,
     report: SyncReport,
@@ -207,7 +206,26 @@ impl Download<'_> {
         Ok(())
     }
 
-    fn object<T: serde::de::DeserializeOwned>(&mut self, id: &Hash, kind: &str) -> Result<T> {
+    fn artifact(&mut self, id: &Hash) -> Result<(Hash, u64)> {
+        if let Some(&(content, size, length)) = self.artifacts.get(id) {
+            self.report.objects_skipped += 1;
+            add_bytes(&mut self.report.bytes_deduplicated, length)?;
+            return Ok((content, size));
+        }
+        let (artifact, length): (Artifact, _) = self.object(id, "artifact")?;
+        let content = artifact.content_hash;
+        let size = artifact.size_bytes;
+        if self.artifacts.len() < 8192 {
+            self.artifacts.insert(*id, (content, size, length));
+        }
+        Ok((content, size))
+    }
+
+    fn object<T: serde::de::DeserializeOwned>(
+        &mut self,
+        id: &Hash,
+        kind: &str,
+    ) -> Result<(T, u64)> {
         let raw = if self.repo.has_raw_blob("object", id)? {
             let raw = self.repo.export_raw_blob("object", id)?;
             let actual = Hash::of_bytes(&raw);
@@ -239,7 +257,7 @@ impl Download<'_> {
                 "expected {kind} object {id}"
             )));
         }
-        Ok(serde_json::from_slice(&raw)?)
+        Ok((serde_json::from_slice(&raw)?, raw.len() as u64))
     }
 
     fn resolve_layout(

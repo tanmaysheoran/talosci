@@ -25,6 +25,16 @@ Create the initial admin account (or let the first SSO login provision the initi
 docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead --admin --data /data
 ```
 
+### Testing hosted batch transfers
+
+The default server advertises the existing sync methods. For isolated HTTPS tests, set `TALOS_TRANSFER_CAPABILITIES` in the **server process** to a comma-separated list of `batch-probe-v1`, `batch-read-v1` and `batch-write-v1`. Restart with accounts enabled. Start with probe alone. Verify the capability list and `batch_v1` limits in authenticated `GET /v1/repos/{repo}` before testing each additional method. A missing native method suppresses the dependent capability. Local and standalone Workbench instances never mount these routes.
+
+The opt-in adapter uses the same origin, credentials and connection pool. The ordinary CLI sync commands still use the existing transport. The new routes are `POST /v1/repos/{repo}/transfer/{probe,read,write}`. Limit access to an isolated deployment: these switches apply to every repository it serves. Existing project roles and session protections apply. Readers can probe and download; writers can store immutable data. Reference publication retains its separate checks.
+
+Allow identity encoding, streamed requests and responses, up to 256 KiB of control JSON and up to 64 MiB per framed body. Each process admits up to eight pages and 128 MiB of reserved page data, with up to two pages and one upload per repository. A page larger than the normal 32 MiB repository allowance reserves that repository's payload budget exclusively. Budget additional memory for Python, TLS, native verification, serialization and proxy buffers. Set proxy timeouts to allow repository confirmation. A 429 means the service is busy.
+
+A failed write may leave an immutable prefix. Recheck presence and explicitly reconcile those records before proceeding. Never automatically repeat an upload or reference update after a lost reply. To disable the routes, let active operations finish, unset the variable and restart the server. Keep stored data, promises, receipts and the original sync routes intact.
+
 ## 2. Single Sign-On (OIDC & GitHub OAuth2)
 
 Set either or both sets of environment variables before launching `deploy/compose.prod.yaml`:

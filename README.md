@@ -382,6 +382,7 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos bisect start\|run\|status\|reset` | Find a regression using a bounded, resumable simulation or command probe |
 | `talos reflog [ref] [--all]` / `talos tag [-a -m\|-d\|--list]` | Recover moved or deleted references and manage immutable release tags |
 | `talos remote` / `talos fetch [--all\|--prune\|--tags]` / `talos pull [--merge\|--lazy]` / `talos push [-u\|--force-with-lease\|--tags]` / `talos clone` | Safe conditional CAS sync to local/NFS, OpenSSH, S3/R2, or a hosted Talos HTTP server |
+| `talos fetch --check-tip origin main [--json]` | Compare a hosted, file or SSH branch tip with local tracking. Run ordinary fetch to verify or repair content. |
 | `talos clone --depth N --filter blob:none` / `talos fetch --deepen N` / `talos fetch --unshallow` | Fetch selected history and defer payloads without changing snapshot IDs |
 | `talos fsck [--json]` | Check object, layout, and chunk connectivity and integrity without writing to the repository |
 | `talos git import <source> <dest>` / `talos git export <dest>` | Convert local Git histories with commit/ref maps and a loss report |
@@ -519,6 +520,8 @@ Use `talos diff` for unstaged edits, `talos add -p PATH` to choose text hunks, a
 Fetch with `talos fetch origin` before merging or rebasing. Ordinary pushes require a fast-forward. Use `talos push --force-with-lease origin experiment` only after checking the last observed tip. Release tags travel separately with `talos push origin --tags` and `talos fetch origin --tags`.
 
 On Unix, Talos syncs new and newly adopted content and its directories before publishing a dependent branch, tag or index record. This needs storage that honors sync requests, so keep backups. See [when a write is saved](docs-site/src/content/docs/handbook/store.md#when-is-a-write-saved), [what to do if one fails](docs-site/src/content/docs/handbook/restore.md#if-a-storage-write-fails) and the [qualification report](reports/cas-power-loss-durability.html).
+
+Hosted batch transfers are [available for isolated testing](./docs/DEPLOYMENT.md#testing-hosted-batch-transfers). They are disabled by default. Ordinary sync commands continue to use the existing transport.
 
 Before opening existing projects, read the [upgrade and recovery guide](docs-site/src/content/docs/handbook/restore.md). Upgrade all writers sharing a remote. See the [CLI reference](docs-site/src/content/docs/reference/cli.md) and [architecture registry](docs/ARCHITECTURE.yaml).
 

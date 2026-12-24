@@ -5,6 +5,7 @@ import html
 from contextlib import asynccontextmanager
 from importlib.metadata import entry_points
 from pathlib import Path
+from time import perf_counter
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -138,7 +139,10 @@ def create_app(
             and bool(settings.worker_secret)
             and request.headers.get(workers_api.WORKER_SECRET_HEADER) == settings.worker_secret
         )
+        started = perf_counter()
         request.state.user = await run_in_threadpool(auth.authenticate, request)
+        if settings.transfer_capabilities:
+            request.state.authentication_seconds = perf_counter() - started
         if request.state.user is None and not (login or public_auth or worker_secret_ok):
             return JSONResponse({"detail": "Log in to continue."}, status_code=401)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
@@ -172,6 +176,11 @@ def create_app(
     if settings.mode == "server":
         app.include_router(auth.account_router)
         app.include_router(admin.router)
+        if settings.transfer_capabilities:
+            from talos_ci.server import transfer_api
+
+            if transfer_api.capabilities(settings):
+                app.include_router(transfer_api.router)
         app.include_router(sync.router)
     mount_plugins(app)
 

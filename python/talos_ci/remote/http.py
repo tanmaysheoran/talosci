@@ -3,12 +3,16 @@
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit
 
 import httpx
 
 from talos_ci.remote.protocol import RefObservation, checked_hash, checked_ref, checked_tag
 from talos_ci.server.settings import config_dir
+
+if TYPE_CHECKING:
+    from talos_ci.remote.batch_http import BatchHttp
 
 
 def server_origin(url: str) -> str:
@@ -103,6 +107,8 @@ def format_push_error(exc: RemoteHttpError, *, branch: str | None = None) -> str
 
 
 class HttpRemoteBackend:
+    _batch: "BatchHttp | None" = None
+
     def __init__(
         self,
         url: str,
@@ -125,8 +131,19 @@ class HttpRemoteBackend:
         self.owns_client = client is None
 
     def close(self) -> None:
-        if self.owns_client:
-            self.client.close()
+        try:
+            if self._batch is not None:
+                self._batch.close()
+        finally:
+            if self.owns_client:
+                self.client.close()
+
+    def batch(self, *, required: bool = False) -> "BatchHttp | None":
+        if self._batch is None or self._batch.closed:
+            from talos_ci.remote.batch_http import open_batch
+
+            self._batch = open_batch(self, required=required)
+        return self._batch
 
     def request(self, method: str, path: str, **kwargs) -> httpx.Response:
         target = f"{self.base}/{path}" if path else self.base

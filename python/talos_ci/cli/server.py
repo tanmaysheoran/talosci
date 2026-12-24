@@ -102,7 +102,9 @@ def serve(
     """Serve Workbench projects, with optional login (requires the server extra).
 
     Install the plugins your pipelines use on the server and remote workers.
-    Restart the server after changing plugins.
+    Restart the server after changing plugins. Hosted batch routes are off by default.
+    Set TALOS_TRANSFER_CAPABILITIES to a comma-separated list of batch-probe-v1,
+    batch-read-v1 or batch-write-v1 for testing.
     """
     _require_cli_extra("server")
     import uvicorn

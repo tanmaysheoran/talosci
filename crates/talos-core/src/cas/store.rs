@@ -229,9 +229,8 @@ impl FsChunkStore {
 
     fn store(&self, hash: &Hash, encode: impl FnOnce() -> Vec<u8>) -> Result<()> {
         let path = self.chunk_path(hash);
-        self.root.put(&path, encode, |framed| {
-            verified_chunk(framed, hash).map(drop)
-        })?;
+        self.root
+            .put(&path, encode, |framed| verify_frame(framed, hash))?;
         checkpoint(Event::ChunkStored, &path)
     }
 
@@ -245,7 +244,7 @@ impl FsChunkStore {
             paths.push(path);
         }
         self.root.confirm(&paths, |position, framed| {
-            verified_chunk(framed, &hashes[position]).map(drop)
+            verify_frame(framed, &hashes[position])
         })
     }
 
@@ -260,7 +259,7 @@ impl FsChunkStore {
 
     /// Verify and store raw framed chunk bytes pulled from a remote.
     pub fn put_framed_verified(&self, expected: &Hash, framed: &[u8]) -> Result<()> {
-        verified_chunk(framed, expected)?;
+        verify_frame(framed, expected)?;
         self.store(expected, || framed.to_vec())
     }
 
@@ -374,16 +373,38 @@ pub(crate) fn decode_chunk_frame(framed: &[u8], expected_hash: &Hash) -> Result<
     }
 }
 
+pub(crate) fn verify_frame(framed: &[u8], expected: &Hash) -> Result<()> {
+    let actual = match framed.split_first() {
+        Some((&FLAG_RAW, raw)) => Hash::of_bytes(raw),
+        Some((&FLAG_ZSTD, encoded)) => {
+            let mut digest = blake3::Hasher::new();
+            zstd::stream::copy_decode(encoded, &mut digest).map_err(|e| {
+                TalosError::ChunkCorrupted {
+                    expected: expected.to_hex(),
+                    actual: format!("zstd decode failure: {e}"),
+                }
+            })?;
+            Hash(*digest.finalize().as_bytes())
+        }
+        _ => return decode_chunk_frame(framed, expected).map(drop),
+    };
+    check_digest(expected, actual)
+}
+
 pub(crate) fn verified_chunk(framed: &[u8], expected: &Hash) -> Result<Vec<u8>> {
     let raw = decode_chunk_frame(framed, expected)?;
-    let actual = Hash::of_bytes(&raw);
+    check_digest(expected, Hash::of_bytes(&raw))?;
+    Ok(raw)
+}
+
+fn check_digest(expected: &Hash, actual: Hash) -> Result<()> {
     if actual != *expected {
         return Err(TalosError::ChunkCorrupted {
             expected: expected.to_hex(),
             actual: actual.to_hex(),
         });
     }
-    Ok(raw)
+    Ok(())
 }
 
 /// Replace `path` atomically and sync its containing directory before returning.

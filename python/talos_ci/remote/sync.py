@@ -174,12 +174,15 @@ def push_remote(
     return report
 
 
-def _fetch_branch(repo, backend, remote, branch, lazy):
+def _fetch_branch(repo, backend, remote, branch, lazy, *, discovered=None):
     if backend is None:
         return repo.fetch_local_remote(remote, branch=branch, lazy=lazy)
     tracking = _tracking_name(remote)
-    expected = repo.get_ref(f"refs/remotes/{tracking}/{branch}")
-    tip = backend.get_ref(f"refs/heads/{branch}")
+    if discovered is None:
+        expected = repo.get_ref(f"refs/remotes/{tracking}/{branch}")
+        tip = backend.get_ref(f"refs/heads/{branch}")
+    else:
+        expected, tip = discovered
     if tip is None:
         raise ValueError(f"Remote ref not found: {remote}/{branch}")
     report = transfer_report("fetch", remote, branch, tip)
@@ -222,18 +225,23 @@ def fetch_remote(
         repo.check_remote_allowed(spec["url"])
         tracking = _tracking_name(remote)
         with open_backend(spec, s3_client) as backend:
-            before = repo.remote_tracking_refs(tracking) if prune else {}
-            refs = _discover(repo, backend, remote) if branch is None or prune or tags else {}
+            discover = branch is None or prune or tags
+            reuse = discover and type(backend) is HttpRemoteBackend
+            before = repo.remote_tracking_refs(tracking) if prune or reuse else {}
+            refs = _discover(repo, backend, remote) if discover else {}
             branches = [
                 ref.removeprefix("refs/heads/") for ref in refs if ref.startswith("refs/heads/")
             ]
             for item in [_branch(repo, branch)] if branch is not None else branches:
-                checked_ref(f"refs/heads/{item}")
-                reports.append(_fetch_branch(repo, backend, remote, item, lazy))
+                ref = checked_ref(f"refs/heads/{item}")
+                observed = (before.get(item), refs[ref]) if reuse and ref in refs else None
+                reports.append(_fetch_branch(repo, backend, remote, item, lazy, discovered=observed))
             if tags:
                 from talos_ci.remote.tags import fetch_tags
 
                 fetched_tags.extend(fetch_tags(repo, backend, remote, refs, lazy))
+            if not prune:
+                continue
             for name, expected in before.items():
                 if name not in branches and repo.delete_remote_ref(tracking, name, expected):
                     pruned.append(f"{tracking}/{name}")

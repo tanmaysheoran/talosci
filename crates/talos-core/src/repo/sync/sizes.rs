@@ -39,6 +39,58 @@ impl TalosRepo {
             .collect()
     }
 
+    /// Read one measured transfer member and validate the bytes being returned.
+    pub fn export_verified_blob(&self, kind: &str, hash: &Hash, length: u64) -> Result<Vec<u8>> {
+        if !(1..=64 * 1024 * 1024).contains(&length) {
+            return Err(TalosError::InvalidOperation(
+                "invalid transfer member size".into(),
+            ));
+        }
+        let selected = || {
+            self.index
+                .get_layout(hash)?
+                .map(|row| row.layout_id)
+                .ok_or_else(|| TalosError::LayoutNotFound(hash.to_hex()))
+        };
+        let (root, path, expected) = match kind {
+            "chunk" => (self.chunks.root(), self.chunks.chunk_path(hash), *hash),
+            "object" => (self.objects.root(), self.objects.object_path(hash), *hash),
+            "layout" => {
+                let id = selected()?;
+                (self.objects.root(), self.objects.object_path(&id), id)
+            }
+            _ => return Err(TalosError::InvalidOperation("unknown transfer kind".into())),
+        };
+        let (file, size) = open_regular(root, &path)?.ok_or_else(|| changed_file(&path))?;
+        if size != length {
+            return Err(changed_file(&path));
+        }
+        let mut data = Vec::with_capacity(length as usize);
+        file.take(length + 1).read_to_end(&mut data)?;
+        if data.len() as u64 != length {
+            return Err(changed_file(&path));
+        }
+        if kind == "chunk" {
+            crate::cas::store::verify_frame(&data, hash)?;
+        } else {
+            let actual = Hash::of_bytes(&data);
+            if actual != expected {
+                return Err(TalosError::ChunkCorrupted {
+                    expected: expected.to_hex(),
+                    actual: actual.to_hex(),
+                });
+            }
+            if kind == "layout" {
+                let layout: Layout = serde_json::from_slice(&data)?;
+                if layout.content_hash != *hash || selected()? != expected {
+                    return Err(changed_file(&path));
+                }
+                layout.validate()?;
+            }
+        }
+        Ok(data)
+    }
+
     pub(crate) fn stored_chunk_length(&self, hash: &Hash) -> Result<Option<u64>> {
         Ok(open_regular(self.chunks.root(), &self.chunks.chunk_path(hash))?.map(|(_, len)| len))
     }

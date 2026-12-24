@@ -27,6 +27,9 @@ modules:
 - path: crates/talos-py/src/blob_sizes.rs
   responsibility: Expose stored CAS lengths as a bounded native call for transfer accounting.
   functions:
+  - name: NativeRepo::_export_verified_blob
+    visibility: private
+    purpose: Read and validate one measured hosted transfer member into owned bytes.
   - name: NativeRepo::_stored_lengths
     visibility: private
     purpose: Take a blob kind and a list of lowercase hexadecimal hashes and return optional stored byte lengths.
@@ -121,8 +124,11 @@ modules:
     kind: class
     purpose: Group history-rewriting and sequencer continuation methods mixed into TalosRepository.
 tests:
+- path: tests/test_acquisition.py
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/acquisition.rs: Own a single-consumer native acquisition, convert typed keys, pages and probe results and release state on failure, cancellation and finish.
+  crates/talos-py/src/unchanged.rs: Compare owned hashes and remote state or perform a native branch lookup and return an unverified observation as JSON.
   crates/talos-py/src/blob_sizes.rs: Validate typed length batches at the Python boundary and return native results as integers or None in request order.
   crates/talos-py/src/interchange.rs: Expose native integrity, transfer and release interchange reports and own the SSH byte buffers passed across the PyO3 boundary.
   crates/talos-py/src/changes.rs: Bind reset, restore, rm, mv, compare, hunk staging, stash, and sequencer operations to PyO3.
@@ -147,10 +153,18 @@ sources:
     operations on the Python repository facade.
   tests/test_optional_components.py: Verify base CLI and local sync operate cleanly when optional extras are absent.
 length_exceptions:
+  crates/talos-py/src/lib.rs: Centralize the NativeRepo guard, Python error mapping, module declarations and registration in one extension entry point.
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
 design_notes:
+  crates/talos-py/src/acquisition.rs:
+  - Keep a strong owner reference and reject calls on a different NativeRepo. The operation mutex
+    precedes the repository mutex, with the GIL released. Accept only actual Boolean answers and
+    immutable bytes held alive for that call. Report native exceptions through repo_err. A consumed
+    or cancelled state cannot publish a second time; dropping the handle releases private storage.
   crates/talos-py/src/blob_sizes.rs:
+  - NativeRepo::_export_verified_blob releases the GIL while the repository guard protects the
+    measured read. Copy the verified result into Python bytes after returning from native code.
   - Require a list of at most 1024 lowercase 64-digit hexadecimal hashes before taking the repository guard.
     Rust validates the kind and uniqueness. Return a typed list of integers or None; propagate lookup errors.
   python/talos_ci/references.py:

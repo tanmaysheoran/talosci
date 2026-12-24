@@ -14,6 +14,12 @@ only. OpenFOAM topology deltas still need peak space for the base files, patch,
 and all sibling outputs (faces, owner and neighbour). If `fsck` reports
 insufficient scratch space, use a larger temporary filesystem and rerun it.
 
+## Checking a branch tip
+
+Use `talos fetch --check-tip origin main` to compare the current remote tip with the locally recorded `origin/main`. This works with built-in hosted, SSH and filesystem remotes. Supply both the configured remote and the branch. The result is `same`, `different` or `untracked`. Add `--json` for the two snapshot IDs and `verified: false`.
+
+A matching tip says nothing about missing, lazy or damaged data. This check leaves tracking refs, local branches, staging and working files alone. Run `talos fetch origin main` to download and verify the history. Use a separate invocation for `--all`, `--tags`, `--prune`, `--lazy`, `--deepen` or `--unshallow`.
+
 ## Convert a Git repository
 
 ```sh
