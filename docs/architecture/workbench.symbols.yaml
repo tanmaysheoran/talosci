@@ -3,6 +3,7 @@ subsystem: workbench
 modules:
   examples/workbench-plugin/MeshNotesViewer.tsx: {"symbols": ["MeshNotesViewer", "registerMeshNotes"]}
   examples/workbench-plugin/mesh_notes.py: {"symbols": ["run"]}
+  tests/test_demo_geometry.py: {"symbols": ["demo_bundle", "test_static_demo_wing_has_exact_closed_geometry"]}
   tests/test_model_file_kinds.py: {"symbols": ["test_model_kinds", "test_native_files_stay_out_of_the_text_editor", "test_other_files_are_still_classified_by_content"]}
   web/e2e/demo.spec.ts: {"symbols": []}
   web/e2e/geometry.spec.ts: {"symbols": ["height"]}

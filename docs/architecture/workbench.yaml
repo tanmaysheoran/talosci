@@ -10,6 +10,8 @@ invariants:
   Fetch the manifest on authenticated startup. Disable absent views and isolate module and render failures.
 - Live servers discover package assets after installation and restart. Static demos use an explicit local
   plugins/index.json and packaged files staged by the demo publisher.
+- Both static rear-wing previews in web/public/demo-data.json use every source triangle. Match the recorded
+  artifact IDs before replacing the arrays, then verify each oriented edge and the embedded analysis counts.
 - Session and repository contexts select access and revision. Route components fetch through the API client
   and refresh after mutations. Static demo controls remain read only. Viewport effects own camera listeners,
   buffers and disposal. Preserve CSS import order and responsive overrides.
@@ -89,6 +91,7 @@ modules:
     visibility: public
     purpose: Edit repository collaboration settings and trigger dry-run or immediate storage pruning with confirmation.
 tests:
+- path: tests/test_demo_geometry.py
 - path: web/src/core/plugins.test.ts
 - path: web/src/app/plugins.test.ts
 - path: web/e2e/plugins.spec.ts
@@ -105,6 +108,7 @@ sources:
   web/e2e/plugins.spec.ts: Exercise plugin loading, authentication changes, project forms and run downloads without plugins.
   examples/workbench-plugin/MeshNotesViewer.tsx: Render a sample Workbench plugin tab displaying Markdown mesh notes.
   examples/workbench-plugin/mesh_notes.py: An example worker that writes a Markdown summary from a mesh artifact.
+  tests/test_demo_geometry.py: Check both demo wings against original geometry counts and directed edge incidence.
   tests/test_model_file_kinds.py: Verify Workbench model file kind classification across STL, STEP, OBJ, and VTK assets.
   web/e2e/demo.spec.ts: Verify static GitHub Pages demo bundle renders read-only views without server errors.
   web/e2e/geometry.spec.ts: Verify 3D CAD viewport, heatmap overlay, and model inspection interactions in Playwright.

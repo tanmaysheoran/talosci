@@ -32,6 +32,7 @@ planning_references:
   adaptive_engineering:
     design: future enhancement plans/4-enhanchment-plans/README.md
     qualification: future enhancement plans/4-enhanchment-plans/verification.md
+    static_demo: {asset: ../web/public/demo-data.json, verification: ../tests/test_demo_geometry.py}
     scope: Adaptive layout selection, engineering inspection and progressive model previews.
     dependencies: [storage, mesh, polymesh, repository, workspace, bindings, cli, server, workers, workbench]
     status: Design and release criteria. Check the owning subsystems for supported readers and writers.
