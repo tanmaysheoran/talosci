@@ -1,8 +1,9 @@
 use super::planner::CodecPolicy;
 use super::*;
 use crate::cas::durability::{checkpoint, Event};
-use crate::cas::ENCODING_RAW_CDC;
-use crate::mesh::meta::compute_semantic_meta_from_stl;
+use crate::cas::{ENCODING_MESH_CELLS_V1, ENCODING_RAW_CDC};
+use crate::mesh::canon::canonicalize_and_sort;
+use crate::mesh::meta::{compute_semantic_meta_from_canonical, compute_semantic_meta_from_stl};
 use crate::mesh::stl::parse_binary_stl;
 use workspace::file_mode;
 
@@ -128,7 +129,18 @@ impl TalosRepo {
                     let semantic_meta = (kind == ArtifactKind::CadStl)
                         .then(|| parse_binary_stl(bytes).ok())
                         .flatten()
-                        .map(|stl| compute_semantic_meta_from_stl(&stl));
+                        .map(|stl| {
+                            let canonical = existing.encoding_name() == ENCODING_MESH_CELLS_V1
+                                || matches!(
+                                    fallback_reason.as_deref(),
+                                    Some("candidate_limit" | "no_size_gain" | "roundtrip_mismatch")
+                                );
+                            if canonical {
+                                compute_semantic_meta_from_canonical(&canonicalize_and_sort(&stl))
+                            } else {
+                                compute_semantic_meta_from_stl(&stl)
+                            }
+                        });
                     let artifact = Artifact::new(
                         kind,
                         existing.size_bytes,

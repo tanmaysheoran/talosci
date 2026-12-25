@@ -13,6 +13,8 @@ mod containers;
 use containers::{compound, noise, project, zip};
 #[path = "adaptive_storage/polymesh.rs"]
 mod polymesh;
+#[path = "adaptive_storage/stl.rs"]
+mod stl;
 
 const SEEDS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -222,8 +224,7 @@ fn explicit_choices_and_existing_layouts_take_precedence() {
 }
 
 #[test]
-fn mesh_codecs_keep_their_layouts_when_adaptive_storage_is_on() {
-    let wing = generate_parametric_wing_stl(1200.0, 350.0, 12.0, 60, 24, true);
+fn ugrid_and_invalid_meshes_keep_their_layouts_with_adaptive_storage() {
     let archive = zip(&project(&SEEDS), 0);
     let mut grid = vec![0u8; 28];
     grid[..4].copy_from_slice(&20_000u32.to_be_bytes());
@@ -239,7 +240,6 @@ fn mesh_codecs_keep_their_layouts_when_adaptive_storage_is_on() {
             config.codec.ugrid = true;
         });
         [
-            ("wing.stl", &wing),
             ("grid.b8.ugrid", &grid),
             ("odd.stl", &archive),
             ("odd.ugrid", &archive),
@@ -251,8 +251,7 @@ fn mesh_codecs_keep_their_layouts_when_adaptive_storage_is_on() {
         })
     });
     assert_eq!(layouts[0], layouts[1]);
-    assert_eq!(layouts[1][0].0, "mesh-cells-v1");
-    assert_eq!(layouts[1][1].0, "ugrid-v1");
+    assert_eq!(layouts[1][0].0, "ugrid-v1");
 }
 
 #[test]

@@ -8,9 +8,14 @@ use crate::error::Result;
 use crate::mesh::{encode_file, ugrid, EncodeOutcome, FallbackReason, MeshCodecConfig};
 use crate::objects::ArtifactKind;
 
+mod cdb;
 mod compound;
 mod cost;
+mod hdf5;
+mod native;
+mod records;
 mod regions;
+mod stl;
 #[cfg(test)]
 mod tests;
 mod zip;
@@ -38,6 +43,36 @@ const ADAPTERS: &[StructureAdapter] = &[
         recognizes: compound::recognizes,
         scan: compound::scan,
     },
+    StructureAdapter {
+        name: "hdf5",
+        recognizes: hdf5::recognizes,
+        scan: hdf5::scan,
+    },
+    StructureAdapter {
+        name: "blender",
+        recognizes: native::is_blender,
+        scan: native::blender,
+    },
+    StructureAdapter {
+        name: "maya-binary",
+        recognizes: native::is_maya,
+        scan: native::maya,
+    },
+    StructureAdapter {
+        name: "maya-ascii",
+        recognizes: records::is_maya,
+        scan: records::maya,
+    },
+    StructureAdapter {
+        name: "step",
+        recognizes: records::is_step,
+        scan: records::step,
+    },
+    StructureAdapter {
+        name: "ansys-cdb",
+        recognizes: cdb::recognizes,
+        scan: cdb::scan,
+    },
 ];
 
 /// Codec choices that apply to one ingest.
@@ -59,8 +94,11 @@ impl CodecPolicy<'_> {
     }
 
     fn is_mesh_input(&self, rel_path: &str, kind: ArtifactKind) -> bool {
-        (self.mesh.ugrid && ugrid::is_ugrid_path(rel_path))
-            || kind == ArtifactKind::CadStl
+        (self.mesh.ugrid && ugrid::is_ugrid_path(rel_path)) || Self::is_stl(rel_path, kind)
+    }
+
+    fn is_stl(rel_path: &str, kind: ArtifactKind) -> bool {
+        kind == ArtifactKind::CadStl
             || Path::new(rel_path)
                 .extension()
                 .and_then(|e| e.to_str())
@@ -75,6 +113,13 @@ impl CodecPolicy<'_> {
         bytes: &[u8],
         store: &FsChunkStore,
     ) -> Result<EncodeOutcome> {
+        if self.adaptive
+            && !(self.mesh.ugrid && ugrid::is_ugrid_path(rel_path))
+            && Self::is_stl(rel_path, kind)
+            && stl::eligible(bytes, self.mesh)
+        {
+            return stl::encode(rel_path, kind, bytes, self.mesh, store, stl::CAPTURE_LIMITS);
+        }
         if self.adaptive && !self.is_mesh_input(rel_path, kind) {
             if let Some(plan) = structured_plan(bytes, store)? {
                 return Ok(EncodeOutcome {

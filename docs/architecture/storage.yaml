@@ -108,7 +108,11 @@ modules:
 tests:
 - path: crates/talos-core/tests/adaptive_storage.rs
 - path: crates/talos-core/tests/adaptive_storage/polymesh.rs
+- path: crates/talos-core/tests/adaptive_storage/stl.rs
 - path: crates/talos-core/src/repo/storage/planner/tests.rs
+- path: crates/talos-core/src/repo/storage/planner/capture_tests.rs
+- path: crates/talos-core/src/repo/storage/planner/native_tests.rs
+- path: crates/talos-core/src/repo/storage/planner/structured_tests.rs
 - path: crates/talos-core/tests/engineering_formats.rs
 - path: crates/talos-core/src/cas/durability/tests.rs
 - path: crates/talos-core/src/cas/immutable/tests/groups.rs
@@ -204,12 +208,32 @@ sources:
   crates/talos-core/src/repo/storage/planner/zip.rs: Validate a ZIP archive and locate its members and directory.
   crates/talos-core/src/repo/storage/planner/compound.rs: Validate a Compound File Binary container and locate
     its stream runs.
+  crates/talos-core/src/repo/storage/planner/stl.rs: Price the existing binary STL encoder's actual chunks
+    against ordinary raw-cdc and store only the winning layout's dependencies.
+  crates/talos-core/src/repo/storage/planner/hdf5/mod.rs: Walk supported HDF5 groups and validate reachable
+    dataset layouts and physical byte extents.
+  crates/talos-core/src/repo/storage/planner/hdf5/legacy.rs: Read legacy HDF5 symbol and raw chunk indexes
+    and validate their address, size and geometry metadata.
+  crates/talos-core/src/repo/storage/planner/native.rs: Locate original Blender blocks and Maya binary
+    scene data from validated container records.
+  crates/talos-core/src/repo/storage/planner/records.rs: Locate bounded STEP entity records and Maya
+    ASCII statements without executing or normalizing source text.
+  crates/talos-core/src/repo/storage/planner/cdb.rs: Identify ANSYS CDB node and element records from
+    the archive commands, fixed-width rows and block terminators.
   crates/talos-core/src/repo/storage/planner/tests.rs: Check boundaries, damaged containers, exact pricing and
     the restoration proof.
+  crates/talos-core/src/repo/storage/planner/capture_tests.rs: Check that a capture-limited STL keeps its
+    artifact identity across codec policies, and that the byte limit keeps its own reuse semantics.
+  crates/talos-core/src/repo/storage/planner/native_tests.rs: Verify structural record validation and
+    exact payload reuse with synthetic Blender, Maya, STEP and CDB data.
+  crates/talos-core/src/repo/storage/planner/structured_tests.rs: Check synthetic HDF5 corruption and
+    historical byte reuse; qualify decisions against pinned real engineering samples.
   crates/talos-core/tests/adaptive_storage.rs: Check reuse between revisions, precedence of explicit choices,
     unchanged mesh codecs, storage errors, collection and clones.
   crates/talos-core/tests/adaptive_storage/polymesh.rs: Check that grouped polyMesh plans are identical with
     adaptive storage enabled.
+  crates/talos-core/tests/adaptive_storage/stl.rs: Check that adaptive STL prices stored frames, preserves
+    semantic artifact identity and retains the winning layout on re-add.
   crates/talos-core/tests/support/containers.rs: Build ZIP and compound files shared by the planner and
     repository tests.
   crates/talos-core/src/repo/storage/inspection.rs: Inspect and verify stored mesh layouts and produce bounded
@@ -277,19 +301,19 @@ design_notes:
   - Confirmation checks a regular file, verifies its payload, syncs that file, then syncs the directory
     chain. There is no filename-only mode. Batch positions retain their original hash association.
   crates/talos-core/src/repo/storage/planner.rs:
-  - codec.adaptive defaults to false and changes chunk boundaries only. The layout stays raw-cdc schema 1, so
-    existing readers, transfers and collection need no change. Artifact identity, kind and the recorded
-    not_binary_stl reason match ordinary storage.
-  - Precedence is a prepared polyMesh layout, a reusable indexed layout, STL and enabled UGRID inputs through
-    encode_file, a structured plan, then ordinary raw-cdc. A forced raw add, a codec override or an explicit
-    configuration skips structured planning. codec.mesh settings do not control it.
-  - A structured plan must cost strictly less than ordinary raw-cdc for this write. Cost is the new framed
+  - codec.adaptive defaults to false. Structured candidates stay raw-cdc schema 1; the existing STL candidate
+    stays mesh-cells-v1. Readers, transfers and collection use the same layouts as before. Container candidates
+    keep the ordinary artifact identity, kind and not_binary_stl fallback reason.
+  - Precedence is a prepared polyMesh layout, a reusable indexed layout, enabled UGRID, STL, a structured
+    plan, then ordinary raw-cdc. A forced raw add, a codec override or an explicit encoder configuration
+    skips adaptive pricing, and codec.mesh settings do not control container planning.
+  - A candidate must cost strictly less than ordinary raw-cdc for this write. Cost is the new framed
     bytes of distinct chunks plus the serialized layout. A plan that would pay back only in later revisions
     is not chosen, so a container first stored with ordinary boundaries can keep them in later revisions.
   - A scanner returns None for damaged, ambiguous or unsupported input, which selects ordinary storage. Errors
     from chunk writes and the restoration proof propagate and never select a fallback.
-  - Files of at most 64 KiB or more than 2 GiB are not scanned. New families, such as HDF5 datasets or text
-    records, add a StructureAdapter that returns Regions.
+  - Files of at most 64 KiB or more than 2 GiB are not scanned for container boundaries. Each family has a
+    cheap magic check and a StructureAdapter that returns Regions drawn from original bytes.
   crates/talos-core/src/repo/storage/planner/cost.rs:
   - Pricing reads the store and writes nothing. The ordinary candidate stops once it costs more than the
     structured one. After storing the selected chunks, read them back and check the total length and content
@@ -305,6 +329,45 @@ design_notes:
   - Accept versions 3 and 4. Each sector can belong to one chain, which rejects cycles and cross-links and
     bounds the walk. The FAT is at most 1/128 of the file. Fragmented streams become one payload per physical
     run because raw-cdc keeps file order. Small streams stay together in the mini stream.
+  crates/talos-core/src/repo/storage/planner/stl.rs:
+  - Run the existing byte-exact encoder against a transient sink capped at 128 MiB of candidate data and
+    131,072 distinct chunks. Adaptive pricing replaces the encoder's unframed size gate; default and
+    explicitly selected codecs retain the old gate. CaptureLimits carries the budget so tests can lower it.
+    For a raw price win or tie, retain the same semantic metadata and record no_size_gain.
+  - The encoder verifies its blobs in memory before the first put and never reads the sink. Exceeding the
+    budget drops the captured chunks and later puts return only references, so no decode sees a partial
+    capture. The fallback then stores and proves raw-cdc, keeps the canonical metadata and records
+    candidate_limit. too_large means only that the file exceeds the configured max_bytes.
+  - Price the canonical layout and actual disk framing for missing chunks. Reused frames cost zero but
+    still require proof when installed as a dependency. Verify restoration from the winning stored layout.
+  crates/talos-core/src/repo/storage/ingest.rs:
+  - Recover canonical STL semantics when adopting a mesh-cells-v1 layout or reusing a raw fallback produced
+    after mesh encoding. The stored reasons candidate_limit, no_size_gain and roundtrip_mismatch identify those
+    fallbacks. The choice never depends on the current policy, so re-add artifact identity survives codec
+    configuration changes. Other reasons, including too_large, use file-order semantics on reuse.
+  crates/talos-core/src/repo/storage/planner/hdf5/mod.rs:
+  - Use superblocks 0 and 1 with base address zero, a matching end-of-file address and reachable version 1
+    object headers. Follow legacy symbol tables and compact hard links. Dense child groups are not traversed;
+    their index signatures must be present. Root groups need a supported link representation.
+  - Accept version 3 compact, contiguous and raw-chunk layouts. Isolate only reachable on-file payloads.
+    External storage and links are never opened. Decline unsupported or malformed layout metadata and
+    overlapping tracked metadata or payload extents. Costs and reconstruction never need HDF5 or a filter.
+  crates/talos-core/src/repo/storage/planner/hdf5/legacy.rs:
+  - Old-style raw chunk trees must be single-leaf type 1 nodes. Validate node capacity, absent siblings,
+    rank, dimensions, element width, ordered aligned coordinates, upper key, filter mask and byte extents.
+    Unfiltered records must have the exact full chunk length. Multi-level raw trees and modern index types
+    are outside this dialect.
+  crates/talos-core/src/repo/storage/planner/native.rs:
+  - Scan unwrapped legacy Blender BHeads. Header pointer widths and byte order determine numeric reads;
+    require a valid SDNA catalog, matching typed block lengths and a terminal empty ENDB.
+  - Scan Maya IFF FORM, FOR4 and FOR8 scenes using bounded group sizes, legal padding, known container
+    tags and a top-level HEAD with VERS. Scene content stays opaque.
+  crates/talos-core/src/repo/storage/planner/records.rs:
+  - Use the clear-text STEP header, schema, DATA records and end markers, and Maya ASCII's declaration,
+    version and node statements. Ignore quoted delimiters and comments during bounded lexical scanning.
+  crates/talos-core/src/repo/storage/planner/cdb.rs:
+  - Use the ANSYS release and preprocessor envelope, matching solid NBLOCK and EBLOCK counts, fixed-width
+    numeric rows and terminators, and FINISH. Unknown CDB variants fall back to ordinary raw-cdc.
   crates/talos-core/src/repo/tests/durability/barriers.rs:
   - A fault sweep only visits steps that exist, so it cannot notice a missing one. These tests name the file
     that must be confirmed, or the directory that must be synced, and the state that must hold at that moment.

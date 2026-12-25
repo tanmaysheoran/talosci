@@ -25,4 +25,8 @@ For a project with large design archives, try `talos config codec.adaptive true`
 
 The planner compares the stored sizes of distinct new chunks and their layout against ordinary chunking. Existing chunks cost no new storage. Ordinary chunking wins a tie. This extra comparison takes time and can leave storage unchanged, especially after a complete re-export.
 
+The same opt-in planner can try boundaries from supported HDF5 dataset records, uncompressed Blender blocks, Maya records, STEP entities and Ansys CDB blocks. When a file does not pass the structural checks, the normal storage policy applies. Eligible binary STLs can also compare the stored cost of `mesh-cells-v1` against `raw-cdc`.
+
+In paired histories, retained frame and layout savings were 0% for five FreeCAD revisions, 0.93% for a 3MF gears assembly and 22.47% for a 3MF seam test. The two 3MF histories used controlled package edits. Try the option on a copy of your own history before relying on a saving.
+
 Use `talos config --unset codec.adaptive` to return to the default. Changing the preference leaves stored revisions alone. Readers follow the recorded byte ranges in the same `raw-cdc` layout, including during offline checkout.

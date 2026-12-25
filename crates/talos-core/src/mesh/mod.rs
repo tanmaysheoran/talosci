@@ -63,6 +63,8 @@ pub enum FallbackReason {
     NoSizeGain,
     CodecDisabled,
     EncoderError,
+    /// The adaptive mesh candidate exceeded the memory budget used to price it.
+    CandidateLimit,
 }
 
 impl FallbackReason {
@@ -77,6 +79,7 @@ impl FallbackReason {
             Self::NoSizeGain => "no_size_gain",
             Self::CodecDisabled => "codec_disabled",
             Self::EncoderError => "encoder_error",
+            Self::CandidateLimit => "candidate_limit",
         }
     }
 }

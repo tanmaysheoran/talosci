@@ -298,3 +298,12 @@ fn storing_a_plan_proves_the_input_and_reports_damage() {
     };
     assert!(store.get_stream(chunks).unwrap() == bytes);
 }
+
+#[path = "structured_tests.rs"]
+mod structured;
+
+#[path = "native_tests.rs"]
+mod native_fixtures;
+
+#[path = "capture_tests.rs"]
+mod capture;
