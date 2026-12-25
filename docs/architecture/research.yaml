@@ -5,6 +5,15 @@ planning_references:
   backlog: ../FUTURE_ENHANCEMENTS.md
   qualification: P4-17 requires matched datasets, repeated sessions, shaped links and multiple hosts.
     P4-20 covers repeated edits, competing writers and recovery on one file. Both remain open.
+adaptive_history:
+  guide: ../../research/benchmarks/adaptive_history/README.md
+  evidence: ../../research/benchmarks/adaptive_history/results/report.json
+  boundaries:
+  - Validate offline inputs against pinned archive and blob identities. Alternate raw and opt-in runs on
+    identical input bytes in fresh repositories. Compare distinct retained frames plus layouts after five
+    observations and median checkout time. Verify direct reads, forced checkout and full fsck.
+  - Distinguish the FreeCAD upstream history from two controlled 3MF package histories. Results do not
+    qualify a default change. CI runs the synthetic offline gate without vendor files or network access.
 transfer_limits:
   status: Component study only. Loose files can change without invalidating the modeled generation.
   guide: ../../research/benchmarks/transfer_limits/README.md
@@ -95,6 +104,12 @@ invariants:
 - Keep failed, blocked, interrupted and skipped transfer units in the evidence. Verify restores outside the timed
   interval. A speed label needs a complete paired schedule and equal recorded work.
 modules:
+- path: research/benchmarks/adaptive_history/benchmark.py
+  responsibility: Run the paired archive qualification against a rebuilt native extension.
+  functions:
+  - name: run_study
+    visibility: public
+    purpose: Verify supplied inputs, isolate both storage modes and write the measured qualification report.
 - path: crates/talos-core/examples/polymesh_vcs_bench.rs
   responsibility: Benchmark end-to-end TalosRepo ingestion, checkout verification, and storage footprint on corpus polyMesh revisions.
   functions:
@@ -226,6 +241,7 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: research/benchmarks/adaptive_history/test_gate.py
 - path: tests/test_hosted_pairs.py
   verifies: Run every comparison on a small history, check the paired summary and require an empty scratch root.
 - path: tests/test_transfer_limits_lab.py
@@ -236,6 +252,11 @@ tests:
   verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
+  research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
+  research/benchmarks/adaptive_history/corpus.py: Verify pinned offline originals and derive a shared byte corpus.
+  research/benchmarks/adaptive_history/benchmark.py: Alternate paired histories in isolated repositories and evaluate the promotion criteria.
+  research/benchmarks/adaptive_history/measurement.py: Measure distinct frame and layout bytes, checkout time, reuse and byte identity.
+  research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package controls and native checkout with a synthetic history.
   crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
   crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
     a supplied injective vertex map.

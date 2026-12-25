@@ -34,6 +34,7 @@ planning_references:
     qualification: future enhancement plans/4-enhanchment-plans/verification.md
     static_demo: {asset: ../web/public/demo-data.json, verification: ../tests/test_demo_geometry.py}
     surface_preview: {owner: architecture/mesh.yaml, implementation: ../crates/talos-core/src/mesh/preview.rs}
+    archive_qualification: ../research/benchmarks/adaptive_history/README.md
     scope: Adaptive layout selection, engineering inspection and progressive model previews.
     dependencies: [storage, mesh, polymesh, repository, workspace, bindings, cli, server, workers, workbench]
     status: Design and release criteria. Check the owning subsystems for supported readers and writers.

@@ -1,0 +1,136 @@
+[
+  {
+    "model": "freecad-bim",
+    "repo": "FreeCAD/FreeCAD",
+    "branch": "main",
+    "path": "data/examples/BIMExample.FCStd",
+    "path_history": "https://github.com/FreeCAD/FreeCAD/commits/main/data/examples/BIMExample.FCStd",
+    "revisions": [
+      {
+        "commit": "f79a230db18e8117835c419eb2879aeabd6cc0fa",
+        "date": "2024-08-12T11:37:38.000-04:00",
+        "message": "Change default to not include the icon file to the file thumbnail on save.",
+        "raw": "https://raw.githubusercontent.com/FreeCAD/FreeCAD/f79a230db18e8117835c419eb2879aeabd6cc0fa/data/examples/BIMExample.FCStd",
+        "blob": "https://github.com/FreeCAD/FreeCAD/blob/f79a230db18e8117835c419eb2879aeabd6cc0fa/data/examples/BIMExample.FCStd",
+        "file": "freecad-bim-f79a230db18e8117835c419eb2879aeabd6cc0fa.FCStd",
+        "bytes": 2084171,
+        "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+        "git_blob_oid": "4a02fa88c068edca21246e54ae2a7e3f16be6fc3",
+        "github_blob_oid_prefix": "4a02fa8"
+      },
+      {
+        "commit": "5b872b59a1c6cc80efb6f3f99052069d3a7a7eda",
+        "date": "2025-11-02T14:51:27.000-06:00",
+        "message": "BIM/Draft: fix paths related to example files",
+        "raw": "https://raw.githubusercontent.com/FreeCAD/FreeCAD/5b872b59a1c6cc80efb6f3f99052069d3a7a7eda/data/examples/BIMExample.FCStd",
+        "blob": "https://github.com/FreeCAD/FreeCAD/blob/5b872b59a1c6cc80efb6f3f99052069d3a7a7eda/data/examples/BIMExample.FCStd",
+        "file": "freecad-bim-5b872b59a1c6cc80efb6f3f99052069d3a7a7eda.FCStd",
+        "bytes": 2091188,
+        "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+        "git_blob_oid": "f68c0e07a8c7cd423831fb9e44b04487a00583af",
+        "github_blob_oid_prefix": "f68c0e0"
+      },
+      {
+        "commit": "776b2f2d5ac64e0d5150ede18809e22e3a9d6125",
+        "date": "2025-12-28T07:53:28.000+01:00",
+        "message": "BIM: fix transparency of curtain walls in BIMExample.FCStd",
+        "raw": "https://raw.githubusercontent.com/FreeCAD/FreeCAD/776b2f2d5ac64e0d5150ede18809e22e3a9d6125/data/examples/BIMExample.FCStd",
+        "blob": "https://github.com/FreeCAD/FreeCAD/blob/776b2f2d5ac64e0d5150ede18809e22e3a9d6125/data/examples/BIMExample.FCStd",
+        "file": "freecad-bim-776b2f2d5ac64e0d5150ede18809e22e3a9d6125.FCStd",
+        "bytes": 2102550,
+        "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+        "git_blob_oid": "284333ec186ae2361bb2a7bdbd23a49ecde2204f",
+        "github_blob_oid_prefix": "284333e"
+      },
+      {
+        "commit": "bfb72a6925d29de0b3321ba568dea1279d79d75b",
+        "date": "2026-01-10T12:30:35.000+01:00",
+        "message": "Add files via upload",
+        "raw": "https://raw.githubusercontent.com/FreeCAD/FreeCAD/bfb72a6925d29de0b3321ba568dea1279d79d75b/data/examples/BIMExample.FCStd",
+        "blob": "https://github.com/FreeCAD/FreeCAD/blob/bfb72a6925d29de0b3321ba568dea1279d79d75b/data/examples/BIMExample.FCStd",
+        "file": "freecad-bim-bfb72a6925d29de0b3321ba568dea1279d79d75b.FCStd",
+        "bytes": 2072786,
+        "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+        "git_blob_oid": "5f1dab4fe54f14319d4ff7a2aaf390d6b333b38d",
+        "github_blob_oid_prefix": "5f1dab4"
+      },
+      {
+        "commit": "20b531c4211f0f0b27f86f35ce6e4b00c322706d",
+        "date": "2026-09-27T19:38:04.000+02:00",
+        "message": "Updating example files",
+        "raw": "https://raw.githubusercontent.com/FreeCAD/FreeCAD/20b531c4211f0f0b27f86f35ce6e4b00c322706d/data/examples/BIMExample.FCStd",
+        "blob": "https://github.com/FreeCAD/FreeCAD/blob/20b531c4211f0f0b27f86f35ce6e4b00c322706d/data/examples/BIMExample.FCStd",
+        "file": "freecad-bim-20b531c4211f0f0b27f86f35ce6e4b00c322706d.FCStd",
+        "bytes": 2111562,
+        "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+        "git_blob_oid": "8696c3ee08b155a645313f8e3517996ba114a384",
+        "github_blob_oid_prefix": "8696c3e"
+      }
+    ],
+    "license": {
+      "model_terms": "Unknown for the model. Upstream published a model-specific license correction, but the model terms are not independently verified here.",
+      "repo_terms": "LGPL-2.1 repository license",
+      "repo_license_url": "https://github.com/FreeCAD/FreeCAD/blob/20b531c4211f0f0b27f86f35ce6e4b00c322706d/LICENSE",
+      "model_evidence_url": "https://github.com/FreeCAD/FreeCAD/commit/c79a5665ec5439021db110f812d8f3d0789d2e23"
+    },
+    "history_mode": "public-path-history",
+    "upstream_path_history_count": 8
+  },
+  {
+    "model": "consortium-gears",
+    "repo": "3MFConsortium/3mf-samples",
+    "branch": "master",
+    "path": "examples/production/cube_gears_prod.3mf",
+    "path_history": "https://github.com/3MFConsortium/3mf-samples/commits/master/examples/production/cube_gears_prod.3mf",
+    "revisions": [
+      {
+        "commit": "665e20dc4d7777fd4c9702bca86a2d4028440337",
+        "date": "2018-09-14T11:24:57.000+01:00",
+        "message": "Added new nultiproperties examples",
+        "raw": "https://raw.githubusercontent.com/3MFConsortium/3mf-samples/665e20dc4d7777fd4c9702bca86a2d4028440337/examples/production/cube_gears_prod.3mf",
+        "blob": "https://github.com/3MFConsortium/3mf-samples/blob/665e20dc4d7777fd4c9702bca86a2d4028440337/examples/production/cube_gears_prod.3mf",
+        "file": "consortium-gears-665e20dc4d7777fd4c9702bca86a2d4028440337.3mf",
+        "bytes": 498014,
+        "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+        "git_blob_oid": "b20eb10f1fab62637ba118d51053d1fa9dce7404",
+        "github_blob_oid_prefix": "b20eb10"
+      }
+    ],
+    "license": {
+      "model_terms": "BSD-2-Clause, as published for the 3MF samples repository.",
+      "repo_terms": "BSD-2-Clause repository license",
+      "repo_license_url": "https://github.com/3MFConsortium/3mf-samples/blob/665e20dc4d7777fd4c9702bca86a2d4028440337/LICENSE"
+    },
+    "history_mode": "controlled",
+    "upstream_path_history_count": 2
+  },
+  {
+    "model": "prusa-seam",
+    "repo": "prusa3d/PrusaSlicer",
+    "branch": "master",
+    "path": "tests/data/seam_test_object.3mf",
+    "path_history": "https://github.com/prusa3d/PrusaSlicer/commits/master/tests/data/seam_test_object.3mf",
+    "revisions": [
+      {
+        "commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2",
+        "date": "2024-05-06T10:11:32.000+02:00",
+        "message": "Seam placement improvements.",
+        "raw": "https://raw.githubusercontent.com/prusa3d/PrusaSlicer/e60b8b119373cd1c0a97bb1c3812dbd0401b00e2/tests/data/seam_test_object.3mf",
+        "blob": "https://github.com/prusa3d/PrusaSlicer/blob/e60b8b119373cd1c0a97bb1c3812dbd0401b00e2/tests/data/seam_test_object.3mf",
+        "file": "prusa-seam-e60b8b119373cd1c0a97bb1c3812dbd0401b00e2.3mf",
+        "bytes": 2514963,
+        "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+        "git_blob_oid": "c216b30725783f4e82e02bb3254efea7e7cd0b67",
+        "github_blob_oid_prefix": "c216b30"
+      }
+    ],
+    "license": {
+      "model_terms": "Unknown for the model. The repository license is AGPL-3.0; no separate model terms were verified.",
+      "repo_terms": "AGPL-3.0 repository license",
+      "repo_license_url": "https://github.com/prusa3d/PrusaSlicer/blob/e60b8b119373cd1c0a97bb1c3812dbd0401b00e2/LICENSE",
+      "model_evidence_url": "https://github.com/prusa3d/PrusaSlicer/commit/e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+    },
+    "history_mode": "controlled",
+    "upstream_path_history_count": 1
+  }
+]

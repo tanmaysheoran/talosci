@@ -1,0 +1,53 @@
+# Adaptive archive history qualification
+
+Compare the same ZIP-based CAD histories in fresh, offline Talos repositories. One arm uses the default `codec.adaptive=false`; the other sets `codec.adaptive=true`. Both use ordinary add and commit and must still persist `raw-cdc` layouts. An unchanged layout is a valid outcome.
+
+## Inputs
+
+The [measured histories](results/summary.md) and [per-revision report](results/report.json) cover three pairs per model. Only the PrusaSlicer sequence cleared 10% retained storage savings. The default stays unchanged.
+
+Acquire the seven originals yourself. For each entry in [`sources.json`](sources.json), save the bytes at `revisions[].raw` into an originals directory using the exact `revisions[].file` name. The runner has no downloader and does not write to that directory. The checked-in manifest contains metadata only.
+
+| Model | History used | Upstream license evidence |
+| --- | --- | --- |
+| [FreeCAD BIMExample](https://github.com/FreeCAD/FreeCAD/commits/main/data/examples/BIMExample.FCStd) | Five consecutive distinct upstream versions of the same path, oldest to newest | Model terms unknown; see the upstream [model license correction](https://github.com/FreeCAD/FreeCAD/commit/c79a5665ec5439021db110f812d8f3d0789d2e23) and the [repository's LGPL-2.1 license](https://github.com/FreeCAD/FreeCAD/blob/20b531c4211f0f0b27f86f35ce6e4b00c322706d/LICENSE) |
+| [3MF Consortium production cube gears](https://github.com/3MFConsortium/3mf-samples/commits/master/examples/production/cube_gears_prod.3mf) | Controlled history; only two upstream path entries were observed | [BSD-2-Clause](https://github.com/3MFConsortium/3mf-samples/blob/665e20dc4d7777fd4c9702bca86a2d4028440337/LICENSE) as published for the samples repository |
+| [PrusaSlicer seam test object](https://github.com/prusa3d/PrusaSlicer/commits/master/tests/data/seam_test_object.3mf) | Controlled history; only one upstream path entry was observed | Model terms unknown; [repository license is AGPL-3.0](https://github.com/prusa3d/PrusaSlicer/blob/e60b8b119373cd1c0a97bb1c3812dbd0401b00e2/LICENSE) |
+
+The pinned originals total 13,475,234 bytes. Pins include each upstream commit, path history, raw and blob URLs, SHA-256, full locally computed Git blob ID, and the abbreviated blob ID displayed on the upstream blob page when the pins were recorded. The runner checks the local bytes against both digest schemes. The abbreviated upstream ID is an independent cross-check, not a signed release digest.
+
+Each controlled history uses these observations:
+
+1. **Public original.** Save the pinned upstream archive.
+2. **Byte-identical no-op.** Call add again on exactly the same bytes. The original snapshot must remain the tip, with nothing staged and zero additional frame and layout cost.
+3. **Localized metadata edit.** Insert a legal XML comment in `[Content_Types].xml`. The parsed XML and all other members' compressed local records must stay identical.
+4. **Reorder.** Reverse local record and central-directory order and fix directory offsets. All local record bytes, including compressed payloads and descriptors, must stay identical.
+5. **Archive resave.** Repack every regular member using DEFLATE level 1, preserving member order and uncompressed contents.
+
+The controls are valid package changes and do not simulate geometry edits or a vendor application resave. Archive members are read and CRC-checked in memory under compressed and expanded byte bounds. Nothing runs or extracts the members onto disk. The result records the zlib runtime and each generated archive digest; a different zlib version can produce a different resave.
+
+## Run
+
+From the root of the checkout, use Python 3.11 or newer with the rebuilt Talos package and native extension installed. Supply an existing scratch directory outside the checkout. The originals directory may be a separate directory under that scratch root.
+
+```sh
+/path/to/rebuilt/python -B -m research.benchmarks.adaptive_history.benchmark \
+  --originals "$ORIGINALS" --scratch "$SCRATCH" --label reviewed-build --pairs 3
+```
+
+The runner prints a report path under a fresh directory in scratch. Temporary repositories, generated archives and private config are cleaned up; `report.json` remains. Use a non-sensitive build label. The report records source, script and native-extension digests, the native version and filename, and the corpus and measurements. It does not record local paths or usernames.
+
+- **Correctness:** Every observation is restored into a missing workspace file and independently read through the historical API. Both byte strings must match the input; SHA-256 is checked too. Both arms must preserve artifact and content IDs, and native `fsck` must report no errors or deferred records.
+- **Storage:** Counts actual loose chunk frames and serialized layout objects retained across the history, each once. It excludes other metadata, filesystem allocation and worktree bytes. Per observation the report records new frame and layout bytes, reused chunk counts and byte sizes, and whether the stored layout differs between arms. An equal layout does not explain why the planner kept it.
+- **Timing:** Arms alternate and each pair uses fresh stores and two Talos worker threads. CPU and wall time are recorded for add, commit, forced checkout and `fsck`; copying inputs and checking restored bytes are outside those windows. Checkout medians exclude the repeated no-op checkout. Page caches are not explicitly flushed. Small timing differences are diagnostic.
+- **Gate:** Exit `0` means all models have at least 10% lower retained frame-plus-layout bytes and an adaptive checkout median at most 2× raw. Exit `2` means a complete comparison missed at least one threshold. A data, integrity or runtime error exits unsuccessfully and leaves an incomplete report. This gate does not qualify earlier Talos releases, other filesystems, unrelated codecs, or a change to the default mode.
+
+## Offline test
+
+Using the rebuilt Talos Python, run the synthetic test without any downloads or originals:
+
+```sh
+/path/to/rebuilt/python -B -m unittest research.benchmarks.adaptive_history.test_gate
+```
+
+It tests the ZIP transformations and input pin check, then runs both native arms in temporary repositories and verifies the no-op, retained bytes, restored history and integrity checks. Timing thresholds and savings are measured without assuming either for the synthetic fixture.

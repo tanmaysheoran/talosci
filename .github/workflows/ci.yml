@@ -86,6 +86,8 @@ jobs:
         run: uv run --no-sync ruff check python tests
       - name: Run Python tests without plugins
         run: uv run --no-sync pytest -v
+      - name: Check the offline adaptive archive benchmark
+        run: uv run --no-sync python -m unittest research.benchmarks.adaptive_history.test_gate
       - name: Check that the wheel leaves out cached bytecode
         run: |
           mkdir -p python/talos_ci/workers/__pycache__

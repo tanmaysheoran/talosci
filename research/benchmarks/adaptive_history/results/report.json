@@ -1,0 +1,3814 @@
+{
+  "schema": 1,
+  "complete": true,
+  "label": "phase-one-release",
+  "system": "Linux",
+  "machine": "x86_64",
+  "python_version": "3.13.5",
+  "rayon_threads": 2,
+  "source_pins_sha256": "b9c57632b59c7232b0f6749937dc231a7a00e59175c6aa91f82a4833a09f5fc8",
+  "script_sha256": {
+    "archives.py": "45e4ce35a47b301bdb9daba672896f788ea08cfe97a6af511714ef623230b6a8",
+    "corpus.py": "b187bc935603e12b71cd2cf0edd6432a0ea934bdb686b3650add9fefcb9abb53",
+    "benchmark.py": "bca395d8be32b78232ef7233b3dba4c550e602091cc4f6af472e0ab27b280489",
+    "measurement.py": "9db3cea343ee5959ceb9ffe9d09f661088a77f865912a4631629c2220dccf690"
+  },
+  "requested_pairs": 3,
+  "runs": [
+    {
+      "freecad-bim": {
+        "raw": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 54839718,
+            "cpu_ns": 64092930
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "9f418cdbf0b3da960d882a53bb62d26c19dd0fb6ef8fd62f15397d07c2d4230d",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 90085524,
+                "cpu_ns": 67645023
+              },
+              "commit": {
+                "wall_ns": 56358079,
+                "cpu_ns": 15094497
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 47180563,
+                "cpu_ns": 18486735
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "9af4d8269c8948735f96444e57fa7aa6e75d585977bdf49ea146b7a4cd21637a",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 103784839,
+                "cpu_ns": 47451692
+              },
+              "commit": {
+                "wall_ns": 57493029,
+                "cpu_ns": 15770867
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 54200432,
+                "cpu_ns": 17115597
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "bada9ca3e20718d113f403d8bfd6de8942baacd1afca243cf43d66f187ac18a7",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 89585548,
+                "cpu_ns": 50192071
+              },
+              "commit": {
+                "wall_ns": 108043804,
+                "cpu_ns": 13794441
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 56343308,
+                "cpu_ns": 17624822
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "e112082751d45bb65cc9bb3e2a7edf186e24b3d38d7746a813fb6a8a07a6d8cb",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 130985911,
+                "cpu_ns": 49172614
+              },
+              "commit": {
+                "wall_ns": 63393805,
+                "cpu_ns": 15401621
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 57529880,
+                "cpu_ns": 17565425
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "e27b149d8c0612876f8cfddbd144c15911ca2e76bc057fd19e8555366687199d",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 95295334,
+                "cpu_ns": 38140064
+              },
+              "commit": {
+                "wall_ns": 57671751,
+                "cpu_ns": 15806840
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 61835653,
+                "cpu_ns": 13194459
+              }
+            }
+          ]
+        },
+        "adaptive": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 66810273,
+            "cpu_ns": 76107448
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "5794a753398bdefecb0269d680d6230d80aa043d94ce9eaa72ce832200a87ad1",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 134993070,
+                "cpu_ns": 114278913
+              },
+              "commit": {
+                "wall_ns": 44018307,
+                "cpu_ns": 11013421
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 52744632,
+                "cpu_ns": 10161224
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "d20e573183dcf00e40d8f0549a413ee4387b98e5b95443ce90abefc6032ea692",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 250306307,
+                "cpu_ns": 74154208
+              },
+              "commit": {
+                "wall_ns": 105771208,
+                "cpu_ns": 9173531
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 56355260,
+                "cpu_ns": 11578256
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "f033ad7fb844b6d0b2df0970750902c63bbddc94f6580df40e3bd3f891c1452a",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 158823480,
+                "cpu_ns": 61056762
+              },
+              "commit": {
+                "wall_ns": 65141504,
+                "cpu_ns": 10364927
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 63453372,
+                "cpu_ns": 10282705
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "be243d8c102dc6588e566bad5e22fe9d123110f4df636386ef55365a711654fb",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 91608026,
+                "cpu_ns": 54777274
+              },
+              "commit": {
+                "wall_ns": 45384431,
+                "cpu_ns": 9378157
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 81025811,
+                "cpu_ns": 10137183
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "00bc396d33eaa7b4a249cf21c14b5b27b2bcf5a17b80233775861137d1bfc27c",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 93546845,
+                "cpu_ns": 49962249
+              },
+              "commit": {
+                "wall_ns": 56613108,
+                "cpu_ns": 11659249
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 70297481,
+                "cpu_ns": 12483077
+              }
+            }
+          ]
+        }
+      },
+      "consortium-gears": {
+        "adaptive": {
+          "retained_frames": 1948343,
+          "retained_layouts": 1918,
+          "retained_frame_plus_layout_bytes": 1950261,
+          "unique_chunks": 12,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 12,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 12545799,
+            "cpu_ns": 13328427
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "82ba0d6b7a0c60a887b61077a42a6844a038422e1c9755f27cfb64377d538069",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 97065847,
+                "cpu_ns": 22910684
+              },
+              "commit": {
+                "wall_ns": 277699248,
+                "cpu_ns": 12086373
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 238330640,
+                "cpu_ns": 6197543
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "82ba0d6b7a0c60a887b61077a42a6844a038422e1c9755f27cfb64377d538069",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 72316123,
+                "cpu_ns": 7102051
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 100034493,
+                "cpu_ns": 5849582
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "2b83f9a2859ddf65afe9f622ae507ac751d6c0e104f6f8c135dcbe1bd7ca7b03",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 103038228,
+                "cpu_ns": 21884331
+              },
+              "commit": {
+                "wall_ns": 110735499,
+                "cpu_ns": 12287242
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 54237249,
+                "cpu_ns": 5725125
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "82a776e9eeb86ef6289cb9630ed4a7f6ac8cacd31a7766dc57ffaa6870f7a272",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 91466188,
+                "cpu_ns": 21049296
+              },
+              "commit": {
+                "wall_ns": 105462472,
+                "cpu_ns": 12213517
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 72492258,
+                "cpu_ns": 5818892
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "5946e9f3da485977a3773a8536a7899d07ea66c06523fce4fe70b4ed7fa084d2",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 169478074,
+                "cpu_ns": 27797184
+              },
+              "commit": {
+                "wall_ns": 299976256,
+                "cpu_ns": 14327525
+              },
+              "layout_id": "ee4862eaf97617a14aa01c34fee71476af7f850f6665583b609b6476ac7e8351",
+              "layout_bytes": 1000,
+              "new_layout_bytes": 1000,
+              "chunks": 8,
+              "unique_chunks": 8,
+              "new_chunks": 8,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 555016,
+              "added_frame_plus_layout_bytes": 556016,
+              "checkout": {
+                "wall_ns": 53371404,
+                "cpu_ns": 5952877
+              }
+            }
+          ]
+        },
+        "raw": {
+          "retained_frames": 1967325,
+          "retained_layouts": 1294,
+          "retained_frame_plus_layout_bytes": 1968619,
+          "unique_chunks": 6,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 6,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 87456701,
+            "cpu_ns": 88677898
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "c7507da8a306ba095419d3bb6be3ca113b56e38ce3c265ddf318d221580a9718",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 255386336,
+                "cpu_ns": 8001050
+              },
+              "commit": {
+                "wall_ns": 67259818,
+                "cpu_ns": 7642388
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 106574354,
+                "cpu_ns": 33190588
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "c7507da8a306ba095419d3bb6be3ca113b56e38ce3c265ddf318d221580a9718",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 24138094,
+                "cpu_ns": 4012715
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 101550203,
+                "cpu_ns": 30796950
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "7d3a822bdfb07c00488f2d5e865d1f13cb0dc980102b197797319e3d0818cf54",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 44679540,
+                "cpu_ns": 7799187
+              },
+              "commit": {
+                "wall_ns": 63302650,
+                "cpu_ns": 7294183
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 102729609,
+                "cpu_ns": 31839482
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "55705a4bce91cab2ad47358e688381511610f8b63ebc5c7bbabe95a4a911e747",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 66209322,
+                "cpu_ns": 14333714
+              },
+              "commit": {
+                "wall_ns": 116230325,
+                "cpu_ns": 42480216
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 100871412,
+                "cpu_ns": 32691433
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "95be61bd1d5304252f13321f62973c67eeddc63b7d663f44ea49829c67fe2598",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 107004490,
+                "cpu_ns": 54757352
+              },
+              "commit": {
+                "wall_ns": 119630242,
+                "cpu_ns": 41912234
+              },
+              "layout_id": "0fbf545409a6c10091e9d9fe896d09a4e08640742f8e2c8167e3aa7dc395d989",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 573998,
+              "added_frame_plus_layout_bytes": 574374,
+              "checkout": {
+                "wall_ns": 207904417,
+                "cpu_ns": 32572163
+              }
+            }
+          ]
+        }
+      },
+      "prusa-seam": {
+        "raw": {
+          "retained_frames": 10608989,
+          "retained_layouts": 1413,
+          "retained_frame_plus_layout_bytes": 10610402,
+          "unique_chunks": 7,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 7,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 41020339,
+            "cpu_ns": 42603355
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "42ad02ed45c64ec412bc7daf5a7e9efde90df8476256e869f8a85efb7da26b6d",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 110406912,
+                "cpu_ns": 45807579
+              },
+              "commit": {
+                "wall_ns": 80742045,
+                "cpu_ns": 15010924
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 61815220,
+                "cpu_ns": 20623113
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "42ad02ed45c64ec412bc7daf5a7e9efde90df8476256e869f8a85efb7da26b6d",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 39492100,
+                "cpu_ns": 8827352
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 65136920,
+                "cpu_ns": 13584869
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "1e4c39d4f791c58664b15dd21d47d6dc5bb0256a314c9b76870981f45e325e86",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 116300906,
+                "cpu_ns": 37565229
+              },
+              "commit": {
+                "wall_ns": 74577382,
+                "cpu_ns": 10294978
+              },
+              "layout_id": "8a6c1dbd34b4349edacc26d56a117f0ed00bb04b1c368dd231a48cc7aa954a73",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2375125,
+              "added_frame_plus_layout_bytes": 2375398,
+              "checkout": {
+                "wall_ns": 48654362,
+                "cpu_ns": 12180158
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "773ea0b2314b13516480c0302fda6ffce0079485311f4cdf6778a81d1ad4d679",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 121101471,
+                "cpu_ns": 30734374
+              },
+              "commit": {
+                "wall_ns": 80091692,
+                "cpu_ns": 10546215
+              },
+              "layout_id": "10111a392ae5fb268e1dc5032f01fe5c23b4fb2d0b4d48bd4b77a8b66bdb0f8f",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2383042,
+              "added_frame_plus_layout_bytes": 2383315,
+              "checkout": {
+                "wall_ns": 53140921,
+                "cpu_ns": 11431239
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "8afa719c9d2421016e03c89e83c6bea4accdb1a5c28350aece9616d9a4195fdd",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 2144089071,
+                "cpu_ns": 70444756
+              },
+              "commit": {
+                "wall_ns": 125162106,
+                "cpu_ns": 58375220
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 73826961,
+                "cpu_ns": 11632492
+              }
+            }
+          ]
+        },
+        "adaptive": {
+          "retained_frames": 8223555,
+          "retained_layouts": 2448,
+          "retained_frame_plus_layout_bytes": 8226003,
+          "unique_chunks": 15,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 15,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 41302725,
+            "cpu_ns": 41968888
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "065b779fc0934549df63f6f5adbddb4a7ff7760a0b5173566ac1b7479d2b9bf1",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 275802343,
+                "cpu_ns": 107060895
+              },
+              "commit": {
+                "wall_ns": 171050626,
+                "cpu_ns": 11871650
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 89783251,
+                "cpu_ns": 12644456
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "065b779fc0934549df63f6f5adbddb4a7ff7760a0b5173566ac1b7479d2b9bf1",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 56755166,
+                "cpu_ns": 9247259
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 109660647,
+                "cpu_ns": 13533323
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "70b80ce0422a60b8cfbbebbd88236f98f0b3c1e4cc7f78f18f339a12e0f4a71c",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 441657521,
+                "cpu_ns": 161819552
+              },
+              "commit": {
+                "wall_ns": 188830230,
+                "cpu_ns": 71768811
+              },
+              "layout_id": "c9d0c0348a9f762cce3e887afa4b258c6db45e0376a6993c7141e593dbd24d80",
+              "layout_bytes": 788,
+              "new_layout_bytes": 788,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 6,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2366595,
+              "added_frame_plus_layout_bytes": 2367383,
+              "checkout": {
+                "wall_ns": 118187257,
+                "cpu_ns": 13145309
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "0026093eb1f55542d9538b68d9f2dcccd022281a8038065dfc6cc74271db2ea6",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 547029270,
+                "cpu_ns": 350113302
+              },
+              "commit": {
+                "wall_ns": 177607426,
+                "cpu_ns": 70581647
+              },
+              "layout_id": "26648c7b75fff340fa91119852c157d5a1fe70229ace702c518325d64d25a294",
+              "layout_bytes": 793,
+              "new_layout_bytes": 793,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 4,
+              "reused_chunks": 2,
+              "reused_raw_bytes": 2508691,
+              "reused_frame_bytes": 2360476,
+              "new_frame_bytes": 6138,
+              "added_frame_plus_layout_bytes": 6931,
+              "checkout": {
+                "wall_ns": 88516015,
+                "cpu_ns": 13140193
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "b3bf78a63a101abbb2e852228cac046d41c2470fa7d51b529740e424f8b65ca2",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 369273890,
+                "cpu_ns": 161823085
+              },
+              "commit": {
+                "wall_ns": 144428116,
+                "cpu_ns": 11808251
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 70201498,
+                "cpu_ns": 16484909
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "freecad-bim": {
+        "adaptive": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 65647120,
+            "cpu_ns": 73750132
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "c137d5b77250005d9ee88973d8f9948be988363cbbbc78f11b511ff3634b1fea",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 140136541,
+                "cpu_ns": 93920950
+              },
+              "commit": {
+                "wall_ns": 75617375,
+                "cpu_ns": 10284606
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 55277539,
+                "cpu_ns": 18276103
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "e5b89e4d8553bc99adfe9e3e359deb7859392bdb34037e028928d31832f9f57a",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 152142344,
+                "cpu_ns": 93273634
+              },
+              "commit": {
+                "wall_ns": 100655155,
+                "cpu_ns": 17017196
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 74733716,
+                "cpu_ns": 18329520
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "b99636b7e261cda7692a070cda428adf422b8832eac96ac9c63b6443de6e984a",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 188728729,
+                "cpu_ns": 134320890
+              },
+              "commit": {
+                "wall_ns": 98335837,
+                "cpu_ns": 17180152
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 58768417,
+                "cpu_ns": 18185149
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "0d1f8a65d1077aa1fc19da5c8631aabb8b5b588bf5dc9942c77bdba0e38bf053",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 242285348,
+                "cpu_ns": 130958102
+              },
+              "commit": {
+                "wall_ns": 143022291,
+                "cpu_ns": 16859014
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 74997471,
+                "cpu_ns": 17672042
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "5555ec4450196e7590c78a554611873cca237662b50f22a8eb9ca3f9fb43e550",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 150744798,
+                "cpu_ns": 110606078
+              },
+              "commit": {
+                "wall_ns": 79276312,
+                "cpu_ns": 17513588
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 71804956,
+                "cpu_ns": 17676578
+              }
+            }
+          ]
+        },
+        "raw": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 44570473,
+            "cpu_ns": 46341024
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "6ae2ebc8885a9eb8ab65907f7d609c9f90a9f98ca37062a7f32bb009699f4d43",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 143266136,
+                "cpu_ns": 60635125
+              },
+              "commit": {
+                "wall_ns": 106784990,
+                "cpu_ns": 16679949
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 67260310,
+                "cpu_ns": 12327521
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "1060472d4d13e5a6c7af12be8fe6a736b569c49e2d41ead667319ba9b3ad78d5",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 128497263,
+                "cpu_ns": 62542600
+              },
+              "commit": {
+                "wall_ns": 107449212,
+                "cpu_ns": 17270575
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 91191513,
+                "cpu_ns": 11609834
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "9e715334d59647a6e7447e85547eed35005b65f1ba256aae859decbbb06f00a6",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 265141431,
+                "cpu_ns": 62823096
+              },
+              "commit": {
+                "wall_ns": 77381134,
+                "cpu_ns": 17685899
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 75652005,
+                "cpu_ns": 11196328
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "ef35e810d8d27ef35798e30054c9273ed2d67ee62a013e3430f9cb905ba1fddd",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 202243406,
+                "cpu_ns": 60417372
+              },
+              "commit": {
+                "wall_ns": 85663196,
+                "cpu_ns": 17070935
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 73302201,
+                "cpu_ns": 10560880
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "fff50216c018ba0bdf7bd97836158a1bd698b07cb0aead08849c0a27406442cc",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 113803958,
+                "cpu_ns": 29494542
+              },
+              "commit": {
+                "wall_ns": 85219973,
+                "cpu_ns": 11459947
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 92688983,
+                "cpu_ns": 11459541
+              }
+            }
+          ]
+        }
+      },
+      "consortium-gears": {
+        "raw": {
+          "retained_frames": 1967325,
+          "retained_layouts": 1294,
+          "retained_frame_plus_layout_bytes": 1968619,
+          "unique_chunks": 6,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 6,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 21441561,
+            "cpu_ns": 22063945
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "47abf434108321d4940f9ee044c82cb8317d2a3ab4f104a786dadd6cf89e93e6",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 56747521,
+                "cpu_ns": 10612644
+              },
+              "commit": {
+                "wall_ns": 77076478,
+                "cpu_ns": 8451687
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 52853604,
+                "cpu_ns": 9912983
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "47abf434108321d4940f9ee044c82cb8317d2a3ab4f104a786dadd6cf89e93e6",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 18587808,
+                "cpu_ns": 4522565
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 48791561,
+                "cpu_ns": 9571300
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "a0925094179eab9d944eb71cdf5bb8545cf17a4a73c511516b7fed1b06d97e7e",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 52384098,
+                "cpu_ns": 9058601
+              },
+              "commit": {
+                "wall_ns": 63140361,
+                "cpu_ns": 11234566
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 45065626,
+                "cpu_ns": 9212666
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "a03158a508d2a63daa4b1fb9f81845dc8e5d0bfd1c453ad5a949835f934aea1b",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 54054912,
+                "cpu_ns": 12783938
+              },
+              "commit": {
+                "wall_ns": 63247397,
+                "cpu_ns": 10979914
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 75230423,
+                "cpu_ns": 9524545
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "c4a45d7f9a9de2edbf84b43236f9876bf615a3a3cb180312c24e6081ee172cc1",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 63604775,
+                "cpu_ns": 13986563
+              },
+              "commit": {
+                "wall_ns": 67952935,
+                "cpu_ns": 12855243
+              },
+              "layout_id": "0fbf545409a6c10091e9d9fe896d09a4e08640742f8e2c8167e3aa7dc395d989",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 573998,
+              "added_frame_plus_layout_bytes": 574374,
+              "checkout": {
+                "wall_ns": 79692292,
+                "cpu_ns": 9381106
+              }
+            }
+          ]
+        },
+        "adaptive": {
+          "retained_frames": 1948343,
+          "retained_layouts": 1918,
+          "retained_frame_plus_layout_bytes": 1950261,
+          "unique_chunks": 12,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 12,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 12765287,
+            "cpu_ns": 13462625
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "2d5cf8eb781eabcf0b55db607c6d3f4637ebdbbeceebc69ed627023dc99e9495",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 198127009,
+                "cpu_ns": 21010282
+              },
+              "commit": {
+                "wall_ns": 150718373,
+                "cpu_ns": 11663716
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 39851289,
+                "cpu_ns": 5826935
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "2d5cf8eb781eabcf0b55db607c6d3f4637ebdbbeceebc69ed627023dc99e9495",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 25562273,
+                "cpu_ns": 6578288
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 42238345,
+                "cpu_ns": 5514312
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "d70505814cd5ae7ac253d7fb97759b4988acad55d5c85eececcbc9b010d20353",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 77686388,
+                "cpu_ns": 21700557
+              },
+              "commit": {
+                "wall_ns": 75966273,
+                "cpu_ns": 12483379
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 34862608,
+                "cpu_ns": 5810193
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "85d60db7f5153776a3ac85369bc6e432e2688e192295c9e689ed67c3a1518893",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 62077652,
+                "cpu_ns": 12680077
+              },
+              "commit": {
+                "wall_ns": 54648970,
+                "cpu_ns": 7811228
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 39871557,
+                "cpu_ns": 6073198
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "4bbbfa05134a42d8652864d31ce0ca4641c0cac5bf7d2cd187b26f23d12c4a8b",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 91145360,
+                "cpu_ns": 18236444
+              },
+              "commit": {
+                "wall_ns": 50929159,
+                "cpu_ns": 8093619
+              },
+              "layout_id": "ee4862eaf97617a14aa01c34fee71476af7f850f6665583b609b6476ac7e8351",
+              "layout_bytes": 1000,
+              "new_layout_bytes": 1000,
+              "chunks": 8,
+              "unique_chunks": 8,
+              "new_chunks": 8,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 555016,
+              "added_frame_plus_layout_bytes": 556016,
+              "checkout": {
+                "wall_ns": 37972439,
+                "cpu_ns": 7223433
+              }
+            }
+          ]
+        }
+      },
+      "prusa-seam": {
+        "adaptive": {
+          "retained_frames": 8223555,
+          "retained_layouts": 2448,
+          "retained_frame_plus_layout_bytes": 8226003,
+          "unique_chunks": 15,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 15,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 38073718,
+            "cpu_ns": 40425470
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "aab2958ef4d3a4fcbace9fb8fd45cb1b3bb3bf4e2b5640c602964d67a0310474",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 114418835,
+                "cpu_ns": 66197668
+              },
+              "commit": {
+                "wall_ns": 62991429,
+                "cpu_ns": 8293207
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 137475042,
+                "cpu_ns": 75915061
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "aab2958ef4d3a4fcbace9fb8fd45cb1b3bb3bf4e2b5640c602964d67a0310474",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 25557345,
+                "cpu_ns": 8764003
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 92594388,
+                "cpu_ns": 20308756
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "502c0f0699ca5272405ff1ac44cd184464e70ee072042fc7c29750e2f3b72553",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 191074449,
+                "cpu_ns": 91734068
+              },
+              "commit": {
+                "wall_ns": 85974372,
+                "cpu_ns": 11302827
+              },
+              "layout_id": "c9d0c0348a9f762cce3e887afa4b258c6db45e0376a6993c7141e593dbd24d80",
+              "layout_bytes": 788,
+              "new_layout_bytes": 788,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 6,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2366595,
+              "added_frame_plus_layout_bytes": 2367383,
+              "checkout": {
+                "wall_ns": 93031026,
+                "cpu_ns": 20482760
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "62924e46b609d56c34984dbfc30a99b7a54d5fc418f82e251ba0b2106d7532af",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 136348434,
+                "cpu_ns": 48125825
+              },
+              "commit": {
+                "wall_ns": 119233437,
+                "cpu_ns": 14045587
+              },
+              "layout_id": "26648c7b75fff340fa91119852c157d5a1fe70229ace702c518325d64d25a294",
+              "layout_bytes": 793,
+              "new_layout_bytes": 793,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 4,
+              "reused_chunks": 2,
+              "reused_raw_bytes": 2508691,
+              "reused_frame_bytes": 2360476,
+              "new_frame_bytes": 6138,
+              "added_frame_plus_layout_bytes": 6931,
+              "checkout": {
+                "wall_ns": 82737932,
+                "cpu_ns": 12758659
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "f3cdd800b46c5c0a87ca686253f4b5426ccd6371fe970a088af0551f2e2a180d",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 644288715,
+                "cpu_ns": 582214713
+              },
+              "commit": {
+                "wall_ns": 125623044,
+                "cpu_ns": 58373293
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 72746651,
+                "cpu_ns": 13252392
+              }
+            }
+          ]
+        },
+        "raw": {
+          "retained_frames": 10608989,
+          "retained_layouts": 1413,
+          "retained_frame_plus_layout_bytes": 10610402,
+          "unique_chunks": 7,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 7,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 52114735,
+            "cpu_ns": 54584369
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "e87316621bc3119b5c44980a5811dacb96e7a5f4962f54552c0bb1c83d7dd868",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 78266211,
+                "cpu_ns": 36197756
+              },
+              "commit": {
+                "wall_ns": 42871999,
+                "cpu_ns": 9923502
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 83289806,
+                "cpu_ns": 15205973
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "e87316621bc3119b5c44980a5811dacb96e7a5f4962f54552c0bb1c83d7dd868",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 26298524,
+                "cpu_ns": 8498050
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 85512142,
+                "cpu_ns": 15448857
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "1b1384c8a13f54ef175a47e3a44dc956486b5689e406698eb8a6fae73e6e2328",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 192519547,
+                "cpu_ns": 32750562
+              },
+              "commit": {
+                "wall_ns": 80284983,
+                "cpu_ns": 9885533
+              },
+              "layout_id": "8a6c1dbd34b4349edacc26d56a117f0ed00bb04b1c368dd231a48cc7aa954a73",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2375125,
+              "added_frame_plus_layout_bytes": 2375398,
+              "checkout": {
+                "wall_ns": 87923380,
+                "cpu_ns": 16021074
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "f9b45239d830853b9b2f65aea6703423882d5646eca202e10a2681bbee3f6ee7",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 153282406,
+                "cpu_ns": 41180379
+              },
+              "commit": {
+                "wall_ns": 109434561,
+                "cpu_ns": 9105343
+              },
+              "layout_id": "10111a392ae5fb268e1dc5032f01fe5c23b4fb2d0b4d48bd4b77a8b66bdb0f8f",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2383042,
+              "added_frame_plus_layout_bytes": 2383315,
+              "checkout": {
+                "wall_ns": 83515199,
+                "cpu_ns": 16353387
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "1986ceecc1185deadc938156099323b0bad750395ebb899a1e9ec1a90545c05d",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 179178118,
+                "cpu_ns": 41799590
+              },
+              "commit": {
+                "wall_ns": 139997387,
+                "cpu_ns": 16083559
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 137946576,
+                "cpu_ns": 17856768
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "freecad-bim": {
+        "raw": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 32124542,
+            "cpu_ns": 37237059
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "2519e9035b6090a503ad04314debc7421bbeaa1f747dae0fa91aff9d1ede9ea7",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 103209447,
+                "cpu_ns": 60455889
+              },
+              "commit": {
+                "wall_ns": 63250457,
+                "cpu_ns": 16113231
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 40267712,
+                "cpu_ns": 10991206
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "1abb1b24b7c87de330c8e5d6289f63be50b47637f18d01a98f5b5da20518a2be",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 147823222,
+                "cpu_ns": 59329956
+              },
+              "commit": {
+                "wall_ns": 96815185,
+                "cpu_ns": 15757774
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 66358853,
+                "cpu_ns": 11531841
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "7e3d4c0464a95496c240fcf7161706b97640ab65ef3029346c37b935f2294809",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 233108242,
+                "cpu_ns": 33558242
+              },
+              "commit": {
+                "wall_ns": 110934654,
+                "cpu_ns": 9980624
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 50985243,
+                "cpu_ns": 10396682
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "8fc687f715cedbbe4c8db87f7b30c688d0f926f983136d578669091d53c9135f",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 124541078,
+                "cpu_ns": 27628590
+              },
+              "commit": {
+                "wall_ns": 132577823,
+                "cpu_ns": 9486689
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 56668823,
+                "cpu_ns": 8994893
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "192ac0a50cbd1bfee666d4e590a2d490ba93d5fc499218d682053436bcc57c8c",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 89976229,
+                "cpu_ns": 28604433
+              },
+              "commit": {
+                "wall_ns": 55884004,
+                "cpu_ns": 9565229
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 44914712,
+                "cpu_ns": 9702902
+              }
+            }
+          ]
+        },
+        "adaptive": {
+          "retained_frames": 9123222,
+          "retained_layouts": 2002,
+          "retained_frame_plus_layout_bytes": 9125224,
+          "unique_chunks": 11,
+          "fsck": {
+            "objects": 20,
+            "layouts": 5,
+            "chunks": 11,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 29556899,
+            "cpu_ns": 34907161
+          },
+          "revisions": [
+            {
+              "label": "public-path-history",
+              "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+              "snapshot": "5c7045fc18469d1beb56027690ce128a84a8682a21da44fae5fc25cb05fe557c",
+              "artifact_id": "f59c42743ef58091c82dff4b62ce22a38b527ea10a76eeec6f2de838af385157",
+              "content_hash": "6b2cdcf5c82c06099249a5593b869981892c6c03086cc748d8b7d47767e14526",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 143171298,
+                "cpu_ns": 86432331
+              },
+              "commit": {
+                "wall_ns": 140598674,
+                "cpu_ns": 51910836
+              },
+              "layout_id": "0bd7183091d8b375c43f8d35e38ca767f72b0bf4393db25819477177cb4603ca",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1823262,
+              "added_frame_plus_layout_bytes": 1823641,
+              "checkout": {
+                "wall_ns": 70358373,
+                "cpu_ns": 10766185
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+              "snapshot": "b2aaf385b8bff50838e70c145ca1fc3616317e401846c651c2e24e3fe4ff0473",
+              "artifact_id": "bee0182466f70bc690727f526db62f72d2c62fd919ab66fd56a2ba690ce96050",
+              "content_hash": "de73a7e15e4f748d504528269255e3078dbb9f4f92c95f6c14a194572f15042c",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 488911069,
+                "cpu_ns": 399211031
+              },
+              "commit": {
+                "wall_ns": 126923822,
+                "cpu_ns": 50863470
+              },
+              "layout_id": "4aa47b4ff4722d5806b3b516757265a4d2af0dbd878ef81ee759e1f55d3cdd45",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1826953,
+              "added_frame_plus_layout_bytes": 1827332,
+              "checkout": {
+                "wall_ns": 80674932,
+                "cpu_ns": 9615249
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+              "snapshot": "f0c7a9c169cf4febc120e38479f41027d62bb926ea7df9f2447d098608cfd585",
+              "artifact_id": "87d498ea1d305debee114531e47255ac2cd6e36be1ce611f359ce9c48a166504",
+              "content_hash": "6cc390f2cdb698003dc8082e8d02eb5f20828c1eb809b4e99d50521508e56431",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 346261236,
+                "cpu_ns": 414165347
+              },
+              "commit": {
+                "wall_ns": 108173998,
+                "cpu_ns": 48573785
+              },
+              "layout_id": "7e5c6d5620af1cd1127cfd164a771cab225a6f1191f3a1d77d365b834a4c524a",
+              "layout_bytes": 379,
+              "new_layout_bytes": 379,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1844459,
+              "added_frame_plus_layout_bytes": 1844838,
+              "checkout": {
+                "wall_ns": 90302371,
+                "cpu_ns": 10210050
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+              "snapshot": "aab2ecd089fe45e744730ebf9d6b30911afd49b67bdbfed2a5d6bd2c5835eb72",
+              "artifact_id": "4b154baeca9dbd484604a2f22778e5055693708f1c70fbd03975216ff8c73a69",
+              "content_hash": "ce5c44970db22e2420f6ba2d5b21bad0334c4f0480ba8514e939a7337f1e3f67",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 121197432,
+                "cpu_ns": 85870544
+              },
+              "commit": {
+                "wall_ns": 75193473,
+                "cpu_ns": 15152657
+              },
+              "layout_id": "b68fae908c4fc905dae65195c6e1ee9f63fc1a95cf3e695628e282a4ffd9526c",
+              "layout_bytes": 380,
+              "new_layout_bytes": 380,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1794710,
+              "added_frame_plus_layout_bytes": 1795090,
+              "checkout": {
+                "wall_ns": 156743065,
+                "cpu_ns": 9206428
+              }
+            },
+            {
+              "label": "public-path-history",
+              "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+              "snapshot": "b140e2c35019d22b116a66abc60c8463cd85ec789318556e844973df622804c9",
+              "artifact_id": "b116bb06159e065f51be4a7cf546a7efe4b1305b714b3b482ddd93a42c714662",
+              "content_hash": "12b70547ecf8cccb1c2126c27bd046c7a4bb2c0e2a93e8a05610bbbe19179254",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 150781088,
+                "cpu_ns": 49742030
+              },
+              "commit": {
+                "wall_ns": 77887179,
+                "cpu_ns": 8526128
+              },
+              "layout_id": "1a74123e3aed73d360871ac6b3ea62fba6e50ca60179f4dfe57a4ef43b549122",
+              "layout_bytes": 485,
+              "new_layout_bytes": 485,
+              "chunks": 3,
+              "unique_chunks": 3,
+              "new_chunks": 3,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 1833838,
+              "added_frame_plus_layout_bytes": 1834323,
+              "checkout": {
+                "wall_ns": 46406272,
+                "cpu_ns": 9342335
+              }
+            }
+          ]
+        }
+      },
+      "consortium-gears": {
+        "adaptive": {
+          "retained_frames": 1948343,
+          "retained_layouts": 1918,
+          "retained_frame_plus_layout_bytes": 1950261,
+          "unique_chunks": 12,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 12,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 79448209,
+            "cpu_ns": 84555025
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "b9a485116e0242120ee2a570b8e471f4133ee685d848521f5fdbfb376345dcac",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 49018144,
+                "cpu_ns": 11837367
+              },
+              "commit": {
+                "wall_ns": 57492030,
+                "cpu_ns": 6640640
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 98126488,
+                "cpu_ns": 28739198
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "b9a485116e0242120ee2a570b8e471f4133ee685d848521f5fdbfb376345dcac",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 48823798,
+                "cpu_ns": 3021412
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 93354737,
+                "cpu_ns": 28182976
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "67948f5ecef0bd2b9711c65c5b68bde5f575ad4539d213ed2b02a42074910636",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 63021040,
+                "cpu_ns": 10985101
+              },
+              "commit": {
+                "wall_ns": 51740834,
+                "cpu_ns": 5483278
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 105428071,
+                "cpu_ns": 32521257
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "98f24fbf2f30d37f38c9c43e47d312e7e5fe7ccadca3a783a3a1cb2135be9e11",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 49681366,
+                "cpu_ns": 10056347
+              },
+              "commit": {
+                "wall_ns": 86142374,
+                "cpu_ns": 28722606
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 93888049,
+                "cpu_ns": 30813662
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "f0dbd5d8351a802b831eabb7fb3aec76f78981aac0e86d35e7238e3b9ac1f009",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 209917066,
+                "cpu_ns": 102444644
+              },
+              "commit": {
+                "wall_ns": 143236952,
+                "cpu_ns": 43621068
+              },
+              "layout_id": "ee4862eaf97617a14aa01c34fee71476af7f850f6665583b609b6476ac7e8351",
+              "layout_bytes": 1000,
+              "new_layout_bytes": 1000,
+              "chunks": 8,
+              "unique_chunks": 8,
+              "new_chunks": 8,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 555016,
+              "added_frame_plus_layout_bytes": 556016,
+              "checkout": {
+                "wall_ns": 111916717,
+                "cpu_ns": 37037522
+              }
+            }
+          ]
+        },
+        "raw": {
+          "retained_frames": 1967325,
+          "retained_layouts": 1294,
+          "retained_frame_plus_layout_bytes": 1968619,
+          "unique_chunks": 6,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 6,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 8979847,
+            "cpu_ns": 9230639
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "46850e9cdea0af067356bd14e094a6a54df9eca990f3d2a0d9767d030ffce5f2",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 59470627,
+                "cpu_ns": 10522442
+              },
+              "commit": {
+                "wall_ns": 72185291,
+                "cpu_ns": 11288125
+              },
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461820,
+              "added_frame_plus_layout_bytes": 462091,
+              "checkout": {
+                "wall_ns": 66352569,
+                "cpu_ns": 5004316
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+              "snapshot": "46850e9cdea0af067356bd14e094a6a54df9eca990f3d2a0d9767d030ffce5f2",
+              "artifact_id": "a85ca0003999e843dfd4645feea1a0fcc5dd38a9af4ef4c4b4905e94790d67d6",
+              "content_hash": "779c6e8e4f434938707664594ad6a6dc3463193823546e97b7763a785b41724a",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 31106025,
+                "cpu_ns": 6629867
+              },
+              "commit": null,
+              "layout_id": "946e09a20091c0c1405c8fec7206d2f0be947949a14089d7b5412f21c11cac37",
+              "layout_bytes": 271,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 498014,
+              "reused_frame_bytes": 461820,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 65448367,
+                "cpu_ns": 4441142
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+              "snapshot": "132eafe3f2f35f733f46ad64f1836d2043d61333114fd63e7a3c1855430fa011",
+              "artifact_id": "782b2e9bc2a90d513e0573d907b1287078a84e7b68dfed904439c734d0edaac3",
+              "content_hash": "e9d88470cd127f881c91f072489621a263ea513a50cccb0bbcb30a2489ab2311",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 54456528,
+                "cpu_ns": 9532162
+              },
+              "commit": {
+                "wall_ns": 66299741,
+                "cpu_ns": 7528377
+              },
+              "layout_id": "f486a476413d28ebf15676e9f6a95437d6ccefe6d52d666dd7820a8e92798a3a",
+              "layout_bytes": 271,
+              "new_layout_bytes": 271,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 461993,
+              "added_frame_plus_layout_bytes": 462264,
+              "checkout": {
+                "wall_ns": 57500296,
+                "cpu_ns": 4259761
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+              "snapshot": "b8fe19521f202bb83eb65199c657833fd67e940be17f3ca841d8f79c18c791cd",
+              "artifact_id": "4ae0b4506ed9113d2096447474ef4155bac5f7bc5d405e8792a36642fee60cd9",
+              "content_hash": "9fbb60d5f8d2d419bd1e7719f08840c6b45596d6a9e2dc32dbf184a74c320bf4",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 46915765,
+                "cpu_ns": 8147592
+              },
+              "commit": {
+                "wall_ns": 47753375,
+                "cpu_ns": 7210578
+              },
+              "layout_id": "831b2d272202384aee54cab7e3a19f39286c350ee044c6e87f66283063f871b1",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 469514,
+              "added_frame_plus_layout_bytes": 469890,
+              "checkout": {
+                "wall_ns": 69238631,
+                "cpu_ns": 4476802
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+              "snapshot": "2aa628a400c2f30beabed1f520b1f935f3e3bdc69d0b68c95ba2f1d73fc4cd19",
+              "artifact_id": "c653f27aa42055c7d9d0e8f6773234d013ca4be5b104d4ee2b85057d1ed26c25",
+              "content_hash": "8936234e7f13f5dad198b9ade3807fefc0f795b8ed732d3f922ef6feeaf8494f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 63526844,
+                "cpu_ns": 9315133
+              },
+              "commit": {
+                "wall_ns": 65248922,
+                "cpu_ns": 6866957
+              },
+              "layout_id": "0fbf545409a6c10091e9d9fe896d09a4e08640742f8e2c8167e3aa7dc395d989",
+              "layout_bytes": 376,
+              "new_layout_bytes": 376,
+              "chunks": 2,
+              "unique_chunks": 2,
+              "new_chunks": 2,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 573998,
+              "added_frame_plus_layout_bytes": 574374,
+              "checkout": {
+                "wall_ns": 69664609,
+                "cpu_ns": 4313865
+              }
+            }
+          ]
+        }
+      },
+      "prusa-seam": {
+        "raw": {
+          "retained_frames": 10608989,
+          "retained_layouts": 1413,
+          "retained_frame_plus_layout_bytes": 10610402,
+          "unique_chunks": 7,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 7,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 36138231,
+            "cpu_ns": 37377194
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "b5b938a6579e3de74f648c22562db40c8abfac927358b2fa9c7156d7b3657515",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 156244461,
+                "cpu_ns": 23169505
+              },
+              "commit": {
+                "wall_ns": 95497037,
+                "cpu_ns": 7811775
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 459583018,
+                "cpu_ns": 73333511
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "b5b938a6579e3de74f648c22562db40c8abfac927358b2fa9c7156d7b3657515",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 23987968,
+                "cpu_ns": 6248155
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 73062075,
+                "cpu_ns": 19474763
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "38335018e40ba69fe66e66e5a6627f321eec1353384a16e8a51a3f710d0f3232",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 91790667,
+                "cpu_ns": 31745790
+              },
+              "commit": {
+                "wall_ns": 52900764,
+                "cpu_ns": 8307509
+              },
+              "layout_id": "8a6c1dbd34b4349edacc26d56a117f0ed00bb04b1c368dd231a48cc7aa954a73",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2375125,
+              "added_frame_plus_layout_bytes": 2375398,
+              "checkout": {
+                "wall_ns": 46126468,
+                "cpu_ns": 9169232
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "5431bf093f87ac018adae5818b22736099c398c0d3f0a412d78e079423abb7c3",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 233944896,
+                "cpu_ns": 146330291
+              },
+              "commit": {
+                "wall_ns": 148143084,
+                "cpu_ns": 63925156
+              },
+              "layout_id": "10111a392ae5fb268e1dc5032f01fe5c23b4fb2d0b4d48bd4b77a8b66bdb0f8f",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2383042,
+              "added_frame_plus_layout_bytes": 2383315,
+              "checkout": {
+                "wall_ns": 46488720,
+                "cpu_ns": 8557328
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "91c80fde7f07a6729213994ae270ba40ca79eabbb33f7b77d8b2e37322dfbbad",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 278161753,
+                "cpu_ns": 205393179
+              },
+              "commit": {
+                "wall_ns": 141337918,
+                "cpu_ns": 56237892
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 55011336,
+                "cpu_ns": 11790169
+              }
+            }
+          ]
+        },
+        "adaptive": {
+          "retained_frames": 8223555,
+          "retained_layouts": 2448,
+          "retained_frame_plus_layout_bytes": 8226003,
+          "unique_chunks": 15,
+          "fsck": {
+            "objects": 16,
+            "layouts": 4,
+            "chunks": 15,
+            "errors": [],
+            "deferred": []
+          },
+          "fsck_time": {
+            "wall_ns": 62352167,
+            "cpu_ns": 67135947
+          },
+          "revisions": [
+            {
+              "label": "public-original",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "6d7d74f51b3442f38d874709f5a5f50d26c3f6e192a5612d7a9302dfeadda471",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 123715370,
+                "cpu_ns": 75373670
+              },
+              "commit": {
+                "wall_ns": 99234598,
+                "cpu_ns": 10664524
+              },
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 273,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 1,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2364726,
+              "added_frame_plus_layout_bytes": 2364999,
+              "checkout": {
+                "wall_ns": 65502308,
+                "cpu_ns": 20124041
+              }
+            },
+            {
+              "label": "byte-identical-no-op",
+              "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+              "snapshot": "6d7d74f51b3442f38d874709f5a5f50d26c3f6e192a5612d7a9302dfeadda471",
+              "artifact_id": "9b1d40af0b49cce9967885387830248a66e16c0d48c979c934fe8b537414085b",
+              "content_hash": "080a548e815a4b995b31abf29c8976462ae7115c1da4b6fff65770db8569111f",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 41954122,
+                "cpu_ns": 8633123
+              },
+              "commit": null,
+              "layout_id": "a7125e9953ebdce28c84afaebd4ff6b7f2ecb3ef5131788dfad10472b1613705",
+              "layout_bytes": 273,
+              "new_layout_bytes": 0,
+              "chunks": 1,
+              "unique_chunks": 1,
+              "new_chunks": 0,
+              "reused_chunks": 1,
+              "reused_raw_bytes": 2514963,
+              "reused_frame_bytes": 2364726,
+              "new_frame_bytes": 0,
+              "added_frame_plus_layout_bytes": 0,
+              "checkout": {
+                "wall_ns": 62648031,
+                "cpu_ns": 17977603
+              }
+            },
+            {
+              "label": "local-metadata-edit",
+              "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+              "snapshot": "239fd96152f85e40c471de4dbe0819f1b4b52f2f7d72953f8482d4131f481b43",
+              "artifact_id": "994a0d4e3a58a4ad374c9f8571df0b22a144880816c8425a29623ce8b2d6fc57",
+              "content_hash": "d39dfc0b1fff50cafab65a8bdb382eeced9efecb09a4c48d2d3cd69159a321bd",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 195977917,
+                "cpu_ns": 80805781
+              },
+              "commit": {
+                "wall_ns": 95598248,
+                "cpu_ns": 10082202
+              },
+              "layout_id": "c9d0c0348a9f762cce3e887afa4b258c6db45e0376a6993c7141e593dbd24d80",
+              "layout_bytes": 788,
+              "new_layout_bytes": 788,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 6,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 2366595,
+              "added_frame_plus_layout_bytes": 2367383,
+              "checkout": {
+                "wall_ns": 64847732,
+                "cpu_ns": 18169843
+              }
+            },
+            {
+              "label": "reordered",
+              "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+              "snapshot": "1dcd230cf5ee5c2ab3b96481520a07593ac7b64a74fd8fb04ad53a558723f417",
+              "artifact_id": "6d5da0f333b463e5ee06ce71ba597fe1afe78ea53bdb8feb7eebfc8b35510701",
+              "content_hash": "fb4c4496e758d366b95cddec02ddb395f7100c12c00f33550b554e866e13fde6",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 136092365,
+                "cpu_ns": 42284437
+              },
+              "commit": {
+                "wall_ns": 108086507,
+                "cpu_ns": 10588931
+              },
+              "layout_id": "26648c7b75fff340fa91119852c157d5a1fe70229ace702c518325d64d25a294",
+              "layout_bytes": 793,
+              "new_layout_bytes": 793,
+              "chunks": 6,
+              "unique_chunks": 6,
+              "new_chunks": 4,
+              "reused_chunks": 2,
+              "reused_raw_bytes": 2508691,
+              "reused_frame_bytes": 2360476,
+              "new_frame_bytes": 6138,
+              "added_frame_plus_layout_bytes": 6931,
+              "checkout": {
+                "wall_ns": 85549076,
+                "cpu_ns": 18662206
+              }
+            },
+            {
+              "label": "archive-resave",
+              "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+              "snapshot": "e26dd759c9e468138979a5f8cb74c366aa9ffebd69ddf029f103a4c1265c91f7",
+              "artifact_id": "ef00e1a0766ff732655a063c5e590fecb2bf578c277b6f746d54d7842f2039d0",
+              "content_hash": "5d342e8975ff586cdbdc995cb2bb75e21ebe9b7ba898772b99a8fb2f0f6bde5d",
+              "wire_encoding": "raw-cdc",
+              "fallback_reason": "not_binary_stl",
+              "add": {
+                "wall_ns": 159095016,
+                "cpu_ns": 85311661
+              },
+              "commit": {
+                "wall_ns": 55436327,
+                "cpu_ns": 9899421
+              },
+              "layout_id": "88fbad6fc9fa7586ea73c8b681ce89af4a3004a3cb7c1d42d53e8aab0aa94f41",
+              "layout_bytes": 594,
+              "new_layout_bytes": 594,
+              "chunks": 4,
+              "unique_chunks": 4,
+              "new_chunks": 4,
+              "reused_chunks": 0,
+              "reused_raw_bytes": 0,
+              "reused_frame_bytes": 0,
+              "new_frame_bytes": 3486096,
+              "added_frame_plus_layout_bytes": 3486690,
+              "checkout": {
+                "wall_ns": 79456120,
+                "cpu_ns": 20719608
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "stage": "complete",
+  "corpus": {
+    "schema": 1,
+    "zlib": "1.3.1",
+    "models": [
+      {
+        "model": "freecad-bim",
+        "path": "model.FCStd",
+        "revisions": [
+          {
+            "label": "public-path-history",
+            "notes": "Change default to not include the icon file to the file thumbnail on save.",
+            "file": "freecad-bim-1.FCStd",
+            "bytes": 2084171,
+            "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282",
+            "original_commit": "f79a230db18e8117835c419eb2879aeabd6cc0fa"
+          },
+          {
+            "label": "public-path-history",
+            "notes": "BIM/Draft: fix paths related to example files",
+            "file": "freecad-bim-2.FCStd",
+            "bytes": 2091188,
+            "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b",
+            "original_commit": "5b872b59a1c6cc80efb6f3f99052069d3a7a7eda"
+          },
+          {
+            "label": "public-path-history",
+            "notes": "BIM: fix transparency of curtain walls in BIMExample.FCStd",
+            "file": "freecad-bim-3.FCStd",
+            "bytes": 2102550,
+            "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444",
+            "original_commit": "776b2f2d5ac64e0d5150ede18809e22e3a9d6125"
+          },
+          {
+            "label": "public-path-history",
+            "notes": "Add files via upload",
+            "file": "freecad-bim-4.FCStd",
+            "bytes": 2072786,
+            "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805",
+            "original_commit": "bfb72a6925d29de0b3321ba568dea1279d79d75b"
+          },
+          {
+            "label": "public-path-history",
+            "notes": "Updating example files",
+            "file": "freecad-bim-5.FCStd",
+            "bytes": 2111562,
+            "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932",
+            "original_commit": "20b531c4211f0f0b27f86f35ce6e4b00c322706d"
+          }
+        ]
+      },
+      {
+        "model": "consortium-gears",
+        "path": "model.3mf",
+        "revisions": [
+          {
+            "label": "public-original",
+            "notes": null,
+            "file": "consortium-gears-1.3mf",
+            "bytes": 498014,
+            "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+            "original_commit": "665e20dc4d7777fd4c9702bca86a2d4028440337"
+          },
+          {
+            "label": "byte-identical-no-op",
+            "notes": "Re-submit exact original ZIP bytes.",
+            "file": "consortium-gears-2.3mf",
+            "bytes": 498014,
+            "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc",
+            "original_commit": "665e20dc4d7777fd4c9702bca86a2d4028440337"
+          },
+          {
+            "label": "local-metadata-edit",
+            "notes": "Insert an XML comment in [Content_Types].xml; preserve every other compressed local record.",
+            "file": "consortium-gears-3.3mf",
+            "bytes": 498033,
+            "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209",
+            "original_commit": "665e20dc4d7777fd4c9702bca86a2d4028440337"
+          },
+          {
+            "label": "reordered",
+            "notes": "Reverse local and central-directory order; preserve each byte of every local record.",
+            "file": "consortium-gears-4.3mf",
+            "bytes": 498033,
+            "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1",
+            "original_commit": "665e20dc4d7777fd4c9702bca86a2d4028440337"
+          },
+          {
+            "label": "archive-resave",
+            "notes": "Repack with DEFLATE level 1; preserve uncompressed member contents and member order.",
+            "file": "consortium-gears-5.3mf",
+            "bytes": 573996,
+            "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c",
+            "original_commit": "665e20dc4d7777fd4c9702bca86a2d4028440337"
+          }
+        ]
+      },
+      {
+        "model": "prusa-seam",
+        "path": "model.3mf",
+        "revisions": [
+          {
+            "label": "public-original",
+            "notes": null,
+            "file": "prusa-seam-1.3mf",
+            "bytes": 2514963,
+            "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+            "original_commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+          },
+          {
+            "label": "byte-identical-no-op",
+            "notes": "Re-submit exact original ZIP bytes.",
+            "file": "prusa-seam-2.3mf",
+            "bytes": 2514963,
+            "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2",
+            "original_commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+          },
+          {
+            "label": "local-metadata-edit",
+            "notes": "Insert an XML comment in [Content_Types].xml; preserve every other compressed local record.",
+            "file": "prusa-seam-3.3mf",
+            "bytes": 2514979,
+            "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd",
+            "original_commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+          },
+          {
+            "label": "reordered",
+            "notes": "Reverse local and central-directory order; preserve each byte of every local record.",
+            "file": "prusa-seam-4.3mf",
+            "bytes": 2514979,
+            "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be",
+            "original_commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+          },
+          {
+            "label": "archive-resave",
+            "notes": "Repack with DEFLATE level 1; preserve uncompressed member contents and member order.",
+            "file": "prusa-seam-5.3mf",
+            "bytes": 3512331,
+            "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c",
+            "original_commit": "e60b8b119373cd1c0a97bb1c3812dbd0401b00e2"
+          }
+        ]
+      }
+    ]
+  },
+  "native": {
+    "filename": "_native.cpython-313-x86_64-linux-gnu.so",
+    "sha256": "055fbc6d46945e7e3b412d966f4e51f15f5ba2b4190b9073c8f4cac0cefc2a50",
+    "core_version": "0.3.0"
+  },
+  "comparison": {
+    "freecad-bim": {
+      "raw": {
+        "frame_plus_layout_bytes": 9125224,
+        "phases": {
+          "add": {
+            "median_ms": 124.541078,
+            "min_ms": 89.585548,
+            "max_ms": 265.141431,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 85.219973,
+            "min_ms": 55.884004,
+            "max_ms": 132.577823,
+            "samples": 15
+          },
+          "checkout": {
+            "median_ms": 57.52988,
+            "min_ms": 40.267712,
+            "max_ms": 92.688983,
+            "samples": 15
+          }
+        }
+      },
+      "adaptive": {
+        "frame_plus_layout_bytes": 9125224,
+        "phases": {
+          "add": {
+            "median_ms": 150.781088,
+            "min_ms": 91.608026,
+            "max_ms": 488.911069,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 79.276312,
+            "min_ms": 44.018307,
+            "max_ms": 143.022291,
+            "samples": 15
+          },
+          "checkout": {
+            "median_ms": 70.358373,
+            "min_ms": 46.406272,
+            "max_ms": 156.743065,
+            "samples": 15
+          }
+        }
+      },
+      "relative_bytes": 1.0,
+      "checkout_median_ratio": 1.2229883497062743,
+      "revisions": [
+        {
+          "label": "public-path-history",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1823262,
+            "new_layout_bytes": 379
+          },
+          "adaptive": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1823262,
+            "new_layout_bytes": 379
+          }
+        },
+        {
+          "label": "public-path-history",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1826953,
+            "new_layout_bytes": 379
+          },
+          "adaptive": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1826953,
+            "new_layout_bytes": 379
+          }
+        },
+        {
+          "label": "public-path-history",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1844459,
+            "new_layout_bytes": 379
+          },
+          "adaptive": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1844459,
+            "new_layout_bytes": 379
+          }
+        },
+        {
+          "label": "public-path-history",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1794710,
+            "new_layout_bytes": 380
+          },
+          "adaptive": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1794710,
+            "new_layout_bytes": 380
+          }
+        },
+        {
+          "label": "public-path-history",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 3,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1833838,
+            "new_layout_bytes": 485
+          },
+          "adaptive": {
+            "new_chunks": 3,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 1833838,
+            "new_layout_bytes": 485
+          }
+        }
+      ],
+      "retained_at_least_10_percent_less": false,
+      "checkout_median_within_2x": true
+    },
+    "consortium-gears": {
+      "raw": {
+        "frame_plus_layout_bytes": 1968619,
+        "phases": {
+          "add": {
+            "median_ms": 54.456528,
+            "min_ms": 18.587808,
+            "max_ms": 255.386336,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 66.77977949999999,
+            "min_ms": 47.753375,
+            "max_ms": 119.630242,
+            "samples": 12
+          },
+          "checkout": {
+            "median_ms": 72.44751600000001,
+            "min_ms": 45.065626,
+            "max_ms": 207.904417,
+            "samples": 12
+          }
+        }
+      },
+      "adaptive": {
+        "frame_plus_layout_bytes": 1950261,
+        "phases": {
+          "add": {
+            "median_ms": 77.686388,
+            "min_ms": 25.562273,
+            "max_ms": 209.917066,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 95.802423,
+            "min_ms": 50.929159,
+            "max_ms": 299.976256,
+            "samples": 12
+          },
+          "checkout": {
+            "median_ms": 63.364753500000006,
+            "min_ms": 34.862608,
+            "max_ms": 238.33064,
+            "samples": 12
+          }
+        }
+      },
+      "relative_bytes": 0.9906746810835413,
+      "checkout_median_ratio": 0.8746297595627709,
+      "revisions": [
+        {
+          "label": "public-original",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 461820,
+            "new_layout_bytes": 271
+          },
+          "adaptive": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 461820,
+            "new_layout_bytes": 271
+          }
+        },
+        {
+          "label": "byte-identical-no-op",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 0,
+            "reused_chunks": 1,
+            "reused_raw_bytes": 498014,
+            "new_frame_bytes": 0,
+            "new_layout_bytes": 0
+          },
+          "adaptive": {
+            "new_chunks": 0,
+            "reused_chunks": 1,
+            "reused_raw_bytes": 498014,
+            "new_frame_bytes": 0,
+            "new_layout_bytes": 0
+          }
+        },
+        {
+          "label": "local-metadata-edit",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 461993,
+            "new_layout_bytes": 271
+          },
+          "adaptive": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 461993,
+            "new_layout_bytes": 271
+          }
+        },
+        {
+          "label": "reordered",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 469514,
+            "new_layout_bytes": 376
+          },
+          "adaptive": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 469514,
+            "new_layout_bytes": 376
+          }
+        },
+        {
+          "label": "archive-resave",
+          "layout_changed": true,
+          "raw": {
+            "new_chunks": 2,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 573998,
+            "new_layout_bytes": 376
+          },
+          "adaptive": {
+            "new_chunks": 8,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 555016,
+            "new_layout_bytes": 1000
+          }
+        }
+      ],
+      "retained_at_least_10_percent_less": false,
+      "checkout_median_within_2x": true
+    },
+    "prusa-seam": {
+      "raw": {
+        "frame_plus_layout_bytes": 10610402,
+        "phases": {
+          "add": {
+            "median_ms": 121.101471,
+            "min_ms": 23.987968,
+            "max_ms": 2144.089071,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 88.119541,
+            "min_ms": 42.871999,
+            "max_ms": 148.143084,
+            "samples": 12
+          },
+          "checkout": {
+            "median_ms": 67.8210905,
+            "min_ms": 46.126468,
+            "max_ms": 459.583018,
+            "samples": 12
+          }
+        }
+      },
+      "adaptive": {
+        "frame_plus_layout_bytes": 8226003,
+        "phases": {
+          "add": {
+            "median_ms": 159.095016,
+            "min_ms": 25.557345,
+            "max_ms": 644.288715,
+            "samples": 15
+          },
+          "commit": {
+            "median_ms": 113.659972,
+            "min_ms": 55.436327,
+            "max_ms": 188.83023,
+            "samples": 12
+          },
+          "checkout": {
+            "median_ms": 84.14350400000001,
+            "min_ms": 64.847732,
+            "max_ms": 137.475042,
+            "samples": 12
+          }
+        }
+      },
+      "relative_bytes": 0.7752772232381017,
+      "checkout_median_ratio": 1.2406686972985197,
+      "revisions": [
+        {
+          "label": "public-original",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 2364726,
+            "new_layout_bytes": 273
+          },
+          "adaptive": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 2364726,
+            "new_layout_bytes": 273
+          }
+        },
+        {
+          "label": "byte-identical-no-op",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 0,
+            "reused_chunks": 1,
+            "reused_raw_bytes": 2514963,
+            "new_frame_bytes": 0,
+            "new_layout_bytes": 0
+          },
+          "adaptive": {
+            "new_chunks": 0,
+            "reused_chunks": 1,
+            "reused_raw_bytes": 2514963,
+            "new_frame_bytes": 0,
+            "new_layout_bytes": 0
+          }
+        },
+        {
+          "label": "local-metadata-edit",
+          "layout_changed": true,
+          "raw": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 2375125,
+            "new_layout_bytes": 273
+          },
+          "adaptive": {
+            "new_chunks": 6,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 2366595,
+            "new_layout_bytes": 788
+          }
+        },
+        {
+          "label": "reordered",
+          "layout_changed": true,
+          "raw": {
+            "new_chunks": 1,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 2383042,
+            "new_layout_bytes": 273
+          },
+          "adaptive": {
+            "new_chunks": 4,
+            "reused_chunks": 2,
+            "reused_raw_bytes": 2508691,
+            "new_frame_bytes": 6138,
+            "new_layout_bytes": 793
+          }
+        },
+        {
+          "label": "archive-resave",
+          "layout_changed": false,
+          "raw": {
+            "new_chunks": 4,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 3486096,
+            "new_layout_bytes": 594
+          },
+          "adaptive": {
+            "new_chunks": 4,
+            "reused_chunks": 0,
+            "reused_raw_bytes": 0,
+            "new_frame_bytes": 3486096,
+            "new_layout_bytes": 594
+          }
+        }
+      ],
+      "retained_at_least_10_percent_less": true,
+      "checkout_median_within_2x": true
+    }
+  },
+  "gate_met": false
+}

@@ -13,6 +13,8 @@ transfer_documentation:
     Compare both tables with the CSV samples under site/research/transfer-performance/ and keep
     shell timings that include command startup separate from the hosted measurements.
 invariants:
+- The Python CI job runs research.benchmarks.adaptive_history.test_gate with rebuilt bindings on synthetic
+  local ZIP histories. Real-file qualification and promotion evidence are separate research runs.
 - scripts/durability/ qualifies acknowledged writes by killing a whole virtual machine and recovering its disk
   on a new boot. scripts/durability/container.sh supplies QEMU, a kernel with matching modules and filesystem
   tools. None of them is a dependency of the package, the wheel or the solver plugins.
