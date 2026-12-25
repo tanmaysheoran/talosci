@@ -25,10 +25,28 @@ engineering_corpus:
 adaptive_history:
   guide: ../../research/benchmarks/adaptive_history/README.md
   evidence: ../../research/benchmarks/adaptive_history/results/report.json
+  control: ../../research/benchmarks/adaptive_history/results/reorder.json
+  publication:
+    article: ../../site/research/adaptive-chunking/index.html
+    paper: ../../site/research/adaptive-chunking/paper.pdf
+    author_edition: https://lackofabetter.work/technical-papers/adaptive-chunking/
+    storage: ../../site/research/adaptive-chunking/history.csv
+    timings: ../../site/research/adaptive-chunking/timings.csv
+    members: ../../site/research/adaptive-chunking/members.csv
+    verification: Compare the five increments and their running sums with the repeated storage
+      measurements for each model. Check both views, the script-free tables and the separate
+      timing medians. Trace wire payload offsets in local records before and after the reorder.
+    scope: One raw and one adaptive series per model from the three agreeing pairs. Plot bytes
+      added per observation or cumulative frame and layout lengths, scaling both policies together.
+      Single-write savings, share of total savings and full-history savings have different denominators.
   boundaries:
   - Validate offline inputs against pinned archive and blob identities. Alternate raw and opt-in runs on
     identical input bytes in fresh repositories. Compare distinct retained frames plus layouts after five
     observations and median checkout time. Verify direct reads, forced checkout and full fsck.
+  - Reuse the pinned corpus and paired runner for the separate reorder control. Compare one-step
+    reversal with a combined edit and reversal, then hold the final bytes constant and introduce
+    an intermediate edit. Check each target's artifact identity, repeatability of retained bytes
+    and clean restoration in every arm. Keep this control separate from the five-step threshold.
   - Distinguish the FreeCAD upstream history from two controlled 3MF package histories. Results do not
     qualify a default change. CI runs the synthetic offline gate without vendor files or network access.
 transfer_limits:
@@ -276,7 +294,8 @@ sources:
   research/benchmarks/adaptive_history/corpus.py: Verify pinned offline originals and derive a shared byte corpus.
   research/benchmarks/adaptive_history/benchmark.py: Alternate paired histories in isolated repositories and evaluate the promotion criteria.
   research/benchmarks/adaptive_history/measurement.py: Measure distinct frame and layout bytes, checkout time, reuse and byte identity.
-  research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package controls and native checkout with a synthetic history.
+  research/benchmarks/adaptive_history/reorder.py: Replay reversals with and without a separate XML edit and check matching targets.
+  research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package controls, matching targets and native checkout with synthetic histories.
   crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
   crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
     a supplied injective vertex map.
@@ -358,12 +377,15 @@ sources:
   research/ugrid_figures.py: Build the v5 cover, cell-order figure and chart values from the pinned files.
   scripts/benchmark_polymesh_delta.py: Benchmark an experimental lossless delta for binary OpenFOAM points
     files.
+  site/research/adaptive-chunking/index.html: Publish the archive study, per-write data, full paper and reproducible controls.
+  site/research/adaptive-chunking/study.css: Lay out the responsive storage explorer, table bars and print views.
+  site/research/adaptive-chunking/study.js: Select a model and compare added bytes or cumulative storage on one scale.
   site/research/codecs/index.html: Publish the interactive TalosCI codecs architecture and benchmark overview page.
   site/research/codecs/study.css: Style the codecs overview architecture diagram, interactive explorer, and mutation comparison cards.
   site/research/codecs/study.js: Drive the interactive codec pipeline explorer and re-export mutation comparisons from recorded measurements.
   site/research/compare.css: Style interactive cross-codec benchmark tables, filters, and chart panels.
   site/research/compare.js: Render interactive storage and throughput comparisons from published research datasets.
-  site/research/index.html: Feature the hosted transfer results alongside storage, UGRID and OpenFOAM CUDA studies.
+  site/research/index.html: Feature adaptive archive storage, transfer performance and the earlier mesh studies.
   site/research/lossless-ugrid/index.html: Publish the lossless AFLR3 UGRID storage study report and figures.
   site/research/lossless-ugrid/measurements.js: Store recorded NASA UGRID trial measurements consumed by the interactive study charts.
   site/research/lossless-ugrid/study.css: Style the lossless UGRID research article layout, callouts, and interactive charts.

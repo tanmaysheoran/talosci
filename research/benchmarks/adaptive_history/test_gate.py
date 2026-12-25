@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from .archives import read_archive, wire_records
 from .benchmark import run_study
 from .corpus import NO_OP, prepare
+from .reorder import replay
 
 CONTENT_TYPES = b"""<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -147,3 +148,24 @@ class HistoryTests(unittest.TestCase):
             )
             self.assertEqual(comparison["relative_bytes"], ratio)
             self.assertEqual(comparison["retained_at_least_10_percent_less"], ratio <= 0.9)
+
+    def test_reorder_separates_history_from_target_bytes(self):
+        with TemporaryDirectory() as tmp:
+            scratch = Path(tmp)
+            originals = scratch / "originals"
+            originals.mkdir()
+            sources, content = fixture(originals)
+            result = replay(sources, originals, scratch, pairs=1)
+            self.assertEqual(list(scratch.iterdir()), [originals])
+            self.assertEqual((originals / "synthetic.3mf").read_bytes(), content)
+            histories = result["histories"]
+            for mode in ("raw", "adaptive"):
+                reverse = histories["synthetic-reverse-only"][mode]
+                combined = histories["synthetic-combined"][mode]
+                separate = histories["synthetic-separate"][mode]
+                self.assertEqual([len(reverse), len(combined), len(separate)], [2, 2, 3])
+                self.assertEqual(reverse[0], combined[0])
+                self.assertEqual(separate[0], combined[0])
+                self.assertNotEqual(reverse[-1]["sha256"], combined[-1]["sha256"])
+                self.assertEqual(separate[-1]["sha256"], combined[-1]["sha256"])
+                self.assertEqual(separate[-1]["artifact_id"], combined[-1]["artifact_id"])

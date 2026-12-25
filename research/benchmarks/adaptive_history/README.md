@@ -51,3 +51,24 @@ Using the rebuilt Talos Python, run the synthetic test without any downloads or 
 ```
 
 It tests the ZIP transformations and input pin check, then runs both native arms in temporary repositories and verifies the no-op, retained bytes, restored history and integrity checks. Timing thresholds and savings are measured without assuming either for the synthetic fixture.
+
+## Does keeping the intermediate edit matter?
+
+Use the two pinned 3MF originals and the same environment as above. The [reorder control](reorder.py) accepts an existing scratch directory outside the checkout and originals directory. It writes JSON to standard output. Run with Python assertions enabled.
+
+```sh
+/path/to/rebuilt/python -B -m research.benchmarks.adaptive_history.reorder \
+  --originals "$ORIGINALS" --scratch "$SCRATCH"
+```
+
+The [recorded control](results/reorder.json) uses the release bindings built from `7ecc4a8` with two Rayon threads. Each model runs three histories under both policies, three alternating pairs apiece. `reverse-only` reverses the pinned original directly. `combined` writes the original and then observation four of the longer benchmark. `separate` inserts observation three before that same target. Each history starts in an empty repository. The runner checks restored bytes, artifact identity, native integrity and repeatable storage measurements. The JSON retains one copy of each set of matching rows. It omits timings.
+
+| Model and policy | Combined, retained bytes | Separate, retained bytes | Cost of extra version |
+| --- | ---: | ---: | ---: |
+| PrusaSlicer, ordinary | 4,748,314 | 7,123,712 | 2,375,398 |
+| PrusaSlicer, adaptive | 4,732,406 | 4,739,313 | 6,907 |
+| Cube gears, either | 931,981 | 1,394,245 | 462,264 |
+
+The cost of the extra version is the difference of the two history totals. The final write on the longer adaptive PrusaSlicer history added 6,931 bytes. The comparable target in the shorter history added 2,367,407. The two targets have identical content, artifact and layout IDs within each policy. Reversing the unedited PrusaSlicer original alone reused zero chunks and saved 15,914 bytes. The control passed 84 forced checkouts with matching historical reads and 36 clean integrity checks. It does not count toward the five-observation gate.
+
+[Read the interactive study](https://talosci.com/research/adaptive-chunking/) or the [full paper](https://lackofabetter.work/technical-papers/adaptive-chunking/).

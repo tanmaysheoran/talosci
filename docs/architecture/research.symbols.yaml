@@ -13,7 +13,8 @@ modules:
   research/benchmarks/adaptive_history/benchmark.py: {"symbols": ["isolated_environment", "main", "paired_runs", "run_study", "sha256_file"]}
   research/benchmarks/adaptive_history/corpus.py: {"symbols": ["input_bytes", "original_bytes", "plain_name", "prepare", "regular_bytes", "verify_inputs", "verify_sha"]}
   research/benchmarks/adaptive_history/measurement.py: {"symbols": ["compare", "compare.per_arm", "layout_for", "run_history", "run_history.inspect_layout", "stored_path", "timed"]}
-  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "fixture"]}
+  research/benchmarks/adaptive_history/reorder.py: {"symbols": ["main", "replay", "sequences", "storage_rows"]}
+  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "HistoryTests.test_reorder_separates_history_from_target_bytes", "fixture"]}
   research/benchmarks/baselines.py: {"symbols": ["Codec", "benchmark", "main", "measure", "sha256", "tool_metadata"]}
   research/benchmarks/check_ugrid_cuda.py: {"symbols": ["check"]}
   research/benchmarks/colab_gpu.sh: {"symbols": ["cleanup"]}
@@ -67,6 +68,9 @@ modules:
   research/figures.py: {"symbols": ["bars", "lines", "main", "results", "save"]}
   research/ugrid_figures.py: {"symbols": ["cover", "cover.line", "main", "order_figure"]}
   scripts/benchmark_polymesh_delta.py: {"symbols": ["HashedOutput", "HashedOutput.__init__", "HashedOutput.identity", "HashedOutput.write", "Sizes", "Sizes.total", "benchmark", "coordinate_bits", "decode", "decode.read", "decode.read_frame", "decode.read_metadata", "encode", "encode.write_frame", "encode.write_metadata", "file_identity", "label_deltas", "main", "new_output", "read_exact", "shuffle", "unshuffle"]}
+  site/research/adaptive-chunking/index.html: {"symbols": []}
+  site/research/adaptive-chunking/study.css: {"symbols": []}
+  site/research/adaptive-chunking/study.js: {"symbols": ["displayHistory"]}
   site/research/codecs/index.html: {"symbols": []}
   site/research/codecs/study.css: {"symbols": []}
   site/research/codecs/study.js: {"symbols": ["CODECS", "MUTATIONS", "codecGroup", "mutationGroup", "renderCodec", "renderMutation"]}

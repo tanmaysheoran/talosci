@@ -1,0 +1,7 @@
+model,mode,median_add_ms,median_checkout_ms,checkout_samples
+freecad-bim,raw,124.541078,57.52988,15
+freecad-bim,adaptive,150.781088,70.358373,15
+consortium-gears,raw,54.456528,72.44751600000001,12
+consortium-gears,adaptive,77.686388,63.364753500000006,12
+prusa-seam,raw,121.101471,67.8210905,12
+prusa-seam,adaptive,159.095016,84.14350400000001,12

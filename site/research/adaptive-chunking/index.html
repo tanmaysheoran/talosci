@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080b">
+  <title>The cost of reordering a 3MF file · TalosCI</title>
+  <meta name="description" content="How TalosCI stored a reordered 3MF archive in 6,931 new bytes. Explore three histories, the cost of each save and the case for keeping adaptive chunking opt-in.">
+  <meta name="author" content="Tanmay Sheoran">
+  <link rel="canonical" href="https://talosci.com/research/adaptive-chunking/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="The cost of reordering a 3MF file">
+  <meta property="og:url" content="https://talosci.com/research/adaptive-chunking/">
+  <meta property="og:image" content="https://talosci.com/research/adaptive-chunking/order.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Six files inside a 3MF archive reverse order. The model and thumbnail keep every byte.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../../styles/sections.css">
+  <link rel="stylesheet" href="../../styles/responsive.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+  <script defer src="study.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <nav class="wrap nav__bar" aria-label="Main">
+      <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../favicon.svg">TalosCI</a>
+      <a class="nav__link" href="../">All research</a>
+      <a class="btn btn--primary btn--sm" href="#histories">Compare histories <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+  <main>
+    <article>
+      <header class="wrap opening">
+        <div>
+          <small>Tanmay Sheoran · <time datetime="2026-12-25">25 December 2026</time></small>
+          <h1>The cost of reordering a 3MF file</h1>
+          <p>I reversed the order of six records inside a 3MF archive. Every triangle stayed put. TalosCI’s ordinary chunker needed <strong>2,383,315 new bytes</strong> to keep that revision. The adaptive writer needed <strong>6,931</strong>.</p>
+          <div class="links"><a href="paper.pdf" download>Download paper (PDF)</a><a href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Read full paper ↗</a></div>
+        </div>
+        <figure>
+          <img src="order.svg" width="1040" height="474" fetchpriority="high" alt="The model moves from fourth place to third, the thumbnail from second to fifth. All six ZIP records reverse order.">
+          <figcaption>PrusaSlicer seam test. Read each column from the top. The two highlighted payloads moved intact. Line width is for emphasis.</figcaption>
+        </figure>
+      </header>
+      <div class="wrap apply">
+        <h2 class="sec-h2">The model moved 30,639 bytes</h2>
+        <p>A 3MF file is a ZIP archive. The model inside this one starts at byte offset 35,858. Reverse the order of the records and it starts at 5,219. You could unzip both versions and get the same files. For version control, that still leaves a problem: how do you recover the exact archive the engineer saved?</p>
+        <p>The ordinary writer stored this archive in one chunk. Moving a single record changed the identity of the entire chunk. The adaptive writer had already split the previous revision into six pieces. It could point to the same <strong>2,473,530-byte model</strong> and <strong>35,161-byte thumbnail</strong> at their new positions.</p>
+        <p>That left four small chunks. They cost 6,138 bytes on disk. A 793-byte list of chunks and offsets, called a layout, brings the total to 6,931. An existing reader can put the bytes back together without opening a design application.</p>
+        <small><a href="members.csv" download>Check each member’s offsets, length and SHA-256 (CSV)</a></small>
+
+        <section id="histories" aria-labelledby="history-heading">
+          <h2 id="history-heading" class="sec-h2">What did the other saves cost?</h2>
+          <p>The reorder saved 99.71% on one write. Keeping the original, the XML edit and the resave brings that down to <strong>22.47% across the history</strong>. The cube gears and FreeCAD histories show how much the result depends on the file.</p>
+          <div class="explorer">
+            <div class="controls" hidden>
+              <label>History
+                <select id="model">
+                  <option value="prusa-seam">PrusaSlicer</option>
+                  <option value="consortium-gears">Cube gears</option>
+                  <option value="freecad-bim">FreeCAD BIM</option>
+                </select>
+              </label>
+              <label><input type="checkbox" id="cumulative"> Show running total</label>
+            </div>
+            <div class="chart" id="prusa-seam">
+              <h3>PrusaSlicer seam test · 3MF</h3>
+              <output id="prusa-seam-metric">Bytes added at each step · Longest bar: 3,486,690 bytes</output>
+              <table aria-label="PrusaSlicer seam test · 3MF" aria-describedby="prusa-seam-metric">
+                <thead><tr><th scope="col">Step</th><th scope="col">Ordinary</th><th scope="col">Adaptive</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Original</th>
+                    <td data-bytes="2364999" style="--length:67.8293%">2,364,999</td>
+                    <td data-bytes="2364999" style="--length:67.8293%">2,364,999</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Repeat</th>
+                    <td data-bytes="0" style="--length:0.0000%">0</td>
+                    <td data-bytes="0" style="--length:0.0000%">0</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">XML edit</th>
+                    <td data-bytes="2375398" style="--length:68.1276%">2,375,398</td>
+                    <td data-bytes="2367383" style="--length:67.8977%">2,367,383</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Reorder</th>
+                    <td data-bytes="2383315" style="--length:68.3547%">2,383,315</td>
+                    <td data-bytes="6931" style="--length:0.1988%">6,931</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Resave</th>
+                    <td data-bytes="3486690" style="--length:100.0000%">3,486,690</td>
+                    <td data-bytes="3486690" style="--length:100.0000%">3,486,690</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>The XML edit saved 8,015 bytes. The next write saved 2,376,384. Repacking every member eliminated the reuse, so the gap stopped growing.</p>
+            </div>
+            <div class="chart" id="consortium-gears">
+              <h3>3MF Consortium cube gears</h3>
+              <output id="consortium-gears-metric">Bytes added at each step · Longest bar: 574,374 bytes</output>
+              <table aria-label="3MF Consortium cube gears" aria-describedby="consortium-gears-metric">
+                <thead><tr><th scope="col">Step</th><th scope="col">Ordinary</th><th scope="col">Adaptive</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Original</th>
+                    <td data-bytes="462091" style="--length:80.4512%">462,091</td>
+                    <td data-bytes="462091" style="--length:80.4512%">462,091</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Repeat</th>
+                    <td data-bytes="0" style="--length:0.0000%">0</td>
+                    <td data-bytes="0" style="--length:0.0000%">0</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">XML edit</th>
+                    <td data-bytes="462264" style="--length:80.4814%">462,264</td>
+                    <td data-bytes="462264" style="--length:80.4814%">462,264</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Reorder</th>
+                    <td data-bytes="469890" style="--length:81.8091%">469,890</td>
+                    <td data-bytes="469890" style="--length:81.8091%">469,890</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Resave</th>
+                    <td data-bytes="574374" style="--length:100.0000%">574,374</td>
+                    <td data-bytes="556016" style="--length:96.8038%">556,016</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>The reorder cost the same both ways. All 18,358 bytes of savings came from different cuts on the resave, with zero reused chunks on that write.</p>
+            </div>
+            <div class="chart" id="freecad-bim">
+              <h3>FreeCAD BIMExample · FCStd</h3>
+              <output id="freecad-bim-metric">Bytes added at each step · Longest bar: 1,844,838 bytes</output>
+              <table aria-label="FreeCAD BIMExample · FCStd" aria-describedby="freecad-bim-metric">
+                <thead><tr><th scope="col">Step</th><th scope="col">Ordinary</th><th scope="col">Adaptive</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Version 1</th>
+                    <td data-bytes="1823641" style="--length:98.8510%">1,823,641</td>
+                    <td data-bytes="1823641" style="--length:98.8510%">1,823,641</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Version 2</th>
+                    <td data-bytes="1827332" style="--length:99.0511%">1,827,332</td>
+                    <td data-bytes="1827332" style="--length:99.0511%">1,827,332</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Version 3</th>
+                    <td data-bytes="1844838" style="--length:100.0000%">1,844,838</td>
+                    <td data-bytes="1844838" style="--length:100.0000%">1,844,838</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Version 4</th>
+                    <td data-bytes="1795090" style="--length:97.3034%">1,795,090</td>
+                    <td data-bytes="1795090" style="--length:97.3034%">1,795,090</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Version 5</th>
+                    <td data-bytes="1834323" style="--length:99.4300%">1,834,323</td>
+                    <td data-bytes="1834323" style="--length:99.4300%">1,834,323</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>All five upstream versions used identical layouts under both policies. Each history retained 9,125,224 bytes.</p>
+            </div>
+            <small>Bars start at zero and share one scale within the chosen view. Counts include distinct stored frames and layouts. Filesystem allocation, workspace files and other repository metadata are excluded.</small>
+          </div>
+          <p>For FreeCAD I used five consecutive versions from the upstream project. For the two 3MF files I repeated the original, added an XML comment, reversed the records and repacked the archive at DEFLATE level 1. The last step changes the compressed bytes even when the contents stay the same.</p>
+          <p>That distinction matters. These are controlled packaging edits on public models. The results don’t tell us how often a designer moving a fillet or changing a wall thickness will save this much space.</p>
+          <small><a href="history.csv" download>Download all 30 storage observations (CSV)</a> · <a href="https://github.com/tanmaysheoran/talosci/blob/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/research/benchmarks/adaptive_history/results/report.json">Inspect all three pairs and timings</a></small>
+        </section>
+
+        <section>
+          <h2 class="sec-h2">How TalosCI chooses a codec</h2>
+          <p>The artifact identifies the file. A separate layout tells TalosCI how to rebuild it. For binary STL, <code>mesh-cells-v1</code> can group nearby triangles and keep the information needed to undo the rearrangement. For volume meshes, <code>ugrid-v1</code> groups coordinates and connectivity. For OpenFOAM, <code>polymesh-delta-v1</code> can predict a new mesh from an earlier revision and store the exact corrections. <a href="../codecs/">See how the four codecs work</a>.</p>
+          <p>For ZIP archives, the new storage options change where the writer splits the file. They keep the existing <code>raw-cdc</code> encoding. The writer validates the directory and finds useful places to cut the original byte stream. Other format adapters can suggest cuts around compound-file streams, HDF5 payloads, Blender blocks, Maya commands, STEP entities or ANSYS CDB records.</p>
+          <p>TalosCI prices each distinct chunk missing from the store once, including its frame header, then adds the serialized layout. The alternative has to be cheaper on the current write. After storage, TalosCI reads the result back and verifies the length and content hash.</p>
+          <h3>What if you save one fewer version?</h3>
+          <p>I tried it both ways. First I saved the original seam object, then wrote the edited, reordered file in one go. Next I started over and kept the XML edit as its own revision. Both histories ended at exactly the same file.</p>
+          <figure>
+            <img src="paths.svg" width="760" height="302" alt="Raw storage grew from 4,748,314 to 7,123,712 bytes. Adaptive grew from 4,732,406 to 4,739,313.">
+            <figcaption>Adding the intermediate version cost 2,375,398 bytes with ordinary chunking. Adaptive storage needed just 6,907 extra bytes across the history.</figcaption>
+          </figure>
+          <p>The last write cost 6,931 bytes because the previous save had already split out the model and thumbnail. Go straight to that same final file and the adaptive writer needs 2,367,407 bytes. With cube gears, both writers paid the full 462,264 bytes to keep the extra version.</p>
+          <small><a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/adaptive_history#does-keeping-the-intermediate-edit-matter">Reproduce the shorter histories and check the arithmetic</a></small>
+        </section>
+
+        <section>
+          <h2 class="sec-h2">Why adaptive writes are still opt-in</h2>
+          <figure>
+            <img src="savings.svg" width="760" height="292" alt="The 10% savings rule was met by PrusaSlicer at 22.47%. FreeCAD saved 0% and cube gears saved 0.93%.">
+            <figcaption>Fewer retained bytes over each history. The 10% requirement applies to every model. Only the PrusaSlicer object cleared it.</figcaption>
+          </figure>
+          <p>Median add time increased for all three models. The largest increase was on PrusaSlicer, from 121 to 159 ms. Median checkout times stayed under our 2× ceiling: FreeCAD took 1.22× as long, cube gears 0.87× and PrusaSlicer 1.24×. We used three alternating pairs on one Linux host without flushing the page cache.</p>
+          <p>All 90 checkout and historical-read comparisons passed, as did 18 repository integrity checks. The feature remains available through <code>codec.adaptive</code>. Before changing the default, we want more histories of real design work, including fresh exports that recompress the model.</p>
+          <small><a href="timings.csv" download>Download add and checkout medians (CSV)</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/research/benchmarks/adaptive_history">Repeat the benchmark</a></small>
+        </section>
+
+        <section>
+          <h2 class="sec-h2">What happens when you open the file?</h2>
+          <p>Storage, previews and engineering results each have a separate test. In an offline check on 38 public engineering files, an older client restored every byte from a repository written with adaptive storage. Three layouts changed, and all 38 artifact identities stayed the same.</p>
+          <p>For review, Workbench can show a reduced surface while preserving the source file. On a separate 996,996-triangle wing, the 50,000-triangle preview changed one silhouette sample in two 1280 × 720 views. At 250,000 triangles, every sampled point matched. Those two views cannot establish the accuracy of hidden surfaces.</p>
+          <p>We also checked what sits on the surface: exact STEP colors on 212 triangles, an embedded GLB texture and 229,584 Fluent field samples against the source HDF5 data. The viewer keeps a stored zero distinct from a missing result. A blank patch should never tell an engineer that the fluid is standing still.</p>
+          <small><a href="https://github.com/tanmaysheoran/talosci/tree/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/research/benchmarks/engineering">See the files, checks and limits</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/docs-site/src/content/docs/modelling/models-and-formats.md">Supported formats</a></small>
+        </section>
+        <footer class="links">
+          <a href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Full paper and references ↗</a>
+          <a href="paper.pdf" download>Download PDF</a>
+          <a href="../">All research →</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

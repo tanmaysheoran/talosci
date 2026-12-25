@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="474" viewBox="0 0 1040 474" font-family="Arial, Helvetica, sans-serif">
+  <title>Six ZIP members change places in the PrusaSlicer seam test</title>
+  <desc>The thumbnail moves from second to fifth. The model moves from fourth to third. Each local record stays byte-identical. Line weights highlight the two isolated payloads and do not encode size.</desc>
+  <rect width="1040" height="474" fill="#0b101b"/>
+  <text x="250" y="52" text-anchor="end" font-size="22" fill="#f6f8fc" font-weight="bold">After XML edit</text><text x="790" y="52" text-anchor="start" font-size="22" fill="#f6f8fc" font-weight="bold">After reorder</text>
+  <path d="M283 45 H756 m-10 -9 10 9 -10 9" fill="none" stroke="#65748c" stroke-width="2"/>
+  <g fill="none">
+  <path d="M283 104 C490 104 550 414 757 414" stroke="#0b101b" stroke-width="10"/>
+  <path d="M283 104 C490 104 550 414 757 414" stroke="#566277" stroke-width="4"/>
+  <circle cx="283" cy="104" r="5" fill="#566277"/>
+  <circle cx="757" cy="414" r="5" fill="#566277"/>
+  <path d="M283 414 C490 414 550 104 757 104" stroke="#0b101b" stroke-width="10"/>
+  <path d="M283 414 C490 414 550 104 757 104" stroke="#566277" stroke-width="4"/>
+  <circle cx="283" cy="414" r="5" fill="#566277"/>
+  <circle cx="757" cy="104" r="5" fill="#566277"/>
+  <path d="M283 228 C490 228 550 290 757 290" stroke="#0b101b" stroke-width="10"/>
+  <path d="M283 228 C490 228 550 290 757 290" stroke="#566277" stroke-width="4"/>
+  <circle cx="283" cy="228" r="5" fill="#566277"/>
+  <circle cx="757" cy="290" r="5" fill="#566277"/>
+  <path d="M283 352 C490 352 550 166 757 166" stroke="#0b101b" stroke-width="10"/>
+  <path d="M283 352 C490 352 550 166 757 166" stroke="#566277" stroke-width="4"/>
+  <circle cx="283" cy="352" r="5" fill="#566277"/>
+  <circle cx="757" cy="166" r="5" fill="#566277"/>
+  <path d="M283 166 C490 166 550 352 757 352" stroke="#0b101b" stroke-width="19"/>
+  <path d="M283 166 C490 166 550 352 757 352" stroke="#ffc486" stroke-width="13"/>
+  <circle cx="283" cy="166" r="6.76" fill="#ffc486"/>
+  <circle cx="757" cy="352" r="6.76" fill="#ffc486"/>
+  <path d="M283 290 C490 290 550 228 757 228" stroke="#0b101b" stroke-width="30"/>
+  <path d="M283 290 C490 290 550 228 757 228" stroke="#86baff" stroke-width="24"/>
+  <circle cx="283" cy="290" r="12.48" fill="#86baff"/>
+  <circle cx="757" cy="228" r="12.48" fill="#86baff"/>
+  </g>
+  <g font-size="28">
+  <g fill="#a4b1c8">
+    <text x="250" y="112" text-anchor="end">Content types</text>
+    <text x="790" y="422">Content types</text>
+  </g>
+  <g fill="#ffc486" font-weight="bold">
+    <text x="250" y="174" text-anchor="end">Thumbnail</text>
+    <text x="790" y="360">Thumbnail</text>
+  </g>
+  <g fill="#a4b1c8">
+    <text x="250" y="236" text-anchor="end">Relationships</text>
+    <text x="790" y="298">Relationships</text>
+  </g>
+  <g fill="#86baff" font-weight="bold">
+    <text x="250" y="298" text-anchor="end">3D model</text>
+    <text x="790" y="236">3D model</text>
+  </g>
+  <g fill="#a4b1c8">
+    <text x="250" y="360" text-anchor="end">Print config</text>
+    <text x="790" y="174">Print config</text>
+  </g>
+  <g fill="#a4b1c8">
+    <text x="250" y="422" text-anchor="end">Model config</text>
+    <text x="790" y="112">Model config</text>
+  </g>
+  </g>
+</svg>

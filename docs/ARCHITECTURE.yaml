@@ -39,6 +39,8 @@ planning_references:
     fluent_fields: {owner: architecture/server.yaml, verification: ../research/benchmarks/engineering/results/scene-oracles.json}
     follow_up: [P3-21, P3-22, P4-21, P4-22]
     archive_qualification: ../research/benchmarks/adaptive_history/README.md
+    archive_article: ../site/research/adaptive-chunking/index.html
+    reorder_control: ../research/benchmarks/adaptive_history/results/reorder.json
     supported_views: ../docs-site/src/content/docs/modelling/models-and-formats.md
     optional_components: ../docs-site/src/content/docs/start/installation.md
     scope: Adaptive layout selection, engineering inspection, progressive previews and revision-bound engineering scenes.
@@ -395,6 +397,11 @@ flows:
   - storage
   - remotes
   - server
+  adaptive_storage_publication:
+  - research
+  - storage
+  - bindings
+  - tooling
   transfer_research_publication:
   - research
   - tooling
