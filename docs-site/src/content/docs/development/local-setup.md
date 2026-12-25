@@ -42,6 +42,7 @@ Every extra includes the base VCS:
 | `server` | `ci` plus FastAPI, Uvicorn, Argon2 and WebSockets for the Workbench and API |
 | `mcp` | `ci` plus the MCP SDK |
 | `cad` | `cascadio` and `trimesh` for STEP and IGES tessellation |
+| `fluent` | `h5py` and NumPy for Fluent HDF5 mesh and field previews with `server` |
 | `sso` | `server` plus PyJWT for OIDC token checks |
 | `aero` | `ci` plus the `talosci-motorsport` plugin, which brings NeuralFoil |
 | `lapsim` | `ci` plus `talosci-lapsim-plugin` and the standalone `talosci-lapsim` |

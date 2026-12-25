@@ -205,12 +205,13 @@ want, or select `all`. Include any extras you want to keep each time you sync.
 | `server` | `ci` | Local or hosted Workbench and API |
 | `mcp` | `ci` | MCP tools for engineering agents |
 | `cad` | VCS | STEP/IGES tessellation |
+| `fluent` | VCS | Fluent HDF5 mesh and field previews. Install alongside `server` on the Workbench host. |
 | `sso` | `server` | OIDC token verification for single sign-on |
 | `aero` | `ci` | Motorsport plugin: wing geometry, NeuralFoil, examples, design reports |
 | `lapsim` | `ci` | Lap simulation plugin and solver |
 | `openfoam` | `ci` | OpenFOAM plugin: CFD workers and studies |
 | `motorsport` | `aero`, `lapsim`, `openfoam` | Full rear-wing workflow |
-| `all` | `motorsport`, `server`, `sso`, `cad`, `mcp` | All optional components |
+| `all` | `motorsport`, `server`, `sso`, `cad`, `fluent`, `mcp` | All optional components |
 
 ```bash
 uv sync --locked --no-dev --extra server --extra cad
