@@ -82,6 +82,8 @@ invariants:
   Link numbered handoffs in the repository's enhancement plans/ directory from future enhancement plans/README.md.
   Area and family guides under future enhancement plans/ each have a README.md. Check that
   every format plan appears in its family guide and the filename lookup, including competing interpretations.
+  Enhancement 4 uses future enhancement plans/4-enhanchment-plans/README.md for cross-format policy
+  and release tests. Its family handoffs link to the shared codec catalog for names and dialects.
   Proposed paths and symbols stay outside the live source and symbol inventories until implemented.
 - The installer builds in a separate directory before replacing owned links. Use online SQLite backup for live
   databases. Assemble the landing page in fixed fragment order. Compare source signatures without rewriting

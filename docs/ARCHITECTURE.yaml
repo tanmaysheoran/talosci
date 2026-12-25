@@ -29,6 +29,12 @@ planning_references:
     related_proposals: [P3-11, P4-16]
     scope: Flat polyMesh storage, regional three-way merge, regeneration, validation and review.
     follow_up: Measure codec and checkout performance separately after correctness qualification.
+  adaptive_engineering:
+    design: future enhancement plans/4-enhanchment-plans/README.md
+    qualification: future enhancement plans/4-enhanchment-plans/verification.md
+    scope: Adaptive layout selection, engineering inspection and progressive model previews.
+    dependencies: [storage, mesh, polymesh, repository, workspace, bindings, cli, server, workers, workbench]
+    status: Design and release criteria. Check the owning subsystems for supported readers and writers.
   engineering_formats:
     status: Proposed. For current support follow artifact_ingest, mesh_preview and step_iges_preview below.
     common_plan: future enhancement plans/codec/README.md
