@@ -114,12 +114,13 @@ invariants:
   site/research/. Check the research pages after changing it. The research pages repeat the navigation and
   footer markup of site-src/header.html and site-src/installation.html, so change them together.
 - scripts/check-site.py resolves href, src, srcset, data-model and script import references and rejects unused
-  files in site/styles/, site/scripts/, site/models/ and site/vendor/. Keep checkbox values in site-src/installation.html equal to the extras
-  in pyproject.toml, and the includes map in site/scripts/install.js equal to their dependencies.
-modules:
+  files in site/styles/, site/scripts/, site/models/ and site/vendor/. Keep checkbox values in
+  site-src/installation.html equal to the extras in pyproject.toml, and the includes map in
+  site/scripts/install.js equal to their dependencies.
 - The host keeps serving files after they are deleted from site/. To take a published file down, release an
   empty file at the same path, confirm the address is empty, then delete it in a later release.
   scripts/check-site.py accepts empty files for this step.
+modules:
 - path: scripts/quality/check.py
   responsibility: Enforce architecture ownership, comment hygiene, length limits, unsafe notes, and derived symbol inventories.
   functions:
