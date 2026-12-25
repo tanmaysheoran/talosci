@@ -58,7 +58,7 @@ fn real_structural_boundaries_and_selection() {
         );
         let fresh = choice.is_some();
         if let Some(plan) = choice {
-            let layout = plan.persist(&store, &bytes).unwrap();
+            let layout = plan.persist(&store).unwrap();
             assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == bytes);
         }
 
@@ -71,7 +71,7 @@ fn real_structural_boundaries_and_selection() {
             }
             structured_plan(&bytes, &seeded).unwrap().map(|plan| {
                 let new = plan.new_bytes;
-                let layout = plan.persist(&seeded, &bytes).unwrap();
+                let layout = plan.persist(&seeded).unwrap();
                 assert!(crate::mesh::decode_layout(&layout, &seeded).unwrap() == bytes);
                 new
             })
@@ -97,7 +97,7 @@ fn real_step_revision_reuses_the_data_section_after_a_header_edit() {
     let (_structured_dir, structured) = store();
     let (_raw_dir, raw) = store();
     let first = structured_plan(&bytes, &structured).unwrap().unwrap();
-    first.persist(&structured, &bytes).unwrap();
+    first.persist(&structured).unwrap();
     raw.put_stream(&bytes).unwrap();
 
     let mut revised = bytes;
@@ -118,7 +118,7 @@ fn real_step_revision_reuses_the_data_section_after_a_header_edit() {
         next.new_bytes, ordinary.new_bytes
     );
     assert!(next.new_bytes < ordinary.new_bytes);
-    let layout = next.persist(&structured, &revised).unwrap();
+    let layout = next.persist(&structured).unwrap();
     assert!(crate::mesh::decode_layout(&layout, &structured).unwrap() == revised);
 }
 
@@ -232,7 +232,7 @@ fn hdf5_reachable_legacy_chunks_and_contiguous_data_restore_with_reuse() {
     let cost = plan.new_bytes;
     assert!(cost < 6000);
     assert!(plan
-        .persist(&store, &first)
+        .persist(&store)
         .unwrap()
         .referenced_chunks()
         .contains(&reused));
@@ -240,7 +240,7 @@ fn hdf5_reachable_legacy_chunks_and_contiguous_data_restore_with_reuse() {
     second[10_000] ^= 1;
     let plan = structured_plan(&second, &store).unwrap().unwrap();
     assert!(plan.new_bytes < cost);
-    let layout = plan.persist(&store, &second).unwrap();
+    let layout = plan.persist(&store).unwrap();
     assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == second);
 }
 

@@ -13,7 +13,7 @@ Talos commits files, not interpretations of them. Every committed file has an id
 | --- | --- | --- |
 | Binary STL | `mesh-cells-v1` when eligible (on by default), otherwise `raw-cdc` | Geometry diffs, deviation heatmaps, watertightness, volume and frontal area, Workbench 3D view |
 | ASCII STL | `raw-cdc` (the mesh codec needs binary STL) | Workbench can convert it to binary as a new commit |
-| STEP / IGES | `raw-cdc` | Workbench tessellation and part tree with the `cad` extra; pipeline and CFD input |
+| STEP / IGES | `adaptive-streams-v1` for STEP when it saves space, otherwise `raw-cdc` | Workbench tessellation and part tree with the `cad` extra; pipeline and CFD input |
 | OBJ / PLY | `raw-cdc` | Workbench preview of polygonal meshes |
 | OpenFOAM `polyMesh` | `raw-cdc`, or `polymesh-delta-v1` when enabled | Compact storage of successive revisions; Workbench case summary and runs with the `openfoam` plugin |
 | AFLR3 UGRID | `raw-cdc`, or `ugrid-v1` when enabled | `talos mesh inspect`, boundary preview |

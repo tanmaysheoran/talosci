@@ -137,7 +137,9 @@ fn refusal(layout: &Layout, budget: u32, original: bool) -> Option<String> {
         LayoutBody::MeshCellsV1 { triangle_count, .. } => {
             (Some(u64::from(*triangle_count)), layout.size_bytes)
         }
-        LayoutBody::RawCdc { .. } => (None, layout.size_bytes),
+        LayoutBody::RawCdc { .. } | LayoutBody::AdaptiveStreamsV1 { .. } => {
+            (None, layout.size_bytes)
+        }
         LayoutBody::UgridV1 { grid, .. } => (
             Some(u64::from(grid.triangles) + 2 * u64::from(grid.quads)),
             0,

@@ -116,7 +116,7 @@ sources:
     §5.3–§5.5).
   crates/talos-core/src/mesh/cell.rs: GEOM blob (`"TMCG"`) encoder and hardened decoder (MESH_CODEC_PLAN.md
     §7.1 & §9.3).
-  crates/talos-core/src/mesh/decode.rs: Reconstruct byte-exact binary STL streams from mesh-cells-v1 layouts and chunk stores.
+  crates/talos-core/src/mesh/decode.rs: Reconstruct byte-exact files from every layout, decoding mesh-cells-v1 here and delegating the others.
   crates/talos-core/src/mesh/diff.rs: Cell-level and triangle-level exact multiset diff for `mesh-cells-v1`
     layouts (MESH_CODEC_PLAN.md §10.4).
   crates/talos-core/src/mesh/encode.rs: Canonicalize, spatially segment, and encode binary STL meshes into mesh-cells-v1 chunks.

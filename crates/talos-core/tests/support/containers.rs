@@ -45,6 +45,36 @@ pub fn zip(members: &[(String, Vec<u8>)], time: u16) -> Vec<u8> {
     out
 }
 
+fn stored_deflate(data: &[u8]) -> Vec<u8> {
+    let count = data.len().div_ceil(65_535).max(1);
+    let mut out = Vec::with_capacity(data.len() + count * 5);
+    for i in 0..count {
+        let block = &data[i * 65_535..data.len().min((i + 1) * 65_535)];
+        out.push(u8::from(i + 1 == count));
+        out.extend((block.len() as u16).to_le_bytes());
+        out.extend((!(block.len() as u16)).to_le_bytes());
+        out.extend(block);
+    }
+    out
+}
+
+/// The block container of newer SOLIDWORKS releases, with names rotated by `turn` bits.
+#[allow(dead_code)]
+pub fn solidworks(blocks: &[(String, Vec<u8>)], turn: u32) -> Vec<u8> {
+    let mut out = b"\xa2\x25\x75\x2e\0\0\0\x04".to_vec();
+    for (name, data) in blocks {
+        let packed = stored_deflate(data);
+        out.extend(b"\x9a\x01\x02\x03\x14\x00\x06\x00\x08\x00\0\0\0\0");
+        out.extend((data.len() as u32 ^ 0x5bd1_e995).to_le_bytes());
+        out.extend((packed.len() as u32).to_le_bytes());
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((name.len() as u32).to_le_bytes());
+        out.extend(name.bytes().map(|byte| byte.rotate_right(turn)));
+        out.extend(packed);
+    }
+    out
+}
+
 /// Large opaque parts followed by many small records, like a multi-part CAD project.
 pub fn project(seeds: &[u64]) -> Vec<(String, Vec<u8>)> {
     let mut members: Vec<_> = seeds

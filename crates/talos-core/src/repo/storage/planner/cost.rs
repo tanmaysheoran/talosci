@@ -16,6 +16,8 @@ pub(super) struct Priced {
     incompressible: HashSet<Hash>,
     /// New chunk frames, each distinct chunk once, plus the serialized layout.
     pub new_bytes: u64,
+    /// Whether the store already held at least one of the chunks.
+    pub reuses: bool,
 }
 
 fn batch_len() -> usize {
@@ -34,6 +36,7 @@ pub(super) fn price(
     let mut seen = HashSet::new();
     let mut incompressible = HashSet::new();
     let mut new_bytes = 0u64;
+    let mut reuses = false;
     loop {
         let batch: Vec<_> = slices.by_ref().take(batch_len()).collect();
         if batch.is_empty() {
@@ -62,6 +65,7 @@ pub(super) fn price(
                 if frame.is_none() {
                     incompressible.insert(chunk.hash);
                 }
+                reuses |= frame == Some(0);
                 new_bytes = add(new_bytes, frame.unwrap_or(raw_len))?;
             }
             chunks.push(chunk);
@@ -78,7 +82,20 @@ pub(super) fn price(
         chunks,
         incompressible,
         new_bytes,
+        reuses,
     }))
+}
+
+/// The highest ordinary cost at which a structured plan is still refused.
+///
+/// A plan that `starts_history` may cost up to one percent more than ordinary storage, because
+/// later saves can reuse its chunks. Any other plan must be strictly cheaper.
+pub(super) fn refusal_limit(new_bytes: u64, starts_history: bool) -> u64 {
+    if !starts_history {
+        return new_bytes;
+    }
+    let scaled = u128::from(new_bytes) * 100;
+    (scaled.div_ceil(101) as u64).saturating_sub(1)
 }
 
 fn add(total: u64, more: u64) -> Result<u64> {

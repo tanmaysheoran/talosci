@@ -1,4 +1,5 @@
 use super::*;
+use crate::streams;
 
 /// Byte-exact decoder for any `Layout`, verifying `content_hash`.
 pub fn decode_layout<S: ChunkSource + ?Sized>(layout: &Layout, source: &S) -> Result<Vec<u8>> {
@@ -8,6 +9,7 @@ pub fn decode_layout<S: ChunkSource + ?Sized>(layout: &Layout, source: &S) -> Re
             return PolyMeshDecoder::default().decode_bytes(layout, source);
         }
         LayoutBody::UgridV1 { .. } => return ugrid::decode_bytes(layout, source),
+        LayoutBody::AdaptiveStreamsV1 { .. } => return streams::decode_bytes(layout, source),
         LayoutBody::MeshCellsV1 {
             triangle_count,
             head,
@@ -103,6 +105,7 @@ pub(crate) fn decode_layout_to_file_with_cache<S: ChunkSource + ?Sized>(
         LayoutBody::RawCdc { chunks } => decode_raw_file(layout, chunks, source, dest_path),
         LayoutBody::PolyMeshDeltaV1 { .. } => polymesh.decode_file(layout, source, dest_path),
         LayoutBody::UgridV1 { .. } => ugrid::decode_file(layout, source, dest_path),
+        LayoutBody::AdaptiveStreamsV1 { .. } => streams::decode_file(layout, source, dest_path),
         LayoutBody::MeshCellsV1 { .. } => {
             let bytes = decode_layout(layout, source)?;
             atomic_write(dest_path, &bytes)

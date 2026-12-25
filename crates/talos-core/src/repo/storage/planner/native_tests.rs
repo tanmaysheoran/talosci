@@ -58,13 +58,13 @@ fn native_blender_handles_pointer_width_endianness_and_repeated_mesh_blocks() {
         store.put(&bytes[regions.payloads[0].clone()]).unwrap();
         let chosen = structured_plan(&bytes, &store).unwrap().unwrap();
         let size = chosen.new_bytes;
-        let original = chosen.persist(&store, &bytes).unwrap();
+        let original = chosen.persist(&store).unwrap();
         assert!(crate::mesh::decode_layout(&original, &store).unwrap() == bytes);
         let mut revised = bytes.clone();
         revised[20] ^= 1;
         let next = structured_plan(&revised, &store).unwrap().unwrap();
         assert!(next.new_bytes < size);
-        let layout = next.persist(&store, &revised).unwrap();
+        let layout = next.persist(&store).unwrap();
         assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == revised);
         for at in [
             7,
@@ -111,7 +111,7 @@ fn maya_iff_requires_an_enclosing_scene_and_a_complete_head() {
         let layout = structured_plan(&bytes, &store)
             .unwrap()
             .unwrap()
-            .persist(&store, &bytes)
+            .persist(&store)
             .unwrap();
         assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == bytes);
         assert!(native::maya(&bytes[..bytes.len() - 1]).is_none());
@@ -197,7 +197,7 @@ setAttr ".note" -type "string" ""#
                 .unwrap();
         }
         let structured = structured_plan(bytes, &store).unwrap().unwrap();
-        let layout = structured.persist(&store, bytes).unwrap();
+        let layout = structured.persist(&store).unwrap();
         assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == bytes);
     }
 }

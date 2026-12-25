@@ -21,12 +21,30 @@ An empty file needs no chunks. Up to 64 KiB fits in one. Above that, the FastCDC
 
 ## Let file structure guide the cuts
 
-For a project with large design archives, try `talos config codec.adaptive true` before staging a revision. A ZIP member or a stream in a compound file can move when a CAD tool saves an edit. Cutting at validated boundaries can let Talos reuse that data at its new position. Talos keeps the original compressed bytes, headers, padding and directory records.
+Ordinary chunks see only bytes. A small edit in a CAD tool can change most of a file's bytes even when the design barely changed. Talos can look inside the file and store what stays the same:
 
-The planner compares the stored sizes of distinct new chunks and their layout against ordinary chunking. Existing chunks cost no new storage. Ordinary chunking wins a tie. This extra comparison takes time and can leave storage unchanged, especially after a complete re-export.
+- **Compressed data** in ZIP packages, SolidWorks, HDF5, FBX and gzip files is unpacked, so an edit changes only the part it touches. Talos keeps the compressor settings and recreates the exact original bytes.
+- **STEP references** such as `#120` are stored relative to the entity being defined. Adding one entity renumbers the rest of the file, but the stored text stays the same.
+- **Base64 text** in VTK and glTF files is stored as the binary data it encodes.
+- **Arrays of numbers** are rearranged so that similar bytes sit together and compress better.
 
-The same opt-in planner can try boundaries from supported HDF5 dataset records, uncompressed Blender blocks, Maya records, STEP entities and Ansys CDB blocks. When a file does not pass the structural checks, the normal storage policy applies. Eligible binary STLs can also compare the stored cost of `mesh-cells-v1` against `raw-cdc`.
+STEP files use this by default. To use it for every file, run `talos config codec.adaptive true` before staging a revision.
 
-In paired histories, retained frame and layout savings were 0% for five FreeCAD revisions, 0.93% for a 3MF gears assembly and 22.47% for a 3MF seam test. The two 3MF histories used controlled package edits. Try the option on a copy of your own history before relying on a saving.
+Talos compares the exact stored size with ordinary chunks and keeps the cheaper one. A first save may cost up to 1% more, because later revisions can then reuse its parts. Before it stores a file this way, Talos rebuilds it and checks every byte.
 
-Use `talos config --unset codec.adaptive` to return to the default. Changing the preference leaves stored revisions alone. Readers follow the recorded byte ranges in the same `raw-cdc` layout, including during offline checkout.
+### What it saves
+
+| Files | Less storage than ordinary chunks |
+| --- | --- |
+| STEP, seven models with five controlled revisions each | 28–60% |
+| STAR-CCM+ `.sim`, histories of 3 and 4 files | 34% and 58% |
+| Blender and FBX, two revisions each | 57% and 56% |
+| FreeCAD, five upstream revisions | 38% |
+| 3MF, two models with controlled package edits | 54% and 76% |
+| VTK `.vtp` surfaces, two AhmedML cases | 36% |
+| Fluent HDF5 and legacy case files, single files | 9–15% |
+| PDF, one large slide deck | None |
+
+Unpacking has a cost. Talos has to compress the data again to restore the file, and one large archive member can't be split across processor cores. In our tests, FreeCAD, FBX and some 3MF and SolidWorks files took three to eight times longer to restore, though usually well under a second. That is why only STEP is on by default. Try the option on a copy of your own history first.
+
+Use `talos config codec.adaptive false` to switch it off, or `talos config --unset codec.adaptive` to return to the default. Changing the setting leaves stored revisions alone.

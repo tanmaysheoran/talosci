@@ -12,9 +12,11 @@ modules:
   research/benchmarks/adaptive_history/archives.py: {"symbols": ["assemble", "controlled", "read_archive", "rewrite", "wire_records"]}
   research/benchmarks/adaptive_history/benchmark.py: {"symbols": ["isolated_environment", "main", "paired_runs", "run_study", "sha256_file"]}
   research/benchmarks/adaptive_history/corpus.py: {"symbols": ["input_bytes", "original_bytes", "plain_name", "prepare", "regular_bytes", "verify_inputs", "verify_sha"]}
-  research/benchmarks/adaptive_history/measurement.py: {"symbols": ["compare", "compare.per_arm", "layout_for", "run_history", "run_history.inspect_layout", "stored_path", "timed"]}
+  research/benchmarks/adaptive_history/families.py: {"symbols": ["main", "prepare", "revisions", "summarize", "summarize.ratio"]}
+  research/benchmarks/adaptive_history/measurement.py: {"symbols": ["compare", "compare.per_arm", "layout_for", "run_history", "run_history.inspect_layout", "stored_path", "streams", "timed"]}
   research/benchmarks/adaptive_history/reorder.py: {"symbols": ["main", "replay", "sequences", "storage_rows"]}
-  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "HistoryTests.test_reorder_separates_history_from_target_bytes", "fixture"]}
+  research/benchmarks/adaptive_history/step_edits.py: {"symbols": ["history", "insert_entity", "insert_entity.renumber", "move_point", "swap_halves"]}
+  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["FamilyTests", "FamilyTests.test_family_inputs_are_pinned", "FamilyTests.test_family_manifest_names_every_input_once", "FamilyTests.test_step_edits_change_only_what_they_name", "HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "HistoryTests.test_reorder_separates_history_from_target_bytes", "fixture", "pins"]}
   research/benchmarks/baselines.py: {"symbols": ["Codec", "benchmark", "main", "measure", "sha256", "tool_metadata"]}
   research/benchmarks/check_ugrid_cuda.py: {"symbols": ["check"]}
   research/benchmarks/colab_gpu.sh: {"symbols": ["cleanup"]}

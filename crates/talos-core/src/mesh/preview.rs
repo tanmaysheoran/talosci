@@ -90,8 +90,11 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
             let count = grid.triangles + 2 * grid.quads;
             soup_preview(&triangles, None, count, max_triangles)
         }
-        LayoutBody::RawCdc { chunks } => {
-            let raw = source.get_stream(chunks)?;
+        LayoutBody::RawCdc { .. } | LayoutBody::AdaptiveStreamsV1 { .. } => {
+            let raw = match &layout.body {
+                LayoutBody::RawCdc { chunks } => source.get_stream(chunks)?,
+                _ => crate::streams::decode_bytes(layout, source)?,
+            };
             if ugrid::looks_like_ugrid(&raw) {
                 return Err(TalosError::MeshCodec(
                     "preview is unavailable for UGRID files stored as raw-cdc".into(),

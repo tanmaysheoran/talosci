@@ -72,6 +72,9 @@ impl<'a, S: ChunkSource + ?Sized> LayoutVerifier<'a, S> {
                 decode_raw_to(layout, chunks, &self.source, &mut io::sink())
             }
             LayoutBody::PolyMeshDeltaV1 { .. } => self.polymesh.verify(layout, &self.source),
+            LayoutBody::AdaptiveStreamsV1 { .. } => {
+                crate::streams::decode_to(layout, &self.source, &mut io::sink())
+            }
             LayoutBody::UgridV1 { .. } | LayoutBody::MeshCellsV1 { .. } => self
                 .verify_file(layout)
                 .map_err(|error| explain(error, self.source.scratch)),

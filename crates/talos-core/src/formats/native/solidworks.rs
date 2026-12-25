@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
+use std::ops::Range;
+use std::time::Duration;
 
-use super::solidworks_blocks::{read, scan, Block};
+use super::solidworks_blocks::{read, scan, Block, MARKER};
 use crate::formats::container::cfb::{self, CompoundFile};
 use crate::formats::container::xml::{decode, Event, Reader};
-use crate::formats::input::{find, Budget, Parse};
+use crate::formats::input::{find, Budget, Limits, Parse};
 use crate::formats::metadata::SolidWorksMetadata;
 use crate::formats::probe::{ProbeInput, Signal};
 use crate::formats::registry::{FormatDescriptor, FormatReader, Input};
@@ -20,7 +22,6 @@ const DOCUMENT_STREAMS: &[&str] = &[
     "SwDocContentMgr",
 ];
 const MAX_PROPERTIES: usize = 256;
-const BLOCK_MARKER: &[u8] = b"\x14\x00\x06\x00\x08\x00";
 
 pub static READER: FormatReader = FormatReader {
     version: 1,
@@ -49,8 +50,26 @@ fn probe(input: &ProbeInput) -> Signal {
     if !input.hinted {
         return Signal::Absent;
     }
-    let plausible = cfb::has_signature(input.head) || find(input.head, BLOCK_MARKER).is_some();
+    let plausible = cfb::has_signature(input.head) || has_block_marker(input.head);
     Signal::when(plausible, "no known SOLIDWORKS container starts the file")
+}
+
+/// Whether the block container used by newer releases may start here.
+pub fn has_block_marker(head: &[u8]) -> bool {
+    find(head, MARKER).is_some()
+}
+
+/// Compressed stream ranges of a block container that names a document stream.
+///
+/// The result depends only on the bytes, so storage planning can rely on it.
+pub fn block_payloads(bytes: &[u8], max_blocks: usize) -> Option<Vec<Range<usize>>> {
+    let limits = Limits {
+        archive_entries: max_blocks,
+        wall_time: Duration::MAX,
+        ..Limits::default()
+    };
+    let blocks = scan(bytes, is_document_stream, &Budget::new(&limits)).ok()?;
+    (!blocks.is_empty()).then(|| blocks.iter().map(Block::payload).collect())
 }
 
 fn is_document_stream(name: &str) -> bool {

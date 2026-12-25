@@ -15,6 +15,8 @@ use containers::{compound, noise, project, zip};
 mod polymesh;
 #[path = "adaptive_storage/stl.rs"]
 mod stl;
+#[path = "adaptive_storage/streams.rs"]
+mod streams;
 
 const SEEDS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -22,14 +24,14 @@ fn repo(root: &Path, configure: impl FnOnce(&mut RepoConfig)) -> TalosRepo {
     drop(TalosRepo::init(root, true).unwrap());
     let path = root.join(".talos/config.toml");
     let mut config = RepoConfig::load(&path).unwrap();
-    assert!(!config.codec.adaptive);
+    assert_eq!(config.codec.adaptive, None);
     configure(&mut config);
     config.save(&path).unwrap();
     TalosRepo::open(root).unwrap()
 }
 
 fn adaptive(root: &Path) -> TalosRepo {
-    repo(root, |config| config.codec.adaptive = true)
+    repo(root, |config| config.codec.adaptive = Some(true))
 }
 
 fn add(repo: &TalosRepo, name: &str, bytes: &[u8], opts: &AddOptions) -> AddedFileReport {
@@ -142,15 +144,19 @@ fn a_revised_compound_file_reuses_unchanged_streams() {
 
 #[test]
 fn files_without_a_gain_keep_the_ordinary_layout_and_store_nothing_extra() {
-    let few = [
-        ("a.brp".to_string(), noise(1, 90_000)),
-        ("b.brp".into(), noise(2, 90_000)),
-    ];
+    let shared = noise(1, 2_000).repeat(10);
+    let repeated: Vec<_> = (0..12)
+        .map(|i| {
+            let mut data = shared.clone();
+            data[i * 100] ^= 1;
+            (format!("{i}.brp"), data)
+        })
+        .collect();
     let good = zip(&project(&SEEDS), 0);
     let mut encrypted = good.clone();
     encrypted[6] = 1;
     let cases = [
-        ("gainless.3mf", zip(&few, 0)),
+        ("costly.3mf", zip(&repeated, 0)),
         ("truncated.f3z", good[..good.len() - 9].to_vec()),
         ("encrypted.zip", encrypted),
         (
@@ -162,13 +168,26 @@ fn files_without_a_gain_keep_the_ordinary_layout_and_store_nothing_extra() {
         ("plain.bin", noise(4, 300_000)),
         ("lines.step", b"#1=POINT();\n".repeat(20_000)),
     ];
+    let unreadable = ["truncated.f3z", "encrypted.zip", "damaged.sldprt"];
     for (name, bytes) in cases {
         let temp = tempfile::tempdir().unwrap();
         let repo = adaptive(temp.path());
         let report = add(&repo, name, &bytes, &AddOptions::default());
         let layout = repo.load_layout(&report.content_hash).unwrap();
-        assert_eq!(layout, ordinary(&bytes), "{name}");
         assert_eq!(report.fallback_reason.as_deref(), Some("not_binary_stl"));
+        if unreadable.contains(&name) && layout != ordinary(&bytes) {
+            let plain = self::repo(&temp.path().join("plain"), |_| {});
+            add(&plain, name, &bytes, &AddOptions::default());
+            let cost = |repo: &TalosRepo, layout: &Layout| {
+                frames(repo, &stored(repo)) + serde_json::to_vec(layout).unwrap().len() as u64
+            };
+            assert!(
+                cost(&repo, &layout) < cost(&plain, &ordinary(&bytes)),
+                "{name}"
+            );
+        } else {
+            assert_eq!(layout, ordinary(&bytes), "{name}");
+        }
         let expected: BTreeSet<_> = layout.referenced_chunks().into_iter().collect();
         assert_eq!(stored(&repo), expected, "{name}");
         assert!(repo.read_artifact_bytes(&report.artifact_id).unwrap() == bytes);
@@ -191,7 +210,7 @@ fn explicit_choices_and_existing_layouts_take_precedence() {
     let layout = |repo: &TalosRepo| repo.load_layout(&plain.content_hash).unwrap();
     for (enabled, opts) in [(false, &defaults), (true, &raw), (true, &chosen)] {
         let temp = tempfile::tempdir().unwrap();
-        let repo = repo(temp.path(), |config| config.codec.adaptive = enabled);
+        let repo = repo(temp.path(), |config| config.codec.adaptive = Some(enabled));
         add(&repo, "a.zip", &bytes, opts);
         assert_eq!(layout(&repo), plain);
         let chunks = stored(&repo);
@@ -205,7 +224,7 @@ fn explicit_choices_and_existing_layouts_take_precedence() {
 
     let temp = tempfile::tempdir().unwrap();
     let repo = repo(temp.path(), |config| {
-        config.codec.adaptive = true;
+        config.codec.adaptive = Some(true);
         config.codec.mesh.enabled = false;
     });
     repo.ingest_bytes_with_config("a.zip", &bytes, &MeshCodecConfig::default())
@@ -236,7 +255,7 @@ fn ugrid_and_invalid_meshes_keep_their_layouts_with_adaptive_storage() {
     let layouts = [false, true].map(|enabled| {
         let temp = tempfile::tempdir().unwrap();
         let repo = repo(temp.path(), |config| {
-            config.codec.adaptive = enabled;
+            config.codec.adaptive = Some(enabled);
             config.codec.ugrid = true;
         });
         [
@@ -297,7 +316,7 @@ fn structured_layouts_survive_gc_push_and_lazy_clones() {
     for lazy in [false, true] {
         let root = temp.path().join(format!("clone-{lazy}"));
         let (clone, _) = TalosRepo::clone_local_remote(&url, root, "main", lazy).unwrap();
-        assert!(!clone.config().codec.adaptive);
+        assert_eq!(clone.config().codec.adaptive, None);
         if lazy {
             assert_eq!(clone.hydrate(&[]).unwrap(), ["a.zip"]);
         }

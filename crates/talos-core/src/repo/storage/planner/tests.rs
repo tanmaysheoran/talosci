@@ -1,6 +1,6 @@
 use super::regions::MIN_ISOLATED_BYTES;
 use super::*;
-use crate::cas::{ChunkSlice, ChunkSource, Layout, LayoutBody, CDC_MAX_SIZE};
+use crate::cas::{ChunkSlice, Layout, LayoutBody, CDC_MAX_SIZE};
 use crate::error::TalosError;
 
 #[path = "../../../../tests/support/containers.rs"]
@@ -247,7 +247,7 @@ fn a_plan_is_exact_and_loses_ties_without_writing() {
     let plan = structured_plan(&bytes, &store).unwrap().unwrap();
     assert!(store.list_all().unwrap().is_empty());
     let priced = plan.new_bytes;
-    let layout = plan.persist(&store, &bytes).unwrap();
+    let layout = plan.persist(&store).unwrap();
     let frames: u64 = store
         .list_all()
         .unwrap()
@@ -265,16 +265,33 @@ fn a_plan_is_exact_and_loses_ties_without_writing() {
     assert!(ordinary(exact).is_some());
     assert!(ordinary(exact - 1).is_none());
 
-    let plain = archive(
-        &[
-            ("a".into(), noise(71, 40_000)),
-            ("b".into(), noise(72, 40_000)),
-        ],
-        0,
-    );
     let before = store.list_all().unwrap().len();
-    assert!(structured_plan(&plain, &store).unwrap().is_none());
+    assert!(structured_plan(&crumbs(), &store).unwrap().is_none());
     assert_eq!(store.list_all().unwrap().len(), before);
+}
+
+/// Near-copies that only compress together, so cutting between them costs far more than one percent.
+fn crumbs() -> Vec<u8> {
+    let shared = noise(77, 2_000).repeat(10);
+    let members: Vec<_> = (0..12)
+        .map(|i| {
+            let mut data = shared.clone();
+            data[i * 100] ^= 1;
+            (format!("{i}.brp"), data)
+        })
+        .collect();
+    archive(&members, 0)
+}
+
+#[test]
+fn a_first_save_may_cost_one_percent_more_and_later_ones_nothing() {
+    for ordinary in [1u64, 99, 100, 101, 10_000, 10_100, 1 << 40, (1 << 40) + 7] {
+        let accepts = |plan: u64, starts| ordinary > cost::refusal_limit(plan, starts);
+        let most = ordinary + ordinary / 100;
+        assert!(accepts(most, true), "{ordinary}");
+        assert!(!accepts(most + 1, true), "{ordinary}");
+        assert!(accepts(ordinary - 1, false) && !accepts(ordinary, false));
+    }
 }
 
 #[test]
@@ -283,8 +300,10 @@ fn storing_a_plan_proves_the_input_and_reports_damage() {
     let (_dir, store) = store();
     let mut changed = bytes.clone();
     changed[100] ^= 1;
-    let plan = structured_plan(&bytes, &store).unwrap().unwrap();
-    assert!(plan.persist(&store, &changed).is_err());
+    let mut plan = structured_plan(&bytes, &store).unwrap().unwrap();
+    plan.bytes = &changed;
+    plan.parts = Separated::new(&changed, Vec::new(), &[]);
+    assert!(plan.persist(&store).is_err());
 
     let slices = zip::scan(&bytes).unwrap().slices(&bytes).unwrap();
     let wrong = cost::price(&store, Hash::ZERO, &bytes, slices.into_iter(), u64::MAX);
@@ -292,15 +311,16 @@ fn storing_a_plan_proves_the_input_and_reports_damage() {
     assert!(matches!(error, TalosError::ContentHashMismatch { .. }));
 
     let layout = structured_plan(&bytes, &self::store().1).unwrap().unwrap();
-    let layout: Layout = layout.persist(&store, &bytes).unwrap();
-    let LayoutBody::RawCdc { chunks } = &layout.body else {
-        panic!("expected raw-cdc");
-    };
-    assert!(store.get_stream(chunks).unwrap() == bytes);
+    let layout: Layout = layout.persist(&store).unwrap();
+    assert!(matches!(layout.body, LayoutBody::RawCdc { .. }));
+    assert!(crate::mesh::decode_layout(&layout, &store).unwrap() == bytes);
 }
 
 #[path = "structured_tests.rs"]
 mod structured;
+
+#[path = "solidworks_tests.rs"]
+mod solidworks_fixtures;
 
 #[path = "native_tests.rs"]
 mod native_fixtures;

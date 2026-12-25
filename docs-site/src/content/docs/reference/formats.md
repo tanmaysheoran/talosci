@@ -15,19 +15,26 @@ Talos keeps every original file byte-for-byte. A **codec** changes how those byt
 | `mesh-cells-v1` | Binary STL | On by default | Order- and rotation-invariant canonical triangles; store/restore exact bytes |
 | `ugrid-v1` | Binary AFLR3 volume mesh (`.b8`, `.lb8`, `.b4`, `.lb4`, unambiguous `.ugrid`) | `codec.ugrid true` | Requires no previous revision; unsupported inputs use raw |
 | `polymesh-delta-v1` | Compatible OpenFOAM `polyMesh` revision | `codec.polymesh_delta true` with a coherent raw anchor in `HEAD` or embedded in a flat v1 delta | Stores flat consecutive deltas anchored to verified raw streams; never chains deltas |
+| `adaptive-streams-v1` | STEP by default, any file over 64 KiB with `codec.adaptive true` | `codec.adaptive` | Unpacks compressed data, decodes Base64, separates STEP references and rearranges number arrays |
 
 The normal mesh size window is above 64 KiB and up to 2 GiB by default. `codec.mesh.max_bytes` lowers that ceiling. A specialized encoder falls back to `raw-cdc` when a file is ineligible, fails verification, or would not save storage.
 
 ## Switching codecs
 
 ```bash
-# STL is enabled by default; UGRID and OpenFOAM deltas are opt-in.
+# Binary STL and STEP are enabled by default. The rest are opt-in.
 talos config codec.adaptive true
 talos config codec.ugrid true
 talos config codec.polymesh_delta true
 ```
 
-`codec.adaptive` is optional. It compares actual new frame and layout costs before writing an eligible file. Structured cuts of original byte ranges keep the standard `raw-cdc` layout. Learn [which inputs qualify](/handbook/raw/#let-file-structure-guide-the-cuts).
+`codec.adaptive` takes three values:
+
+- `auto`, the default, covers STEP files.
+- `true` covers every file. Unpacked archives can take several times longer to add and restore.
+- `false` covers none.
+
+Talos compares the exact cost of new chunks and layouts before it writes a file, and keeps ordinary chunks when they are cheaper. Learn [how it works and what it saves](/handbook/raw/#let-file-structure-guide-the-cuts).
 
 For OpenFOAM, commit a raw baseline before adding a delta-encoded revision:
 
@@ -39,7 +46,7 @@ talos add case/constant/polyMesh
 talos commit -m "Revised mesh"
 ```
 
-Clients that read or restore a repository need support for every layout it references. A client that does not understand `ugrid-v1` or `polymesh-delta-v1` cannot restore those artifacts even though it may read the rest of the repository.
+Clients that read or restore a repository need support for every layout it references. A client that does not understand `ugrid-v1`, `polymesh-delta-v1` or `adaptive-streams-v1` cannot restore those artifacts even though it may read the rest of the repository.
 
 ## Inspect a revision
 

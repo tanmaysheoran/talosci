@@ -7,12 +7,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::cas::hash::Hash;
 use crate::cas::store::ChunkRef;
+use crate::cas::streams::StoredStream;
 use crate::error::{Result, TalosError};
 
 pub const ENCODING_RAW_CDC: &str = "raw-cdc";
 pub const ENCODING_MESH_CELLS_V1: &str = "mesh-cells-v1";
 pub const ENCODING_POLYMESH_DELTA_V1: &str = "polymesh-delta-v1";
 pub const ENCODING_UGRID_V1: &str = "ugrid-v1";
+pub const ENCODING_ADAPTIVE_STREAMS_V1: &str = "adaptive-streams-v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,6 +59,13 @@ impl PolyMeshRole {
     pub(crate) const OUTPUTS: [Self; 4] = [Self::Points, Self::Faces, Self::Owner, Self::Neighbour];
     pub(crate) const BASE_NAMES: [&'static str; 5] =
         ["points", "faces", "owner", "neighbour", "boundary"];
+
+    /// Whether `path` names a mesh file that deltas may later read as an ordinary raw stream.
+    pub(crate) fn is_base_path(path: &str) -> bool {
+        path.rsplit_once('/').is_some_and(|(dir, name)| {
+            (dir == "polyMesh" || dir.ends_with("/polyMesh")) && Self::BASE_NAMES.contains(&name)
+        })
+    }
 
     pub(crate) fn file_name(self) -> &'static str {
         match self {
@@ -155,6 +164,17 @@ pub enum LayoutBody {
         /// One transformed block per chunk; offsets exclude the 28-byte file header.
         chunks: Vec<ChunkRef>,
     },
+
+    #[serde(rename = "adaptive-streams-v1")]
+    AdaptiveStreamsV1 {
+        /// Instructions that rebuild the file from the other two streams.
+        recipe: StoredStream,
+        /// Container headers and other short gaps.
+        framing: StoredStream,
+        /// File contents, unpacked and rearranged where that saves space.
+        content: StoredStream,
+        chunks: Vec<ChunkRef>,
+    },
 }
 
 /// Partitioned streams of a validated `polymesh-delta-v1` layout.
@@ -225,6 +245,7 @@ impl Layout {
             LayoutBody::MeshCellsV1 { .. } => ENCODING_MESH_CELLS_V1,
             LayoutBody::PolyMeshDeltaV1 { .. } => ENCODING_POLYMESH_DELTA_V1,
             LayoutBody::UgridV1 { .. } => ENCODING_UGRID_V1,
+            LayoutBody::AdaptiveStreamsV1 { .. } => ENCODING_ADAPTIVE_STREAMS_V1,
         }
     }
 
@@ -252,6 +273,7 @@ impl Layout {
             LayoutBody::RawCdc { chunks } => validate_raw_cdc_chunks(self.size_bytes, chunks),
             LayoutBody::UgridV1 { .. } => crate::mesh::ugrid::validate(self).map(|_| ()),
             LayoutBody::PolyMeshDeltaV1 { .. } => self.validate_polymesh_delta(),
+            LayoutBody::AdaptiveStreamsV1 { .. } => self.split_adaptive_streams().map(|_| ()),
             LayoutBody::MeshCellsV1 { .. } => Ok(()),
         }
     }
@@ -351,7 +373,8 @@ impl Layout {
         match &self.body {
             LayoutBody::RawCdc { chunks }
             | LayoutBody::PolyMeshDeltaV1 { chunks, .. }
-            | LayoutBody::UgridV1 { chunks, .. } => {
+            | LayoutBody::UgridV1 { chunks, .. }
+            | LayoutBody::AdaptiveStreamsV1 { chunks, .. } => {
                 hashes.extend(chunks.iter().map(|c| c.hash));
             }
             LayoutBody::MeshCellsV1 {

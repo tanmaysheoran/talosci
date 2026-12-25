@@ -3,7 +3,8 @@ use std::ops::Range;
 use crate::cas::{chunk_ranges, ChunkSlice};
 
 pub(super) const MIN_ISOLATED_BYTES: usize = 16 * 1024;
-pub(super) const RECORD_GROUP_BYTES: usize = 32 * 1024;
+
+const RECORD_GROUP_BYTES: usize = 32 * 1024;
 
 /// Boundaries found in a container, as offsets into the original file.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -51,6 +52,19 @@ impl Regions {
             start = at;
         }
         (slices.len() > 1).then_some(slices)
+    }
+
+    /// Sorted offsets where a large payload or a mandatory break separates contents.
+    pub(super) fn edges(&self) -> Vec<usize> {
+        let payloads = self.payloads.iter();
+        let mut edges: Vec<_> = payloads
+            .filter(|payload| payload.len() >= MIN_ISOLATED_BYTES)
+            .flat_map(|payload| [payload.start, payload.end])
+            .chain(self.breaks.iter().copied())
+            .collect();
+        edges.sort_unstable();
+        edges.dedup();
+        edges
     }
 }
 

@@ -85,7 +85,7 @@ fn grouped_mesh_plans_are_the_same_with_adaptive_storage() {
     let run = |enabled: bool, force: bool| {
         let temp = tempfile::tempdir().unwrap();
         let repo = repo(temp.path(), |config| {
-            config.codec.adaptive = enabled;
+            config.codec.adaptive = Some(enabled);
             config.codec.polymesh_delta = true;
         });
         fs::create_dir_all(repo.root().join(MESH)).unwrap();

@@ -8,6 +8,10 @@ from time import perf_counter_ns, process_time_ns
 
 from .corpus import NO_OP, input_bytes, plain_name, regular_bytes
 
+LAZY_THRESHOLD = re.compile(r"^lazy_threshold_bytes = \d+$", re.MULTILINE)
+ALWAYS_EAGER = f"lazy_threshold_bytes = {2**62}"
+ENCODINGS = {"raw": ("raw-cdc",), "adaptive": ("raw-cdc", "adaptive-streams-v1")}
+
 
 def timed(call, *args, **kwargs):
     start_cpu = process_time_ns()
@@ -23,6 +27,21 @@ def stored_path(store, digest, suffix):
     return path
 
 
+def streams(layout):
+    """Split a layout's chunks into streams whose offsets each start at zero."""
+    chunks = layout["chunks"]
+    if layout["encoding"] == "raw-cdc":
+        return [(layout["size_bytes"], chunks)]
+    assert layout["encoding"] == "adaptive-streams-v1", layout["encoding"]
+    parts = []
+    for name in ("recipe", "framing", "content"):
+        count = layout[name]["chunk_count"]
+        parts.append((layout[name]["size"], chunks[:count]))
+        chunks = chunks[count:]
+    assert not chunks
+    return parts
+
+
 def layout_for(metadata, content_hash):
     with closing(
         sqlite3.connect((metadata / "index.sqlite").as_uri() + "?mode=ro", uri=True)
@@ -34,15 +53,16 @@ def layout_for(metadata, content_hash):
     path = stored_path(metadata / "store" / "objects", digest, ".json")
     data = path.read_bytes()
     layout = json.loads(data)
-    assert encoding == layout["encoding"] == "raw-cdc"
+    assert encoding == layout["encoding"]
     assert layout["type"] == "layout" and layout["content_hash"] == content_hash
-    offset = 0
     chunks = {}
-    for chunk in layout["chunks"]:
-        assert offset == chunk["offset"] and chunk["size"] > 0
-        offset += chunk["size"]
-        assert chunks.setdefault(chunk["hash"], chunk["size"]) == chunk["size"]
-    assert offset == layout["size_bytes"]
+    for size, part in streams(layout):
+        offset = 0
+        for chunk in part:
+            assert offset == chunk["offset"] and chunk["size"] > 0
+            offset += chunk["size"]
+            assert chunks.setdefault(chunk["hash"], chunk["size"]) == chunk["size"]
+        assert offset == size
     return digest, len(data), chunks, len(layout["chunks"])
 
 
@@ -78,11 +98,16 @@ def run_history(native, repository, run_root, corpus, model, mode):
     path = root / plain_name(model["path"])
     repo = repository.init(root, offline=True)
     assert repo.status()["offline"]
-    assert repo._native.config_get("codec.adaptive", False) == "false"
-    if mode == "adaptive":
-        repo.config_set("codec.adaptive", "true")
-        repo = repository.open(root)
-        assert repo._native.config_get("codec.adaptive", False) == "true"
+    config, replaced = LAZY_THRESHOLD.subn(
+        ALWAYS_EAGER, (metadata / "config.toml").read_text(encoding="utf-8")
+    )
+    assert replaced == 1
+    (metadata / "config.toml").write_text(config, encoding="utf-8")
+    repo = repository.open(root)
+    setting = {"raw": "false", "adaptive": "true"}[mode]
+    repo.config_set("codec.adaptive", setting)
+    repo = repository.open(root)
+    assert repo._native.config_get("codec.adaptive", False) == setting
 
     seen_frames, seen_layouts, rows = {}, {}, []
     for rev in model["revisions"]:
@@ -101,7 +126,7 @@ def run_history(native, repository, run_root, corpus, model, mode):
         else:
             (row,) = added
             assert row["path"] == path.name and row["size_bytes"] == len(data)
-            assert row["encoding"] == "raw-cdc" and row["hydration"] == "eager"
+            assert row["encoding"] in ENCODINGS[mode] and row["hydration"] == "eager"
             snapshot, commit_time = timed(
                 repo.commit, f"{len(rows) + 1}: {rev['label']}", author="CAD benchmark"
             )
@@ -196,7 +221,6 @@ def compare(model, runs):
                 "sha256",
                 "artifact_id",
                 "content_hash",
-                "wire_encoding",
                 "fallback_reason",
             ):
                 assert ordinary[identity] == candidate[identity], identity
@@ -212,6 +236,7 @@ def compare(model, runs):
             {
                 "label": ordinary["label"],
                 "layout_changed": ordinary["layout_id"] != candidate["layout_id"],
+                "encoding": candidate["wire_encoding"],
                 **{
                     arm: {
                         key: row[key]

@@ -2,8 +2,9 @@ schema_version: 1
 subsystem: repository
 purpose: Open a Talos repository and coordinate its typed services.
 invariants:
-- codec.adaptive is a repository preference. It defaults to false, is listed only when enabled
-  and does not change which layouts a client may restore.
+- codec.adaptive is a repository preference of auto, true or false. Unset reads as auto and is not listed. An
+  explicit value is kept and listed, so an opt-out outlives new defaults. The preference is not shared with
+  clones and does not change which layouts a client may restore.
 - Initialization confirms the project directory's name even on a retry, then syncs .talos and its parent
   before the first command can report success. Configuration, HEAD,
   promises and conflict files are replaced through cas/durability.rs with their directory entries.

@@ -52,6 +52,8 @@ def mesh_inspect(
         console.print(
             f"Patch stream: {rep['total_codec_bytes']} B before CAS framing (base excluded)"
         )
+    elif rep["encoding"] == "adaptive-streams-v1":
+        console.print(f"Streams:      {rep['total_codec_bytes']} B before CAS framing")
     elif rep["encoding"] == "ugrid-v1":
         grid = rep["ugrid"]
         console.print(f"UGRID:        {grid['byte_order']}-endian {grid['precision']}")

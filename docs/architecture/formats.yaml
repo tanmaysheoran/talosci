@@ -88,7 +88,7 @@ sources:
   crates/talos-core/src/formats/container/hdf5/links.rs: List supported group links without loading external targets.
   crates/talos-core/src/formats/container/hdf5/object.rs: Inspect supported HDF5 object headers, attributes and messages.
   crates/talos-core/src/formats/container/hdf5/values.rs: Decode a bounded subset of HDF5 types, shapes and data layouts.
-  crates/talos-core/src/formats/container/inflate.rs: Expand bounded DEFLATE payloads and return the consumed input length.
+  crates/talos-core/src/formats/container/inflate.rs: Expand bounded DEFLATE payloads for readers and the storage planner, returning the consumed input length.
   crates/talos-core/src/formats/container/xml.rs: Parse restricted XML metadata without resolving external entities.
   crates/talos-core/src/formats/container/zip.rs: Read checked member directories and bounded archive payloads in memory.
   crates/talos-core/src/formats/native/mod.rs: Group native design and digital content readers.
@@ -98,7 +98,7 @@ sources:
   crates/talos-core/src/formats/native/fusion.rs: Check Fusion manifests and paired data streams in designs and distributed packages.
   crates/talos-core/src/formats/native/maya_ascii.rs: Inspect static Maya commands, units, nodes and references as inert text.
   crates/talos-core/src/formats/native/maya_binary.rs: Inspect bounded Maya binary group records and version information.
-  crates/talos-core/src/formats/native/solidworks.rs: Report SOLIDWORKS stream evidence and properties while retaining candidate status for suffix-derived roles.
+  crates/talos-core/src/formats/native/solidworks.rs: Report SOLIDWORKS stream evidence and properties while retaining candidate status for suffix-derived roles, and give the storage planner block boundaries.
   crates/talos-core/src/formats/native/solidworks_blocks.rs: Validate supported block containers and embedded document streams.
   crates/talos-core/tests/format_inspection/main.rs: Register format family and snapshot integration checks.
   crates/talos-core/tests/format_inspection/archives.rs: Verify Fusion and FreeCAD structures and archive admission limits.
@@ -149,4 +149,7 @@ design_notes:
   crates/talos-core/src/formats/container/inflate.rs:
   - Use the pure Rust flate2 backend for bounded output and consumed byte counts. Require stream completion
     and check the zlib checksum before treating decompressed HDF5 values as evidence.
+  crates/talos-core/src/formats/native/solidworks.rs:
+  - block_payloads serves storage planning, so it sets no wall-clock limit. A layout choice must not depend on
+    how fast the machine is. Inspection keeps its own time limit.
 length_exceptions: {}

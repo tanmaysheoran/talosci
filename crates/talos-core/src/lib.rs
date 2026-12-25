@@ -21,6 +21,7 @@ pub mod objects;
 pub mod polymesh;
 pub mod remote;
 pub mod repo;
+mod streams;
 
 pub use error::{Result, TalosError};
 

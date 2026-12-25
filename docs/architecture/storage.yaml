@@ -97,15 +97,45 @@ modules:
     purpose: Encode bytes with an explicit mesh codec configuration, without adaptive storage, and store the
       resulting layout and artifact record.
 - path: crates/talos-core/src/repo/storage/planner.rs
-  responsibility: Choose between the mesh codecs, a structure-aware raw-cdc layout and ordinary raw-cdc for one file.
+  responsibility: Choose between the mesh codecs, structure-aware cuts, separated streams and ordinary raw-cdc for one file.
   types:
   - name: CodecPolicy
     kind: struct
-    purpose: Carry the mesh configuration, the adaptive opt-in and the layout replacement choice of one ingest.
+    purpose: Carry the mesh configuration, the adaptive scope and the layout replacement choice of one ingest.
   - name: StructureAdapter
     kind: struct
-    purpose: Pair container recognition with a scanner that returns reusable boundaries.
+    purpose: Pair container recognition with a scanner that returns reusable boundaries, and mark qualified families.
+- path: crates/talos-core/src/cas/streams.rs
+  responsibility: Define and validate the metadata of the adaptive-streams-v1 layout, specified in docs/spec/adaptive-streams-v1.md.
+  types:
+  - name: StoredStream
+    kind: struct
+    purpose: Record how many of a layout's chunks form one logical stream and its size.
+  functions:
+  - name: Layout::split_adaptive_streams
+    visibility: crate
+    purpose: Check every count, range and size, then return the recipe, framing and content chunk lists.
+- path: crates/talos-core/src/streams/unpack.rs
+  responsibility: Locate reproducible compressed streams in a file and separate it into framing and content.
+  functions:
+  - name: find
+    visibility: crate
+    purpose: Inflate whole payloads and embedded zlib or gzip streams that a known profile reproduces, then decode
+      long runs of Base64 text.
+  - name: Separated<'a>::references
+    visibility: crate
+    purpose: Separate numbered references from STEP text.
+- path: crates/talos-core/src/streams/rebuild.rs
+  responsibility: Rebuild the original bytes of an adaptive-streams-v1 layout in bounded parallel windows.
+  functions:
+  - name: decode_to
+    visibility: crate
+    purpose: Stream the original bytes to a writer and verify their content hash at the end.
 tests:
+- path: crates/talos-core/src/streams/tests.rs
+- path: crates/talos-core/src/streams/tests/text.rs
+- path: crates/talos-core/tests/adaptive_storage/streams.rs
+- path: crates/talos-core/src/repo/storage/planner/solidworks_tests.rs
 - path: crates/talos-core/tests/adaptive_storage.rs
 - path: crates/talos-core/tests/adaptive_storage/polymesh.rs
 - path: crates/talos-core/tests/adaptive_storage/stl.rs
@@ -205,6 +235,32 @@ sources:
     and prove the selected one.
   crates/talos-core/src/repo/storage/planner/regions.rs: Turn payload, record and mandatory boundaries into
     ordered chunks that cover a file.
+  crates/talos-core/src/repo/storage/planner/streams.rs: Price a file's separated streams at two chunk sizes,
+    then store and prove the selected layout.
+  crates/talos-core/src/repo/storage/planner/solidworks.rs: Locate the block payloads that newer SOLIDWORKS
+    releases write instead of a compound file.
+  crates/talos-core/src/cas/streams.rs: Define, build and validate adaptive-streams-v1 layout metadata.
+  crates/talos-core/src/streams/mod.rs: Export the adaptive-streams-v1 codec and its memory limits.
+  crates/talos-core/src/streams/planes.rs: Rearrange fixed-width binary records into byte planes and back.
+  crates/talos-core/src/streams/deflate.rs: Reproduce raw DEFLATE streams exactly with the bundled zlib and
+    identify the settings that wrote one.
+  crates/talos-core/src/streams/references.rs: Replace numbered references in text with a marker and store their
+    numbers relative to the entity being defined.
+  crates/talos-core/src/streams/base64.rs: Find canonical Base64 runs in text and convert them to binary and back.
+  crates/talos-core/src/streams/recipe.rs: Encode and validate the instruction stream that orders a file's
+    segments and chunk forms.
+  crates/talos-core/src/streams/unpack.rs: Find reproducible compressed streams and separate a file into framing
+    and content runs.
+  crates/talos-core/src/streams/rebuild.rs: Restore files from adaptive-streams-v1 layouts through bounded
+    parallel windows.
+  crates/talos-core/src/streams/tests.rs: Check transforms, stable codes, zlib output, malformed layouts and
+    recipes, and rebuilds at several thread counts.
+  crates/talos-core/src/streams/tests/text.rs: Check that renumbered references keep their text, that Base64 is
+    found and canonical, and that malformed reference blocks are rejected.
+  crates/talos-core/tests/adaptive_storage/streams.rs: Check savings, historical reads, damage reports, collection
+    and clones for separated layouts in real repositories.
+  crates/talos-core/src/repo/storage/planner/solidworks_tests.rs: Check block recognition under every name
+    rotation, reuse between revisions and declined input.
   crates/talos-core/src/repo/storage/planner/zip.rs: Validate a ZIP archive and locate its members and directory.
   crates/talos-core/src/repo/storage/planner/compound.rs: Validate a Compound File Binary container and locate
     its stream runs.
@@ -242,7 +298,22 @@ sources:
     on TalosRepo.
   crates/talos-core/src/repo/storage/read.rs: Resolve snapshot paths, validate indexed layouts and reconstruct
     historical bytes.
+safety:
+  crates/talos-core/src/streams/deflate.rs:
+    Encoder::new:
+    - Zeroed memory is zlib's documented initial state, with null allocators selecting its own. The box keeps
+      the address stable for zlib's internal back pointer.
+    - Only a successful deflateInit2_ call, which replaces both null allocators, makes every field valid.
+    Encoder::run:
+    - Both pointers and lengths describe live, separate slices, and zlib never writes through next_in.
+    Encoder::drop:
+    - The stream was initialized by deflateInit2_ and is released exactly once.
+  crates/talos-core/tests/adaptive_storage/streams.rs:
+    deflate:
+    - Both buffers outlive every call, and the boxed state keeps its address until deflateEnd releases it.
 length_exceptions:
+  crates/talos-core/src/streams/tests.rs: Every transform is checked against one set of layout builders and one
+    table of malformed recipes.
   crates/talos-core/src/cas/layout.rs: All layout variants implement one serialization and chunk reachability
     contract.
   crates/talos-core/src/cas/immutable/tests.rs: One parameterized fault matrix covers raw, compressed, verified
@@ -301,25 +372,90 @@ design_notes:
   - Confirmation checks a regular file, verifies its payload, syncs that file, then syncs the directory
     chain. There is no filename-only mode. Batch positions retain their original hash association.
   crates/talos-core/src/repo/storage/planner.rs:
-  - codec.adaptive defaults to false. Structured candidates stay raw-cdc schema 1; the existing STL candidate
-    stays mesh-cells-v1. Readers, transfers and collection use the same layouts as before. Container candidates
+  - codec.adaptive true considers every file and false none. Unset covers adapters marked qualified. Only STEP is.
+    A family qualifies with at least 10% lower retained storage and at most twice the median restore time on
+    three independent models with five revisions each. Unqualified families may restore several times slower,
+    because a compressed member must be recreated on one thread.
+  - A structured candidate is either a raw-cdc schema 1 layout with chosen
+    cuts or an adaptive-streams-v1 layout; the existing STL candidate stays mesh-cells-v1. All of them
     keep the ordinary artifact identity, kind and not_binary_stl fallback reason.
   - Precedence is a prepared polyMesh layout, a reusable indexed layout, enabled UGRID, STL, a structured
     plan, then ordinary raw-cdc. A forced raw add, a codec override or an explicit encoder configuration
     skips adaptive pricing, and codec.mesh settings do not control container planning.
-  - A candidate must cost strictly less than ordinary raw-cdc for this write. Cost is the new framed
-    bytes of distinct chunks plus the serialized layout. A plan that would pay back only in later revisions
-    is not chosen, so a container first stored with ordinary boundaries can keep them in later revisions.
+  - Take the cheapest of the adapter's cuts and the separated streams at two chunk sizes. Cost is the new
+    framed bytes of distinct chunks plus the serialized layout. The winner must cost strictly less than
+    ordinary raw-cdc, except when it starts a history. That is a plan which reuses no stored chunk and
+    either follows a recognized container or transforms something. It may cost up to one percent more,
+    because later saves can reuse its chunks. Finer cuts alone never get that allowance.
+  - Files without an adapter, or whose adapter declines them, still get the separated streams candidate. STEP
+    files separate their references instead of searching for compressed streams.
+  - The five mesh files under a polyMesh directory skip structured plans, because later deltas read them as
+    ordinary raw-cdc bases.
   - A scanner returns None for damaged, ambiguous or unsupported input, which selects ordinary storage. Errors
     from chunk writes and the restoration proof propagate and never select a fallback.
-  - Files of at most 64 KiB or more than 2 GiB are not scanned for container boundaries. Each family has a
-    cheap magic check and a StructureAdapter that returns Regions drawn from original bytes.
+  - Files of at most 64 KiB or more than 2 GiB are not planned. Each family has a cheap magic check and a
+    StructureAdapter that returns Regions drawn from original bytes.
+  crates/talos-core/src/repo/storage/planner/streams.rs:
+  - Cut content with FastCDC first, then choose a rearrangement from each chunk's bytes alone, so equal input
+    chunks always store equally. Two 4 KiB samples at zstd level 1 nominate one form and the full chunk must
+    confirm it at the storage level. A zstd upgrade can change a choice and lose reuse, never correctness.
+  - Try averages of 64 KiB and 256 KiB, or 256 KiB and 1 MiB above 512 MiB, where layout size and chunk count
+    matter more. When nothing is unpacked or rearranged the content stream equals the file, so the plan
+    is stored as raw-cdc. Results do not depend on the thread count.
+  crates/talos-core/src/repo/storage/planner/solidworks.rs:
+  - Newer SOLIDWORKS files are a sequence of blocks with raw DEFLATE payloads and rotated names. Probe the first
+    8 KiB for the block marker and require a known document stream. Names and checksums are not trusted.
+  crates/talos-core/src/cas/streams.rs:
+  - Recipe, framing and content partition one flat chunk list in that order. Validate counts, contiguous nonzero
+    ranges of at most 4 MiB and stream sizes before use. Framing is limited to 256 MiB because it
+    is held in memory. A recipe is limited to 16 MiB because a forged one can expand to millions of segments.
+  crates/talos-core/src/streams/deflate.rs:
+  - zlib output is part of the storage format. libz-sys is pinned to an exact version and linked statically;
+    bundled_zlib_output_is_unchanged fails if any profile produces different bytes. Changing the
+    dependency needs a new layout version or proof that every profile is unchanged.
+  - A profile is a level from 1 to 9 with memory level 8 or 9, raw window bits 15 and the default strategy.
+    Other encoders, including miniz and vendor libraries, usually match no profile and stay packed.
+  crates/talos-core/src/streams/planes.rs:
+  - Widths 4, 8, 12, 16 and 24 cover scalars, vectors and fixed-width columns. A wrong phase only reorders the
+    planes, so no alignment or byte order is detected. In-plane differences replace integer differences,
+    which gained at most 0.1 percent more on the measured files.
+  crates/talos-core/src/streams/references.rs:
+  - An exporter that adds one entity renumbers all later ones, which changes most lines of a STEP file. Storing a
+    definition as its step from the previous one, and a use as its distance back from the current definition,
+    keeps both streams unchanged after the edit. The text goes to content and the numbers to framing.
+  - Byte 1 marks a reference, so input that contains it is declined. Numbers with leading zeros or more than 18
+    digits stay in the text. References inside strings and comments are replaced too, which is harmless because
+    the exact text is rebuilt.
+  - Blocks of about 4 MiB end at a line break and record the current definition, so they rebuild in parallel. A
+    file over 512 MiB, or a block over the 256 MiB limit because the text has no line breaks, is declined.
+  crates/talos-core/src/streams/base64.rs:
+  - Inline VTK arrays and glTF data URIs hold numbers whose bytes only line up after decoding. A run needs 1,024
+    characters with both letter cases, which skips hexadecimal and decimal text. Only canonical text with exact
+    padding is decoded, so encoding always restores it. Text with line breaks stays as it is.
+  - Default VTK output also compresses each block with zlib before encoding it. Those blocks decode but are not
+    inflated, so they gain nothing.
+  crates/talos-core/src/streams/recipe.rs:
+  - A recipe is a segment count, the segments, then one form byte per content chunk. Lengths are minimal
+    varints and never zero. Segments must cover their streams and the file exactly. A compressed length far
+    above its unpacked length is rejected before anything is allocated for it.
+  crates/talos-core/src/streams/unpack.rs:
+  - Every unpacked stream was recompressed and compared before it is accepted, so a false match is impossible and
+    checksums or container metadata are never trusted. Unknown encoders leave the stream packed.
+  - Bounds are 512 MiB of unpacked bytes per file, 256 MiB per stream, a 64 to 1 expansion and 65,536 false
+    starts. Later streams stay packed once a bound is reached, in file order at any thread count.
+  - Gaps under 1 KiB between streams are framing, which keeps changing headers and timestamps out of content
+    chunks. Contents under 16 KiB share a run with their neighbors; larger ones start their own.
+  crates/talos-core/src/streams/rebuild.rs:
+  - Gather up to 64 MiB of input and output, rebuild those segments in parallel and write them in order. A
+    single large member cannot be split, so it bounds the restore time of an archive. The content hash
+    proves the output. Callers publish through write_atomic or discard partial output.
   crates/talos-core/src/repo/storage/planner/cost.rs:
   - Pricing reads the store and writes nothing. The ordinary candidate stops once it costs more than the
     structured one. After storing the selected chunks, read them back and check the total length and content
     hash before the layout can be indexed. An input that changes meanwhile is an error.
   crates/talos-core/src/repo/storage/planner/regions.rs:
-  - Payloads of at least 16 KiB are isolated. Smaller neighbors are grouped to at least 32 KiB before a record
+  - Payloads of at least 16 KiB are isolated, and Regions::edges passes the same limits to the separated
+    streams. For cuts, smaller neighbors are grouped to at least 32 KiB before a record
     boundary cuts them, which bounds layout size. FastCDC then splits each segment within its usual maximum.
   crates/talos-core/src/repo/storage/planner/zip.rs:
   - Accept one disk with unencrypted members and no ZIP64 fields. Local headers, descriptors and the directory

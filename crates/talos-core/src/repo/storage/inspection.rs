@@ -29,6 +29,9 @@ impl TalosRepo {
             LayoutBody::UgridV1 { .. } => {
                 ugrid::decode_to(&layout, &self.chunks, &mut std::io::sink())?;
             }
+            LayoutBody::AdaptiveStreamsV1 { .. } => {
+                crate::streams::decode_to(&layout, &self.chunks, &mut std::io::sink())?;
+            }
             _ => {
                 decode_layout(&layout, &self.chunks)?;
             }

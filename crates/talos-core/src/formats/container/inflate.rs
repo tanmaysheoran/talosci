@@ -5,6 +5,16 @@ pub fn inflate(data: &[u8], limit: usize) -> Parse<(Vec<u8>, usize)> {
     decode(data, limit, false)
 }
 
+/// Expand a raw DEFLATE stream at the start of `data`, returning its output and length.
+pub(crate) fn inflate_raw(data: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
+    decode(data, limit, false).ok()
+}
+
+/// Like [`inflate_raw`] for a zlib stream, including its header and verified checksum.
+pub(crate) fn inflate_zlib(data: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
+    decode(data, limit, true).ok()
+}
+
 pub(super) fn decode(data: &[u8], limit: usize, zlib: bool) -> Parse<(Vec<u8>, usize)> {
     let mut decoder = Decompress::new(zlib);
     let mut output = Vec::new();

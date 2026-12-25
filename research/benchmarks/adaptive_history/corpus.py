@@ -4,10 +4,11 @@ import zlib
 from hashlib import sha1, sha256
 from pathlib import Path
 
-from .archives import ARCHIVE_LIMIT, controlled, read_archive
+from .archives import controlled, read_archive
 
 CORPUS_SCHEMA = 1
 MAX_ORIGINAL_BYTES = 100_000_000
+MAX_INPUT_BYTES = 128 * 1024 * 1024
 NO_OP = "byte-identical-no-op"
 
 
@@ -16,7 +17,7 @@ def plain_name(name):
     return name
 
 
-def regular_bytes(path, limit=ARCHIVE_LIMIT):
+def regular_bytes(path, limit=MAX_INPUT_BYTES):
     info = path.lstat()
     assert stat.S_ISREG(info.st_mode), f"Not a regular input file: {path.name}"
     assert info.st_size <= limit, f"Input exceeds byte limit: {path.name}"

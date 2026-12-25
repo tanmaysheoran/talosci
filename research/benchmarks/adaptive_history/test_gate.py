@@ -10,7 +10,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from .archives import read_archive, wire_records
 from .benchmark import run_study
 from .corpus import NO_OP, prepare
+from .families import MANIFEST
+from .families import prepare as prepare_families
 from .reorder import replay
+from .step_edits import DEFINITION, history
 
 CONTENT_TYPES = b"""<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -69,6 +72,62 @@ def fixture(originals):
         ],
     }
     return [source], content
+
+
+STEP = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n%sENDSEC;\nEND-ISO-10303-21;\n" % b"".join(
+    b"#%d = CARTESIAN_POINT ( 'NONE', ( %d.25, 0.5, 1.0 ) ) ;\n#%d=VERTEX_POINT('',#%d);\n"
+    % (index, index, index + 1, index)
+    for index in range(1, 400, 2)
+)
+
+
+def pins(versions):
+    return [
+        {"label": label, "bytes": len(data), "sha256": sha256(data).hexdigest()}
+        for label, data in versions
+    ]
+
+
+class FamilyTests(unittest.TestCase):
+    def test_step_edits_change_only_what_they_name(self):
+        versions = dict(history(STEP))
+        self.assertEqual(
+            list(versions), ["baseline", NO_OP, "local-edit", "reordered", "renumbered"]
+        )
+        baseline, same, moved, reordered, renumbered = versions.values()
+        self.assertEqual(baseline, same)
+        self.assertEqual(sum(a != b for a, b in zip(baseline, moved, strict=True)), 1)
+        self.assertNotEqual(moved, reordered)
+        self.assertEqual(sorted(moved.splitlines()), sorted(reordered.splitlines()))
+        ids = [sorted(int(i) for i in DEFINITION.findall(v)) for v in (reordered, renumbered)]
+        self.assertEqual(ids, [list(range(1, 401)), list(range(1, 402))])
+
+    def test_family_inputs_are_pinned(self):
+        with TemporaryDirectory() as tmp:
+            inputs = Path(tmp) / "inputs"
+            inputs.mkdir()
+            (inputs / "part.step").write_bytes(STEP)
+            model = {
+                "model": "part",
+                "path": "model.step",
+                "history": "controlled",
+                "file": "part.step",
+                "revisions": pins(history(STEP)),
+            }
+            prepared = prepare_families([model], inputs, Path(tmp) / "corpus")
+            self.assertEqual(len(prepared["models"][0]["revisions"]), 5)
+            (inputs / "part.step").write_bytes(STEP.replace(b"0.5", b"0.6", 1))
+            with self.assertRaisesRegex(AssertionError, "SHA-256 mismatch"):
+                prepare_families([model], inputs, Path(tmp) / "changed")
+
+    def test_family_manifest_names_every_input_once(self):
+        models = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(len({model["model"] for model in models}), len(models))
+        for model in models:
+            self.assertTrue(model["family"] and model["origin"])
+            for pin in model["revisions"]:
+                self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
+                self.assertGreater(pin["bytes"], 0)
 
 
 class HistoryTests(unittest.TestCase):
@@ -131,11 +190,15 @@ class HistoryTests(unittest.TestCase):
                 self.assertEqual(original["snapshot"], no_op["snapshot"])
                 self.assertEqual(no_op["added_frame_plus_layout_bytes"], 0)
                 self.assertIsNone(no_op["commit"])
-                self.assertTrue(all(row["wire_encoding"] == "raw-cdc" for row in arm["revisions"]))
                 self.assertEqual(
                     arm["retained_frame_plus_layout_bytes"],
                     sum(row["added_frame_plus_layout_bytes"] for row in arm["revisions"]),
                 )
+            encodings = {
+                mode: {row["wire_encoding"] for row in arm["revisions"]}
+                for mode, arm in arms.items()
+            }
+            self.assertEqual(encodings, {"raw": {"raw-cdc"}, "adaptive": {"adaptive-streams-v1"}})
             comparison = report["comparison"]["synthetic"]
             self.assertEqual(
                 comparison["revisions"][1]["layout_changed"],

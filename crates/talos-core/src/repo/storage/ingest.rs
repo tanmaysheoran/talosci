@@ -5,6 +5,7 @@ use crate::cas::{ENCODING_MESH_CELLS_V1, ENCODING_RAW_CDC};
 use crate::mesh::canon::canonicalize_and_sort;
 use crate::mesh::meta::{compute_semantic_meta_from_canonical, compute_semantic_meta_from_stl};
 use crate::mesh::stl::parse_binary_stl;
+use crate::repo::config::AdaptiveScope;
 use workspace::file_mode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,7 +91,7 @@ impl TalosRepo {
         let _guard = self.write_lock()?;
         let policy = CodecPolicy {
             mesh: codec_cfg,
-            adaptive: false,
+            adaptive: AdaptiveScope::None,
             replace_layout: false,
         };
         self.ingest_selected(rel_path, bytes, policy)
@@ -105,7 +106,11 @@ impl TalosRepo {
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
         let policy = CodecPolicy {
             mesh: codec_cfg,
-            adaptive: self.config.codec.adaptive && !force_replace_layout,
+            adaptive: if force_replace_layout {
+                AdaptiveScope::None
+            } else {
+                self.config.codec.adaptive_scope()
+            },
             replace_layout: force_replace_layout,
         };
         self.ingest_selected(rel_path, bytes, policy)

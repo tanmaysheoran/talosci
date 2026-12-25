@@ -6,12 +6,12 @@ fn opt_in_codecs_default_off_in_older_repos() {
     assert!(!config.codec.polymesh_delta);
     assert!(!config.codec.ugrid);
     assert!(!config.codec.mesh.enabled);
-    assert!(!config.codec.adaptive);
+    assert_eq!(config.codec.adaptive_scope(), AdaptiveScope::Qualified);
 }
 
 #[test]
 fn codec_flags_are_independent_and_reversible() {
-    let keys = ["codec.adaptive", "codec.ugrid", "codec.polymesh_delta"];
+    let keys = ["codec.ugrid", "codec.polymesh_delta"];
     let mut config = RepoConfig::default();
     assert!(!toml::to_string(&config).unwrap().contains("adaptive"));
     for key in keys {
@@ -29,6 +29,26 @@ fn codec_flags_are_independent_and_reversible() {
     assert!(config.get_key("codec.unknown").is_err());
     assert!(config.set_key("codec.unknown", "true").is_err());
     assert!(config.unset_key("codec.unknown").is_err());
+}
+
+#[test]
+fn adaptive_storage_is_automatic_unless_it_is_set() {
+    let key = "codec.adaptive";
+    let mut config = RepoConfig::default();
+    assert!(!toml::to_string(&config).unwrap().contains("adaptive"));
+    for (value, scope) in [
+        ("false", AdaptiveScope::None),
+        ("true", AdaptiveScope::All),
+        ("auto", AdaptiveScope::Qualified),
+    ] {
+        config.set_key(key, value).unwrap();
+        let saved: RepoConfig = toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+        assert_eq!(saved.get_key(key).unwrap().as_deref(), Some(value));
+        assert_eq!(saved.codec.adaptive_scope(), scope);
+        assert_eq!(config.unset_key(key).unwrap(), value != "auto");
+        assert_eq!(config.get_key(key).unwrap().as_deref(), Some("auto"));
+    }
+    assert!(config.set_key(key, "yes").is_err());
 }
 
 #[test]

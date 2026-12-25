@@ -13,6 +13,8 @@
 
 ## Reusable encoding experiments
 
+`adaptive-streams-v1` now covers the main goals of P4-12 and P4-13 with one layout. It unpacks DEFLATE streams that zlib reproduces exactly, and stores STEP references relative to the entity being defined. See the [format specification](../../spec/adaptive-streams-v1.md). The designs below remain as background. Sorting STEP entities, decoding compressed Base64 blocks and spatial mesh ordering are not implemented.
+
 Each experiment is opt-in. Give each version a permanent decoding contract. Make the byte stream reconstructible from verified chunks and manifest data alone. Preserve unrecognized segments verbatim or decline the entire transformation.
 
 ### P4-12 · `step-canon-v1`

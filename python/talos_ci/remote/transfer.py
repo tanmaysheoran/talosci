@@ -162,7 +162,7 @@ def upload_inventory(repo, backend, inventory, report):
 
 def layout_chunk_hashes(layout: dict) -> list[str]:
     encoding = layout["encoding"]
-    if encoding in {"raw-cdc", "polymesh-delta-v1", "ugrid-v1"}:
+    if encoding in {"raw-cdc", "polymesh-delta-v1", "ugrid-v1", "adaptive-streams-v1"}:
         return [chunk["hash"] for chunk in layout["chunks"]]
     if encoding == "mesh-cells-v1":
         return [

@@ -421,14 +421,14 @@ load large binary STL and tessellated CAD models progressively.
 | Format | Extensions | What you can do |
 | --- | --- | --- |
 | STL | `.stl` | Inspect ASCII and binary STL. Binary STL supports progressive 3D, face colors, geometry diffs and mesh analysis. Workbench can convert ASCII to binary in a new commit. |
-| STEP | `.step`, `.stp` | Inspection and adaptive storage. With `cad`, view tessellated geometry, parts and supported face colors. |
-| STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is available. |
+| STEP | `.step`, `.stp` | Inspection. Adaptive storage is on by default. With `cad`, view tessellated geometry, parts and supported face colors. |
+| STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is on by default. |
 | IGES | `.iges`, `.igs` | View tessellated geometry and parts with `cad`. |
 | Autodesk Fusion | `.f3d`, `.f3z` | Inspection and linked 3D. Supported `.f3d` designs can display a saved PNG preview. Archives with Zstandard-compressed entries require a linked GLB for preview. |
 | SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspect container properties and use linked 3D for parts, assemblies and drawings. |
 | SOLIDWORKS blocks | `.sldblk` | Recognized. |
 | FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection of document objects and links, and linked 3D. |
-| Blender | `.blend` | Inspection, linked 3D and adaptive storage for uncompressed blocks. Supported Blender 2.48–2.79 files also display saved meshes, transforms and diffuse colors directly. |
+| Blender | `.blend` | Adaptive storage, inspection and linked 3D. Supported Blender 2.48–2.79 files also display saved meshes, transforms and diffuse colors directly. |
 | Blender backups | `.blend1`, `.blend2`, … | Inspect numbered backup files. |
 | Maya ASCII | `.ma` | Adaptive storage, inspection and direct display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
 | Maya binary | `.mb` | Adaptive storage, inspection and linked 3D. |
@@ -451,7 +451,7 @@ load large binary STL and tessellated CAD models progressively.
 | OpenFOAM `polyMesh` | `points`, `faces`, `owner`, `neighbour`, `boundary` | Stage these five files together for mesh history and merge review. Optional delta storage for compatible binary meshes. |
 | CGNS and STAR-CCM+ | `.cgns`, `.ccm`, `.sim` | Recognized. |
 | VTK | `.vtk`, `.vtu`, `.vtp`, `.vti`, `.vtr`, `.vts`, `.vtm`, `.pvtu`, `.pvtp`, `.pvti`, `.pvtr`, `.pvts`, `.pvd` | Recognized. |
-| HDF5 | `.h5`, `.hdf5` | Adaptive storage can reuse supported dataset ranges. Field visualization requires a supported Fluent file. |
+| HDF5 | `.h5`, `.hdf5` | Adaptive storage unpacks compressed datasets. Field visualization requires a supported Fluent file. |
 
 The Fluent viewer shows **temperature, static pressure and stored velocity
 components U, V and W** when present. Choose a frame, phase and cell or face
@@ -469,7 +469,7 @@ stress, strain and displacement plots are unavailable. See the
 | Documentation and reports | `.md`, `.markdown`, `.html`, `.pdf` | Render Markdown, read HTML source and download PDF reports. |
 | Images | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.svg` | Preview images in Workbench. |
 | Source and text | `.py`, `.rs`, `.ts`, `.tsx`, `.js`, `.sh`, `.txt`, `.csv` and other UTF-8 text | Browse source and compare text changes. |
-| ZIP archives | `.zip` and compatible ZIP-based packages | Adaptive storage can reuse unchanged compressed members. |
+| ZIP archives | `.zip` and compatible ZIP-based packages | Adaptive storage unpacks members and reuses unchanged content. |
 
 ### Storage codecs and defaults
 
@@ -479,14 +479,20 @@ stress, strain and displacement plots are unavailable. See the
 | `mesh-cells-v1` | Binary STL | Enabled by default |
 | `ugrid-v1` | Supported binary AFLR3 UGRID | `talos config codec.ugrid true` |
 | `polymesh-delta-v1` | Compatible OpenFOAM `polyMesh` revisions | `talos config codec.polymesh_delta true` |
-| Adaptive selection | Supported ZIP, compound and HDF5 files, uncompressed Blender blocks, Maya ASCII and binary, STEP, Ansys CDB and binary STL | `talos config codec.adaptive true` |
+| `adaptive-streams-v1` | STEP | Enabled by default |
+| `adaptive-streams-v1` | Every other file, including ZIP packages, SolidWorks, HDF5, VTK, STAR-CCM+, Fluent, FBX and Blender | `talos config codec.adaptive true` |
 
-Enable optional settings **before** staging a revision. Adaptive selection compares
-the cost of new chunks and their layout. It keeps ordinary chunking on a tie.
-Structured byte ranges use `raw-cdc`; eligible binary STL can use `mesh-cells-v1`.
-See [formats and codecs](docs-site/src/content/docs/reference/formats.md),
-[how adaptive storage works](docs-site/src/content/docs/handbook/raw.mdx) and the
-[archive measurements](research/benchmarks/adaptive_history/results/summary.md).
+Enable optional settings **before** staging a revision. With `codec.adaptive true`,
+Talos looks for compressed data, Base64 text and arrays of numbers in any file over
+64 KiB, and rearranges them so revisions share more. It uses the result only when it
+costs less than ordinary chunks, or at most 1% more on a first save. Every file is
+rebuilt and checked byte for byte before it is stored.
+
+Savings depend on the format. Unpacked archives can take several times longer to add
+and restore, which is why they stay optional. See the
+[measurements by file family](research/benchmarks/adaptive_history/README.md#results-by-file-family),
+[formats and codecs](docs-site/src/content/docs/reference/formats.md) and
+[how adaptive storage works](docs-site/src/content/docs/handbook/raw.mdx).
 
 ### OpenFOAM mesh storage
 

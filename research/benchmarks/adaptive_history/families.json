@@ -1,0 +1,727 @@
+[
+  {
+    "family": "archives",
+    "model": "freecad-bim",
+    "path": "model.FCStd",
+    "history": "recorded",
+    "origin": "sources.json in this directory, five upstream versions",
+    "revisions": [
+      {
+        "label": "upstream-1",
+        "file": "freecad-bim-1.FCStd",
+        "bytes": 2084171,
+        "sha256": "dc661efececa7e548cd602becf8ecb4ffb72c3fee1e7cbeff0b41889ae665282"
+      },
+      {
+        "label": "upstream-2",
+        "file": "freecad-bim-2.FCStd",
+        "bytes": 2091188,
+        "sha256": "7cda4cbba3251020b86968d1235109c0036f9c7bd014f6cc2943756032346d6b"
+      },
+      {
+        "label": "upstream-3",
+        "file": "freecad-bim-3.FCStd",
+        "bytes": 2102550,
+        "sha256": "949e065f211844465aa694cbe70ba3dfae8771ba777001a96ee0b535b76f1444"
+      },
+      {
+        "label": "upstream-4",
+        "file": "freecad-bim-4.FCStd",
+        "bytes": 2072786,
+        "sha256": "cbe8e2fa487f9d70379d5566c57204dc3f5d72d037a122bb98faf2b042eda805"
+      },
+      {
+        "label": "upstream-5",
+        "file": "freecad-bim-5.FCStd",
+        "bytes": 2111562,
+        "sha256": "6cb5051734c60cc42cd3f7f07f4815a0cdc084ba54b0c627dab2da7d00744932"
+      }
+    ]
+  },
+  {
+    "family": "archives",
+    "model": "3mf-cube-gears",
+    "path": "model.3mf",
+    "history": "prepared",
+    "origin": "sources.json in this directory, with the package edits from archives.py",
+    "revisions": [
+      {
+        "label": "public-original",
+        "file": "3mf-cube-gears-1.3mf",
+        "bytes": 498014,
+        "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "file": "3mf-cube-gears-2.3mf",
+        "bytes": 498014,
+        "sha256": "252bad8bfdbf7085ad7364f36043fcadeeb66a888e7bab1a3eec05e68d2164dc"
+      },
+      {
+        "label": "local-metadata-edit",
+        "file": "3mf-cube-gears-3.3mf",
+        "bytes": 498033,
+        "sha256": "c6bf410db52b890a94060fd036ed14def409ad7a3d57ae1e288064e072526209"
+      },
+      {
+        "label": "reordered",
+        "file": "3mf-cube-gears-4.3mf",
+        "bytes": 498033,
+        "sha256": "cd60042c4a1bb788b5be1ba0fe915b6bc32b19515e05e5bfea880e7855e8cef1"
+      },
+      {
+        "label": "archive-resave",
+        "file": "3mf-cube-gears-5.3mf",
+        "bytes": 573996,
+        "sha256": "3350b0246de77c698c5bcba8329a3d8258d3403cc14ed5795684e4a1b8b8862c"
+      }
+    ]
+  },
+  {
+    "family": "archives",
+    "model": "3mf-prusa-seam",
+    "path": "model.3mf",
+    "history": "prepared",
+    "origin": "sources.json in this directory, with the package edits from archives.py",
+    "revisions": [
+      {
+        "label": "public-original",
+        "file": "3mf-prusa-seam-1.3mf",
+        "bytes": 2514963,
+        "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "file": "3mf-prusa-seam-2.3mf",
+        "bytes": 2514963,
+        "sha256": "9fa91ee2f54a33dc65fd681bb24dce666c77a501196815548a051d54e857bdc2"
+      },
+      {
+        "label": "local-metadata-edit",
+        "file": "3mf-prusa-seam-3.3mf",
+        "bytes": 2514979,
+        "sha256": "8423c92d9e3ab18df68003e2fc2d3043f1744b5fceee53c9cda0cdeaca657cfd"
+      },
+      {
+        "label": "reordered",
+        "file": "3mf-prusa-seam-4.3mf",
+        "bytes": 2514979,
+        "sha256": "01ff76a0e98d62c444110dae4356977541757e4a3561d5c3f213e1ff5cddd3be"
+      },
+      {
+        "label": "archive-resave",
+        "file": "3mf-prusa-seam-5.3mf",
+        "bytes": 3512331,
+        "sha256": "40b2ce86b1ebd4f4fea360ed9f91c98cff0db9189528fda99d5d14b51c1e0d6c"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "as1-tu-203",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "as1-tu-203.step",
+    "origin": "Gmsh 5.0.0 examples, written by Theorem Solutions for the AS1 assembly",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 142057,
+        "sha256": "d40db2ed6f741d2955329f9751c7e3e0a14cbfeb4e11d8338cf110765b9042f9"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 142057,
+        "sha256": "d40db2ed6f741d2955329f9751c7e3e0a14cbfeb4e11d8338cf110765b9042f9"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 142057,
+        "sha256": "c20da76ed841577b5055942e77ae0b6df617e575f4e7e86213db84e655e03355"
+      },
+      {
+        "label": "reordered",
+        "bytes": 142057,
+        "sha256": "24c33ab0c03b3e74af382e1e425e6303437e10cf8824f5066be0925835f279d6"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 142115,
+        "sha256": "0b3de7c1eeb8f075466816fbe1dc0bcaabcc1ddbb6c83ee2edbda8f570f42d0a"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "w12",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "w12.step",
+    "origin": "site/research/w12/w12.step in this project, written by Open CASCADE 7.8",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 46621539,
+        "sha256": "b5383f3cd4fcf7c8819c76a1d22003d106cb3fb7e658eb337bcc163978dbeab0"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 46621539,
+        "sha256": "b5383f3cd4fcf7c8819c76a1d22003d106cb3fb7e658eb337bcc163978dbeab0"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 46621539,
+        "sha256": "bf401bf1713411eca93599c789413618ae6704de750f9d45ef98a7cc2243b75b"
+      },
+      {
+        "label": "reordered",
+        "bytes": 46621539,
+        "sha256": "34f02333148816120fd242fac3ca0e7724dc3a7a9ad9323a62aff154adc10899"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 46621599,
+        "sha256": "a24618790489b67ca147f3a77405f57c832096436d993a7d1d564c38aeb0a2e2"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "formula-frame",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "formula-frame.step",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at a5422d3, STEP/Chassis/Frame.STEP, written by SolidWorks",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 8102408,
+        "sha256": "e0a74e31585ff098607a8b1d7764fb6aca61ce80a54bdb0e0a70b9cd0d739cb6"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 8102408,
+        "sha256": "e0a74e31585ff098607a8b1d7764fb6aca61ce80a54bdb0e0a70b9cd0d739cb6"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 8102408,
+        "sha256": "2f1b284a131b7a7757cd5410b4794b3165ac02be4598642d7ec34c80210c09f4"
+      },
+      {
+        "label": "reordered",
+        "bytes": 8102408,
+        "sha256": "f305a7968154ff95c2f5af54569b11e764b318e74625eab5e2491191f56f05c3"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 8102467,
+        "sha256": "928cabe118d322c8fcc4513b7db27c1e4affc308a726bc544d9a3e689bfa71a0"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "formula-chassis-top",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "formula-chassis-top.step",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at a5422d3, STEP/Chassis/ChassisTop.STEP, written by SolidWorks",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 20148755,
+        "sha256": "4c999988c65605324bf322cf4a08b7067a5b33dc44ff06a24c31637390ce5424"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 20148755,
+        "sha256": "4c999988c65605324bf322cf4a08b7067a5b33dc44ff06a24c31637390ce5424"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 20148755,
+        "sha256": "5f99d1258dac94b8cf6838d620c724ef0f8da0593678907a41e8403becdd8b97"
+      },
+      {
+        "label": "reordered",
+        "bytes": 20148755,
+        "sha256": "dbc5b4886b9347c039f38c34075774ed49437b0d352ed7ef5ca544121a2d17fb"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 20148815,
+        "sha256": "bc704c17bce74417a9f82c79fa604160a55ca30bc8363ee09a92565203284d39"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "formula-driver",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "formula-driver.step",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at a5422d3, STEP/Driver/Driver.STEP, written by SolidWorks",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 2834968,
+        "sha256": "5adf809f315d017196b6836024ee97bb48acfdf765aad808f669130f72ce0008"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 2834968,
+        "sha256": "5adf809f315d017196b6836024ee97bb48acfdf765aad808f669130f72ce0008"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 2834968,
+        "sha256": "9694ef8940a398569b179b2849b5b5524538ae9a61ebf065b17419ba8349a2e0"
+      },
+      {
+        "label": "reordered",
+        "bytes": 2834968,
+        "sha256": "415537bd806ef5a54c918e3dc082f2e11f70a1967fa875430b1d1112f37dae09"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 2835027,
+        "sha256": "d3f40eafa28c2d7b80dd4187a76ca027651d58c23067c8205c61206baa2c96fd"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "formula-spring-damper",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "formula-spring-damper.step",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at a5422d3, STEP/Suspension/SpringDamper.STEP, written by SolidWorks",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 1345381,
+        "sha256": "5d743a9bee62b1c2375f8cd3f04eca3788823acf8033f0ccf86719eda9abf0b4"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 1345381,
+        "sha256": "5d743a9bee62b1c2375f8cd3f04eca3788823acf8033f0ccf86719eda9abf0b4"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 1345381,
+        "sha256": "81b3691a4faa65358d7617e6b471f340b7f56f66b3ff65737001880bf27a7c31"
+      },
+      {
+        "label": "reordered",
+        "bytes": 1345381,
+        "sha256": "287d5bb5214cbc56618e011f46ffb77cc759f405ad31d07a13d6ba56f478c7b9"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 1345441,
+        "sha256": "0fdeee32634cad374d987bb3dbf26fa76f7ba5d6c36f8132e6432c0b87647815"
+      }
+    ]
+  },
+  {
+    "family": "step",
+    "model": "formula-front-wing",
+    "path": "model.step",
+    "history": "controlled",
+    "file": "formula-front-wing.step",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at a5422d3, STEP/Body/WingFrontZ.STEP, written by SolidWorks",
+    "revisions": [
+      {
+        "label": "baseline",
+        "bytes": 775695,
+        "sha256": "f215dbbdce3f79af80dc55e0863c1f90ef4b7fb85dd09ccef094e61671fd2add"
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 775695,
+        "sha256": "f215dbbdce3f79af80dc55e0863c1f90ef4b7fb85dd09ccef094e61671fd2add"
+      },
+      {
+        "label": "local-edit",
+        "bytes": 775695,
+        "sha256": "41de223036c12ef487a89083f5023c737c5d9f0dc4f30d0fbf7fa0a1a7a1d3be"
+      },
+      {
+        "label": "reordered",
+        "bytes": 775695,
+        "sha256": "4e2a1d293cd42b61af02aa14074110d5706203fa033056981a0dd1ab30f577b6"
+      },
+      {
+        "label": "renumbered",
+        "bytes": 775753,
+        "sha256": "d0ab111ab1acb8d967551bca9361d2e0eed1a7bc9424211b38ce74912ddb406a"
+      }
+    ]
+  },
+  {
+    "family": "solidworks",
+    "model": "solidworks-pedal-bushing",
+    "path": "model.SLDPRT",
+    "history": "recorded",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at bd2d219 and a5422d3, Solidworks/Cockpit/PedalCluster/PedalBushing.SLDPRT",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "solidworks-pedal-bushing-1.SLDPRT",
+        "bytes": 93920,
+        "sha256": "f23ecb1e99e0aa67cbc0b2cba629512c0abae97b9b5fd70aa73f70a85b73e151"
+      },
+      {
+        "label": "newer",
+        "file": "solidworks-pedal-bushing-2.SLDPRT",
+        "bytes": 94417,
+        "sha256": "9c77790bbd0b467ba13662d621a90de1466abccaadf918c956add5dee94483f6"
+      }
+    ]
+  },
+  {
+    "family": "solidworks",
+    "model": "solidworks-lower-clevis",
+    "path": "model.SLDASM",
+    "history": "recorded",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at bd2d219 and a5422d3, Solidworks/Suspension/SuspClevLowerAssy.SLDASM",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "solidworks-lower-clevis-1.SLDASM",
+        "bytes": 292890,
+        "sha256": "d3d4c5f51970e9e94d62f8ea8c181a4d54415c0c35feb2e63c66612fa97326cf"
+      },
+      {
+        "label": "newer",
+        "file": "solidworks-lower-clevis-2.SLDASM",
+        "bytes": 309481,
+        "sha256": "9a2db9c6266fbe5e311a2075e7aaf6380f9d1547d8646b89d76b04fa2b417de1"
+      }
+    ]
+  },
+  {
+    "family": "solidworks",
+    "model": "solidworks-upright-lug",
+    "path": "model.SLDPRT",
+    "history": "recorded",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at bd2d219 and a5422d3, Solidworks/Suspension/UprighntLFLugBillet.SLDPRT",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "solidworks-upright-lug-1.SLDPRT",
+        "bytes": 4276156,
+        "sha256": "9eb84d7d8213bfc4e90ded635da09d1e3c1feabc74e2070a7d5a6fb7245ca3c5"
+      },
+      {
+        "label": "newer",
+        "file": "solidworks-upright-lug-2.SLDPRT",
+        "bytes": 4276045,
+        "sha256": "b843f0490a38724744b7697b798c280486d6c308322facd05e11f0a7c4e61d3d"
+      }
+    ]
+  },
+  {
+    "family": "solidworks",
+    "model": "solidworks-rod-end-ball",
+    "path": "model.SLDPRT",
+    "history": "recorded",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at bd2d219 and a5422d3, Solidworks/Suspension/RodEndBall375.SLDPRT",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "solidworks-rod-end-ball-1.SLDPRT",
+        "bytes": 2572401,
+        "sha256": "1a47c378854ad1771664bb7db9108e71285e69ecccd02edb349559c87aa42995"
+      },
+      {
+        "label": "newer",
+        "file": "solidworks-rod-end-ball-2.SLDPRT",
+        "bytes": 2573269,
+        "sha256": "990ef83c4edc569aafd1d531cbacc0ae4eba057b6ffdfa4d5cd4d407392fe240"
+      }
+    ]
+  },
+  {
+    "family": "solidworks",
+    "model": "solidworks-four-wheels",
+    "path": "model.SLDASM",
+    "history": "recorded",
+    "origin": "github.com/LudemannEngineering/Formula-1000-Race-Car at bd2d219 and a5422d3, Solidworks/Chassis4WheelsD.SLDASM",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "solidworks-four-wheels-1.SLDASM",
+        "bytes": 32486280,
+        "sha256": "6fb3008871a561a18d8d68704390a5da83a7db1682639a1d298a33510a1ae2b7"
+      },
+      {
+        "label": "newer",
+        "file": "solidworks-four-wheels-2.SLDASM",
+        "bytes": 25890826,
+        "sha256": "04f3ac190880520603a2d34352951008611394e23ceaece079097bca5e6e915c"
+      }
+    ]
+  },
+  {
+    "family": "starccm",
+    "model": "starccm-grid",
+    "path": "model.sim",
+    "history": "recorded",
+    "origin": "research/benchmarks/transfer_study/datasets.json, starccm-grid",
+    "revisions": [
+      {
+        "label": "r01",
+        "file": "starccm-grid-1.sim",
+        "bytes": 32259252,
+        "sha256": "a5b396b333e8150d5cd38f1c51438a2c2d5d70d87b3f19be24162c66178bf7c2"
+      },
+      {
+        "label": "r02",
+        "file": "starccm-grid-2.sim",
+        "bytes": 32259768,
+        "sha256": "7498e7f0f19bd24919b3d30c74566877ec964b562cfa5b9d620a725dbf52426f"
+      },
+      {
+        "label": "r03",
+        "file": "starccm-grid-3.sim",
+        "bytes": 32260228,
+        "sha256": "b1eb1b93f399307ef0523c2d2a87d7029633eaaeec688dbf3249c4f9d1c19b46"
+      }
+    ]
+  },
+  {
+    "family": "starccm",
+    "model": "starccm-depth",
+    "path": "model.sim",
+    "history": "recorded",
+    "origin": "research/benchmarks/transfer_study/datasets.json, starccm-depth",
+    "revisions": [
+      {
+        "label": "r01",
+        "file": "starccm-depth-1.sim",
+        "bytes": 21170271,
+        "sha256": "262923b74a967b06b4a099391fe9d77b6a79a0238264d5621deaf751b74f56a7"
+      },
+      {
+        "label": "r02",
+        "file": "starccm-depth-2.sim",
+        "bytes": 22251754,
+        "sha256": "1e449a42dfd720a346d1690ac512f3d29e967246c9b8f9f90fc21532379e3db5"
+      },
+      {
+        "label": "r03",
+        "file": "starccm-depth-3.sim",
+        "bytes": 22349160,
+        "sha256": "903a979273a0bc9b1530802a6772a7d1f21062d4ff698c10edcb669b315c0b86"
+      },
+      {
+        "label": "r04",
+        "file": "starccm-depth-4.sim",
+        "bytes": 24822433,
+        "sha256": "879453e6c38deb5f93cc6f7678b333092b148f746e2014931ce588229e0ec26b"
+      }
+    ]
+  },
+  {
+    "family": "vtk",
+    "model": "ahmedml-boundary",
+    "path": "model.vtp",
+    "history": "recorded",
+    "origin": "research/benchmarks/transfer_study/datasets.json, ahmedml",
+    "revisions": [
+      {
+        "label": "r01",
+        "file": "ahmedml-boundary-1.vtp",
+        "bytes": 82725933,
+        "sha256": "776faca99bab750f34d3658a75126fbc5f2fdc4e358d1d949425d674fe90ca86"
+      },
+      {
+        "label": "r02",
+        "file": "ahmedml-boundary-2.vtp",
+        "bytes": 94599041,
+        "sha256": "5558fda9475c1101da11aff51429d38d400ba06a128cecbe9f8b7bb2c5516309"
+      }
+    ]
+  },
+  {
+    "family": "vtk",
+    "model": "vtk-can",
+    "path": "model.vtu",
+    "history": "single",
+    "origin": "VTK example data, can.vtu; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "vtk-can-1.vtu",
+        "bytes": 1072878,
+        "sha256": "14fc2b44ea5d35f505a96306ff470b0b699e795a13cf841a21c38cb0e2eba78d"
+      }
+    ]
+  },
+  {
+    "family": "vtk",
+    "model": "vtk-office",
+    "path": "model.vtk",
+    "history": "single",
+    "origin": "VTK example data, office.binary.vtk; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "vtk-office-1.vtk",
+        "bytes": 235391,
+        "sha256": "b71ac0334e92829a431fe7aaff54cec1add42f4d50e42a56fa4917560c9c8de5"
+      }
+    ]
+  },
+  {
+    "family": "vtk",
+    "model": "vtk-notch-disp",
+    "path": "model.vtu",
+    "history": "single",
+    "origin": "VTK example data, notch_disp.vtu; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "vtk-notch-disp-1.vtu",
+        "bytes": 697400,
+        "sha256": "bd8ff6e0aa691c2503ac7ad994496849b2696d3d459fb5ad52ec6d092ba307c2"
+      }
+    ]
+  },
+  {
+    "family": "fbx",
+    "model": "perrinn-fbx",
+    "path": "model.fbx",
+    "history": "recorded",
+    "origin": "github.com/NicoPerrin424/project-424-unity at 01ba19c and bdf2628, Assets/424 3D Model/Car V2/Perrinn 424 V2.fbx",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "perrinn-fbx-1.fbx",
+        "bytes": 10884140,
+        "sha256": "ce00b9a591d370c3091700599db809e4b81e6203760cb2a110f024adf986d154"
+      },
+      {
+        "label": "newer",
+        "file": "perrinn-fbx-2.fbx",
+        "bytes": 10929708,
+        "sha256": "6f418f2436a1d10f1548f0893a82942ab1a3b195f96c0858bdf1da03d51923da"
+      }
+    ]
+  },
+  {
+    "family": "blender",
+    "model": "perrinn-blend",
+    "path": "model.blend",
+    "history": "recorded",
+    "origin": "github.com/NicoPerrin424/project-424-unity at 01ba19c and bdf2628, Assets/424 3D Model/Car V2/Blender sources/Perrinn 424 V2 source.blend",
+    "revisions": [
+      {
+        "label": "older",
+        "file": "perrinn-blend-1.blend",
+        "bytes": 28396052,
+        "sha256": "d7c5f821a2e6912292ae8bed2756dcd3bb3a0ae8114fd0445064e150bd6b5db6"
+      },
+      {
+        "label": "newer",
+        "file": "perrinn-blend-2.blend",
+        "bytes": 27992708,
+        "sha256": "0d3f966ce617bea7d90d6a1fd65efd5e151c570374b00680c9cf34657a0db141"
+      }
+    ]
+  },
+  {
+    "family": "hdf5",
+    "model": "fluent-mixing-elbow",
+    "path": "model.cas.h5",
+    "history": "single",
+    "origin": "research/benchmarks/engineering/sources.json, mixing_elbow.cas.h5",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "fluent-mixing-elbow-1.h5",
+        "bytes": 3062081,
+        "sha256": "8145813f50f989a521ed8d1b02c891c7ca22ccc5fafa35a4eeba011949f19cbc"
+      }
+    ]
+  },
+  {
+    "family": "hdf5",
+    "model": "fluent-mesh-3ddp",
+    "path": "model.cas.h5",
+    "history": "single",
+    "origin": "research/benchmarks/engineering/sources.json, mesh_3ddp.cas.h5",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "fluent-mesh-3ddp-1.h5",
+        "bytes": 5429150,
+        "sha256": "6715cf3487b2b3ad837c7d5892c0f3b840c8204eee9136b8a4ffbb2315a9c5ee"
+      }
+    ]
+  },
+  {
+    "family": "hdf5",
+    "model": "fluent-static-mixer",
+    "path": "model.cas.h5",
+    "history": "single",
+    "origin": "Fluent 22.2 case Static_Mixer_Parameters.cas.h5; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "fluent-static-mixer-1.h5",
+        "bytes": 3646168,
+        "sha256": "190ddd71f96f69c699f96d8d760291b81adb7237a7ab8dc68d0cd76f950f86d9"
+      }
+    ]
+  },
+  {
+    "family": "fluent-legacy",
+    "model": "fluent-legacy-binary",
+    "path": "model.cas",
+    "history": "single",
+    "origin": "Fluent 22.2 case Static_Mixer_Parameters in the legacy binary format; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "fluent-legacy-binary-1.cas",
+        "bytes": 6504224,
+        "sha256": "a420f1c9234ca89d572a96f915adedfdf92609c73190cec00dfea998fc3dc8b0"
+      }
+    ]
+  },
+  {
+    "family": "fluent-legacy",
+    "model": "fluent-legacy-text",
+    "path": "model.cas",
+    "history": "single",
+    "origin": "Fluent 22.2 case Static_Mixer_Parameters in the legacy text format; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "fluent-legacy-text-1.cas",
+        "bytes": 11215089,
+        "sha256": "ef75e61850ff7133f68200c2c3a7c84c41edb86cfbb937d5d17f84efd14f7d27"
+      }
+    ]
+  },
+  {
+    "family": "pdf",
+    "model": "autocfd5-meshes",
+    "path": "model.pdf",
+    "history": "single",
+    "origin": "AutoCFD 5 meshing slides, 2026-03-18; upstream URL not recorded",
+    "revisions": [
+      {
+        "label": "only",
+        "file": "autocfd5-meshes-1.pdf",
+        "bytes": 10450202,
+        "sha256": "cefdad62cf122461a35c8cd7774028ba31e291f36befa397959dc9f3d4375a2f"
+      }
+    ]
+  }
+]

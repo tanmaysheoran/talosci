@@ -56,10 +56,7 @@ class EngineeringCorpus(unittest.TestCase):
 
     def check_history(self, work, adaptive):
         repo = TalosRepository.init(work, offline=True)
-        if adaptive:
-            repo.config_set("codec.adaptive", "true")
-        else:
-            self.assertIn(repo.config_get("codec.adaptive"), (None, "", "false"))
+        repo.config_set("codec.adaptive", "true" if adaptive else "false")
         anchor = "checkout-gate-anchor.txt"
         (work / anchor).write_bytes(b"Talos checkout gate anchor\n")
         repo.add([anchor])

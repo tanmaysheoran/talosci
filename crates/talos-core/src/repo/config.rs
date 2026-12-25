@@ -21,7 +21,7 @@ mod mesh_merge;
 #[cfg(test)]
 mod tests;
 
-pub use codec::{CodecSection, MeshCodecSection};
+pub use codec::{AdaptiveScope, CodecSection, MeshCodecSection};
 pub use global::{global_config_dir, global_config_path, GlobalConfig};
 pub use identity::{format_author, validate_user_email, validate_user_name, UserSection};
 pub use mesh_merge::{MergeMeshSection, MergeSection, MeshRecipePolicy};

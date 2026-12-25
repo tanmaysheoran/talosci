@@ -26,6 +26,7 @@ adaptive_history:
   guide: ../../research/benchmarks/adaptive_history/README.md
   evidence: ../../research/benchmarks/adaptive_history/results/report.json
   control: ../../research/benchmarks/adaptive_history/results/reorder.json
+  family_pins: ../../research/benchmarks/adaptive_history/families.json
   publication:
     article: ../../site/research/adaptive-chunking/index.html
     paper: ../../site/research/adaptive-chunking/paper.pdf
@@ -47,8 +48,14 @@ adaptive_history:
     reversal with a combined edit and reversal, then hold the final bytes constant and introduce
     an intermediate edit. Check each target's artifact identity, repeatability of retained bytes
     and clean restoration in every arm. Keep this control separate from the five-step threshold.
-  - Distinguish the FreeCAD upstream history from two controlled 3MF package histories. Results do not
-    qualify a default change. CI runs the synthetic offline gate without vendor files or network access.
+  - Distinguish the FreeCAD upstream history from two controlled 3MF package histories. CI runs the synthetic
+    offline gate without vendor files or network access.
+  - results/report.json and its article predate adaptive-streams-v1 and describe chosen cuts only. The families
+    study measures the current planner on the same runner. The ordinary arm must stay raw-cdc and the adaptive
+    arm may also use adaptive-streams-v1, whose chunk offsets restart in each stream.
+  - A family history is recorded, single or controlled. A controlled STEP history applies a moved point, a
+    different entity order and renumbering to one pinned file, and pins every result. Recorded histories with
+    fewer than five revisions, and single files, describe savings but cannot qualify a default.
 transfer_limits:
   status: Component study only. Loose files can change without invalidating the modeled generation.
   guide: ../../research/benchmarks/transfer_limits/README.md
@@ -291,11 +298,15 @@ sources:
   research/benchmarks/engineering/wing_screen_space.py: Compare native preview silhouettes with the original binary STL in two fixed orthographic views.
   research/benchmarks/engineering/test_corpus.py: Validate input provenance and replay both storage policies against pinned engineering files.
   research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
+  research/benchmarks/adaptive_history/families.py: Compare both storage policies on pinned histories of each file
+    family and write a summary without source bytes.
+  research/benchmarks/adaptive_history/step_edits.py: Derive the controlled STEP revisions.
   research/benchmarks/adaptive_history/corpus.py: Verify pinned offline originals and derive a shared byte corpus.
   research/benchmarks/adaptive_history/benchmark.py: Alternate paired histories in isolated repositories and evaluate the promotion criteria.
   research/benchmarks/adaptive_history/measurement.py: Measure distinct frame and layout bytes, checkout time, reuse and byte identity.
   research/benchmarks/adaptive_history/reorder.py: Replay reversals with and without a separate XML edit and check matching targets.
-  research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package controls, matching targets and native checkout with synthetic histories.
+  research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package and STEP controls, pinned
+    family inputs, matching targets and native checkout with synthetic histories.
   crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
   crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
     a supplied injective vertex map.

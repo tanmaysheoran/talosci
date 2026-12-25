@@ -140,7 +140,10 @@ impl TalosRepo {
                 "gc.retention_days".into(),
                 cfg.gc.retention_days.to_string(),
             );
-            for key in ["codec.adaptive", "codec.ugrid", "codec.polymesh_delta"] {
+            if let Some(adaptive) = cfg.codec.adaptive {
+                out.insert("codec.adaptive".into(), adaptive.to_string());
+            }
+            for key in ["codec.ugrid", "codec.polymesh_delta"] {
                 if cfg.get_key(key)?.as_deref() == Some("true") {
                     out.insert(key.into(), "true".into());
                 }

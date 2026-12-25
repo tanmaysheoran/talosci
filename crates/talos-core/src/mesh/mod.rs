@@ -180,6 +180,9 @@ pub fn inspect_layout(layout: &Layout, fallback_reason: Option<String>) -> MeshI
             ugrid: Some(*grid),
             ..stream_report(None, chunk_total(chunks), fallback_reason)
         },
+        LayoutBody::AdaptiveStreamsV1 { chunks, .. } => {
+            stream_report(Some(chunks.len()), chunk_total(chunks), fallback_reason)
+        }
         LayoutBody::PolyMeshDeltaV1 { patch, .. } => {
             stream_report(None, patch.size, fallback_reason)
         }

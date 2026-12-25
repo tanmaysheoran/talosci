@@ -1,7 +1,9 @@
+use std::ops::Range;
+
 use crate::formats::container::compression::deflate_exact;
 use crate::formats::input::{find, Budget, Bytes, Parse, Stop};
 
-const MARKER: &[u8] = b"\x14\x00\x06\x00\x08\x00";
+pub const MARKER: &[u8] = b"\x14\x00\x06\x00\x08\x00";
 const MARKER_OFFSET: usize = 4;
 const MAX_NAME: usize = 1_024;
 
@@ -53,6 +55,13 @@ pub fn scan(bytes: &[u8], accept: fn(&str) -> bool, budget: &Budget) -> Parse<Ve
     Ok(blocks)
 }
 
+impl Block {
+    /// The compressed stream inside the original file.
+    pub fn payload(&self) -> Range<usize> {
+        self.start..self.start + self.compressed
+    }
+}
+
 fn header(bytes: &[u8], marker: usize) -> Option<(Block, &[u8])> {
     let start = marker.checked_sub(MARKER_OFFSET)?;
     let mut input = Bytes::little(bytes).at(start + 14);
@@ -77,6 +86,6 @@ fn header(bytes: &[u8], marker: usize) -> Option<(Block, &[u8])> {
 }
 
 pub fn read(bytes: &[u8], block: &Block, budget: &mut Budget) -> Parse<Vec<u8>> {
-    let packed = &bytes[block.start..block.start + block.compressed];
+    let packed = &bytes[block.payload()];
     deflate_exact(packed, block.size, Some(block.checksum), budget)
 }

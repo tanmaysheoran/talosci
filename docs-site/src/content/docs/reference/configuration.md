@@ -39,7 +39,7 @@ Repository settings override the global default where both exist. For `compute.g
 | `history.record_offset` | `talos config` | Global or repository | Record your UTC offset in new commits, on by default |
 | `compute.gpu` | `talos config` | Global or repository | Prefer CUDA for eligible operations when available |
 | `codec.ugrid` | `talos config` | Repository | Opt in to `ugrid-v1` for eligible AFLR3 volume meshes |
-| `codec.adaptive` | `talos config` | Repository | Compare storage costs when ingesting eligible files. Off by default. |
+| `codec.adaptive` | `talos config` | Repository | Files that get structure-aware storage: `auto` (STEP, the default), `true` (every file) or `false` (none) |
 | `codec.polymesh_delta` | `talos config` | Repository | Opt in to `polymesh-delta-v1` for eligible OpenFOAM meshes |
 | `codec.mesh.enabled` | `.talos/config.toml` | Repository | Enable or disable STL `mesh-cells-v1` storage (enabled by default) |
 | `codec.mesh.max_bytes` | `.talos/config.toml` | Repository | Size ceiling for mesh codec processing in bytes |

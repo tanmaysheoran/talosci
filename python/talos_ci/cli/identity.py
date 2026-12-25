@@ -16,7 +16,8 @@ def config_cmd(
     key: str | None = typer.Argument(
         None,
         help="Identity, core.editor, history.record_offset, gc.retention_days, compute.gpu "
-        "or codec preferences. Set codec.adaptive true to compare storage costs before adding files.",
+        "or codec preferences. codec.adaptive takes auto, true or false: auto compares storage costs "
+        "for STEP files, and true does so for every file.",
     ),
     value: str | None = typer.Argument(None, help="Value to set."),
     global_scope: bool = typer.Option(

@@ -66,7 +66,7 @@ def paired_runs(native, repository, work, corpus, manifest, pairs, report):
                 )
 
 
-def run_study(sources, originals, scratch, *, pairs, label):
+def run_study(sources, originals, scratch, *, pairs, label, prepare=prepare):
     if not __debug__:
         raise RuntimeError("Run this verification with Python assertions enabled.")
     assert 1 <= pairs <= 6 and sources

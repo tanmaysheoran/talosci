@@ -20,7 +20,7 @@ Because of this split, a file can be re-encoded without changing history. Keep i
 
 | Concern | Location |
 | --- | --- |
-| Encoding names (`raw-cdc`, `mesh-cells-v1`, `ugrid-v1`, `polymesh-delta-v1`) | `ENCODING_*` constants and the `LayoutBody` enum in `cas/layout.rs` |
+| Encoding names (`raw-cdc`, `mesh-cells-v1`, `ugrid-v1`, `polymesh-delta-v1`, `adaptive-streams-v1`) | `ENCODING_*` constants and the `LayoutBody` enum in `cas/layout.rs` |
 | Metadata validation before trusting a layout | `Layout::validate` in `cas/layout.rs` |
 | Chunks reachable from a layout (GC and sync) | `Layout::referenced_chunks` in `cas/layout.rs` |
 | Per-file storage selection and raw fallback | `CodecPolicy::encode` in `repo/storage/planner.rs`, `mesh::encode_file` in `mesh/encode.rs` and `FallbackReason` in `mesh/mod.rs` |
@@ -29,15 +29,22 @@ Because of this split, a file can be re-encoded without changing history. Keep i
 | STL codec | `mesh/` (`canon.rs`, `segment.rs`, `cell.rs`, `normals.rs`, `aux.rs`, `ord.rs`, `head.rs`) |
 | UGRID codec | `mesh/ugrid.rs`, with an optional GPU plugin in `mesh/ugrid/cuda.rs` |
 | OpenFOAM polyMesh delta | `polymesh/` (matching, topology, points, views, validation, composition), `cas/polymesh_delta.rs` (decoder), `repo/polymesh_delta/` (consecutive anchor selection and directory prepass during `add`) |
+| Separated streams | `streams/` (compressed streams, STEP references, Base64, byte planes and rebuilding), `cas/streams.rs` (layout) and `repo/storage/planner/streams.rs` (pricing) |
 | File classification | `ArtifactKind::classify` in `objects/mod.rs` |
 | Codec settings and `talos config` keys | `repo/config/codec.rs` and `repo/config.rs` |
 | Ingest entry points | `TalosRepo::add` in `repo/workspace/staging.rs` and `TalosRepo::ingest_bytes_with_policy` in `repo/storage/ingest.rs` |
 
 All paths are relative to `crates/talos-core/src/`.
 
-The repository reuses a compatible stored layout before pricing a new one. With `codec.adaptive` enabled, `CodecPolicy::encode` can compare an eligible binary STL or structured byte ranges against ordinary chunking. For other inputs it calls `mesh::encode_file`. `ugrid-v1` requires a UGRID path and `[codec] ugrid = true`. STL encoding requires the STL extension or kind. Other single files use `raw-cdc`.
+The repository reuses a compatible stored layout before pricing a new one. For the files that `codec.adaptive` covers, `CodecPolicy::encode` compares an eligible binary STL, structured byte ranges or separated streams against ordinary chunking. When ordinary chunking is cheaper, it calls `mesh::encode_file`. `ugrid-v1` requires a UGRID path and `[codec] ugrid = true`. STL encoding requires the STL extension or kind. Other single files use `raw-cdc`.
 
 polyMesh deltas need several files and a base in `HEAD`, so `TalosRepo::add` prepares those layouts before normal per-file ingest.
+
+## Supporting another format
+
+Most formats don't need a codec of their own. `adaptive-streams-v1` already unpacks DEFLATE streams, decodes Base64 and rearranges number arrays in any file. Add a `StructureAdapter` in `repo/storage/planner.rs` when a format has boundaries that the general search can't find. An adapter recognizes the format from its first bytes and returns validated ranges. It never changes how the file is restored. Leave `qualified` off until the format passes the [family benchmark](https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/adaptive_history/README.md).
+
+To add a transform, define a new segment in `streams/recipe.rs` and describe it in the [format specification](https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/adaptive-streams-v1.md). Rebuild and compare every segment before you store it.
 
 ## Adding a codec
 

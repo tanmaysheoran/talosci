@@ -1,6 +1,27 @@
 # Adaptive archive history qualification
 
-Compare the same ZIP-based CAD histories in fresh, offline Talos repositories. One arm uses the default `codec.adaptive=false`; the other sets `codec.adaptive=true`. Both use ordinary add and commit and must still persist `raw-cdc` layouts. An unchanged layout is a valid outcome.
+Compare the same file histories in fresh, offline Talos repositories. One arm sets `codec.adaptive=false` and must store `raw-cdc` layouts. The other sets `codec.adaptive=true` and may also store [`adaptive-streams-v1`](../../../docs/spec/adaptive-streams-v1.md). Both use ordinary add and commit. An unchanged layout is a valid outcome.
+
+There are two studies:
+
+- [Results by file family](#results-by-file-family) measures the current planner on STEP, SolidWorks, STAR-CCM+, VTK, FBX, Blender, Fluent and PDF files.
+- The [archive study](#inputs) covers five-step FreeCAD and 3MF histories. Its recorded results predate `adaptive-streams-v1` and show chosen cut points only.
+
+## Results by file family
+
+[`families.json`](families.json) pins every input by size and SHA-256 and says where it came from. No source files are published, and the results table is not recorded yet.
+
+- **Recorded** histories are successive files from the source. **Controlled** STEP histories apply the edits in [`step_edits.py`](step_edits.py) to one file: an unchanged save, one moved point, a different entity order, then an inserted entity that renumbers the rest. **Package edits** come from the archive study below.
+- **Saved** compares all chunk frames and layouts kept for the whole history. **First save** compares the first revision alone.
+
+To repeat the study, place the pinned files in one directory under the names in the manifest:
+
+```sh
+/path/to/rebuilt/python -B -m research.benchmarks.adaptive_history.families \
+  --inputs "$INPUTS" --scratch "$SCRATCH" --label families --family step
+```
+
+Repeat `--family` to add families, or leave it out to run them all. A full run needs about 5 GB of scratch space.
 
 ## Inputs
 

@@ -67,7 +67,7 @@ fn a_capture_limited_stl_keeps_its_identity_when_the_policy_changes() {
         assert_eq!(reason.as_deref(), Some("candidate_limit"));
 
         for adaptive in [true, false] {
-            repo.config.codec.adaptive = adaptive;
+            repo.config.codec.adaptive = Some(adaptive);
             for name in ["part.stl", "renamed.stl"] {
                 let report = repo.ingest_bytes(name, &bytes).unwrap();
                 assert_eq!(report.artifact_id, artifact_id, "{name} {adaptive}");
@@ -106,7 +106,7 @@ fn an_stl_over_the_byte_limit_keeps_file_order_semantics_on_reuse() {
         max_bytes: bytes.len() - 1,
         ..MeshCodecConfig::default()
     };
-    repo.config.codec.adaptive = true;
+    repo.config.codec.adaptive = Some(true);
     let (_, artifact, encoding, reason) = repo
         .ingest_bytes_with_policy("part.stl", &bytes, &over, false)
         .unwrap();
@@ -116,7 +116,7 @@ fn an_stl_over_the_byte_limit_keeps_file_order_semantics_on_reuse() {
 
     let expected = serde_json::to_value(file_order).unwrap();
     for adaptive in [true, false] {
-        repo.config.codec.adaptive = adaptive;
+        repo.config.codec.adaptive = Some(adaptive);
         for config in [&over, &MeshCodecConfig::default()] {
             let (_, artifact, _, reason) = repo
                 .ingest_bytes_with_policy("part.stl", &bytes, config, false)

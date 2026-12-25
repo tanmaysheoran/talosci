@@ -295,6 +295,7 @@ modules:
     - The repository's offline configuration is enforced.
     - Workspace writes are handled by the guarded Rust hydration path.
 tests:
+- path: tests/test_adaptive_streams.py
 - path: crates/talos-core/tests/outgoing_history.rs
   scenarios:
   - Extract the same ordered chunk dependencies from valid encodings, rejecting wrong keys, lengths and malformed layouts.
@@ -446,6 +447,8 @@ sources:
   python/talos_ci/remote/s3_backend.py: Map the remote contract to S3 object storage.
   python/talos_ci/remote/sync.py: Coordinate backend selection, fetch, pull, clone, and force-with-lease.
   python/talos_ci/remote/tags.py: Synchronize lightweight and annotated tags independently of branch state.
+  tests/test_adaptive_streams.py: Check that separated layouts are reported, pushed, cloned, hydrated and read
+    back from earlier revisions through the CLI.
   python/talos_ci/remote/transfer.py: Transfer and confirm snapshot graphs, batch stored-length accounting for reused blobs, and pin active network transfers for GC.
   python/talos_ci/server/sync.py: Authorize and validate hosted HTTP sync and enforce database-level reference
     compare-and-swap.
