@@ -27,6 +27,7 @@ modules:
   reports/cas-power-loss-durability.html: {"symbols": []}
   scripts/backup-talos.sh: {"symbols": []}
   scripts/build-plugins.sh: {"symbols": ["build", "copy_checkout", "die", "usage"]}
+  scripts/build-site-three.sh: {"symbols": []}
   scripts/check-site.py: {"symbols": ["check_installer", "check_readme_links", "check_site_assets", "fail", "main"]}
   scripts/durability/archive.py: {"symbols": ["Entry", "_header", "_padded", "console", "file", "link", "pack"]}
   scripts/durability/build_guest.py: {"symbols": ["PrerequisiteError", "build", "compiler", "decompressed", "digest", "kernel", "libraries", "main", "modules", "output", "packages", "programs", "read_messages", "source_digest", "source_files", "test_binary"]}
@@ -60,6 +61,8 @@ modules:
   site/scripts/formats.js: {"symbols": ["matches"]}
   site/scripts/install.js: {"symbols": ["render"]}
   site/scripts/nav.js: {"symbols": ["isOpen", "setOpen"]}
+  site/scripts/scene.js: {"symbols": ["canHover", "holdsStill", "savesData", "setUp", "setUp.current", "setUp.move", "setUp.open", "setUp.release", "setUp.spread", "setUp.start", "setUp.zoomBy"]}
+  site/scripts/view.js: {"symbols": ["contactShadow", "createView", "createView.draw", "createView.fit", "createView.paint", "createView.show", "library", "lightRoom", "load"]}
   site/scripts/viewer.js: {"symbols": []}
   site/styles/base.css: {"symbols": []}
   site/styles/product.css: {"symbols": []}

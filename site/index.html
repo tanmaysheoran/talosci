@@ -8,7 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="TalosCI — Version control for 3D design and engineering">
 <meta property="og:description" content="Keep every version of your models, meshes and simulation files. See what changed and get any version back exactly as you saved it.">
-<meta property="og:image:alt" content="A red and gold game controller beside the words Version control for 3D design and engineering">
+<meta property="og:image:alt" content="A copper diving helmet and an aluminum compressor wheel beside the words Version control for 3D design and engineering">
 <meta property="og:url" content="https://talosci.com/">
 <meta property="og:image" content="https://talosci.com/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="styles/reference.css">
 <script defer src="scripts/nav.js"></script>
 <script defer src="scripts/viewer.js"></script>
+<script type="module" src="scripts/scene.js"></script>
 <script defer src="scripts/formats.js"></script>
 <script defer src="scripts/install.js"></script>
 </head>
@@ -53,7 +54,7 @@
   <section class="hero" aria-labelledby="hero-h">
     <div class="wrap">
       <div class="hero__head">
-        <h1 id="hero-h">Version control for 3D&nbsp;design and engineering</h1>
+        <h1 id="hero-h">Version control for 3D&nbsp;<em class="art">design</em> and <span class="eng">engineering</span></h1>
         <div>
           <p class="lead">Keep every version of your models, meshes and simulation files, and get any of them back exactly as you saved it. Commit files straight from Blender, Fusion, Maya, SOLIDWORKS, Ansys or OpenFOAM.</p>
           <div class="actions">
@@ -63,62 +64,104 @@
         </div>
       </div>
 
-      <div class="repo" data-viewer>
-        <div class="repo__side">
-          <h2 class="repo__title">Xbox-Controller <span class="mono">main</span></h2>
-          <div class="commits" role="group" aria-label="Commits, newest first">
-            <button type="button" data-show="logo" aria-pressed="true">
-              <strong>Enlarge logo button</strong>
-              <span class="mono">619d48b1</span>
+      <div class="models">
+        <article class="model model--art" data-viewer>
+          <div class="stage" data-scene="Diving helmet" data-view='{"position":[0.88806,0.40949,1.35801],"target":[0.00563,0.21055,-0.00081],"fov":21.8318,"aspect":1.3333,"exposure":1.75}'>
+            <img data-image="weathered" data-model="models/helmet-weathered.glb" src="models/helmet-weathered-1200.webp" srcset="models/helmet-weathered-600.webp 600w, models/helmet-weathered-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" fetchpriority="high" alt="Old copper diving helmet with worn brass rims, dark glass, dents and green patina">
+            <img data-image="dents" data-model="models/helmet-dents.glb" src="models/helmet-dents-1200.webp" srcset="models/helmet-dents-600.webp 600w, models/helmet-dents-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Gray diving helmet with dents pressed into its dome">
+            <img data-image="hardware" data-model="models/helmet-hardware.glb" src="models/helmet-hardware-1200.webp" srcset="models/helmet-hardware-600.webp 600w, models/helmet-hardware-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Gray diving helmet with bolts, wing nuts and valves">
+            <img data-image="windows" data-model="models/helmet-windows.glb" src="models/helmet-windows-1200.webp" srcset="models/helmet-windows-600.webp 600w, models/helmet-windows-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Gray diving helmet with round windows and protective grilles">
+            <img data-image="blockout" data-model="models/helmet-blockout.glb" src="models/helmet-blockout-1200.webp" srcset="models/helmet-blockout-600.webp 600w, models/helmet-blockout-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Simple gray shapes of a diving helmet">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
             </button>
-            <button type="button" data-show="colors" aria-pressed="false">
-              <strong>Iron Man colors</strong>
-              <span class="mono">d1e82070</span>
+            <p class="stage__note swatches" data-panel="weathered"><span><i style="--swatch:#af6e4f"></i>Copper</span><span><i style="--swatch:#8e7345"></i>Brass</span><span><i style="--swatch:#699e8e"></i>Patina</span><span><i style="--swatch:#122223"></i>Glass</span></p>
+          </div>
+          <h2 class="model__title">Diving helmet <span>Blender</span></h2>
+          <div class="commits" role="group" aria-label="Diving helmet commits, newest first">
+            <button type="button" data-show="weathered" aria-pressed="true">
+              <strong>Weather the copper and brass</strong>
+              <span class="mono">97dd2a20</span>
             </button>
-            <button type="button" data-show="baseline" aria-pressed="false">
-              <strong>Baseline Xbox controller</strong>
-              <span class="mono">f87aeccb</span>
+            <button type="button" data-show="dents" aria-pressed="false">
+              <strong>Dent the copper</strong>
+              <span class="mono">4ee5a7ec</span>
+            </button>
+            <button type="button" data-show="hardware" aria-pressed="false">
+              <strong>Add bolts, valves and crest</strong>
+              <span class="mono">8b8a8a3e</span>
+            </button>
+            <button type="button" data-show="windows" aria-pressed="false">
+              <strong>Add windows and grilles</strong>
+              <span class="mono">91efb56c</span>
+            </button>
+            <button type="button" data-show="blockout" aria-pressed="false">
+              <strong>Block out the main shapes</strong>
+              <span class="mono">26ee53a3</span>
             </button>
           </div>
-          <div class="commit-files" aria-live="polite">
-            <table data-panel="logo">
-              <caption>Files in 619d48b1</caption>
-              <tbody>
-                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.12 MB</td><td class="is-changed">Modified</td></tr>
-                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.34 MB</td><td class="is-changed">Modified</td></tr>
-              </tbody>
-            </table>
-            <table data-panel="colors" hidden>
-              <caption>Files in d1e82070</caption>
-              <tbody>
-                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.05 MB</td><td class="is-changed">Modified</td></tr>
-                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.28 MB</td><td>Unchanged</td></tr>
-              </tbody>
-            </table>
-            <table data-panel="baseline" hidden>
-              <caption>Files in f87aeccb</caption>
-              <tbody>
-                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.00 MB</td><td class="is-changed">Added</td></tr>
-                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.28 MB</td><td class="is-changed">Added</td></tr>
-              </tbody>
-            </table>
+          <div class="model__files" aria-live="polite">
+            <p data-panel="weathered"><span>helmet.blend <b>6.52&nbsp;MB</b></span> <span>helmet.glb <b>5.83&nbsp;MB</b></span> <span>helmet.stl <b>6.37&nbsp;MB</b></span></p>
+            <p data-panel="dents" hidden><span>helmet.blend <b>5.57&nbsp;MB</b></span> <span>helmet.glb <b>3.02&nbsp;MB</b></span> <span>helmet.stl <b>6.37&nbsp;MB</b></span></p>
+            <p data-panel="hardware" hidden><span>helmet.blend <b>5.57&nbsp;MB</b></span> <span>helmet.glb <b>3.02&nbsp;MB</b></span> <span>helmet.stl <b>6.37&nbsp;MB</b></span></p>
+            <p data-panel="windows" hidden><span>helmet.blend <b>4.36&nbsp;MB</b></span> <span>helmet.glb <b>2.19&nbsp;MB</b></span> <span>helmet.stl <b>4.89&nbsp;MB</b></span></p>
+            <p data-panel="blockout" hidden><span>helmet.blend <b>2.17&nbsp;MB</b></span> <span>helmet.glb <b>0.78&nbsp;MB</b></span> <span>helmet.stl <b>2.01&nbsp;MB</b></span></p>
           </div>
-          <p class="repo__command mono">talos checkout <span data-hash>619d48b1</span></p>
-        </div>
-        <div class="stage">
-          <img data-image="logo" src="models/controller-logo-1640.webp" srcset="models/controller-logo-820.webp 820w, models/controller-logo-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" fetchpriority="high" alt="Red controller with gold trim and a larger logo button">
-          <img data-image="colors" src="models/controller-colors-1640.webp" srcset="models/controller-colors-820.webp 820w, models/controller-colors-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" hidden alt="Red controller with gold trim and the original logo button">
-          <img data-image="baseline" src="models/controller-baseline-1640.webp" srcset="models/controller-baseline-820.webp 820w, models/controller-baseline-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" hidden alt="Black controller with colored letters on its face buttons">
-        </div>
+        </article>
+        <article class="model model--eng" data-viewer>
+          <div class="stage" data-scene="Compressor wheel" data-view='{"position":[76.4375,125.3725,143.775],"target":[2.2325,10.5346,4.2157],"fov":21.8318,"aspect":1.3333,"exposure":1}'>
+            <img data-image="backsweep" data-model="models/wheel-backsweep.glb" src="models/wheel-backsweep-1200.webp" srcset="models/wheel-backsweep-600.webp 600w, models/wheel-backsweep-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" fetchpriority="high" alt="Aluminum compressor wheel with its blade tips bent further back">
+            <img data-image="nose" data-model="models/wheel-nose.glb" src="models/wheel-nose-1200.webp" srcset="models/wheel-nose-600.webp 600w, models/wheel-nose-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Aluminum compressor wheel with a drive nose at its center">
+            <img data-image="splitters" data-model="models/wheel-splitters.glb" src="models/wheel-splitters-1200.webp" srcset="models/wheel-splitters-600.webp 600w, models/wheel-splitters-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Aluminum compressor wheel with six long and six short blades">
+            <img data-image="blades" data-model="models/wheel-blades.glb" src="models/wheel-blades-1200.webp" srcset="models/wheel-blades-600.webp 600w, models/wheel-blades-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Aluminum compressor wheel with six blades">
+            <img data-image="hub" data-model="models/wheel-hub.glb" src="models/wheel-hub-1200.webp" srcset="models/wheel-hub-600.webp 600w, models/wheel-hub-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" hidden alt="Aluminum hub with a smooth curved face and no blades">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
+            </button>
+            <p class="stage__note"><span class="dimension" style="--across:73%"><b>76 mm</b></span></p>
+          </div>
+          <h2 class="model__title">Compressor wheel <span>CAD</span></h2>
+          <div class="commits" role="group" aria-label="Compressor wheel commits, newest first">
+            <button type="button" data-show="backsweep" aria-pressed="true">
+              <strong>Bend the blades back 8°</strong>
+              <span class="mono">f44edc5f</span>
+            </button>
+            <button type="button" data-show="nose" aria-pressed="false">
+              <strong>Cut the drive nose</strong>
+              <span class="mono">185d8d1b</span>
+            </button>
+            <button type="button" data-show="splitters" aria-pressed="false">
+              <strong>Add splitter blades</strong>
+              <span class="mono">df8cf02d</span>
+            </button>
+            <button type="button" data-show="blades" aria-pressed="false">
+              <strong>Add six blades</strong>
+              <span class="mono">4f35f05a</span>
+            </button>
+            <button type="button" data-show="hub" aria-pressed="false">
+              <strong>Turn the hub</strong>
+              <span class="mono">63aafee1</span>
+            </button>
+          </div>
+          <div class="model__files" aria-live="polite">
+            <p data-panel="backsweep"><span>wheel.yaml <b>0.4&nbsp;KB</b></span> <span>wheel.step <b>2.91&nbsp;MB</b></span> <span>wheel.stl <b>9.42&nbsp;MB</b></span></p>
+            <p data-panel="nose" hidden><span>wheel.yaml <b>0.4&nbsp;KB</b></span> <span>wheel.step <b>2.84&nbsp;MB</b></span> <span>wheel.stl <b>9.78&nbsp;MB</b></span></p>
+            <p data-panel="splitters" hidden><span>wheel.yaml <b>0.4&nbsp;KB</b></span> <span>wheel.step <b>2.62&nbsp;MB</b></span> <span>wheel.stl <b>9.42&nbsp;MB</b></span></p>
+            <p data-panel="blades" hidden><span>wheel.yaml <b>0.4&nbsp;KB</b></span> <span>wheel.step <b>1.38&nbsp;MB</b></span> <span>wheel.stl <b>8.86&nbsp;MB</b></span></p>
+            <p data-panel="hub" hidden><span>wheel.yaml <b>0.4&nbsp;KB</b></span> <span>wheel.step <b>34.0&nbsp;KB</b></span> <span>wheel.stl <b>6.61&nbsp;MB</b></span></p>
+          </div>
+        </article>
       </div>
     </div>
   </section>
   <section class="sec" id="uses" aria-labelledby="uses-h">
     <div class="wrap">
-      <h2 id="uses-h">One history for modelling and engineering</h2>
+      <h2 id="uses-h">One history for <em class="art">modelling</em> and <span class="eng">engineering</span></h2>
       <div class="uses">
         <div>
-          <h3>3D modelling</h3>
+          <h3 class="art">3D modelling</h3>
           <ul>
             <li>Try an idea on a branch and leave the original untouched.</li>
             <li>Keep the source file, its textures and its exports in one commit.</li>
@@ -126,7 +169,7 @@
           </ul>
         </div>
         <div>
-          <h3>Engineering</h3>
+          <h3 class="drafted">Engineering</h3>
           <ul>
             <li>Keep CAD, meshes and solver settings together.</li>
             <li>See which values changed in a YAML file, and by how much.</li>
@@ -136,35 +179,73 @@
       </div>
     </div>
   </section>
-  <section class="sec" id="compare" aria-labelledby="compare-h">
-    <div class="wrap split">
-      <div class="stage stage--close" data-viewer>
-        <img data-image="change" src="models/logo-change-1240.webp" srcset="models/logo-change-620.webp 620w, models/logo-change-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" alt="Gray controller with only the logo button colored, from blue at its center to orange along its upper rim">
-        <img data-image="before" src="models/logo-before-1240.webp" srcset="models/logo-before-620.webp 620w, models/logo-before-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" hidden alt="The original logo button on a gold panel">
-        <img data-image="after" src="models/logo-after-1240.webp" srcset="models/logo-after-620.webp 620w, models/logo-after-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" hidden alt="The enlarged logo button on a gold panel">
-        <div class="stage__bar">
-          <div class="segmented" role="group" aria-label="Version to show">
-            <button type="button" data-show="before" aria-pressed="false">Before</button>
-            <button type="button" data-show="after" aria-pressed="false">After</button>
-            <button type="button" data-show="change" aria-pressed="true">Change</button>
-          </div>
-          <div class="scale" data-panel="change"><span>0</span><i></i><span>1.03 mm</span></div>
-        </div>
-      </div>
-      <div>
+  <section class="sec sec--dark" id="compare" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="sec__head">
         <h2 id="compare-h">See what changed on the surface</h2>
-        <p class="sec__lead">This commit widened the logo button by about 2&nbsp;mm. TalosCI matched the rest of the controller and measured how far the button’s surface moved.</p>
-        <dl class="facts">
-          <div><dt>Triangles</dt><dd>165,682 → 166,750</dd></div>
-          <div><dt>Largest movement</dt><dd>1.03 mm</dd></div>
-          <div><dt>Mesh blocks reused</dt><dd>25 of 29</dd></div>
-        </dl>
-        <div class="command">
-          <pre data-copy-src>talos diff d1e82070 619d48b1 <span>--heatmap</span></pre>
-          <button type="button" data-copy-btn aria-label="Copy diff command"><span aria-live="polite">Copy</span></button>
-        </div>
-        <p class="note">Surface comparison works on binary STL. YAML gets a value-by-value diff, and other text a line diff.</p>
+        <p class="sec__lead">TalosCI compares two versions of a model and measures how far the surface moved. These are real commits from the two projects above.</p>
       </div>
+      <div class="models">
+        <article class="model model--art" data-viewer>
+          <div class="stage" data-scene="Diving helmet" data-view='{"position":[0.78,0.52,0.88],"target":[0.05,0.33,0.06],"fov":20,"aspect":1.3333,"exposure":1.75}'>
+            <img data-image="change" data-model="models/helmet-change.glb" data-heat src="models/helmet-compare-change-1200.webp" srcset="models/helmet-compare-change-600.webp 600w, models/helmet-compare-change-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" alt="Gray helmet with only its dents colored, blue at their edges and green in the middle">
+            <img data-image="before" data-model="models/helmet-hardware.glb" src="models/helmet-compare-before-1200.webp" srcset="models/helmet-compare-before-600.webp 600w, models/helmet-compare-before-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The helmet dome before it was dented">
+            <img data-image="after" data-model="models/helmet-dents.glb" src="models/helmet-compare-after-1200.webp" srcset="models/helmet-compare-after-600.webp 600w, models/helmet-compare-after-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The helmet dome with its dents">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
+            </button>
+            <div class="stage__bar">
+              <div class="segmented" role="group" aria-label="Diving helmet version to show">
+                <button type="button" data-show="before" aria-pressed="false">Before</button>
+                <button type="button" data-show="after" aria-pressed="false">After</button>
+                <button type="button" data-show="change" aria-pressed="true">Change</button>
+              </div>
+              <div class="scale" data-panel="change"><span>0</span><i></i><span>10.00 mm</span></div>
+            </div>
+          </div>
+          <h3 class="model__title">Dents in the copper</h3>
+          <dl class="facts">
+            <div><dt>Largest movement measured</dt><dd>10.00 mm</dd></div>
+            <div><dt>Triangles changed</dt><dd>2,488 of 127,368</dd></div>
+            <div><dt>Mesh blocks reused</dt><dd>16 of 28</dd></div>
+          </dl>
+          <div class="command">
+            <pre data-copy-src>talos diff 8b8a8a3e 4ee5a7ec <span>--heatmap</span></pre>
+            <button type="button" data-copy-btn aria-label="Copy the diff command for the diving helmet"><span aria-live="polite">Copy</span></button>
+          </div>
+        </article>
+        <article class="model model--eng" data-viewer>
+          <div class="stage" data-scene="Compressor wheel" data-view='{"position":[59.17,174.02,161.2],"target":[4.5,8.5,11],"fov":16.3,"aspect":1.3333,"exposure":1}'>
+            <img data-image="change" data-model="models/wheel-change.glb" data-heat src="models/wheel-compare-change-1200.webp" srcset="models/wheel-compare-change-600.webp 600w, models/wheel-compare-change-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" alt="Gray compressor wheel with its blades colored from blue near the middle to red at the tips">
+            <img data-image="before" data-model="models/wheel-nose.glb" src="models/wheel-compare-before-1200.webp" srcset="models/wheel-compare-before-600.webp 600w, models/wheel-compare-before-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The compressor wheel before its blades were bent">
+            <img data-image="after" data-model="models/wheel-backsweep.glb" src="models/wheel-compare-after-1200.webp" srcset="models/wheel-compare-after-600.webp 600w, models/wheel-compare-after-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The compressor wheel with its blades bent further back">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
+            </button>
+            <div class="stage__bar">
+              <div class="segmented" role="group" aria-label="Compressor wheel version to show">
+                <button type="button" data-show="before" aria-pressed="false">Before</button>
+                <button type="button" data-show="after" aria-pressed="false">After</button>
+                <button type="button" data-show="change" aria-pressed="true">Change</button>
+              </div>
+              <div class="scale" data-panel="change"><span>0</span><i></i><span>2.42 mm</span></div>
+            </div>
+          </div>
+          <h3 class="model__title">Blades bent back 8°</h3>
+          <dl class="facts">
+            <div><dt><span class="mono">backsweep_deg</span></dt><dd>30 → 38 (+26.7%)</dd></div>
+            <div><dt>Largest movement measured</dt><dd>2.42 mm</dd></div>
+            <div><dt>Triangles changed</dt><dd>77,880 of 188,492</dd></div>
+          </dl>
+          <div class="command">
+            <pre data-copy-src>talos diff 185d8d1b f44edc5f <span>--heatmap</span></pre>
+            <button type="button" data-copy-btn aria-label="Copy the diff command for the compressor wheel"><span aria-live="polite">Copy</span></button>
+          </div>
+        </article>
+      </div>
+      <p class="note">Surface comparison works on binary STL, so both projects commit an STL next to the source file. On large edits it measures up to 4,096 points in each direction. YAML gets a value-by-value diff, and other text a line diff.</p>
     </div>
   </section>
   <section class="sec sec--tint" id="workbench" aria-labelledby="workbench-h">
@@ -173,7 +254,7 @@
         <h2 id="workbench-h">Review models in the browser</h2>
         <p class="sec__lead">The Workbench is an optional web interface for your repository. Run it on your own computer, or host it for a team.</p>
       </div>
-      <img class="shot" src="models/workbench-2400.webp" srcset="models/workbench-1200.webp 1200w, models/workbench-2400.webp 2400w" sizes="(max-width: 1280px) 100vw, 1200px" width="2400" height="1440" loading="lazy" alt="Workbench comparing two commits side by side: the original black controller and the red and gold version">
+      <img class="shot" src="models/workbench-2400.webp" srcset="models/workbench-1200.webp 1200w, models/workbench-2400.webp 2400w" sizes="(max-width: 1280px) 100vw, 1200px" width="2400" height="1440" loading="lazy" alt="Workbench comparing two commits of the compressor wheel side by side: six plain blades, then the finished wheel with splitter blades and a drive nose">
       <ul class="points">
         <li><h3>Open large meshes sooner</h3><p>STL, STEP and IGES previews start at 50,000 triangles, then sharpen while you look around.</p></li>
         <li><h3>Pin a comment to the surface</h3><p>Point at the spot you mean in a pull request. Reviewers see the comment on the model.</p></li>
@@ -229,13 +310,14 @@
     <div class="wrap">
       <div class="sec__head">
         <h2 id="storage-h">What a new version costs to store</h2>
-        <p class="sec__lead">TalosCI looks for data it already has and stores the rest. Savings depend on the file: a mesh can shrink a lot, while a compressed design file may not shrink at all.</p>
+        <p class="sec__lead">TalosCI looks for data it already has and stores the rest. Savings depend on the file: a mesh can shrink a lot, while a file full of compressed images shrinks much less.</p>
       </div>
       <table class="costs">
         <thead><tr><th scope="col">Change</th><th scope="col">New file</th><th scope="col">Data added</th><th scope="col"><span class="visually-hidden">Share of the file</span></th></tr></thead>
         <tbody>
-          <tr><th scope="row">Controller mesh, logo enlarged <span>STL, on by default</span></th><td>8.34 MB</td><td>1.23 MB</td><td><i style="--share:14.7%"></i></td></tr>
-          <tr><th scope="row">Controller design, same edit <span>Fusion, already compressed</span></th><td>5.12 MB</td><td>5.12 MB</td><td><i style="--share:100%"></i></td></tr>
+          <tr><th scope="row">Compressor wheel, blades bent <span>STL, on by default</span></th><td>9.42 MB</td><td>1.68 MB</td><td><i style="--share:17.8%"></i></td></tr>
+          <tr><th scope="row">Helmet scene, dents added <span>Blender, saved uncompressed</span></th><td>5.57 MB</td><td>1.58 MB</td><td><i style="--share:28.5%"></i></td></tr>
+          <tr><th scope="row">Helmet with painted textures <span>GLB, images already compressed</span></th><td>5.83 MB</td><td>3.88 MB</td><td><i style="--share:66.5%"></i></td></tr>
           <tr><th scope="row"><a href="research/adaptive-chunking/">Print file with its contents reordered</a> <span>3MF, optional setting</span></th><td>2.51 MB</td><td>0.007 MB</td><td><i style="--share:.3%"></i></td></tr>
           <tr><th scope="row"><a href="research/mesh-revision/">Car body mesh with new deflectors</a> <span>OpenFOAM, optional setting</span></th><td>7,599 MB</td><td>1,345 MB</td><td><i style="--share:17.7%"></i></td></tr>
         </tbody>
@@ -334,7 +416,7 @@
       <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
       <a href="https://arp244.dev">arp244.dev</a>
     </nav>
-    <p>© 2026 TalosCI. Apache 2.0 license. Controller model by NZVengeance. Product names and logos are trademarks of their owners.</p>
+    <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
   </div>
 </footer>
 </body>

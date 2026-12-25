@@ -588,6 +588,7 @@ STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
 ## Documentation, Specs &amp; License
 
 - **Project Showcase Website:** [`site/`](./site/index.html)
+- **Sample Projects with Full Histories:** [`sample/`](./sample/README.md)
 - **Production Deployment, SSO &amp; Backups:** [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`deploy/compose.prod.yaml`](./deploy/compose.prod.yaml) · [`scripts/backup-talos.sh`](./scripts/backup-talos.sh)
 - **Validation Benchmarks &amp; Case Study:** [`docs/validation-case-study.md`](./docs/validation-case-study.md)
 - **Measured OpenFOAM Corpus Results:** [`corpus/README.md`](./corpus/README.md)

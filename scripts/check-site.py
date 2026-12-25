@@ -24,7 +24,7 @@ def check_site_assets() -> None:
         fail("site/index.html is missing")
 
     html = index.read_text(encoding="utf-8")
-    attrs = re.findall(r'(?:href|src)="([^"]+)"', html)
+    attrs = re.findall(r'(?:href|src|data-model)="([^"]+)"', html)
     for srcset in re.findall(r'srcset="([^"]+)"', html):
         attrs += [candidate.split()[0] for candidate in srcset.split(",")]
     referenced: set[Path] = set()
@@ -40,11 +40,28 @@ def check_site_assets() -> None:
             fail(f"Broken local reference in site/index.html: {ref}")
         referenced.add(target)
 
-    for folder in ("styles", "scripts", "models"):
+    for script in sorted(target for target in referenced if target.suffix == ".js"):
+        pending = [script]
+        while pending:
+            module = pending.pop()
+            if module.name.endswith(".min.js"):
+                continue
+            source = module.read_text(encoding="utf-8")
+            for ref in re.findall(r"""(?:from|import)\s*\(?\s*["'](\.[^"']+)["']""", source):
+                target = (module.parent / ref).resolve()
+                if not target.is_file():
+                    fail(f"Broken import in {module.relative_to(ROOT)}: {ref}")
+                if target not in referenced:
+                    referenced.add(target)
+                    pending.append(target)
+
+    for folder in ("styles", "scripts", "models", "vendor"):
         dir_path = SITE / folder
         if not dir_path.is_dir():
             fail(f"Expected site/{folder}/ directory is missing")
         for asset in sorted(dir_path.rglob("*")):
+            if asset.suffix == ".txt" or asset.stat().st_size == 0:
+                continue
             if asset.is_file() and asset.resolve() not in referenced:
                 fail(f"Unused file in site/: {asset.relative_to(ROOT)}")
 
@@ -52,8 +69,11 @@ def check_site_assets() -> None:
     if not scripts:
         fail("No scripts found in site/scripts/")
     for script in scripts:
+        source = script.read_text(encoding="utf-8")
+        kind = "module" if re.search(r"^(?:import|export) ", source, re.MULTILINE) else "commonjs"
         res = subprocess.run(
-            ["node", "--check", str(script)], check=False, capture_output=True, text=True
+            ["node", f"--input-type={kind}", "--check"],
+            input=source, check=False, capture_output=True, text=True,
         )
         if res.returncode != 0:
             fail(f"JS syntax error in {script.relative_to(ROOT)}:\n{res.stderr}")

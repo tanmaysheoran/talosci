@@ -3,7 +3,6 @@
 
   document.querySelectorAll("[data-viewer]").forEach((viewer) => {
     const buttons = viewer.querySelectorAll("[data-show]");
-    const hash = viewer.querySelector("[data-hash]");
 
     buttons.forEach((button) => button.addEventListener("click", () => {
       const version = button.dataset.show;
@@ -11,7 +10,7 @@
       viewer.querySelectorAll("[data-image], [data-panel]").forEach((el) => {
         el.hidden = (el.dataset.image || el.dataset.panel) !== version;
       });
-      if (hash) hash.textContent = button.querySelector(".mono").textContent;
+      viewer.dispatchEvent(new Event("versionchange"));
     }));
   });
 })();
