@@ -17,14 +17,13 @@ export const NewProjectPage: React.FC = () => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [regulationProfile, setRegulationProfile] = useState("fsae-2026");
-  const [templateChoice, setTemplate] = useState<ProjectTemplate | null>(null);
+  const [template, setTemplate] = useState<ProjectTemplate>("");
   const [initialFiles, setInitialFiles] = useState<StagedUploadFile[]>([]);
   const [localPath, setLocalPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const templates = orderTemplates(available);
-  const template = templateChoice ?? templates[0] ?? "";
   const hasRegulations = installed.has("motorsport");
 
   async function handleSubmit(event: FormEvent) {
@@ -142,10 +141,10 @@ export const NewProjectPage: React.FC = () => {
                   onChange={(event) => setTemplate(event.target.value)}
                   disabled={busy || pluginsLoading}
                 >
+                  <option value="">Empty project (upload your own files)</option>
                   {templates.map((slug) => (
                     <option key={slug} value={slug}>{templateLabel(slug)}</option>
                   ))}
-                  <option value="">Empty project (upload your own files)</option>
                 </select>
               </label>
 

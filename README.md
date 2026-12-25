@@ -422,16 +422,16 @@ load large binary STL and tessellated CAD models progressively.
 | --- | --- | --- |
 | STL | `.stl` | Inspect ASCII and binary STL. Binary STL supports progressive 3D, face colors, geometry diffs and mesh analysis. Workbench can convert ASCII to binary in a new commit. |
 | STEP | `.step`, `.stp` | Inspection and adaptive storage. With `cad`, view tessellated geometry, parts and supported face colors. |
-| STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is available. |
+| STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is available. With `cad`, view tessellated 3D geometry and parts. |
 | IGES | `.iges`, `.igs` | View tessellated geometry and parts with `cad`. |
-| Autodesk Fusion | `.f3d`, `.f3z` | Inspection and linked 3D. Supported `.f3d` designs can display a saved PNG preview. Archives with Zstandard-compressed entries require a linked GLB for preview. |
-| SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspect container properties and use linked 3D for parts, assemblies and drawings. |
+| Autodesk Fusion | `.f3d`, `.f3z` | Inspection, native 3D preview from ShapeManager BRep and embedded mesh blobs (including Zstd-compressed archives), embedded PNG fallback, and linked 3D override. |
+| SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspection, native 3D preview from cached display tessellations or Parasolid XT partitions, snapshot-pinned `.sldasm` sibling resolution, PNG/DIB fallback, and linked 3D override. |
 | SOLIDWORKS blocks | `.sldblk` | Recognized. |
-| FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection of document objects and links, and linked 3D. |
-| Blender | `.blend` | Inspection, linked 3D and adaptive storage for uncompressed blocks. Supported Blender 2.48–2.79 files also display saved meshes, transforms and diffuse colors directly. |
-| Blender backups | `.blend1`, `.blend2`, … | Inspect numbered backup files. |
-| Maya ASCII | `.ma` | Adaptive storage, inspection and direct display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
-| Maya binary | `.mb` | Adaptive storage, inspection and linked 3D. |
+| FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection, native Z-up 3D preview from cached BRep triangulations and BMS meshes, and linked 3D override. |
+| Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including `CustomData` and Principled BSDF colors), adaptive storage for uncompressed blocks, and linked 3D override. |
+| Blender backups | `.blend1`, `.blend2`, … | Inspect and view numbered backup files with the Blender reader. |
+| Maya ASCII | `.ma` | Adaptive storage, inspection and direct Y-up display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
+| Maya binary | `.mb` | Adaptive storage, inspection, native Y-up 3D preview for `FOR4` and `FOR8` IFF meshes and primitives, and linked 3D override. |
 | Wavefront OBJ and Stanford PLY | `.obj`, `.ply` | Preview polygon meshes. |
 | Binary glTF | `.glb` | View static glTF 2 geometry, materials and embedded textures. |
 | glTF and FBX | `.gltf`, `.fbx` | Recognized. |
@@ -441,7 +441,7 @@ load large binary STL and tessellated CAD models progressively.
 
 | Format | Extensions or filenames | What you can do |
 | --- | --- | --- |
-| Ansys Mechanical APDL | `.cdb` | Adaptive storage and linked 3D. View exterior faces and material records directly for supported SOLID185, SOLID186 and SOLID187 elements. |
+| Ansys Mechanical APDL | `.cdb` | Adaptive storage, linked 3D override, and native Z-up exterior preview for 19 solid, shell and plane element families (including degenerate prisms, pyramids and tets) with automatic grouping above 2,000 elements. |
 | Ansys Workbench | `.wbpj`, `.wbpz` | Inspect project files, companion directories and packaged projects. |
 | Fluent HDF5 geometry | `.cas.h5`, `.msh.h5` | Inspect cases and meshes. Install `fluent` alongside `server` to view supported geometry. |
 | Fluent HDF5 results | `.dat.h5` | Inspect results. With `fluent`, [pair the file with its case or mesh](docs-site/src/content/docs/modelling/models-and-formats.md#link-an-export-or-result) to view fields. |

@@ -65,6 +65,34 @@ pub fn deflate_exact(
     Ok(output)
 }
 
+pub(crate) fn zstd_exact(
+    bytes: &[u8],
+    declared: u64,
+    checksum: Option<u32>,
+    budget: &mut Budget,
+) -> Parse<Vec<u8>> {
+    let allowed = budget.allowance(bytes.len() as u64)?;
+    let declared = usize::try_from(declared)
+        .ok()
+        .filter(|size| *size <= allowed)
+        .ok_or_else(|| Stop::limit("a compressed member exceeds the expansion limit"))?;
+    let damaged = |_| Stop::invalid("a compressed member is damaged or larger than declared");
+    let mut decoder = zstd::stream::read::Decoder::with_buffer(bytes).map_err(damaged)?;
+    decoder.window_log_max(ZSTD_WINDOW_LOG).map_err(damaged)?;
+    let mut output = Vec::new();
+    decoder
+        .take(declared as u64 + 1)
+        .read_to_end(&mut output)
+        .map_err(damaged)?;
+    budget.consume(output.len());
+    if output.len() != declared || checksum.is_some_and(|sum| sum != crc32(&output)) {
+        return Err(Stop::invalid(
+            "a compressed member fails its integrity check",
+        ));
+    }
+    Ok(output)
+}
+
 /// Expand a zlib stream, as used by HDF5 chunks.
 pub fn unzlib(bytes: &[u8], limit: usize, budget: &mut Budget) -> Parse<Vec<u8>> {
     let header = Bytes::with_order(bytes, true).u16()?;
@@ -213,5 +241,19 @@ mod tests {
         let bomb = zstd::encode_all(&vec![0u8; 8 << 20][..], 3).unwrap();
         let expanded = Wrapper::Zstd.expand(&bomb, &mut Budget::new(&limits));
         assert!(matches!(expanded, Err(Stop::Limit(_))));
+    }
+
+    #[test]
+    fn zstd_exact_checks_declared_length_and_crc() {
+        let payload = b"fusion zstd payload";
+        let packed = zstd::encode_all(&payload[..], 3).unwrap();
+        let sum = crc32(payload);
+        let limits = Limits::default();
+        let mut budget = Budget::new(&limits);
+        let out = zstd_exact(&packed, payload.len() as u64, Some(sum), &mut budget).unwrap();
+        assert_eq!(out, payload);
+        assert!(zstd_exact(&packed, payload.len() as u64, Some(sum ^ 1), &mut budget).is_err());
+        assert!(zstd_exact(&packed, payload.len() as u64 - 1, Some(sum), &mut budget).is_err());
+        assert!(zstd_exact(&packed, payload.len() as u64 + 1, Some(sum), &mut budget).is_err());
     }
 }

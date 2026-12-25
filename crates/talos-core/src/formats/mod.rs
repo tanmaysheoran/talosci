@@ -7,11 +7,12 @@
 mod ansys;
 mod cad;
 mod cfd;
-mod container;
-mod input;
+pub(crate) mod container;
+pub(crate) mod input;
 pub mod maya_scene;
 mod metadata;
 mod native;
+pub(crate) use native::solidworks_blocks;
 mod probe;
 mod references;
 mod registry;

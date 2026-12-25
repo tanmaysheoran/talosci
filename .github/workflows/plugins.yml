@@ -200,13 +200,6 @@ jobs:
       - name: Verify hosted workflow in Chromium
         working-directory: web
         run: TALOS_E2E_URL="$SERVER" npm run test:e2e -- e2e/hosted.spec.ts
-      - name: Verify the static demo with the lap replay
-        run: |
-          assets=$(.venv/bin/python -c 'import talos_lapsim_plugin; print(talos_lapsim_plugin.PLUGIN["web"])')
-          cd web
-          npm run build
-          npm run stage-plugins -- "lapsim=$assets"
-          npm run test:e2e -- e2e/demo.spec.ts
       - name: Container logs
         if: failure()
         run: docker compose logs

@@ -114,6 +114,8 @@ def validate_scene(payload: object) -> None:
         raise SceneError("Scene provenance is missing.")
     if "units" not in payload or (payload["units"] is not None and not _text(payload["units"])):
         raise SceneError("Scene units are invalid.")
+    if "up_axis" in payload and payload["up_axis"] not in {"y", "z"}:
+        raise SceneError("Scene up_axis is invalid.")
     warnings = payload.get("warnings")
     if not isinstance(warnings, list) or len(warnings) > 128 or not all(
         _text(warning, 2048) for warning in warnings

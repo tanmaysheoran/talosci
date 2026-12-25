@@ -11,6 +11,18 @@ export interface SceneDisplay {
   part: number;
   field: SceneField | undefined;
   original: boolean;
+  wireframe: boolean;
+  isolate: boolean;
+}
+
+interface FocusPartHandle {
+  current: ((partIndex: number) => void) | null;
+}
+
+type WireframeMaterial = THREE.Material & { wireframe: boolean };
+
+function isWireframeMaterial(material: THREE.Material): material is WireframeMaterial {
+  return "wireframe" in material && typeof (material as { wireframe?: unknown }).wireframe === "boolean";
 }
 
 interface Props {
@@ -18,6 +30,7 @@ interface Props {
   glb: ArrayBuffer | undefined;
   theme: ThemeSpec;
   display: SceneDisplay;
+  focusPartRef?: FocusPartHandle;
   onParts: (parts: ScenePart[]) => void;
   onSelect: (part: number, face: number | null) => void;
 }
@@ -55,6 +68,8 @@ function buildSurface(scene: FormatScene, neutral: THREE.MeshStandardMaterial) {
   return {
     root: mesh,
     display(next: SceneDisplay) {
+      original.wireframe = next.wireframe;
+      overlay.wireframe = next.wireframe;
       if (!next.field) {
         mesh.geometry = geometry;
         mesh.material = next.original ? original : neutral;
@@ -68,6 +83,12 @@ function buildSurface(scene: FormatScene, neutral: THREE.MeshStandardMaterial) {
         mesh.geometry = sampled;
         mesh.material = overlay;
       }
+      const selected = next.isolate && next.part >= 0 ? scene.objects[next.part] : undefined;
+      const start = selected?.triangle_count ? selected.first_triangle * 3 : 0;
+      const count = selected?.triangle_count ? selected.triangle_count * 3 : Infinity;
+      geometry.setDrawRange(0, Infinity);
+      sampled?.setDrawRange(0, Infinity);
+      mesh.geometry.setDrawRange(start, count);
     },
     dispose() {
       geometry.dispose();
@@ -78,16 +99,21 @@ function buildSurface(scene: FormatScene, neutral: THREE.MeshStandardMaterial) {
   };
 }
 
-export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }: Props) {
+export function SceneViewport({ scene, glb, theme, display, focusPartRef, onParts, onSelect }: Props) {
   const mount = useRef<HTMLDivElement>(null);
-  const current = useRef({ display, onParts, onSelect });
-  current.current = { display, onParts, onSelect };
-  const rigActions = useRef<{ change: (next: SceneDisplay) => void; fit: () => void } | null>(null);
+  const current = useRef({ display, focusPartRef, onParts, onSelect });
+  current.current = { display, focusPartRef, onParts, onSelect };
+  const rigActions = useRef<{
+    change: (next: SceneDisplay) => void;
+    fit: () => void;
+    focusPart: (partIndex: number) => void;
+  } | null>(null);
   const [state, setState] = useState<{ ready?: boolean; error?: string }>({});
 
   useEffect(() => {
     const container = mount.current;
     if (!container) return;
+    const attachedFocusRef = current.current.focusPartRef;
     setState({});
     let active = true;
     let stop: (() => void) | undefined;
@@ -96,6 +122,7 @@ export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }:
     let environment: THREE.WebGLRenderTarget | undefined;
     const dispose = () => {
       rigActions.current = null;
+      if (attachedFocusRef) attachedFocusRef.current = null;
       stop?.();
       environment?.dispose();
       rig?.probeGeom.dispose();
@@ -122,7 +149,17 @@ export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }:
       const root = model?.root ?? surface?.root;
       if (!root) throw new Error("No triangle surface is available.");
       const parts = model?.parts.map(({ description }) => description) ?? scene!.objects;
-      const local = createViewportRig(container, theme, true, model ? "y" : "z");
+      const upAxis = scene?.up_axis ?? (model ? "y" : "z");
+      const local = createViewportRig(container, theme, true, upAxis);
+      const initialWireframe = new Map<THREE.Material, boolean>();
+      model?.parts.forEach(({ source }) => {
+        const list = Array.isArray(source) ? source : [source];
+        for (const material of list) {
+          if (isWireframeMaterial(material) && !initialWireframe.has(material)) {
+            initialWireframe.set(material, material.wireframe);
+          }
+        }
+      });
       rig = local;
       const { renderer, camera, controls } = local;
       controls.enableDamping = false;
@@ -150,19 +187,36 @@ export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }:
         throw new Error("The model has invalid world bounds.");
       }
       const render = () => renderer.render(stage, camera);
+      const targetBox = (partIndex: number) => {
+        const entry = model?.parts[partIndex];
+        if (entry) return new THREE.Box3().setFromObject(entry.object, true);
+        return scene ? partBox(scene, partIndex) : new THREE.Box3();
+      };
       const change = (next: SceneDisplay) => {
+        neutral.wireframe = next.wireframe;
+        flatNeutral.wireframe = next.wireframe;
         surface?.display(next);
-        model?.parts.forEach(({ object, source }) => {
+        model?.parts.forEach(({ object, source }, index) => {
+          const list = Array.isArray(source) ? source : [source];
+          for (const material of list) {
+            const base = initialWireframe.get(material);
+            if (base !== undefined && isWireframeMaterial(material)) material.wireframe = next.wireframe || base;
+          }
           object.material = next.original ? source : object.geometry.hasAttribute("normal") ? neutral : flatNeutral;
+          object.visible = !next.isolate || next.part < 0 || index === next.part;
         });
-        const entry = model?.parts[next.part];
-        const box = entry ? new THREE.Box3().setFromObject(entry.object, true)
-          : scene ? partBox(scene, next.part) : new THREE.Box3();
+        const box = targetBox(next.part);
         selection.visible = !box.isEmpty();
         selection.box.copy(box);
         render();
       };
       const fit = () => { frame(local, bounds); render(); };
+      const focusPart = (partIndex: number) => {
+        const box = targetBox(partIndex);
+        if (box.isEmpty()) return;
+        frame(local, box);
+        render();
+      };
       const resize = () => {
         const width = Math.max(container.clientWidth, 1);
         const height = Math.max(container.clientHeight, 1);
@@ -184,7 +238,7 @@ export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }:
         const rect = canvas.getBoundingClientRect();
         pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
         ray.setFromCamera(pointer, camera);
-        const hit = ray.intersectObject(root, true)[0];
+        const hit = ray.intersectObject(root, true).find((item) => item.object.visible);
         if (!hit) return;
         if (model) {
           current.current.onSelect(model.parts.findIndex(({ object }) => object === hit.object), null);
@@ -210,7 +264,8 @@ export function SceneViewport({ scene, glb, theme, display, onParts, onSelect }:
       resize();
       fit();
       change(current.current.display);
-      rigActions.current = { change, fit };
+      rigActions.current = { change, fit, focusPart };
+      if (attachedFocusRef) attachedFocusRef.current = focusPart;
       current.current.onParts(parts);
       setState({ ready: true });
     };

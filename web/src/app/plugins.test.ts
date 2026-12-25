@@ -2,7 +2,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HttpApiClient, StaticBundleClient, type ApiClient } from "../core/api";
+import { connectClient, HttpApiClient, StaticBundleClient, type ApiClient } from "../core/api";
 import { NO_PLUGINS, type LoadedPlugins } from "../core/plugins";
 import { NewProjectPage } from "../pages/NewProjectPage";
 import { InspectorRail } from "../pages/review/InspectorRail";
@@ -72,6 +72,16 @@ describe("plugin discovery clients", () => {
     expect(requests).toEqual(["https://talos.test/bench/api/plugins", "https://talos.test/bench/plugins/index.json"]);
     expect(demo.reportFormats).toEqual(["markdown"]);
   });
+
+  it("fails cleanly without falling back to demo-data.json when health fails", async () => {
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL | string) => {
+      requests.push(url.toString());
+      return new Response("Not found", { status: 404 });
+    });
+    await expect(connectClient()).rejects.toThrow("Could not connect to TalosCI.");
+    expect(requests.some((url) => url.includes("demo-data.json"))).toBe(false);
+  });
 });
 
 describe("pages without plugins", () => {
@@ -108,9 +118,11 @@ describe("pages with plugins", () => {
     expect(html).toContain("FSAE Brief");
   });
 
-  it("selects the established starter and waits for discovery", () => {
+  it("defaults to empty project with installed starters selectable and waits for discovery", () => {
     const html = newProject({ installed: new Set(["motorsport"]), templates: ["f1-rear-wing", "fsae-rear-wing"] });
-    expect(html).toContain('<option value="fsae-rear-wing" selected="">FSAE Rear Wing (fsae-rear-wing)</option>');
+    expect(html).toContain('<option value="" selected="">Empty project');
+    expect(html).toContain('<option value="fsae-rear-wing">FSAE Rear Wing (fsae-rear-wing)</option>');
+    expect(html).toContain('<option value="f1-rear-wing">F1 Rear Wing (f1-rear-wing)</option>');
     expect(html).toContain("Regulation profile");
     expect(newProject({}, true)).toMatch(/type="submit"[^>]*disabled/);
   });

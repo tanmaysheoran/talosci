@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::compression::{crc32, deflate_exact};
+use super::compression::{crc32, deflate_exact, zstd_exact};
 use crate::formats::input::{Budget, Bytes, Parse, Stop};
 use crate::formats::report::WarningCode;
 
@@ -94,6 +94,7 @@ impl<'a> Archive<'a> {
                 Ok(packed.to_vec())
             }
             8 => deflate_exact(packed, member.size, Some(member.checksum), budget),
+            93 => zstd_exact(packed, member.size, Some(member.checksum), budget),
             _ => Err(Stop::unsupported(
                 "the archive entry uses an unsupported compression method",
             )),
@@ -238,5 +239,66 @@ fn block_collisions(members: &mut [Member]) {
         if seen[&key(member)] > 1 && member.blocked.is_none() {
             member.blocked = Some("the name appears more than once");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formats::input::Limits;
+
+    #[test]
+    fn zstd_zip_member_round_trips_with_crc_check() {
+        let name = b"Asset/data.bin";
+        let payload = b"zstd zip member payload";
+        let packed = zstd::encode_all(&payload[..], 3).unwrap();
+        let sum = crc32(payload);
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(LOCAL);
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&93u16.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&sum.to_le_bytes());
+        bytes.extend_from_slice(&(packed.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(name);
+        bytes.extend_from_slice(&packed);
+
+        let cd_offset = bytes.len() as u32;
+        bytes.extend_from_slice(CENTRAL);
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&93u16.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&sum.to_le_bytes());
+        bytes.extend_from_slice(&(packed.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(name);
+        let cd_size = bytes.len() as u32 - cd_offset;
+
+        bytes.extend_from_slice(END);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&cd_size.to_le_bytes());
+        bytes.extend_from_slice(&cd_offset.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+
+        let limits = Limits::default();
+        let mut budget = Budget::new(&limits);
+        let archive = Archive::open(&bytes, &mut budget).unwrap();
+        let member = archive.file("Asset/data.bin").unwrap();
+        assert_eq!(archive.read(member, &mut budget).unwrap(), payload);
     }
 }

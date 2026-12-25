@@ -120,6 +120,7 @@ pub fn scene(bytes: &[u8]) -> Result<Value, String> {
     let payload = Payload {
         provenance: "Maya ASCII static geometry and stored shader properties",
         units: document.units.as_deref().unwrap_or("cm"),
+        up_axis: "y",
         objects,
         warnings,
         geometry,
@@ -152,6 +153,7 @@ struct Object<'a> {
 struct Payload<'a> {
     provenance: &'static str,
     units: &'a str,
+    up_axis: &'static str,
     objects: Vec<Object<'a>>,
     warnings: BTreeSet<String>,
     geometry: Geometry,

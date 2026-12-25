@@ -1,5 +1,6 @@
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 const MAX_JSON: usize = 16 * 1024 * 1024;
 
@@ -9,11 +10,44 @@ pub(crate) fn _design_scene(py: Python<'_>, kind: &str, bytes: &[u8]) -> PyResul
         let scene = match kind {
             "blend" => talos_core::design_mesh::blend::scene(bytes),
             "ma" => talos_core::formats::maya_scene::scene(bytes),
+            "mb" => talos_core::design_mesh::maya_binary::scene(bytes),
             "cdb" => talos_core::design_mesh::cdb::scene(bytes),
+            "fcstd" => talos_core::design_mesh::freecad::scene(bytes),
+            "sldprt" | "sldasm" | "slddrw" => talos_core::design_mesh::solidworks::scene(bytes),
+            "f3d" | "f3z" => talos_core::design_mesh::fusion::scene(bytes),
             _ => Err("Unsupported native scene format".into()),
         }?;
         let mut json = Vec::new();
         serde_json::to_writer(CappedJson(&mut json), &scene).map_err(|error| error.to_string())?;
+        String::from_utf8(json).map_err(|error| error.to_string())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+pub(crate) fn _design_preview_png<'py>(
+    py: Python<'py>,
+    kind: &str,
+    bytes: &[u8],
+) -> PyResult<Bound<'py, PyBytes>> {
+    let png = py
+        .allow_threads(|| match kind {
+            "sldprt" | "sldasm" | "slddrw" => {
+                talos_core::design_mesh::solidworks::preview_png(bytes)
+            }
+            "f3d" | "f3z" => talos_core::design_mesh::fusion::preview_png(bytes),
+            _ => Err("Unsupported preview format".into()),
+        })
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &png))
+}
+
+#[pyfunction]
+pub(crate) fn _solidworks_assembly_refs(py: Python<'_>, bytes: &[u8]) -> PyResult<String> {
+    py.allow_threads(|| {
+        let refs = talos_core::design_mesh::solidworks::assembly_references(bytes)?;
+        let mut json = Vec::new();
+        serde_json::to_writer(CappedJson(&mut json), &refs).map_err(|error| error.to_string())?;
         String::from_utf8(json).map_err(|error| error.to_string())
     })
     .map_err(PyValueError::new_err)

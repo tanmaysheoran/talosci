@@ -19,17 +19,50 @@ invariants:
   and serialized size limits before returning a scene.
 modules:
 - path: crates/talos-core/src/design_mesh/blend/mod.rs
-  responsibility: Read saved local mesh instances and material assignments from Blender 2.48 through 2.79.
+  responsibility: Read saved local mesh instances and material assignments from Blender 2.48 through 5.x, including Zstd-compressed files.
   functions:
   - name: scene
     visibility: public
-    purpose: Emit a bounded static surface using saved Blender world transforms and diffuse colors.
+    purpose: Emit a bounded static surface using saved Blender world transforms, CustomData attributes, and diffuse or Principled BSDF colors.
 - path: crates/talos-core/src/design_mesh/cdb/mod.rs
-  responsibility: Extract exterior faces and their source element and material identities from Ansys CDB solid archives.
+  responsibility: Extract exterior faces and their source element and material identities from Ansys CDB solid, shell, and plane archives.
   functions:
   - name: scene
     visibility: public
-    purpose: Show full SOLID185 and SOLID186 hexahedra and SOLID187 tetrahedra with recorded source metadata.
+    purpose: Show supported solid, shell, and plane elements with degenerate handling, grouping, and recorded source metadata.
+- path: crates/talos-core/src/design_mesh/freecad/mod.rs
+  responsibility: Extract cached BRep triangulations, mesh blobs, placements, and styles from FreeCAD FCStd archives.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Emit a bounded Z-up static engineering scene with disjoint object ranges and fallback primitives.
+- path: crates/talos-core/src/design_mesh/fusion/mod.rs
+  responsibility: Read Autodesk Fusion F3D and F3Z designs, including Zstd ZIP entries, ShapeManager SAB BRep, and embedded mesh blobs.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Emit a bounded Y-up static engineering scene from Fusion BRep and mesh bodies.
+  - name: preview_png
+    visibility: public
+    purpose: Extract a bounded validated embedded preview PNG from a Fusion design or archive.
+- path: crates/talos-core/src/design_mesh/maya_binary/mod.rs
+  responsibility: Decode Maya Binary FOR4 and FOR8 IFF scenes into static meshes, transforms, and shader swatches.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Emit a bounded Y-up static engineering scene from visible Maya binary meshes and primitives.
+- path: crates/talos-core/src/design_mesh/solidworks/mod.rs
+  responsibility: Read SOLIDWORKS display lists, Parasolid XT partitions, embedded previews, and assembly references from compound or block containers.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Emit a bounded Y-up static engineering scene from cached display tessellations or Parasolid bodies.
+  - name: preview_png
+    visibility: public
+    purpose: Extract or convert an embedded PNG or DIB preview image from a SOLIDWORKS document.
+  - name: assembly_references
+    visibility: public
+    purpose: Extract safe referenced part and sub-assembly names for snapshot-pinned assembly resolution.
 - path: crates/talos-core/src/geom/mod.rs
   responsibility: Measure exact triangle deltas and Cell-BVH sampled symmetric Hausdorff surface deviations between STL layouts.
   types:
@@ -93,15 +126,51 @@ tests:
   scenarios:
   - Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
 sources:
-  crates/talos-core/src/design_mesh/mod.rs: Build indexed provider scenes with disjoint object ranges and bounded JSON serialization.
-  crates/talos-core/src/design_mesh/blend/mod.rs: Apply saved object placement and per-face material assignments to static Blender mesh surfaces.
-  crates/talos-core/src/design_mesh/blend/archive.rs: Validate Blender block framing, exact record shape, and typed address resolution.
+  crates/talos-core/src/design_mesh/mod.rs: Build indexed provider scenes with disjoint object ranges, color checks, up-axis tags, and bounded JSON serialization.
+  crates/talos-core/src/design_mesh/geom.rs: Provide shared matrix math, quaternions, TRS composition, and linear-to-sRGB conversion for native readers.
+  crates/talos-core/src/design_mesh/geom/primitives.rs: Generate bounded box, cylinder, cone, sphere, torus, and plane triangle meshes.
+  crates/talos-core/src/design_mesh/geom/triangulate.rs: Project simple polygon rings, bridge holes, and triangulate faces by ear clipping.
+  crates/talos-core/src/design_mesh/blend/mod.rs: Apply saved object placement and per-face material assignments to static Blender 2.48–5.x mesh surfaces.
+  crates/talos-core/src/design_mesh/blend/archive.rs: Validate Blender block framing, exact record shape, wide 5.0 headers, and typed address resolution.
+  crates/talos-core/src/design_mesh/blend/record.rs: Provide checked typed field readers over SDNA-described Blender data blocks.
   crates/talos-core/src/design_mesh/blend/dna.rs: Parse bounded Blender structure catalogs and resolve checked member offsets for mesh records.
-  crates/talos-core/src/design_mesh/blend/polygons.rs: Decode Blender vertex and face records and triangulate projected polygon rings.
-  crates/talos-core/src/design_mesh/cdb/mod.rs: Find exterior faces by corner-node incidence and retain source element and material metadata.
-  crates/talos-core/src/design_mesh/cdb/archive.rs: Decode fixed-width Ansys node and element blocks, element types and declared length units.
+  crates/talos-core/src/design_mesh/blend/custom_data.rs: Read Blender CustomData layers and Blender 5.0 attribute storage arrays for positions, corners, and materials.
+  crates/talos-core/src/design_mesh/blend/materials.rs: Extract legacy diffuse colors and Principled BSDF, Diffuse, or Emission node socket base colors.
+  crates/talos-core/src/design_mesh/blend/polygons.rs: Decode Blender vertex, offset, loop, and face records across legacy and modern layouts.
+  crates/talos-core/src/design_mesh/blend/triangulate.rs: Project and triangulate bounded Blender polygon rings into material-grouped triangle lists.
+  crates/talos-core/src/design_mesh/cdb/mod.rs: Find exterior faces by incidence and emit Z-up object ranges with grouped fallback for large meshes.
+  crates/talos-core/src/design_mesh/cdb/archive.rs: Decode fixed-width Ansys node and element blocks, element types, and declared length units.
+  crates/talos-core/src/design_mesh/cdb/elements.rs: Map 19 solid, shell, and plane element families with degenerate prism, pyramid, and tet handling.
   crates/talos-core/src/design_mesh/cdb/materials.rs: Apply MP and MPDATA commands in order and retain selected first-temperature material samples.
+  crates/talos-core/src/design_mesh/cdb/tests.rs: Verify expanded CDB solid, shell, plane, degenerate connectivity, and large-mesh grouping behavior.
+  crates/talos-core/src/design_mesh/freecad/mod.rs: Walk FreeCAD document hierarchies, links, placements, styles, and cached shape or mesh members.
+  crates/talos-core/src/design_mesh/freecad/document.rs: Parse Document.xml and GuiDocument.xml properties, placements, visibility, and style references safely.
+  crates/talos-core/src/design_mesh/freecad/brep.rs: Parse bounded OpenCASCADE BRep topology, locations, and face triangulations without running CAD kernels.
+  crates/talos-core/src/design_mesh/freecad/bms.rs: Decode FreeCAD binary BMS meshes, color lists, archive limits, and fallback primitives.
+  crates/talos-core/src/design_mesh/freecad/tests.rs: Verify FreeCAD BRep, BMS, placement, link override, primitive fallback, and unsafe member handling.
+  crates/talos-core/src/design_mesh/fusion/mod.rs: Coordinate Fusion archive extraction, body assembly, unit selection, and embedded preview PNG extraction.
+  crates/talos-core/src/design_mesh/fusion/archive.rs: Validate Fusion F3D and F3Z ZIP containers, manifest markers, component GUIDs, and preview PNGs.
+  crates/talos-core/src/design_mesh/fusion/sab_tokenizer.rs: Tokenize bounded ShapeManager ASM SAB4 and SAB8 binary records with typed entity references.
+  crates/talos-core/src/design_mesh/fusion/asm_brep.rs: Traverse Fusion body, lump, shell, face, loop, and coedge topology into bounded meshes.
+  crates/talos-core/src/design_mesh/fusion/asm_surfaces.rs: Tessellate analytic plane, cone, sphere, torus, ellipse loop, and fallback ASM surfaces.
+  crates/talos-core/src/design_mesh/fusion/mesh_blobs.rs: Parse embedded binary or ASCII STL, OBJ, and T-Spline mesh blobs inside Fusion archives.
+  crates/talos-core/src/design_mesh/fusion/test_builders.rs: Construct synthetic Fusion ZIP, Zstd ZIP, SAB, mesh blob, and PNG fixtures for tests.
+  crates/talos-core/src/design_mesh/fusion/tests.rs: Verify Fusion BRep, STL, OBJ, TSM, F3Z, Zstd ZIP, spoof rejection, and preview extraction.
+  crates/talos-core/src/design_mesh/maya_binary/mod.rs: Build Y-up static Maya Binary scenes from visible meshes, primitives, transforms, and shader links.
+  crates/talos-core/src/design_mesh/maya_binary/iff.rs: Parse bounded big-endian FOR4 32-bit and FOR8 64-bit Maya Binary IFF chunks and typed scalars.
+  crates/talos-core/src/design_mesh/maya_binary/nodes.rs: Extract Maya binary node records, DAG parent links, shading connections, layers, and attributes.
+  crates/talos-core/src/design_mesh/maya_binary/mesh.rs: Decode Maya binary vertex, tweak, edge, polygon, and CMP attribute topology arrays safely.
+  crates/talos-core/src/design_mesh/maya_binary/tests.rs: Verify FOR4 and FOR8 Maya binary meshes, primitives, transforms, visibility, shading, and inert scripts.
+  crates/talos-core/src/design_mesh/solidworks/mod.rs: Emit SOLIDWORKS display list and Parasolid scenes, validated PNG or DIB previews, and assembly references.
+  crates/talos-core/src/design_mesh/solidworks/streams.rs: Extract bounded display, partition, custom property, preview, and reference streams from compound or block containers.
+  crates/talos-core/src/design_mesh/solidworks/display_lists.rs: Parse SWDL display records, MFC tags, and guarded geometric buffers with transforms and colors.
+  crates/talos-core/src/design_mesh/solidworks/parasolid.rs: Parse bounded Parasolid XT partitions and emit fallback analytic or planar surface meshes.
+  crates/talos-core/src/design_mesh/solidworks/tests.rs: Verify SOLIDWORKS display lists, Parasolid partitions, preview conversion, reference sanitization, and noise rejection.
   crates/talos-core/tests/design_mesh/main.rs: Verify synthetic malformed and valid scenes and the pinned upstream geometry oracles.
+  crates/talos-core/tests/design_mesh/blend_modern.rs: Verify modern Blender 3.x–5.x Zstd, CustomData, object_to_world, and Principled BSDF scene decoding.
+  crates/talos-core/tests/design_mesh/blend_modern_fixture.rs: Build synthetic modern Blender SDNA and CustomData binary scenes for integration tests.
+  crates/talos-core/tests/design_mesh/blend_42_fixture.rs: Construct synthetic Blender 4.2 CustomData and Principled BSDF fixtures compressed with Zstd.
+  crates/talos-core/tests/design_mesh/blend_50_fixture.rs: Construct synthetic Blender 5.0 wide-header attribute-storage fixtures for integration tests.
   crates/talos-core/tests/design_mesh/design_mesh_fixture.rs: Generate endian-specific inert Blender blocks and material seams for tests.
   crates/talos-core/tests/verify_streams.rs: Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
   crates/talos-core/src/mesh/verify.rs: Verify complete layouts through bounded streams or operation-owned temporary reconstruction and reuse compatible polyMesh scratch.
@@ -164,19 +233,18 @@ length_exceptions:
     width, endianness and connectivity contract.
 design_notes:
   crates/talos-core/src/design_mesh/blend/mod.rs:
-  - Read plain or bounded gzip-wrapped legacy files. Report unsupported newer layouts. Display stored base meshes
-    and saved affine placements across all local scenes. Use legacy RGB channels as display swatches and retain the
-    raw channel values and alpha in source properties. Shader evaluation, image texturing, evaluated geometry and
-    visibility are unavailable.
+  - Read plain, gzip-wrapped, or bounded Zstd-wrapped Blender 2.48–5.x files, including wide Blender 5.0
+    block headers, CustomData layers, attribute storage arrays, and object_to_world transforms. Use legacy
+    RGB swatches for pre-2.80 files and Principled BSDF base colors converted to sRGB for newer files.
+    Shader evaluation, image texturing, evaluated modifiers, and visibility are unavailable.
   crates/talos-core/src/design_mesh/blend/polygons.rs:
   - Resolve classic MFace triangles and quads or checked MPoly and MLoop ranges. Preserve winding and use the
     dominant projected plane for ear clipping of simple concave faces. Bound polygon arity and charge cumulative
     source vertex work across mesh instances before decoding coordinates.
   crates/talos-core/src/design_mesh/cdb/mod.rs:
-  - Suppress shared solid faces using source corner-node IDs. Orient exterior triangles away from each owner center.
-    Linearize quadratic faces, retain midside IDs in source properties, and reject degenerate connectivity and unsupported
-    element kinds. Only exterior elements have selectable ranges. Node IDs on render vertices are source labels,
-    and the archive reader does not claim any computed solver results.
+  - Suppress shared solid faces using source corner-node IDs and emit Z-up surfaces for 19 solid, shell,
+    and plane element families including degenerate prisms, pyramids, and tetrahedra. Group objects by
+    material and element type when an archive exceeds 2,000 elements.
   crates/talos-core/src/design_mesh/cdb/materials.rs:
   - The last definition wins. A slot 1 MPDATA value, in blocked or plain form, is the first-temperature sample.
     Later slots leave it unchanged. A blank slot means slot 1 only when that property has no earlier definition.

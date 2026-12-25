@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { FormatReport, FormatScene } from "../src/core/formatPreview";
-import type { StaticDemoBundle } from "../src/types";
 import { boxGlbWithoutNormals, boxMesh, previewPng, texturedGlb, type Triple } from "./engineeringFixtures";
+import { mockRepoRoutes } from "./reviewFixtures";
 
 test.setTimeout(75_000);
 test.use({ hasTouch: true, launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
@@ -12,7 +11,6 @@ const PIN = "c".repeat(64);
 const HASH = createHash("sha256").update("fixture source").digest("hex");
 const WIDTH = 2;
 const HEIGHT = 2;
-const bundle = () => JSON.parse(readFileSync(new URL("../public/demo-data.json", import.meta.url), "utf8")) as StaticDemoBundle;
 
 function report(path: string, format: string | null, original?: Uint8Array): FormatReport {
   const hash = original ? createHash("sha256").update(original).digest("hex") : HASH;
@@ -32,44 +30,38 @@ function scene(path: string, format_id: string, change: Partial<FormatScene>): F
 }
 
 async function serveEngineering(page: Page, descriptor: FormatReport, payload?: FormatScene, glb?: Uint8Array) {
-  test.skip(Boolean(process.env.TALOS_E2E_URL || process.env.TALOS_STANDALONE_E2E_URL), "These tests replace the live server.");
-  const demo = bundle();
   const calls: [string, string | null, string | null][] = [];
-  const answers: Record<string, unknown> = {
-    "/api/health": { ok: true },
-    "/api/auth/providers": { providers: [] },
-    "/api/session": { user: { username: "ada", admin: true }, mode: "server" },
-    "/api/projects": { projects: [{ id: "wing", name: "wing", role: "read" }], default: "wing", mode: "server" },
-    "/api/plugins": { plugins: [], templates: [] },
-    "/api/repos/wing/status": demo.status,
-    "/api/repos/wing/snapshots": demo.snapshots,
-    "/api/repos/wing/diff": demo.diff,
-  };
-  await page.route(/\/wing\/blob\/.*$/, async (route) => {
-    if (route.request().resourceType() !== "document") return route.fallback();
-    const response = await route.fetch({ url: new URL("/", route.request().url()).href });
-    return route.fulfill({ response, body: (await response.text()).replace("<head>", '<head><base href="/" />') });
-  });
-  await page.route("**/api/**", (route) => {
-    const url = new URL(route.request().url());
-    const operation = url.pathname.replace("/api/repos/wing/", "");
-    if (operation === "formats/inspect" || operation === "formats/scene" || operation === "file") {
-      const [rev, path] = ["rev", "path"].map((key) => url.searchParams.get(key));
-      const previous = calls.at(-1);
-      if (previous?.[0] !== operation || previous[1] !== rev || previous[2] !== path) calls.push([operation, rev, path]);
-      if (operation !== "formats/inspect" && rev !== PIN) {
-        return route.fulfill({ status: 409, json: { detail: "The branch moved after inspection." } });
+  await mockRepoRoutes(page, {
+    handleOperation: async (route, url, operation) => {
+      if (operation === "formats/inspect" || operation === "formats/scene" || operation === "file") {
+        const [rev, path] = ["rev", "path"].map((key) => url.searchParams.get(key));
+        const previous = calls.at(-1);
+        if (previous?.[0] !== operation || previous[1] !== rev || previous[2] !== path) calls.push([operation, rev, path]);
+        if (operation !== "formats/inspect" && rev !== PIN) {
+          await route.fulfill({ status: 409, json: { detail: "The branch moved after inspection." } });
+          return true;
+        }
       }
-    }
-    if (operation === "formats/inspect") return route.fulfill({ json: descriptor });
-    if (operation === "formats/scene") return payload ? route.fulfill({ json: payload })
-      : route.fulfill({ status: 422, json: { detail: "No scene reader is available for this file." } });
-    if (operation === "file" && glb) return route.fulfill({
-      body: Buffer.from(glb), contentType: "application/octet-stream", headers: { "X-Talos-Revision": PIN, "X-Talos-Kind": "binary" },
-    });
-    return url.pathname in answers
-      ? route.fulfill({ json: answers[url.pathname] })
-      : route.fulfill({ status: 404, json: { detail: "Not recorded." } });
+      if (operation === "formats/inspect") {
+        await route.fulfill({ json: descriptor });
+        return true;
+      }
+      if (operation === "formats/scene") {
+        await route.fulfill(payload
+          ? { json: payload }
+          : { status: 422, json: { detail: "No scene reader is available for this file." } });
+        return true;
+      }
+      if (operation === "file" && glb) {
+        await route.fulfill({
+          body: Buffer.from(glb),
+          contentType: "application/octet-stream",
+          headers: { "X-Talos-Revision": PIN, "X-Talos-Kind": "binary" },
+        });
+        return true;
+      }
+      return false;
+    },
   });
   await page.goto(`/wing/blob/main/${descriptor.path}`);
   return calls;
@@ -308,3 +300,43 @@ test("an external GLB texture is blocked and the original download stays availab
   await expect(page.getByRole("link", { name: "Download snapshot file" })).toHaveAttribute("href", new RegExp(`rev=${PIN}`));
   expect(requests).toEqual([]);
 });
+
+const NATIVE_FORMATS: [string, string, "y" | "z", string][] = [
+  ["cad/housing.FCStd", "native/freecad", "z", "mm"], ["cad/bracket.SLDPRT", "native/solidworks-part", "y", "m"],
+  ["scenes/rig.mb", "native/maya-binary", "y", "cm"], ["design/valve.f3d", "native/fusion-design", "z", "mm"],
+  ["art/prop.blend", "native/blender", "z", "m"],
+];
+for (const [path, format, up_axis, units] of NATIVE_FORMATS) {
+  test(`renders native 3D scene for ${path} with isolate, wireframe, focus, and stats`, async ({ page }) => {
+    const calls = await serveEngineering(page, report(path, format), scene(path, format, {
+      up_axis, units,
+      geometry: { positions: [-2, -1, 0, 0, -1, 0, -2, 1, 0, 0, -1, 0, 2, -1, 0, 2, 1, 0], indices: [0, 1, 2, 3, 4, 5],
+        vertex_colors: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1] },
+      objects: [{ id: "part-a", name: "Left", first_triangle: 0, triangle_count: 1 },
+        { id: "part-b", name: "Right", first_triangle: 1, triangle_count: 1 }],
+    }));
+    await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByLabel("Model stats")).toHaveText(
+      new RegExp(`Triangles\\s*2\\s*Vertices\\s*6\\s*Parts\\s*2\\s*Dimensions\\s*4 × 2 × 0 ${units}`),
+    );
+    const canvas = page.locator(".engineering-canvas canvas");
+    await expect.poll(() => paintedPixels(canvas, "red"), { timeout: 15_000 }).toBeGreaterThan(200);
+    await expect.poll(() => paintedPixels(canvas, "blue")).toBeGreaterThan(200);
+    const part = page.getByRole("combobox", { name: "Part", exact: true });
+    await part.selectOption({ label: "Left" });
+    const isolate = page.getByRole("button", { name: "Isolate part" });
+    await isolate.click();
+    await expect(isolate).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => paintedPixels(canvas, "blue")).toBe(0);
+    await page.getByRole("button", { name: "Focus part" }).click();
+    await expect.poll(() => paintedPixels(canvas, "red")).toBeGreaterThan(200);
+    const filled = await paintedPixels(canvas, "red");
+    const wire = page.getByRole("button", { name: "Wireframe" });
+    await wire.click();
+    await expect(wire).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => paintedPixels(canvas, "red")).toBeLessThan(filled);
+    await part.selectOption("-1");
+    await expect(isolate).toHaveCount(0);
+    expect(calls).toEqual([["formats/inspect", "main", path], ["formats/scene", PIN, path]]);
+  });
+}

@@ -1,3 +1,7 @@
+mod blend_42_fixture;
+mod blend_50_fixture;
+mod blend_modern;
+mod blend_modern_fixture;
 mod design_mesh_fixture;
 
 use serde_json::Value;
@@ -35,10 +39,10 @@ fn synthetic_blend_splits_seams_and_applies_saved_placement() {
 fn blend_rejects_malformed_and_unsupported_records() {
     let valid = design_mesh_fixture::blend(false);
     let mut bad_version = valid.clone();
-    bad_version[9..12].copy_from_slice(b"430");
+    bad_version[9..12].copy_from_slice(b"630");
     assert!(blend::scene(&bad_version)
         .unwrap_err()
-        .contains("unsupported Blender 430"));
+        .contains("unsupported Blender 630"));
     let mut oversized = valid.clone();
     oversized[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(blend::scene(&oversized).unwrap_err().contains("truncated"));

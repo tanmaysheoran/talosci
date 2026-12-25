@@ -1,35 +1,41 @@
-import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { encodePreview, sheetMesh } from "../src/core/previewFixture";
-import type { PreviewMeshData, StaticDemoBundle } from "../src/types";
+import type { PreviewMeshData } from "../src/types";
+import { BASE_SHA, HEAD_SHA, mockRepoRoutes, PRIMARY_MESH, reviewDiff } from "./reviewFixtures";
 import { selectCompareMode } from "./workspace";
 
 test.setTimeout(90_000);
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] }, reducedMotion: "reduce" });
 
-const demoBundle = (): StaticDemoBundle => JSON.parse(
-  readFileSync(new URL("../public/demo-data.json", import.meta.url), "utf8"),
-);
-
 test("3D review controls remain clickable in a stacked inspector", async ({ page }) => {
   await page.setViewportSize({ width: 1050, height: 850 });
-  const bundle = demoBundle();
-  const original = bundle.diff.mesh_paths[0];
+  const original = PRIMARY_MESH;
   const alternate = "build/second-wing.stl";
-  bundle.meshes[original] = { base: sheetMesh(16), head: sheetMesh(20) };
-  bundle.meshes[alternate] = { base: sheetMesh(32), head: sheetMesh(40) };
-  bundle.diff.mesh_paths.push(alternate);
-  bundle.report_markdown = "## Geometry review\n\nThis is the static review fixture.";
-  await page.route("**/api/health", (route) => route.fulfill({ status: 404, json: { detail: "Static demo" } }));
-  await page.route("**/demo-data.json", (route) => route.fulfill({ json: bundle }));
-  await page.goto("/");
+  const meshes: Record<string, { base: PreviewMeshData; head: PreviewMeshData }> = {
+    [original]: { base: sheetMesh(16), head: sheetMesh(20) },
+    [alternate]: { base: sheetMesh(32), head: sheetMesh(40) },
+  };
+  await mockRepoRoutes(page, {
+    diff: reviewDiff([original, alternate]),
+    reportMarkdown: "## Geometry review\n\nThis is the review fixture.",
+    handleOperation: async (route, url, operation) => {
+      if (operation !== "mesh/preview") return false;
+      const path = url.searchParams.get("path") ?? original;
+      const rev = url.searchParams.get("rev") ?? HEAD_SHA;
+      const isBase = rev === "main" || rev === BASE_SHA;
+      const pair = meshes[path] ?? meshes[original];
+      await binary(route, isBase ? pair.base : pair.head, isBase ? BASE_SHA : HEAD_SHA);
+      return true;
+    },
+  });
+  await page.goto("/wing/compare/main...topic");
   await selectCompareMode(page, "Review");
 
   const mesh = page.getByLabel("Mesh file");
   await expect(mesh).toHaveValue(original);
   await mesh.selectOption(alternate);
   await expect(mesh).toHaveValue(alternate);
-  await expect(page.getByRole("group", { name: "Preview detail" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Preview detail" })).toBeVisible();
 
   const front = page.getByRole("button", { name: "Front", exact: true });
   await expect(front).toBeEnabled();
@@ -102,43 +108,17 @@ const binary = (route: Route, mesh: PreviewMeshData, snapshot = MAIN_PIN) =>
   });
 
 async function serveLive(page: Page, preview: (route: Route, query: URLSearchParams) => Promise<unknown>) {
-  test.skip(
-    Boolean(process.env.TALOS_E2E_URL || process.env.TALOS_STANDALONE_E2E_URL),
-    "These tests replace the server with recorded responses.",
-  );
-  const bundle = demoBundle();
   const requests: URLSearchParams[] = [];
   await page.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", { value: 8, configurable: true }));
-  await page.route(/\/wing\/(blob|compare)\/.*$/, async (route) => {
-    if (route.request().resourceType() !== "document") return route.fallback();
-    const response = await route.fetch({ url: new URL("/", route.request().url()).href });
-    return route.fulfill({ response, body: (await response.text()).replace("<head>", '<head><base href="/" />') });
-  });
-  const answers: Record<string, unknown> = {
-    "/api/health": { ok: true },
-    "/api/auth/providers": { providers: [] },
-    "/api/session": { user: { username: "ada", admin: true }, mode: "server" },
-    "/api/projects": { projects: [{ id: "wing", name: "wing", role: "read" }], default: "wing", mode: "server" },
-    "/api/plugins": { plugins: [], templates: [] },
-    "/api/repos/wing/status": bundle.status,
-    "/api/repos/wing/snapshots": bundle.snapshots,
-    "/api/repos/wing/diff": {
-      ...bundle.diff,
-      base_snapshot: { ...bundle.diff.base_snapshot, id: MAIN_PIN },
-      head_snapshot: { ...bundle.diff.head_snapshot, id: TOPIC_PIN },
-    },
-  };
-  await page.route("**/api/**", (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/api/repos/wing/mesh/preview") {
+  await mockRepoRoutes(page, {
+    handleOperation: async (route, url, operation) => {
+      if (operation !== "mesh/preview") return false;
       if (tierOf(url.searchParams) !== "50000" || !requests.some((query) => query.toString() === url.searchParams.toString())) {
         requests.push(url.searchParams);
       }
-      return preview(route, url.searchParams);
-    }
-    return url.pathname in answers
-      ? route.fulfill({ json: answers[url.pathname] })
-      : route.fulfill({ status: 404, json: { detail: "Not recorded." } });
+      await preview(route, url.searchParams);
+      return true;
+    },
   });
   return { requests, tiers: () => requests.map(tierOf) };
 }

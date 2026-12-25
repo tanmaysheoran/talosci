@@ -516,7 +516,5 @@ export async function connectClient(): Promise<ApiClient> {
     if (health.ok === true) return client;
   } catch {
   }
-  const bundle = await client.json<StaticDemoBundle>("demo-data.json").catch(() => null);
-  if (bundle?.mode !== "static_demo") throw new Error("Could not connect to TalosCI.");
-  return new StaticBundleClient(bundle);
+  throw new Error("Could not connect to TalosCI.");
 }

@@ -125,11 +125,11 @@ jobs:
       - name: Workbench unit tests
         working-directory: web
         run: npm test
-      - name: Static demo browser smoke
+      - name: Workbench browser smoke
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/engineering.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
+          npm run test:e2e -- e2e/geometry.spec.ts e2e/engineering.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
 
   site:
     name: Site & Deploy Configs

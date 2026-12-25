@@ -62,8 +62,9 @@ test("signing in discovers packaged views that share the host React", async ({ p
 
   await page.getByRole("link", { name: "New project" }).click();
   await expect(page.getByLabel("Template").locator("option")).toHaveText([
-    "FSAE Rear Wing (fsae-rear-wing)", "F1 Rear Wing (f1-rear-wing)", "Empty project (upload your own files)",
+    "Empty project (upload your own files)", "FSAE Rear Wing (fsae-rear-wing)", "F1 Rear Wing (f1-rear-wing)",
   ]);
+  await expect(page.getByLabel("Template")).toHaveValue("");
 
   await page.goto("/wing/compare/main...topic?view=replay");
   const replay = page.getByRole("region", { name: "Fixture replay" });

@@ -129,6 +129,7 @@ tests:
 - path: tests/integration/test_storage_failure_responses.py
 - path: tests/integration/test_mesh_previews.py
 - path: tests/integration/test_format_scenes.py
+- path: tests/integration/test_native_3d_scenes.py
 - path: tests/integration/test_fluent_scenes.py
 sources:
   python/talos_ci/server/formats.py: Pin authorized format requests to artifact IDs from the verified
@@ -141,10 +142,12 @@ sources:
     then triangulate boundary faces or planar cells with stable source IDs.
   python/talos_ci/server/format_fluent.py: Attach known Fluent scalar units and samples to display triangles
     using matching IDs from the explicitly associated case.
+  python/talos_ci/server/format_native.py: Dispatch native 3D design scenes, Blender backups, SOLIDWORKS assembly resolution, embedded PNG fallbacks, and STEP Part 21 tessellation.
   python/talos_ci/server/format_fusion.py: Validate bounded Fusion archives, extract evidenced archive and
-    component identities, and decode-check the single embedded PNG thumbnail.
+    component identities, and expose strict PNG validation for embedded previews.
   tests/integration/test_format_scenes.py: Check snapshot pinning, hosted permissions, input and path limits,
     source-bound GLB validation, native inspection and the image-only Fusion scene.
+  tests/integration/test_native_3d_scenes.py: Verify native 3D scenes, fallbacks, assembly resolution, STEP Part 21, and companion overrides across upgraded formats.
   tests/integration/test_fluent_scenes.py: Check synthetic Fluent case and data files including zone/field ID
     alignment, stale links, missing values, distinct result frames, phases, scalars and associations, signed
     and omitted velocity components, field budget priority, bounded sample retention, and rejection of bad
@@ -257,9 +260,11 @@ design_notes:
   - GET /api/repos/{repo}/formats/inspect delegates to talos_ci.formats.inspect_format. The inspection
     reader owns its input budget and may return unavailable or partial reports. The server checks the
     requested path, file mode, snapshot ID and artifact identity. A missing native binding is explicit.
-  - GET /api/repos/{repo}/formats/scene selects readers by suffix and requires independent structural
-    validation of their inputs. Native scenes for Blend, Maya ASCII and MAPDL CDB do not depend on inspection.
-    Both calls use the existing repository role dependency and propagate typed durability failures.
+  - GET /api/repos/{repo}/formats/scene selects readers by normalized suffix (including .blend1 backups) and
+    requires independent structural validation of their inputs. Native scenes for Blend, Maya ASCII/binary,
+    MAPDL CDB, FreeCAD, SOLIDWORKS, and Fusion, plus optional OpenCASCADE STEP Part 21, do not depend on
+    inspection. Explicit .talos-preview.json companions keep precedence. Both calls use the existing
+    repository role dependency and propagate typed durability failures.
   - Resolve the requested revision once and load its tree by content address. Read scene inputs by artifact ID
     after checking metadata and layout sizes and verify their decoded hashes. Do not materialize workspace files
     or fetch lazy content. Bound input to 64 MiB, active scenes to two per process, and the scene output to

@@ -3,7 +3,24 @@ use std::collections::HashMap;
 
 const MAX_CATALOG_ITEMS: usize = 65_536;
 const WANTED: &[&str] = &[
-    "ID", "Object", "Mesh", "MVert", "MFace", "MLoop", "MPoly", "Material",
+    "ID",
+    "Object",
+    "Mesh",
+    "MVert",
+    "MFace",
+    "MLoop",
+    "MPoly",
+    "Material",
+    "CustomData",
+    "CustomDataLayer",
+    "AttributeStorage",
+    "Attribute",
+    "AttributeArray",
+    "ListBase",
+    "bNodeTree",
+    "bNode",
+    "bNodeSocket",
+    "bNodeSocketValueRGBA",
 ];
 
 #[derive(Clone, Copy)]
@@ -103,6 +120,7 @@ pub(super) struct Member<'a> {
 }
 
 pub(super) struct Structure<'a> {
+    pub name: &'a str,
     pub index: usize,
     pub length: usize,
     members: HashMap<&'a str, Member<'a>>,
@@ -140,6 +158,7 @@ impl<'a> Dna<'a> {
                 .ok_or("invalid Blender SDNA structure type")?;
             let member_count = input.number(2)?;
             let mut structure = Structure {
+                name,
                 index,
                 length: lengths[type_index],
                 members: HashMap::new(),
@@ -156,7 +175,7 @@ impl<'a> Dna<'a> {
                     .get(member_name)
                     .ok_or("invalid Blender SDNA member name")?;
                 if wanted {
-                    let (name, items, pointer) =
+                    let (field_name, items, pointer) =
                         declarator(declaration).ok_or("invalid Blender SDNA member")?;
                     let width = if pointer {
                         encoding.pointer
@@ -175,7 +194,7 @@ impl<'a> Dna<'a> {
                     offset = offset
                         .checked_add(length)
                         .ok_or("Blender SDNA member offset overflows")?;
-                    if width == 0 || structure.members.insert(name, member).is_some() {
+                    if width == 0 || structure.members.insert(field_name, member).is_some() {
                         return Err("invalid or duplicate Blender SDNA member".into());
                     }
                 }
@@ -220,6 +239,9 @@ fn declarator(raw: &str) -> Option<(&str, usize, bool)> {
     let pointer = raw.starts_with(['*', '(']);
     let raw = raw.trim_start_matches(['*', '(']);
     let (name, suffix) = raw.split_at(raw.find(['[', ')']).unwrap_or(raw.len()));
+    if suffix.starts_with(")(") {
+        return (!name.is_empty()).then_some((name, 1, true));
+    }
     let mut count = 1usize;
     for dimension in suffix.split('[').skip(1) {
         count = count.checked_mul(dimension.strip_suffix(']')?.parse().ok()?)?;

@@ -24,7 +24,7 @@ from talos_ci.cad_preview import (
 from talos_ci.stl_tools import stl_bbox, write_binary_stl_arrays
 from talos_ci.vcs import TalosRepository, canonicalize_stl
 
-STEP_EXTENSIONS = frozenset({".step", ".stp", ".iges", ".igs"})
+STEP_EXTENSIONS = frozenset({".step", ".stp", ".p21", ".iges", ".igs"})
 
 TESSELLATION_PRESETS: dict[str, tuple[float, float]] = {
     "draft": (1.0, 0.5),

@@ -5,4 +5,4 @@ pub mod fusion;
 pub mod maya_ascii;
 pub mod maya_binary;
 pub mod solidworks;
-mod solidworks_blocks;
+pub(crate) mod solidworks_blocks;
