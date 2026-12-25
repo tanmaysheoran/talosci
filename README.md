@@ -415,7 +415,8 @@ when a revision can reuse stored data and how to turn the option off.
 
 Workbench loads large STL and tessellated CAD models progressively. It also shows
 supported [engineering scenes](docs-site/src/content/docs/modelling/models-and-formats.md#review-a-saved-engineering-scene),
-including material properties, embedded GLB textures and Fluent result fields.
+including material properties and embedded GLB textures. Fluent results can show
+temperature, static pressure and individual velocity components.
 Install `cad` for STEP and IGES, or `fluent` for Fluent HDF5 views, alongside `server`.
 Offline checkout needs neither component. See the [archive measurements](research/benchmarks/adaptive_history/results/summary.md)
 before choosing a storage policy.

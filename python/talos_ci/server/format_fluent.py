@@ -18,6 +18,9 @@ RESPONSE_RESERVE = 64 << 10
 FIELDS = (
     ("SV_T", "Temperature", "K"),
     ("SV_P", "Static pressure", "Pa"),
+    ("SV_U", "Velocity U", "m/s"),
+    ("SV_V", "Velocity V", "m/s"),
+    ("SV_W", "Velocity W", "m/s"),
 )
 
 

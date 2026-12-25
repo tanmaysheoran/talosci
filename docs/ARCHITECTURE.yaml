@@ -36,6 +36,7 @@ planning_references:
     surface_preview: {owner: architecture/mesh.yaml, implementation: ../crates/talos-core/src/mesh/preview.rs}
     engineering_qualification: ../research/benchmarks/engineering/README.md
     silhouette_check: ../research/benchmarks/engineering/wing_screen_space.py
+    fluent_fields: {owner: architecture/server.yaml, verification: ../research/benchmarks/engineering/results/scene-oracles.json}
     follow_up: [P3-21, P3-22, P4-21, P4-22]
     archive_qualification: ../research/benchmarks/adaptive_history/README.md
     supported_views: ../docs-site/src/content/docs/modelling/models-and-formats.md

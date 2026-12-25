@@ -146,8 +146,9 @@ sources:
   tests/integration/test_format_scenes.py: Check snapshot pinning, hosted permissions, input and path limits,
     source-bound GLB validation, native inspection and the image-only Fusion scene.
   tests/integration/test_fluent_scenes.py: Check synthetic Fluent case and data files including zone/field ID
-    alignment, stale links, missing values, distinct result frames, phases, scalars and associations, field
-    budget priority, bounded sample retention, and rejection of bad topology, HDF5 links, external storage and unsupported filters.
+    alignment, stale links, missing values, distinct result frames, phases, scalars and associations, signed
+    and omitted velocity components, field budget priority, bounded sample retention, and rejection of bad
+    topology, HDF5 links, external storage and unsupported filters.
   python/talos_ci/server/mesh_previews.py: Serve snapshot, CAD and run output previews through one validated
     JSON or binary response path.
   tests/integration/test_mesh_previews.py: Check both formats against each other, request limits, admission,
@@ -285,19 +286,23 @@ design_notes:
     unspecified if absent. Field units are independent of geometry units.
     Display boundary zone names and IDs when stored, with IDs alone when the case has no names. Explicitly
     distinguish 2D boundary-edge metadata from rendered cell zones.
-  - Expose temperature (K) and static pressure (Pa) for every phase and source association with usable values.
-    Verify linked solver version, supplied frame mesh ID, phase IDs and source entity ranges. Reject
-    embedded topology overrides and invalid present ownership, including in frames beyond the output budget.
+  - Expose temperature (K), static pressure (Pa) and the stored velocity components U, V and W (m/s) for every
+    phase and source association with usable values. Map SV_U, SV_V and SV_W to Velocity U, V and W with
+    their original signs. Do not derive speed or fill in a component that is not stored. Verify linked solver
+    version, supplied frame mesh ID, phase IDs and source entity ranges. Reject embedded topology overrides
+    and invalid present ownership, including in frames beyond the output budget.
   - In 3D, copy boundary-face samples by face ID and owner-cell samples through validated c0, as separate
     channels. In 2D map cell values to triangles of that cell; do not apply boundary-edge values to cell
     interiors. The output association is face because every value belongs to a rendered triangle. Each
     channel records its frame, phase and source association; uncovered and non-finite values remain null.
   - Select one channel for each renderable frame, then each frame's other association, then remaining phases and
-    scalars. Within an association, order by phase with temperature before pressure. Return no more than 16
-    fields or 600,000 field values, drop lower-priority channels that would exceed the JSON response limit, and
-    report omissions in the scene warnings.
+    scalars. Within an association, order by phase, then temperature, pressure and velocity U, V and W. Return
+    no more than 16 fields or 600,000 field values, drop lower-priority channels that would exceed the JSON
+    response limit, and report omissions in the scene warnings.
   - Scan and validate every channel, but retain display samples only up to the field capacity for the current
-    frame and again for the selection, so memory does not grow with the number of phases or frames.
+    frame and again for the selection, so memory does not grow with the number of phases or frames. Channels
+    omitted from the output still count toward the total selected dataset bytes, and exceeding that limit
+    rejects the scene.
   python/talos_ci/server/format_fusion.py:
   - Validate ZIP directory limits, member paths and modes, Fusion manifest and paired Design streams. Report
     archive counts and source component record IDs where recognized. Only the single validated embedded

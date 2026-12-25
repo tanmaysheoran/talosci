@@ -1,6 +1,6 @@
 {
   "method": "Chromium using a local Workbench release and an offline repository, network namespace restricted to loopback. Browser writes, remote assets, service workers and WebSockets were blocked.",
-  "scope": "Model and file viewer checks. Hosted roles and model comparison have separate tests.",
+  "scope": "Offline model and file viewer checks. The scene run used the final inspector and Fluent reader; progressive STL and STEP checks ran separately. Hosted roles and model comparison have separate tests.",
   "models": [
     {
       "file": "counter.unitsmm.STL",
@@ -119,7 +119,27 @@
       "outcome": "pass",
       "triangles": 8676,
       "field": "Temperature · phase-1 · cells · 1 · face · K",
-      "sample": "284.528"
+      "sample": "284.528",
+      "velocity": [
+        {
+          "field": "Velocity U · phase-1 · cells · 1 · face · m/s",
+          "value": -0.23814958333969116,
+          "readout": "Triangle 1 · -0.2381496 m/s",
+          "range": [
+            "-7.624338",
+            "4.453389"
+          ]
+        },
+        {
+          "field": "Velocity V · phase-1 · cells · 1 · face · m/s",
+          "value": 5.623661518096924,
+          "readout": "Triangle 1 · 5.623662 m/s",
+          "range": [
+            "-5.492947",
+            "8.702374"
+          ]
+        }
+      ]
     },
     {
       "label": "room.dat.h5-bad_source",

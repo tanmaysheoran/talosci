@@ -64,7 +64,9 @@ For `flow/room.dat.h5`, create `flow/room.dat.h5.talos-case.json`:
 
 Choose the mesh used for the solve. The reader checks available mesh identifiers and entity ranges. Some files omit a mesh fingerprint, so two similarly sized meshes can be indistinguishable from the result records alone.
 
-For supported Fluent results, select a frame and channel to see temperature in K or static pressure in Pa. A 2D case displays cell interiors. On 3D boundaries, a face value and the adjacent owner's cell value are distinct channels. The reader lists supported phases and scalars within a limit of 16 fields, 600,000 samples and 16 MiB per scene. It prioritizes coverage across frames and associations. A warning identifies omitted channels. Fields on a moving mesh with changing topology need separate exports.
+For supported Fluent results, select a frame and channel to see temperature (K), static pressure (Pa) or velocity components (m/s). **Velocity U**, **Velocity V** and **Velocity W** use the solver’s stored components. Only available channels appear. For example, a planar result may have U and V alone. Select a surface to read its signed value in the legend.
+
+A 2D case displays cell interiors. On 3D boundaries, a face value and the adjacent owner's cell value are distinct channels. The reader lists supported phases and scalars within a limit of 16 fields, 600,000 samples and 16 MiB per scene. It prioritizes coverage across frames and associations. A warning identifies omitted channels. The reader checks all supported channels, including those left out of the preview. Invalid sections or more than 96 MiB of selected dataset reads in a file stop the preview. Fields on a moving mesh with changing topology need separate exports.
 
 Scene readers limit input size and decoded geometry. Native triangle scenes are limited to 200,000 triangles, 600,000 vertices and 16 MiB of JSON. A companion GLB can be up to 32 MiB. If a file has only metadata, download the original or use a smaller supported export.
 

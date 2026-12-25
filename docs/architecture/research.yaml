@@ -20,6 +20,8 @@ engineering_corpus:
     viewer availability. Require clean fsck results with no deferred checks in each fresh repository.
   - Distinguish observed single-state solver exports from controlled changes. Use the actual CFF
     source association when checking rendered samples. A displayed triangle can carry an owner-cell value.
+    Compare each stored velocity component independently by phase and source ID. For a missing component
+    check that its channel is absent. Preserve zero and negative values in the comparisons.
 adaptive_history:
   guide: ../../research/benchmarks/adaptive_history/README.md
   evidence: ../../research/benchmarks/adaptive_history/results/report.json

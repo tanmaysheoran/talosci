@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "method": "In-process scene API, offline repository, SHA-256-pinned fixtures and independent source comparisons",
-  "report_sha256": "1351d6c785ad5c8f6b22013ca3401cd0be4e7d906bb463675545c71b17d1d056",
+  "report_sha256": "63f3afb89dd1497ed850cf0c9ade73f3828e8c24dfc19087fa100fa5429e33eb",
   "talos_version": "0.3.0",
   "native_sha256": "d9ad3008c8959b5af75f38c1cb26b4431710cc4b643f0662ba5b387099275f1f",
   "fixture_count": 16,
@@ -110,6 +110,7 @@
         "fields": [
           {
             "frame": "1",
+            "name": "Temperature",
             "component": "phase-1 · cells",
             "unit": "K",
             "unit_matches": true,
@@ -134,6 +135,7 @@
           },
           {
             "frame": "1",
+            "name": "Static pressure",
             "component": "phase-1 · cells",
             "unit": "Pa",
             "unit_matches": true,
@@ -155,6 +157,42 @@
                 "triangle_count": 2
               }
             ]
+          },
+          {
+            "frame": "1",
+            "name": "Velocity U",
+            "component": "phase-1 · cells",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_U",
+            "exact_comparisons": 8676,
+            "mismatches": 0,
+            "null_samples": 0,
+            "expected_null_samples": 0,
+            "zero_samples": 0,
+            "expected_zero_samples": 0,
+            "source_section_count": 1,
+            "source_id_count": 4338,
+            "source_zero_count": 0
+          },
+          {
+            "frame": "1",
+            "name": "Velocity V",
+            "component": "phase-1 · cells",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_V",
+            "exact_comparisons": 8676,
+            "mismatches": 0,
+            "null_samples": 0,
+            "expected_null_samples": 0,
+            "zero_samples": 0,
+            "expected_zero_samples": 0,
+            "source_section_count": 1,
+            "source_id_count": 4338,
+            "source_zero_count": 0
           }
         ],
         "pinned_source_face_owner_pairs_matched": [
@@ -235,6 +273,7 @@
         "fields": [
           {
             "frame": "1",
+            "name": "Static pressure",
             "component": "phase-1 · boundary faces",
             "unit": "Pa",
             "unit_matches": true,
@@ -247,6 +286,7 @@
           },
           {
             "frame": "1",
+            "name": "Static pressure",
             "component": "phase-1 · owner cells",
             "unit": "Pa",
             "unit_matches": true,
@@ -256,9 +296,135 @@
             "mismatches": 0,
             "null_samples": 0,
             "pinned_samples": []
+          },
+          {
+            "frame": "1",
+            "name": "Velocity U",
+            "component": "phase-1 · boundary faces",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/faces/SV_U",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 11108,
+            "expected_null_samples": 11108,
+            "zero_samples": 13252,
+            "expected_zero_samples": 13252,
+            "source_section_count": 5,
+            "source_id_count": 7815,
+            "source_zero_count": 7815
+          },
+          {
+            "frame": "1",
+            "name": "Velocity U",
+            "component": "phase-1 · owner cells",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_U",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 0,
+            "expected_null_samples": 0,
+            "zero_samples": 24360,
+            "expected_zero_samples": 24360,
+            "source_section_count": 1,
+            "source_id_count": 102926,
+            "source_zero_count": 102926
+          },
+          {
+            "frame": "1",
+            "name": "Velocity V",
+            "component": "phase-1 · boundary faces",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/faces/SV_V",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 11108,
+            "expected_null_samples": 11108,
+            "zero_samples": 13252,
+            "expected_zero_samples": 13252,
+            "source_section_count": 5,
+            "source_id_count": 7815,
+            "source_zero_count": 7815
+          },
+          {
+            "frame": "1",
+            "name": "Velocity V",
+            "component": "phase-1 · owner cells",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_V",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 0,
+            "expected_null_samples": 0,
+            "zero_samples": 24360,
+            "expected_zero_samples": 24360,
+            "source_section_count": 1,
+            "source_id_count": 102926,
+            "source_zero_count": 102926
+          },
+          {
+            "frame": "1",
+            "name": "Velocity W",
+            "component": "phase-1 · boundary faces",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/faces/SV_W",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 11108,
+            "expected_null_samples": 11108,
+            "zero_samples": 13252,
+            "expected_zero_samples": 13252,
+            "source_section_count": 5,
+            "source_id_count": 7815,
+            "source_zero_count": 7815
+          },
+          {
+            "frame": "1",
+            "name": "Velocity W",
+            "component": "phase-1 · owner cells",
+            "unit": "m/s",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_W",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 0,
+            "expected_null_samples": 0,
+            "zero_samples": 24360,
+            "expected_zero_samples": 24360,
+            "source_section_count": 1,
+            "source_id_count": 102926,
+            "source_zero_count": 102926
           }
         ],
-        "triangles_with_distinct_source_face_and_owner_pressure": 1150
+        "triangles_with_distinct_source_face_and_owner_pressure": 1150,
+        "face_owner_differences": {
+          "SV_P": {
+            "distinct_non_null_values": 1150,
+            "missing_face_with_owner_value": 0
+          },
+          "SV_U": {
+            "distinct_non_null_values": 0,
+            "missing_face_with_owner_value": 11108
+          },
+          "SV_V": {
+            "distinct_non_null_values": 0,
+            "missing_face_with_owner_value": 11108
+          },
+          "SV_W": {
+            "distinct_non_null_values": 0,
+            "missing_face_with_owner_value": 11108
+          }
+        }
       }
     ]
   },
@@ -308,10 +474,14 @@
   ],
   "limitations": [
     "Fixture-scoped in-process API qualification; no browser rendering was exercised.",
-    "Fluent 3D verification covers boundary surfaces, not volume rendering. The room scene displays cell values but not boundary-face fields.",
-    "Fluent coordinates remain in source units; the unlabeled elbow case does not establish cross-export equivalence.",
-    "The gzip Blender scene has no independent geometry oracle in this run. Fusion verification covers the embedded preview, not BRep geometry.",
-    "The Maya Binary, SolidWorks and FreeCAD controls cover rejection without GLB companions."
+    "The 3D Fluent scene covers boundary surfaces. The room scene displays cell interiors and does not paint boundary-face fields.",
+    "Velocity U, V and W are stored Fluent components. The test does not infer physical axes or interpolate.",
+    "Sparse boundary velocity sections have independently checked nulls; owner-cell values remain separate.",
+    "Fluent coordinates remain in source units; shared topology counts do not establish cross-export unit equivalence.",
+    "The gzip Blender geometry is observation-only. Fusion qualification covers the embedded PNG and archive inventory without BRep geometry decoding.",
+    "Maya Binary, SolidWorks and FreeCAD are rejection controls without GLB companions."
   ],
-  "compared_triangle_values": 66072
+  "compared_triangle_values": 229584,
+  "result": "pass",
+  "fluent_reader_sha256": "4337c2a5cba6d9d8517cd93b96131aec1648253b11d3bbe3de673c886f73d3ea"
 }

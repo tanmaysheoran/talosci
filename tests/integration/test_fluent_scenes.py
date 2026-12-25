@@ -260,6 +260,19 @@ def test_fluent_exposes_every_phase_and_scalar_within_the_budget():
     assert not any("field budget" in warning for warning in scene["warnings"])
 
 
+def test_fluent_velocity_exposes_only_stored_components_on_faces_and_owner_cells():
+    scene = _channel_scene({
+        (1, 1, "faces", "SV_U"): (-2.5,), (1, 1, "faces", "SV_W"): (0.0,),
+        (1, 1, "cells", "SV_V"): (1.5, -4.0), (1, 1, "cells", "SV_P"): (5.0, 6.0),
+    })
+    assert [(f["name"], f["unit"], f["component"], f["values"]) for f in scene["fields"]] == [
+        ("Velocity U", "m/s", "phase-1 · boundary faces", [-2.5, -2.5]),
+        ("Static pressure", "Pa", "phase-1 · owner cells", [6.0, 6.0]),
+        ("Velocity W", "m/s", "phase-1 · boundary faces", [0.0, 0.0]),
+        ("Velocity V", "m/s", "phase-1 · owner cells", [-4.0, -4.0]),
+    ]
+
+
 @pytest.mark.parametrize("limit", [3, 5, 6, 7])
 def test_fluent_budget_covers_frames_then_associations_then_scalars(monkeypatch, limit):
     monkeypatch.setattr(format_fluent, "MAX_FIELDS", limit)
@@ -293,7 +306,8 @@ def test_fluent_drops_extra_channels_that_would_exceed_the_json_limit(monkeypatc
     assert any("field budget" in warning for warning in scene["warnings"])
 
 
-def test_fluent_phase_scan_bounds_live_samples_and_validates_every_phase(monkeypatch):
+@pytest.mark.parametrize("bad_key", ["SV_P", "SV_W"])
+def test_fluent_phase_scan_bounds_live_samples_and_validates_every_phase(monkeypatch, bad_key):
     monkeypatch.setattr(format_fluent, "MAX_FIELDS", 2)
     display_samples = format_fluent._display_samples
     live, peak, total = set(), 0, 0
@@ -316,7 +330,7 @@ def test_fluent_phase_scan_bounds_live_samples_and_validates_every_phase(monkeyp
     assert len(_channel_scene(channels)["fields"]) == 2
     assert total == 256
     assert peak <= 6
-    channels[2, 32, "cells", "SV_P"] = (1.0, 2.0, 3.0)
+    channels[2, 32, "cells", bad_key] = (1.0, 2.0, 3.0)
     with pytest.raises(SceneError, match="Invalid Fluent dataset"):
         _channel_scene(channels)
 

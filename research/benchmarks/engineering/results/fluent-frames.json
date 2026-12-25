@@ -12,8 +12,8 @@
     "edited_value_K": 300.25
   },
   "limitations": [
-    "The downloaded room result has one frame. The controlled second frame adds a cell temperature field only. Solver-generated transient exports still need separate qualification.",
-    "The room scene covers planar cell-interior fields; boundary-face channels and 3D volume rendering were not exercised.",
+    "The downloaded room result contains one frame. We added a second frame with a single temperature channel. An independent solver export is still needed for transient qualification.",
+    "The room scene covers planar cell-interior fields. Velocity U and V are stored Fluent components; axis interpretation, boundary-face channels, and 3D rendering were not exercised.",
     "The in-process route test does not exercise browser playback, hosted authorization or transport.",
     "The edited HDF5 byte digest identifies this run's generated fixture; HDF5 metadata or library version can change bytes when reproducing the same logical edit."
   ],
@@ -47,6 +47,9 @@
         "triangle_values_checked": 8676,
         "mismatches": 0,
         "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
         "values_json_sha256": "b865e9c28575447dc1e849ef295d3d447fcd060ba6c4689fc0f5f676de7f9e04"
       },
       {
@@ -66,7 +69,54 @@
         "triangle_values_checked": 8676,
         "mismatches": 0,
         "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
         "values_json_sha256": "90793b1172b4c58963755528a63de9df63b06091b4acacc6c596eab594b4f1d0"
+      },
+      {
+        "frame": "1",
+        "name": "Velocity U",
+        "unit": "m/s",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_U/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": -0.007105363067239523,
+        "source_cell_float32_bits": "0xbbe8d41b",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
+        "values_json_sha256": "c871e8375371529e141ed8a67ca11d1b8761f38d51532d218af6ece3097127a6"
+      },
+      {
+        "frame": "1",
+        "name": "Velocity V",
+        "unit": "m/s",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_V/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": -4.976334571838379,
+        "source_cell_float32_bits": "0xc09f3e22",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
+        "values_json_sha256": "3e420d841a575d1c07e010bc3dde9be8b305e9cc5d83dd6aef79cab3cd15363e"
       }
     ],
     "geometry": {
@@ -106,6 +156,9 @@
         "triangle_values_checked": 8676,
         "mismatches": 0,
         "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
         "values_json_sha256": "b865e9c28575447dc1e849ef295d3d447fcd060ba6c4689fc0f5f676de7f9e04"
       },
       {
@@ -125,7 +178,54 @@
         "triangle_values_checked": 8676,
         "mismatches": 0,
         "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
         "values_json_sha256": "90793b1172b4c58963755528a63de9df63b06091b4acacc6c596eab594b4f1d0"
+      },
+      {
+        "frame": "1",
+        "name": "Velocity U",
+        "unit": "m/s",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_U/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": -0.007105363067239523,
+        "source_cell_float32_bits": "0xbbe8d41b",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
+        "values_json_sha256": "c871e8375371529e141ed8a67ca11d1b8761f38d51532d218af6ece3097127a6"
+      },
+      {
+        "frame": "1",
+        "name": "Velocity V",
+        "unit": "m/s",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_V/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": -4.976334571838379,
+        "source_cell_float32_bits": "0xc09f3e22",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
+        "values_json_sha256": "3e420d841a575d1c07e010bc3dde9be8b305e9cc5d83dd6aef79cab3cd15363e"
       },
       {
         "frame": "2",
@@ -144,6 +244,9 @@
         "triangle_values_checked": 8676,
         "mismatches": 0,
         "nulls": 0,
+        "expected_nulls": 0,
+        "zero_samples": 0,
+        "expected_zero_samples": 0,
         "values_json_sha256": "451b7061ce76daa35bbaac725002978ac2309fc3b27beff66f51cb7b2c8622d6"
       }
     ],
@@ -164,7 +267,7 @@
     "sha256": "cbfbb263036462392a5d53c2d8466d65596595513417a664962d482fb9b8bc83",
     "content_blake3": "0debb750a38bef0287094d2ea65676d77fce145dae680a1ee7e554f02461f407"
   },
-  "snapshot": "43368caa26f3f967eb1c3fa49ae59b551dadfdb5021f74e2f65640346fb206e7",
+  "snapshot": "2af303a1638bcea57db09e39234c3b97270262a457b1724cddbf6768c0af34d3",
   "repository_fsck": {
     "objects": 12,
     "layouts": 5,
@@ -189,6 +292,8 @@
     1019
   ],
   "frame_1_temperature_and_pressure_match_original_response": true,
+  "frame_1_all_channels_match_original_response": true,
   "geometry_positions_indices_objects_and_units_match": true,
-  "independent_triangle_values_checked": 43380
+  "independent_triangle_values_checked": 78084,
+  "fluent_reader_sha256": "4337c2a5cba6d9d8517cd93b96131aec1648253b11d3bbe3de673c886f73d3ea"
 }
