@@ -274,7 +274,7 @@ fn d07_to_d13_failures_report_their_edge_and_a_retry_confirms_again() {
 fn d11_failed_root_confirmation_is_never_cached() {
     let stores = Stores::new();
     let trace = stores.trace();
-    let store = stores.dir.path().join("store");
+    let store = stores.dir.path().canonicalize().unwrap().join("store");
     trace.always(Event::SyncDirectory, Action::Fail(EIO), move |path| {
         path == store
     });
@@ -292,7 +292,7 @@ fn confirmation_through_a_new_handle_establishes_its_root_once() {
     let hash = stores.chunks.put(b"one").unwrap().hash;
     stores.reopen();
     let trace = stores.trace();
-    let store = stores.dir.path().join("store");
+    let store = stores.dir.path().canonicalize().unwrap().join("store");
     let established = |trace: &Trace| {
         trace
             .take()

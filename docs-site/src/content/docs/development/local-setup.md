@@ -107,7 +107,7 @@ The workspace members are `talos-core` and `talos-py`. CI builds the PyO3 crate 
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
-cargo test --workspace --exclude talos-py
+cargo test --workspace --exclude talos-py --no-fail-fast
 ```
 
 `talos-core` also has a Criterion benchmark and ignored measurement tests:

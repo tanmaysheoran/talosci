@@ -53,7 +53,7 @@ impl Site {
 
     fn owned(dir: tempfile::TempDir) -> Self {
         Self {
-            root: dir.path().to_path_buf(),
+            root: dir.path().canonicalize().unwrap(),
             _owner: Some(dir),
         }
     }
@@ -63,9 +63,9 @@ impl Site {
     }
 
     fn copy(&self) -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        self.copy_to(dir.path());
-        Self::owned(dir)
+        let copy = Self::owned(tempfile::tempdir().unwrap());
+        self.copy_to(&copy.root);
+        copy
     }
 
     pub(super) fn copy_to(&self, to: &Path) {

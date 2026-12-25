@@ -50,7 +50,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo clippy --workspace --exclude talos-py --all-targets -- -D warnings
       - name: Run Rust workspace tests (including cross-platform mesh golden vectors)
-        run: cargo test --workspace --exclude talos-py
+        run: cargo test --workspace --exclude talos-py --no-fail-fast
 
       - name: Measure release codec throughput and reuse
         if: matrix.os == 'ubuntu-latest'
