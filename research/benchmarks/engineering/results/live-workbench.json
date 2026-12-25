@@ -1,0 +1,137 @@
+{
+  "method": "Chromium using a local Workbench release and an offline repository, network namespace restricted to loopback. Browser writes, remote assets, service workers and WebSockets were blocked.",
+  "scope": "Model and file viewer checks. Hosted roles and model comparison have separate tests.",
+  "models": [
+    {
+      "file": "counter.unitsmm.STL",
+      "requests": [
+        50000,
+        250000
+      ],
+      "first_triangles": 50000,
+      "final_triangles": 83750,
+      "camera_preserved": true
+    },
+    {
+      "file": "woman.stl",
+      "requests": [
+        50000,
+        250000,
+        1000000
+      ],
+      "first_triangles": 50000,
+      "final_triangles": 300000,
+      "camera_preserved": true
+    },
+    {
+      "file": "red_cube_blue_cylinder.step",
+      "requests": [
+        50000
+      ],
+      "final_triangles": 212,
+      "source_colors": true,
+      "neutral_mode": true,
+      "parts": 2,
+      "part_selection": "blue_cylinder"
+    }
+  ],
+  "scene_cases": [
+    {
+      "label": "BoxTextured.glb",
+      "outcome": "pass",
+      "texture": [
+        256,
+        256
+      ]
+    },
+    {
+      "label": "4Cubes4Mats_248.blend",
+      "outcome": "pass",
+      "triangles": 48,
+      "objects": 4
+    },
+    {
+      "label": "ColorTestStandardSurface.ma",
+      "outcome": "pass",
+      "triangles": 48,
+      "objects": 24
+    },
+    {
+      "label": "HexBeam.cdb",
+      "outcome": "pass",
+      "triangles": 176,
+      "objects": 40
+    },
+    {
+      "label": "mixing_elbow.msh.h5",
+      "outcome": "pass",
+      "triangles": 16992,
+      "objects": 6
+    },
+    {
+      "label": "room.cas.h5",
+      "outcome": "pass",
+      "triangles": 8676,
+      "objects": 6
+    },
+    {
+      "label": "APISampleFilletEdgeSetData.f3d",
+      "outcome": "pass",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "label": "rig.layout.mb-unbound",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "No supported scene representation is available for this file."
+    },
+    {
+      "label": "rig.layout.mb",
+      "outcome": "pass",
+      "texture": [
+        256,
+        256
+      ]
+    },
+    {
+      "label": "rig.layout.mb-bad_source",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "Companion link does not match the source content hash."
+    },
+    {
+      "label": "rig.layout.mb-bad_target",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "Companion file content hash does not match the link."
+    },
+    {
+      "label": "room.dat.h5-unbound",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "Fluent results require a source-bound .talos-case.json link."
+    },
+    {
+      "label": "room.dat.h5",
+      "outcome": "pass",
+      "triangles": 8676,
+      "field": "Temperature · phase-1 · cells · 1 · face · K",
+      "sample": "284.528"
+    },
+    {
+      "label": "room.dat.h5-bad_source",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "Companion link does not match the source content hash."
+    },
+    {
+      "label": "room.dat.h5-bad_target",
+      "outcome": "expected rejection",
+      "status": 422,
+      "detail": "Companion file content hash does not match the link."
+    }
+  ]
+}

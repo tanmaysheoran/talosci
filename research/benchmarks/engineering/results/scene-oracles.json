@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "method": "In-process scene API, offline repository, SHA-256-pinned fixtures and independent source comparisons",
+  "report_sha256": "1351d6c785ad5c8f6b22013ca3401cd0be4e7d906bb463675545c71b17d1d056",
+  "talos_version": "0.3.0",
+  "native_sha256": "d9ad3008c8959b5af75f38c1cb26b4431710cc4b643f0662ba5b387099275f1f",
+  "fixture_count": 16,
+  "request_count": 19,
+  "http_status_counts": {
+    "200": 12,
+    "422": 7,
+    "500": 0
+  },
+  "successful_responses_pinned": 12,
+  "repository_fsck": {
+    "objects": 44,
+    "layouts": 19,
+    "chunks": 36,
+    "errors": [],
+    "deferred": []
+  },
+  "families": {
+    "ansys_cdb": [
+      {
+        "fixture": "HexBeam.cdb",
+        "triangles": 176,
+        "exterior_quads": 88,
+        "source_elements": 40,
+        "exact_node_coordinates_and_element_metadata": true,
+        "inward_or_degenerate_triangles": 0
+      }
+    ],
+    "maya_ascii": [
+      {
+        "fixture": "ColorTestStandardSurface.ma",
+        "triangles": 48,
+        "plane_assignments_matched": 12,
+        "strip_face_assignments_matched": 12,
+        "warnings": [
+          "Maya component-only default group links were omitted.",
+          "Maya scripts and external references are inert and were not evaluated.",
+          "Stored ACEScg material colors use a clipped sRGB preview; Maya view transforms are not evaluated."
+        ]
+      }
+    ],
+    "blender": [
+      {
+        "fixture": "4Cubes4Mats_248.blend",
+        "vertices": 32,
+        "triangles": 48,
+        "objects": 4,
+        "objects_matched_to_source": 4,
+        "inward_or_degenerate_triangles": 0
+      },
+      {
+        "fixture": "test_279.blend",
+        "vertices": 84,
+        "triangles": 44,
+        "objects": 1,
+        "objects_matched_to_source": 1
+      },
+      {
+        "fixture": "BlenderDefault_250_Compressed.blend",
+        "vertices": 8,
+        "triangles": 12,
+        "objects": 1,
+        "geometry_comparison": "observation_only"
+      }
+    ],
+    "fusion": [
+      {
+        "fixture": "APISampleFilletEdgeSetData.f3d",
+        "representation": "embedded_png",
+        "triangles": 0,
+        "png_size_px": [
+          256,
+          256
+        ],
+        "png_bytes": 16971,
+        "png_sha256": "97da4dca8f4deb8f961051356846c8e43d21ba432640f29b0f148ddfd4acf020",
+        "byte_identical_to_source": true
+      }
+    ],
+    "fluent_cff": [
+      {
+        "fixture": "room.cas.h5",
+        "length_unit": null,
+        "source_dimension": 2,
+        "source_nodes": 4565,
+        "source_faces": 8902,
+        "source_cells": 4338,
+        "mapped_triangles": 8676,
+        "covered_source_entities": 4338,
+        "orientation": {
+          "planar_z_positive": 8676
+        }
+      },
+      {
+        "fixture": "room.dat.h5",
+        "length_unit": null,
+        "source_dimension": 2,
+        "source_nodes": 4565,
+        "source_faces": 8902,
+        "source_cells": 4338,
+        "mapped_triangles": 8676,
+        "covered_source_entities": 4338,
+        "orientation": {
+          "planar_z_positive": 8676
+        },
+        "fields": [
+          {
+            "frame": "1",
+            "component": "phase-1 · cells",
+            "unit": "K",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_T",
+            "exact_comparisons": 8676,
+            "mismatches": 0,
+            "null_samples": 0,
+            "pinned_samples": [
+              {
+                "source_id": 510,
+                "pinned_bits": [
+                  "0x438d9337"
+                ],
+                "observed_bits": [
+                  "0x438d9337"
+                ],
+                "exact_value_match": true,
+                "triangle_count": 2
+              }
+            ]
+          },
+          {
+            "frame": "1",
+            "component": "phase-1 · cells",
+            "unit": "Pa",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_P",
+            "exact_comparisons": 8676,
+            "mismatches": 0,
+            "null_samples": 0,
+            "pinned_samples": [
+              {
+                "source_id": 510,
+                "pinned_bits": [
+                  "0x422c0f04"
+                ],
+                "observed_bits": [
+                  "0x422c0f04"
+                ],
+                "exact_value_match": true,
+                "triangle_count": 2
+              }
+            ]
+          }
+        ],
+        "pinned_source_face_owner_pairs_matched": [
+          [
+            21,
+            1073
+          ],
+          [
+            453,
+            510
+          ],
+          [
+            463,
+            500
+          ]
+        ],
+        "pinned_temperature_sample": {
+          "cell_id": 510,
+          "float32_bits": "0x438d9337",
+          "triangles": 2
+        }
+      },
+      {
+        "fixture": "mixing_elbow.cas.h5",
+        "length_unit": null,
+        "source_dimension": 3,
+        "source_nodes": 66417,
+        "source_faces": 91581,
+        "source_cells": 17822,
+        "mapped_triangles": 16992,
+        "covered_source_entities": 4799,
+        "orientation": {
+          "relative_to_source_winding_positive": 16992
+        }
+      },
+      {
+        "fixture": "mixing_elbow.msh.h5",
+        "length_unit": "in",
+        "source_dimension": 3,
+        "source_nodes": 66417,
+        "source_faces": 91581,
+        "source_cells": 17822,
+        "mapped_triangles": 16992,
+        "covered_source_entities": 4799,
+        "orientation": {
+          "relative_to_source_winding_positive": 16992
+        },
+        "source_length_unit_attribute": {
+          "storage": "fixed-length string (3 bytes)",
+          "value": "in"
+        }
+      },
+      {
+        "fixture": "mesh_3ddp.cas.h5",
+        "length_unit": null,
+        "source_dimension": 3,
+        "source_nodes": 91382,
+        "source_faces": 293529,
+        "source_cells": 102926,
+        "mapped_triangles": 24360,
+        "covered_source_entities": 13641,
+        "orientation": {
+          "relative_to_source_winding_positive": 24360
+        }
+      },
+      {
+        "fixture": "mesh_3ddp.dat.h5",
+        "length_unit": null,
+        "source_dimension": 3,
+        "source_nodes": 91382,
+        "source_faces": 293529,
+        "source_cells": 102926,
+        "mapped_triangles": 24360,
+        "covered_source_entities": 13641,
+        "orientation": {
+          "relative_to_source_winding_positive": 24360
+        },
+        "fields": [
+          {
+            "frame": "1",
+            "component": "phase-1 · boundary faces",
+            "unit": "Pa",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/faces/SV_P",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 0,
+            "pinned_samples": []
+          },
+          {
+            "frame": "1",
+            "component": "phase-1 · owner cells",
+            "unit": "Pa",
+            "unit_matches": true,
+            "wire_association": "face",
+            "source_dataset": "/results/1/phase-1/cells/SV_P",
+            "exact_comparisons": 24360,
+            "mismatches": 0,
+            "null_samples": 0,
+            "pinned_samples": []
+          }
+        ],
+        "triangles_with_distinct_source_face_and_owner_pressure": 1150
+      }
+    ]
+  },
+  "rejections": [
+    {
+      "fixture": "blender-3.5-splash.blend",
+      "scenario": "pinned-source",
+      "http_status": 422,
+      "reason": "Zstandard-wrapped Blender projects are unsupported by the legacy mesh scene reader"
+    },
+    {
+      "fixture": "room.dat.h5",
+      "scenario": "no-case-link",
+      "http_status": 422,
+      "reason": "Fluent results require a source-bound .talos-case.json link."
+    },
+    {
+      "fixture": "mesh_3ddp.dat.h5",
+      "scenario": "no-case-link",
+      "http_status": 422,
+      "reason": "Fluent results require a source-bound .talos-case.json link."
+    },
+    {
+      "fixture": "room.dat.h5",
+      "scenario": "wrong-case-hash",
+      "http_status": 422,
+      "reason": "Companion file content hash does not match the link."
+    },
+    {
+      "fixture": "rig.layout.mb",
+      "scenario": "no-glb-companion",
+      "http_status": 422,
+      "reason": "No supported scene representation is available for this file."
+    },
+    {
+      "fixture": "BracketDifferential36mm.SLDPRT",
+      "scenario": "no-glb-companion",
+      "http_status": 422,
+      "reason": "No supported scene representation is available for this file."
+    },
+    {
+      "fixture": "PartDesignExample.FCStd",
+      "scenario": "no-glb-companion",
+      "http_status": 422,
+      "reason": "No supported scene representation is available for this file."
+    }
+  ],
+  "limitations": [
+    "Fixture-scoped in-process API qualification; no browser rendering was exercised.",
+    "Fluent 3D verification covers boundary surfaces, not volume rendering. The room scene displays cell values but not boundary-face fields.",
+    "Fluent coordinates remain in source units; the unlabeled elbow case does not establish cross-export equivalence.",
+    "The gzip Blender scene has no independent geometry oracle in this run. Fusion verification covers the embedded preview, not BRep geometry.",
+    "The Maya Binary, SolidWorks and FreeCAD controls cover rejection without GLB companions."
+  ],
+  "compared_triangle_values": 66072
+}

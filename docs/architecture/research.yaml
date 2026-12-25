@@ -5,6 +5,20 @@ planning_references:
   backlog: ../FUTURE_ENHANCEMENTS.md
   qualification: P4-17 requires matched datasets, repeated sessions, shaped links and multiple hosts.
     P4-20 covers repeated edits, competing writers and recovery on one file. Both remain open.
+engineering_corpus:
+  guide: ../../research/benchmarks/engineering/README.md
+  sources: ../../research/benchmarks/engineering/sources.json
+  evidence: ../../research/benchmarks/engineering/results/
+  restoration: ../../research/benchmarks/engineering/results/offline-restoration.json
+  field_comparisons: ../../research/benchmarks/engineering/results/scene-oracles.json
+  controlled_frame: ../../research/benchmarks/engineering/results/fluent-frames.json
+  offline_browser: ../../research/benchmarks/engineering/results/live-workbench.json
+  boundaries:
+  - Treat third-party files as inert local inputs. Validate basename, byte length and SHA-256 before
+    staging a copy. Test offline reconstruction, format inspection and tree identity independently of
+    viewer availability. Require clean fsck results with no deferred checks in each fresh repository.
+  - Distinguish observed single-state solver exports from controlled changes. Use the actual CFF
+    source association when checking rendered samples. A displayed triangle can carry an owner-cell value.
 adaptive_history:
   guide: ../../research/benchmarks/adaptive_history/README.md
   evidence: ../../research/benchmarks/adaptive_history/results/report.json
@@ -241,6 +255,7 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: research/benchmarks/engineering/test_corpus.py
 - path: research/benchmarks/adaptive_history/test_gate.py
 - path: tests/test_hosted_pairs.py
   verifies: Run every comparison on a small history, check the paired summary and require an empty scratch root.
@@ -252,6 +267,7 @@ tests:
   verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
+  research/benchmarks/engineering/test_corpus.py: Validate input provenance and replay both storage policies against pinned engineering files.
   research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
   research/benchmarks/adaptive_history/corpus.py: Verify pinned offline originals and derive a shared byte corpus.
   research/benchmarks/adaptive_history/benchmark.py: Alternate paired histories in isolated repositories and evaluate the promotion criteria.

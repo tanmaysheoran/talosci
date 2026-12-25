@@ -1,0 +1,79 @@
+{
+  "fixture": "red_cube_blue_cylinder.step",
+  "sha256": "1fd5c7d9325bcfb9863365faf84554f89e7e7a5e86760a0fc8d5db00619d9ef5",
+  "transport": "FastAPI TestClient in-process HTTP; no network socket",
+  "meshes": [
+    {
+      "name": "combined",
+      "triangles": 212,
+      "palette": [
+        {
+          "rgb8": [
+            59,
+            97,
+            180
+          ],
+          "triangles": 200
+        },
+        {
+          "rgb8": [
+            221,
+            82,
+            40
+          ],
+          "triangles": 12
+        }
+      ],
+      "oriented_color_match": true,
+      "json": 200,
+      "binary": 200
+    },
+    {
+      "name": "blue_cylinder",
+      "triangles": 200,
+      "palette": [
+        {
+          "rgb8": [
+            59,
+            97,
+            180
+          ],
+          "triangles": 200
+        }
+      ],
+      "oriented_color_match": true,
+      "json": 200,
+      "binary": 200
+    },
+    {
+      "name": "red_cube",
+      "triangles": 12,
+      "palette": [
+        {
+          "rgb8": [
+            221,
+            82,
+            40
+          ],
+          "triangles": 12
+        }
+      ],
+      "oriented_color_match": true,
+      "json": 200,
+      "binary": 200
+    }
+  ],
+  "snapshot_headers_match": true,
+  "combined_matches_parts": true,
+  "cache_restored": {
+    "combined.preview.rgb": true,
+    "combined.preview.stl": true,
+    "combined.stl": true,
+    "part-previews/blue_cylinder.preview.rgb": true,
+    "part-previews/blue_cylinder.preview.stl": true,
+    "part-previews/red_cube.preview.rgb": true,
+    "part-previews/red_cube.preview.stl": true,
+    "parts/blue_cylinder.stl": true,
+    "parts/red_cube.stl": true
+  }
+}

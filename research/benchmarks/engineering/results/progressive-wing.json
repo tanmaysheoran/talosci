@@ -1,0 +1,297 @@
+{
+  "fixture": "08_fsae_rear_wing_1m_48mb.stl",
+  "sha256": "d449da73f7f48a1fb9e6bbb4633c23c68faef644845a91573ecaae9c7db3ec98",
+  "measurement": "Single wall-clock measurements, which can include host contention and Python/native scheduling. build_seconds excludes binary serialization and independent audit.",
+  "source": {
+    "vertices": 498502,
+    "faces": 996996,
+    "edges": 1495494,
+    "components": 2,
+    "euler": 4,
+    "boundary_edges": 0,
+    "boundary_components": 0,
+    "branching_boundary_vertices": 0,
+    "nonmanifold_edges": 0,
+    "same_direction_two_face_edges": 0,
+    "zero_area_faces": 0,
+    "surface_area": 941675.4271682336,
+    "signed_volume": -7782245.151754143,
+    "bbox_min": [
+      9.992743492126465,
+      -600,
+      243.53807067871094
+    ],
+    "bbox_max": [
+      369.7066650390625,
+      600,
+      367.78131103515625
+    ],
+    "per_component_euler_hist": {
+      "2": 2
+    },
+    "largest_components": [
+      {
+        "euler": 2,
+        "boundary_edges": 0,
+        "faces": 664664,
+        "signed_volume": -6226019.372569261
+      },
+      {
+        "euler": 2,
+        "boundary_edges": 0,
+        "faces": 332332,
+        "signed_volume": -1556225.7791848811
+      }
+    ],
+    "component_orientation_sign_hist": {
+      "negative": 2
+    }
+  },
+  "geometry_oracle": "Exact float32 coordinate welding, directed edge incidence, vertex-adjacency components and boundary chains, Euler and oriented component volume. The Spider and Benchy recheck uses immutable full XYZ tuples, signed-zero folding, the minimum of all three cyclic rotations, and exact multiplicity.",
+  "profiles": [
+    {
+      "budget": 50000,
+      "displayed": 50000,
+      "standalone_seconds": 9.842857,
+      "stored_seconds": 4.259582,
+      "stored_standalone_equal": true,
+      "topology": {
+        "vertices": 25004,
+        "faces": 50000,
+        "edges": 75000,
+        "components": 2,
+        "euler": 4,
+        "boundary_edges": 0,
+        "boundary_components": 0,
+        "branching_boundary_vertices": 0,
+        "nonmanifold_edges": 0,
+        "same_direction_two_face_edges": 0,
+        "zero_area_faces": 0,
+        "surface_area": 941675.4890353053,
+        "signed_volume": -7782257.432832798,
+        "bbox_min": [
+          9.992743492126465,
+          -600,
+          243.53807067871094
+        ],
+        "bbox_max": [
+          369.7066650390625,
+          600,
+          367.78131103515625
+        ],
+        "per_component_euler_hist": {
+          "2": 2
+        },
+        "largest_components": [
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 32944,
+            "signed_volume": -6226029.501179133
+          },
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 17056,
+            "signed_volume": -1556227.9316536651
+          }
+        ],
+        "component_orientation_sign_hist": {
+          "negative": 2
+        }
+      },
+      "fidelity": {
+        "same_invariants": {
+          "components": true,
+          "euler": true,
+          "boundary_edges": true,
+          "boundary_components": true,
+          "branching_boundary_vertices": true,
+          "nonmanifold_edges": true,
+          "same_direction_two_face_edges": true,
+          "per_component_euler_hist": true,
+          "component_orientation_sign_hist": true
+        },
+        "relative_area_delta": 6.569893407082361e-8,
+        "relative_signed_volume_delta": 0.0000015780894093708753,
+        "max_bbox_endpoint_delta": 0
+      }
+    },
+    {
+      "budget": 250000,
+      "displayed": 250000,
+      "standalone_seconds": 8.148728,
+      "stored_seconds": 3.499065,
+      "stored_standalone_equal": true,
+      "topology": {
+        "vertices": 125004,
+        "faces": 250000,
+        "edges": 375000,
+        "components": 2,
+        "euler": 4,
+        "boundary_edges": 0,
+        "boundary_components": 0,
+        "branching_boundary_vertices": 0,
+        "nonmanifold_edges": 0,
+        "same_direction_two_face_edges": 0,
+        "zero_area_faces": 0,
+        "surface_area": 941675.4263760244,
+        "signed_volume": -7782245.519278169,
+        "bbox_min": [
+          9.992743492126465,
+          -600,
+          243.53807067871094
+        ],
+        "bbox_max": [
+          369.7066650390625,
+          600,
+          367.78131103515625
+        ],
+        "per_component_euler_hist": {
+          "2": 2
+        },
+        "largest_components": [
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 165434,
+            "signed_volume": -6226019.635137077
+          },
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 84566,
+            "signed_volume": -1556225.8841410915
+          }
+        ],
+        "component_orientation_sign_hist": {
+          "negative": 2
+        }
+      },
+      "fidelity": {
+        "same_invariants": {
+          "components": true,
+          "euler": true,
+          "boundary_edges": true,
+          "boundary_components": true,
+          "branching_boundary_vertices": true,
+          "nonmanifold_edges": true,
+          "same_direction_two_face_edges": true,
+          "per_component_euler_hist": true,
+          "component_orientation_sign_hist": true
+        },
+        "relative_area_delta": -8.412762708687183e-10,
+        "relative_signed_volume_delta": 4.7225963584196506e-8,
+        "max_bbox_endpoint_delta": 0
+      }
+    },
+    {
+      "budget": 1000000,
+      "displayed": 996996,
+      "standalone_seconds": 3.629992,
+      "stored_seconds": 0.257124,
+      "stored_standalone_equal": true,
+      "topology": {
+        "vertices": 498502,
+        "faces": 996996,
+        "edges": 1495494,
+        "components": 2,
+        "euler": 4,
+        "boundary_edges": 0,
+        "boundary_components": 0,
+        "branching_boundary_vertices": 0,
+        "nonmanifold_edges": 0,
+        "same_direction_two_face_edges": 0,
+        "zero_area_faces": 0,
+        "surface_area": 941675.4271682336,
+        "signed_volume": -7782245.151754143,
+        "bbox_min": [
+          9.992743492126465,
+          -600,
+          243.53807067871094
+        ],
+        "bbox_max": [
+          369.7066650390625,
+          600,
+          367.78131103515625
+        ],
+        "per_component_euler_hist": {
+          "2": 2
+        },
+        "largest_components": [
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 664664,
+            "signed_volume": -6226019.372569261
+          },
+          {
+            "euler": 2,
+            "boundary_edges": 0,
+            "faces": 332332,
+            "signed_volume": -1556225.7791848811
+          }
+        ],
+        "component_orientation_sign_hist": {
+          "negative": 2
+        }
+      },
+      "fidelity": {
+        "same_invariants": {
+          "components": true,
+          "euler": true,
+          "boundary_edges": true,
+          "boundary_components": true,
+          "branching_boundary_vertices": true,
+          "nonmanifold_edges": true,
+          "same_direction_two_face_edges": true,
+          "per_component_euler_hist": true,
+          "component_orientation_sign_hist": true
+        },
+        "relative_area_delta": 0,
+        "relative_signed_volume_delta": 0,
+        "max_bbox_endpoint_delta": 0
+      }
+    }
+  ],
+  "sampled_surface_fidelity": {
+    "method": "Deterministic face-centroid samples, exact point-to-triangle distance to the closest of 48 centroid-selected target triangles. Distances are upper bounds for sampled nearest-surface distances, not global Hausdorff bounds. Units are source STL coordinate units.",
+    "samples": {
+      "50000": {
+        "source_to_preview": {
+          "samples": 2506,
+          "median": 1.756168094513541e-14,
+          "p95": 0.00034637881181997143,
+          "p99": 0.0008506986838022335,
+          "max": 0.6568801305181545
+        },
+        "preview_to_source": {
+          "samples": 2500,
+          "median": 1.644859892587379e-14,
+          "p95": 0.0004009417799486473,
+          "p99": 0.0008030926539696008,
+          "max": 0.0013372799480997506
+        },
+        "build_pack_and_audit_seconds": 9.455993773997761
+      },
+      "250000": {
+        "source_to_preview": {
+          "samples": 2506,
+          "median": 1.353161137514436e-14,
+          "p95": 0.000016517882493332738,
+          "p99": 0.00007399996072564793,
+          "max": 0.00023195261605034282
+        },
+        "preview_to_source": {
+          "samples": 2500,
+          "median": 1.2552750320960463e-14,
+          "p95": 0.000012024226433638887,
+          "p99": 0.0000991927797992115,
+          "max": 0.00019208563667673682
+        },
+        "build_pack_and_audit_seconds": 8.921528076985851
+      }
+    },
+    "peak_rss_kib": 397680
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "method": "Pinned originals in two fresh offline repositories. A previous client reads a closed copy of the adaptive repository.",
+  "files": 38,
+  "bytes": 55634222,
+  "native_sha256": "d9ad3008c8959b5af75f38c1cb26b4431710cc4b643f0662ba5b387099275f1f",
+  "default": {
+    "snapshot_matches": 38,
+    "checkout_matches": 38,
+    "absent_at_base": 38,
+    "fsck": {
+      "objects": 82,
+      "layouts": 39,
+      "chunks": 140,
+      "errors": [],
+      "deferred": []
+    },
+    "encodings": {
+      "raw-cdc": 35,
+      "mesh-cells-v1": 3
+    }
+  },
+  "adaptive": {
+    "snapshot_matches": 38,
+    "checkout_matches": 38,
+    "absent_at_base": 38,
+    "fsck": {
+      "objects": 82,
+      "layouts": 39,
+      "chunks": 209,
+      "errors": [],
+      "deferred": []
+    },
+    "encodings": {
+      "raw-cdc": 35,
+      "mesh-cells-v1": 3
+    }
+  },
+  "previous_client": {
+    "native_sha256": "8dbf9995849d0890d03f025688797519a7b4b11755bd373d84e69bcf54ee65a9",
+    "pythonpath_unset": true,
+    "config_query": "invalid operation: unsupported config key 'codec.adaptive'",
+    "absent_at_base": 38,
+    "snapshot_matches": 38,
+    "checkout_matches": 38,
+    "fsck": {
+      "objects": 82,
+      "layouts": 39,
+      "chunks": 209,
+      "errors": [],
+      "deferred": []
+    }
+  },
+  "tree_equal": true,
+  "artifact_identity_matches": 38,
+  "matching_inspections_excluding_snapshot": 38,
+  "classifications": {
+    "confirmed_ok": 12,
+    "no_registered_reader": 15,
+    "recognized_with_limits": 11
+  },
+  "layout_changes": [
+    {
+      "path": "linkrods.step",
+      "default": "raw-cdc",
+      "adaptive": "raw-cdc"
+    },
+    {
+      "path": "PartDesignExample.FCStd",
+      "default": "raw-cdc",
+      "adaptive": "raw-cdc"
+    },
+    {
+      "path": "grid9x89x41-vol-b8-ugrid.zip",
+      "default": "raw-cdc",
+      "adaptive": "raw-cdc"
+    }
+  ],
+  "inspection_controls": [
+    {
+      "path": "text.f3d",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "ordinary.zip.f3d",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.blend",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.ma",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.mb",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.FCStd",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.SLDPRT",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "plain.cas.h5",
+      "expected": null,
+      "observed": null,
+      "passed": true
+    },
+    {
+      "path": "renamed-data.cas.h5",
+      "expected": "ansys/fluent-data-hdf5",
+      "observed": "ansys/fluent-data-hdf5",
+      "passed": true
+    },
+    {
+      "path": "renamed-stl.step",
+      "expected": "cad/stl",
+      "observed": "cad/stl",
+      "passed": true
+    }
+  ]
+}

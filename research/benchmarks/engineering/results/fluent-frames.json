@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "result": "pass",
+  "method": "Actual in-process HTTP scene route using hash-bound companions in a temporary offline Talos snapshot. Triangle source cell IDs are derived independently from pinned case coordinates and topology; every channel value is compared to inert HDF5 sections.",
+  "edit_recipe": {
+    "base_fixture": "room.dat.h5",
+    "case_fixture": "room.cas.h5",
+    "source_dataset": "/results/1/phase-1/cells/SV_T/1",
+    "new_dataset": "/results/2/phase-1/cells/SV_T/1",
+    "instructions": "Start with a byte copy of the original result in memory. Add only /results/2/phase-1/cells/SV_T/1, copying frame, phase, cells, field, and dataset attributes with their original types. Change zero-based float32 index 509 (cell 510) to exactly 300.25 K and write the new dataset with gzip compression. Bind the edited result's BLAKE3 to the unchanged case's BLAKE3 in a talos.case-link.v1 companion.",
+    "original_value_K": 283.1501159667969,
+    "edited_value_K": 300.25
+  },
+  "limitations": [
+    "The downloaded room result has one frame. The controlled second frame adds a cell temperature field only. Solver-generated transient exports still need separate qualification.",
+    "The room scene covers planar cell-interior fields; boundary-face channels and 3D volume rendering were not exercised.",
+    "The in-process route test does not exercise browser playback, hosted authorization or transport.",
+    "The edited HDF5 byte digest identifies this run's generated fixture; HDF5 metadata or library version can change bytes when reproducing the same logical edit."
+  ],
+  "talos_version": "0.3.0",
+  "native_sha256": "d9ad3008c8959b5af75f38c1cb26b4431710cc4b643f0662ba5b387099275f1f",
+  "python_version": "3.13.5",
+  "h5py_version": "3.16.0",
+  "hdf5_version": "2.0.0",
+  "original": {
+    "file": "room.dat.h5",
+    "sha256": "037f0fd543510cdb1b27a47f9b2a7e8fa9c6d6205661426df55c65321eefc276",
+    "content_blake3": "26f21a4b82641ec2066dc5bef3b8336de1f94f93b8c76191bff4c61fc8d472f4",
+    "http_status": 200,
+    "snapshot_pinning_match": true,
+    "linked_case": "room.cas.h5",
+    "fields": [
+      {
+        "frame": "1",
+        "name": "Temperature",
+        "unit": "K",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_T/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": 283.1501159667969,
+        "source_cell_float32_bits": "0x438d9337",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "values_json_sha256": "b865e9c28575447dc1e849ef295d3d447fcd060ba6c4689fc0f5f676de7f9e04"
+      },
+      {
+        "frame": "1",
+        "name": "Static pressure",
+        "unit": "Pa",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_P/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": 43.01466369628906,
+        "source_cell_float32_bits": "0x422c0f04",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "values_json_sha256": "90793b1172b4c58963755528a63de9df63b06091b4acacc6c596eab594b4f1d0"
+      }
+    ],
+    "geometry": {
+      "vertices": 4565,
+      "triangles": 8676,
+      "source_cells": 4338,
+      "exact_source_cell_coverage": true,
+      "unmapped_triangles": 0,
+      "winding": {
+        "planar_z_positive": 8676
+      },
+      "geometry_json_sha256": "bdaa85e8e1d4f890e7b0a714e9667b1e190e679682598dbfbb2934e7d2e98091"
+    }
+  },
+  "controlled": {
+    "file": "room-two-frame.dat.h5",
+    "sha256": "2fae3c2a57dec9d40cc27b6ad7dbde4e41f420202c6d3d9e89d1a03a2ca14f5c",
+    "content_blake3": "98abd7146e39ba9b0b18d94ff324fd287ebacb933f071c7a8774d3029646fa67",
+    "http_status": 200,
+    "snapshot_pinning_match": true,
+    "linked_case": "room.cas.h5",
+    "fields": [
+      {
+        "frame": "1",
+        "name": "Temperature",
+        "unit": "K",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_T/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": 283.1501159667969,
+        "source_cell_float32_bits": "0x438d9337",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "values_json_sha256": "b865e9c28575447dc1e849ef295d3d447fcd060ba6c4689fc0f5f676de7f9e04"
+      },
+      {
+        "frame": "1",
+        "name": "Static pressure",
+        "unit": "Pa",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/1/phase-1/cells/SV_P/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": 43.01466369628906,
+        "source_cell_float32_bits": "0x422c0f04",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "values_json_sha256": "90793b1172b4c58963755528a63de9df63b06091b4acacc6c596eab594b4f1d0"
+      },
+      {
+        "frame": "2",
+        "name": "Temperature",
+        "unit": "K",
+        "source_association": "cell",
+        "wire_association": "face",
+        "source_dataset": "/results/2/phase-1/cells/SV_T/1",
+        "source_cell_id": 510,
+        "source_cell_triangle_indices_zero_based": [
+          1018,
+          1019
+        ],
+        "source_cell_value": 300.25,
+        "source_cell_float32_bits": "0x43962000",
+        "triangle_values_checked": 8676,
+        "mismatches": 0,
+        "nulls": 0,
+        "values_json_sha256": "451b7061ce76daa35bbaac725002978ac2309fc3b27beff66f51cb7b2c8622d6"
+      }
+    ],
+    "geometry": {
+      "vertices": 4565,
+      "triangles": 8676,
+      "source_cells": 4338,
+      "exact_source_cell_coverage": true,
+      "unmapped_triangles": 0,
+      "winding": {
+        "planar_z_positive": 8676
+      },
+      "geometry_json_sha256": "bdaa85e8e1d4f890e7b0a714e9667b1e190e679682598dbfbb2934e7d2e98091"
+    }
+  },
+  "case": {
+    "file": "room.cas.h5",
+    "sha256": "cbfbb263036462392a5d53c2d8466d65596595513417a664962d482fb9b8bc83",
+    "content_blake3": "0debb750a38bef0287094d2ea65676d77fce145dae680a1ee7e554f02461f407"
+  },
+  "snapshot": "43368caa26f3f967eb1c3fa49ae59b551dadfdb5021f74e2f65640346fb206e7",
+  "repository_fsck": {
+    "objects": 12,
+    "layouts": 5,
+    "chunks": 5,
+    "errors": [],
+    "deferred": []
+  },
+  "numeric_result_frames": {
+    "room.dat.h5": [
+      "1"
+    ],
+    "room-two-frame.dat.h5": [
+      "1",
+      "2"
+    ]
+  },
+  "changed_source_cell_ids": [
+    510
+  ],
+  "changed_display_triangle_indices_zero_based": [
+    1018,
+    1019
+  ],
+  "frame_1_temperature_and_pressure_match_original_response": true,
+  "geometry_positions_indices_objects_and_units_match": true,
+  "independent_triangle_values_checked": 43380
+}
