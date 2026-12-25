@@ -24,6 +24,7 @@ modules:
   sample/diving-helmet/scripts/materials.py: {"symbols": ["Tree", "Tree.__init__", "Tree.add", "Tree.cavity", "Tree.centred", "Tree.edge", "Tree.feed", "Tree.lerp", "Tree.math", "Tree.mix", "Tree.mul", "Tree.node", "Tree.noise", "Tree.ramp", "assign", "base", "color", "flat", "glass", "metal", "principled"]}
   sample/diving-helmet/scripts/ports.py: {"symbols": ["bar", "bezel", "boss", "detailed", "front_grille", "front_hinge", "front_latch", "glass", "grille", "hinge_side", "screws", "side_grille", "simple", "specs"]}
   sample/diving-helmet/scripts/render.py: {"symbols": ["soften"]}
+  sample/diving-helmet/scripts/strip_png.py: {"symbols": ["strip"]}
   sample/diving-helmet/scripts/studio.py: {"symbols": ["area", "around", "camera", "floor", "lights", "setup", "world"]}
   sample/tools/changes.sh: {"symbols": ["last_diff"]}
   sample/tools/commit.sh: {"symbols": ["start", "step"]}

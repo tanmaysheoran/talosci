@@ -10,8 +10,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import studio
+from strip_png import strip
 from build import NAMES, ROOT
-
 
 def soften(path):
     img = bpy.data.images.load(path)
@@ -22,6 +22,7 @@ def soften(path):
     y, x = np.mgrid[0:h, 0:w]
     d = np.hypot((x / w - 0.5) / 0.49, (y / h - 0.13) / 0.24)
     fade = np.clip((1.0 - d) / 0.55, 0, 1)
+    fade = np.minimum(fade, np.clip((y / h - 0.004) / 0.07, 0, 1))
     fade = fade * fade * (3 - 2 * fade)
     shadow = (px[:, :, :3].max(axis=2) < 0.03) & (px[:, :, 3] < 0.95)
     alpha = np.clip((px[:, :, 3] - 0.02) / 0.98, 0, 1) * fade
@@ -68,3 +69,4 @@ r.filepath = str(ROOT / args.out if args.out else ROOT / "renders" / f"helmet-{a
 bpy.ops.render.render(write_still=True)
 if not args.crop:
     soften(r.filepath)
+strip(r.filepath)

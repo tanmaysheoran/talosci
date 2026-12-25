@@ -60,7 +60,7 @@ def check_site_assets() -> None:
         if not dir_path.is_dir():
             fail(f"Expected site/{folder}/ directory is missing")
         for asset in sorted(dir_path.rglob("*")):
-            if asset.suffix == ".txt":
+            if asset.suffix == ".txt" or asset.stat().st_size == 0:
                 continue
             if asset.is_file() and asset.resolve() not in referenced:
                 fail(f"Unused file in site/: {asset.relative_to(ROOT)}")

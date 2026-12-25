@@ -13,7 +13,8 @@ invariants:
   site output.
 - versions/, web/, renders/ and repo/ are generated beside the scripts and ignored by Git.
 - Generated files must not contain local paths or personal names. sample/diving-helmet/scripts/build.py and
-  sample/compressor-wheel/scripts/export.py clear those fields before saving.
+  sample/compressor-wheel/scripts/export.py clear those fields before saving, and
+  sample/diving-helmet/scripts/strip_png.py removes them from the helmet pictures.
 - Blender and CAD packages belong in separate environments and are never Talos dependencies.
 modules:
 - path: sample/diving-helmet/scripts/build.py
@@ -51,6 +52,7 @@ sources:
   sample/diving-helmet/scripts/materials.py: Define the plain and weathered copper, brass, patina and glass.
   sample/diving-helmet/scripts/ports.py: Model the windows with their grilles, hinge and latch.
   sample/diving-helmet/scripts/render.py: Render one step or a GLB and save the shared camera.
+  sample/diving-helmet/scripts/strip_png.py: Remove the text metadata that Blender writes into PNG files.
   sample/diving-helmet/scripts/studio.py: Set up the lights, background, camera and render quality.
   sample/tools/changes.sh: Compare the last edits with Talos and color the changed surfaces.
   sample/tools/commit.sh: Create a sample repository, commit its five steps and write the bundle.
