@@ -223,6 +223,7 @@ sources:
   docs-site/src/styles/handbook/viewer.css: Style embedded 3D hero and mesh viewer containers inside documentation articles.
   scripts/backup-talos.sh: Back up live SQLite databases and archive project files excluding transient caches.
   scripts/build-site-three.sh: Bundle the three.js classes used by the homepage into site/vendor/three.min.js.
+  scripts/build-site-wordmark.py: Write the filled and drawn footer wordmarks from the outlines in the site font.
   scripts/check-site.py: Verify showcase website assets, JS syntax, the installer, and README local links.
   scripts/quality/assemble.py: Combine maintained HTML fragments in published page order.
   scripts/quality/check.py: Validate architecture links, ownership rules, length exceptions and derived symbol
@@ -230,37 +231,43 @@ sources:
   scripts/quality/inventory.py: Parse source syntax, collecting declarations, route bindings, comments and
     unsafe sites.
   scripts/quality/symbols.cjs: Use the TypeScript compiler to locate named declarations and comment spans.
-  site-src/comparison.html: Show one edit from each sample project before, after and as a measured surface
-    difference beside the CLI command.
-  site-src/formats.html: List recognized formats by purpose with their extensions and Workbench support.
-  site-src/header.html: Provide the document head, navigation and the hero with both sample project histories.
+  site-src/comparison.html: Show one edit from each sample project, with the earlier model on one side of a movable
+    line and the measured surface change on the other.
+  site-src/formats.html: List recognized extensions by purpose, solid for a 3D view and outlined for storage only.
+  site-src/header.html: Provide the document head, skip link and navigation for the homepage.
+  site-src/hero.html: Show each sample commit finished on one side of a movable line and drawn on the other.
   site-src/installation.html: Provide the installer, component choices, questions and footer.
   site-src/storage.html: Compare file size with added data for measured changes and link the research articles.
   site-src/workbench.html: Show a Workbench commit comparison and describe previews, comments and locks.
   site/install.sh: Build selected components in an isolated directory and replace only owned command links.
   site-src/uses.html: Describe the shared history for 3D modelling and engineering work.
-  site/scripts/formats.js: Filter the format table by application or extension and report the result.
+  site/scripts/formats.js: Find extensions by application or name and show the support details of the chosen one.
   site/scripts/install.js: Build the installation command from a preset or individual components.
   site/scripts/nav.js: Open and close the mobile menu and copy commands to the clipboard.
+  site/scripts/seam.js: Move the dividing line of a two-sided view by pointer, keyboard, scroll or hover.
   site/scripts/scene.js: Turn pointer, touch, pinch and keyboard input into model rotation and open the 3D view on use.
-  site/scripts/view.js: Load three.js and a GLB on demand, light the model and draw it inside its stage.
-  site/scripts/viewer.js: Switch the image and details shown for a commit or comparison state.
-  site/styles/base.css: Define the shared tokens, typography, navigation, buttons, command boxes and footer.
-  site/styles/product.css: Lay out the hero, commit viewer, uses, geometry comparison and Workbench sections.
-  site/styles/reference.css: Style the format table, storage figures, installer and questions.
+  site/scripts/view.js: Load three.js and a GLB on demand and draw its two readings on either side of the seam.
+  site/scripts/viewer.js: Switch the project, image and details shown for a commit or comparison.
+  site/styles/base.css: Define the shared tokens, typography, navigation, buttons, command boxes and research footer.
+  site/styles/product.css: Lay out the section headings, uses, Workbench and homepage footer.
+  site/styles/reference.css: Style the extension list, storage bars, installer and questions.
+  site/styles/stage.css: Position and clip both sides of the seam in the hero and the surface comparison.
 length_exceptions:
   docs-site/src/components/Hero.astro: The documentation landing illustration uses scoped styles bound to its
     accessible markup.
   docs-site/src/components/HeroWing.ts: Camera interpolation, clipping and drawing all depend on the same canvas
     animation frame.
 design_notes:
-  site-src/header.html:
-  - sample/tools/page.py writes the two hero cards and all of site-src/comparison.html from sample/tools/page.json
-    and the restored sample repositories. Commit IDs, sizes and measurements come from Talos commands. Change
-    the generator or its data, then rebuild, so both sections keep matching the samples.
-  - The serif italic and the dimension line mark the design and engineering halves of the page. The helmet uses
-    the warm studio stage and the wheel uses the drafting grid. Images and GLBs have transparent backgrounds so
-    one file works on the light hero and the dark comparison section.
+  site-src/hero.html:
+  - sample/tools/page.py writes site-src/hero.html and site-src/comparison.html from the templates beside it,
+    sample/tools/page.json and the restored sample repositories. Commit IDs, sizes and measurements come from Talos
+    commands. Change the generator, its templates or its data, then rebuild, so both sections keep matching the samples.
+  - The page has one visual idea. The left of a seam shows the finished object on patina green and the right shows
+    the same geometry as a drawing on cobalt. Later sections reuse it, with solid type for formats that open in
+    3D, outlined type for stored ones, a filled part of an outlined bar for new data and a footer wordmark that
+    turns into its own outlines and control points.
+  site-src/installation.html:
+  - The homepage footer is the .close block. Research pages use the simpler .footer from site/styles/base.css.
   site-src/storage.html:
   - The wheel and helmet rows measure bytes added to .talos/store when a new repository commits the next version
     of one file. The STEP row uses the renumbered save of w12 in site/research/adaptive-streams/saves.csv. The 3MF
@@ -270,13 +277,28 @@ design_notes:
   - Nothing 3D is requested until a pointer enters a stage or the visitor uses it, and data-saver visitors
     download it only on use. A failed WebGL context or file keeps the rendered image and hides the button.
   - Vertical touches scroll the page. Wheel zoom needs the control key, which trackpad pinches send.
+  site/scripts/seam.js:
+  - data-seam holds the lowest, resting and highest position as percentages. The position lives in the --seam
+    property, so CSS clips the images, headline and grounds together and the page works without scripts.
+  - A drag keeps the grab offset, may start during the entrance, resists past the limits and hands its speed to a
+    spring on release. Keyboard steps apply at once. A held seam no longer follows the scroll position.
+  - data-travel ties the comparison seam to its own section entering a wide screen and data-lean lets the footer
+    seam follow the pointer. Reduced motion turns off both, the entrance and the spring.
+  site/styles/stage.css:
+  - --stage-left is the offset between the seam container and its stage. Images clip against it, so it must match
+    the left edge of the stage at every breakpoint.
   site/scripts/view.js:
   - The camera in data-view matches the rendered image, so opening the 3D view keeps the same angle. The model
-    turns under fixed lights. Frames are drawn only after input, a resize or a version change.
-  - Images marked data-heat use vertex colors from sample/tools/paint_changes.py without tone mapping, which
+    turns under fixed lights. Frames are drawn only after input, a resize, a seam move or a version change.
+  - Each frame draws the scene twice with scissor rectangles that meet at the seam. The hero drawing combines a
+    ground-colored fill, faint mesh lines, edges above 32 degrees and an enlarged back-face hull for the silhouette.
+  - Models named by data-change use vertex colors from sample/tools/paint_changes.py without tone mapping, which
     keeps them equal to the scale beside them.
   site/scripts/viewer.js:
   - It works without 3D and announces each switch with a versionchange event that site/scripts/scene.js follows.
+  scripts/build-site-wordmark.py:
+  - Run it with fonttools and brotli in a separate environment after changing site/fonts/epilogue.woff2. The
+    drawn version keeps the real curves, points and handles of the letters, so both files must come from one run.
   scripts/build-site-three.sh:
   - It bundles web/node_modules/three with the esbuild from the Workbench. Run npm ci --prefix web first and
     rebuild after changing the exported names or the three version. site/vendor/three.LICENSE.txt must stay.

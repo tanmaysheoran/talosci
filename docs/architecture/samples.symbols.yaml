@@ -28,8 +28,10 @@ modules:
   sample/diving-helmet/scripts/studio.py: {"symbols": ["area", "around", "camera", "floor", "lights", "setup", "world"]}
   sample/tools/changes.sh: {"symbols": ["last_diff"]}
   sample/tools/commit.sh: {"symbols": ["start", "step"]}
+  sample/tools/comparison.html: {"symbols": []}
+  sample/tools/hero.html: {"symbols": []}
   sample/tools/measure.py: {"symbols": ["corners", "main"]}
   sample/tools/pack.sh: {"symbols": ["pack"]}
-  sample/tools/page.py: {"symbols": ["compare_card", "edit_facts", "hero_card", "main", "picture", "size", "talos", "view"]}
+  sample/tools/page.py: {"symbols": ["commit_ids", "comparison", "edit_facts", "hero", "main", "picture", "project_tabs", "shot", "talos", "views"]}
   sample/tools/paint_changes.py: {"symbols": ["every_point", "every_triangle", "linear", "main", "measured_by_talos"]}
-  sample/tools/pictures.mjs: {"symbols": ["browser", "context", "number", "root", "server", "site", "types", "wanted"]}
+  sample/tools/pictures.mjs: {"symbols": ["browser", "context", "jobs", "named", "number", "root", "scout", "server", "site", "take", "types", "wanted", "workers"]}

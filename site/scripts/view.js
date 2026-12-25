@@ -46,41 +46,88 @@ function contactShadow(three) {
   return shadow;
 }
 
-export async function createView(stage, turn) {
+function draftsman(three, resolution) {
+  const paper = new three.MeshBasicMaterial({
+    color: 0x1f2de6, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
+  });
+  const mesh = new three.MeshBasicMaterial({
+    color: 0xffffff, toneMapped: false, wireframe: true, transparent: true, opacity: 0.09, depthWrite: false,
+  });
+  const line = new three.LineBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const outline = new three.ShaderMaterial({
+    side: three.BackSide,
+    uniforms: { resolution: { value: resolution }, width: { value: 1.5 } },
+    vertexShader: `uniform vec2 resolution; uniform float width;
+      void main() {
+        vec4 place = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec2 out2 = normalize((normalMatrix * normal).xy + 1e-5);
+        place.xy += out2 * width * 2.0 / resolution * place.w;
+        gl_Position = place;
+      }`,
+    fragmentShader: "void main() { gl_FragColor = vec4(1.0); }",
+  });
+  return (object) => {
+    const drawing = object.clone();
+    const parts = [];
+    drawing.traverse((part) => { if (part.isMesh) parts.push(part); });
+    parts.forEach((part) => {
+      part.material = paper;
+      part.add(
+        new three.LineSegments(new three.EdgesGeometry(part.geometry, 32), line),
+        new three.Mesh(part.geometry, outline),
+        new three.Mesh(part.geometry, mesh),
+      );
+    });
+    return drawing;
+  };
+}
+
+export async function createView(stage, turn, seam) {
   const three = await load();
   const renderer = new three.WebGLRenderer({
     antialias: true, alpha: true, failIfMajorPerformanceCaveat: true, powerPreference: "low-power",
   });
   renderer.toneMapping = three.ACESFilmicToneMapping;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setScissorTest(true);
 
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${stage.dataset.scene} in 3D. Use the arrow keys to rotate it.`);
   stage.prepend(canvas);
 
-  const { position, target, fov, aspect, exposure } = JSON.parse(stage.dataset.view);
-  renderer.toneMappingExposure = exposure;
-  const centre = new three.Vector3(...target);
-  const offset = new three.Vector3(...position).sub(centre);
-  const reach = offset.length();
-  const height = Math.asin(offset.y / reach);
-  const heading = Math.atan2(offset.x, offset.z);
+  const views = JSON.parse(stage.dataset.views);
+  const resolution = new three.Vector2(1, 1);
+  const draft = draftsman(three, resolution);
+  const heat = new three.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, toneMapped: false, envMapIntensity: 0.3 });
+  const room = lightRoom(three, renderer);
+  const camera = new three.PerspectiveCamera(20, 1, 0.01, 1000);
+  const centre = new three.Vector3();
+  const lens = { fov: 20, reach: 1, height: 0, heading: 0 };
 
-  const scene = new three.Scene();
-  scene.environment = lightRoom(three, renderer);
-  const key = new three.DirectionalLight(0xffffff, 0.9);
-  key.position.set(-3, 5, 4);
-  scene.add(key);
-  const table = new three.Group();
+  const makeSide = (shaded) => {
+    const scene = new three.Scene();
+    const table = new three.Group();
+    scene.add(table);
+    if (shaded) {
+      scene.environment = room;
+      const key = new three.DirectionalLight(0xffffff, 0.9);
+      key.position.set(-3, 5, 4);
+      scene.add(key);
+    }
+    return { scene, table };
+  };
+  const near = makeSide(true);
+  const past = makeSide(true);
   const shadow = contactShadow(three);
-  scene.add(table);
-  const camera = new three.PerspectiveCamera(fov, aspect, reach / 50, reach * 20);
 
   const loader = new three.GLTFLoader().setMeshoptDecoder(three.MeshoptDecoder);
   const models = new Map();
-  const heat = new three.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, toneMapped: false, envMapIntensity: 0.3 });
+  const drawings = new Map();
+  const fetchModel = (url) => {
+    if (!models.has(url)) models.set(url, loader.loadAsync(url).then((file) => file.scene));
+    return models.get(url);
+  };
   let frame = 0;
   let last = 0;
   let wanted;
@@ -94,17 +141,23 @@ export async function createView(stage, turn) {
       turn.spin *= Math.exp(-elapsed / 260);
       draw();
     }
-    const tilt = Math.max(-0.35, Math.min(1.45, height + turn.pitch));
-    const distance = reach / turn.zoom;
+    const tilt = Math.max(-0.35, Math.min(1.45, lens.height + turn.pitch));
+    const distance = lens.reach / turn.zoom;
     camera.position.set(
-      centre.x + distance * Math.cos(tilt) * Math.sin(heading),
+      centre.x + distance * Math.cos(tilt) * Math.sin(lens.heading),
       centre.y + distance * Math.sin(tilt),
-      centre.z + distance * Math.cos(tilt) * Math.cos(heading),
+      centre.z + distance * Math.cos(tilt) * Math.cos(lens.heading),
     );
     camera.lookAt(centre);
-    table.rotation.y = turn.yaw;
+    near.table.rotation.y = past.table.rotation.y = turn.yaw;
     shadow.visible = tilt > 0;
-    renderer.render(scene, camera);
+    const { clientWidth, clientHeight } = stage;
+    const cut = Math.max(0, Math.min(clientWidth, Math.round(seam())));
+    [[near, 0, cut], [past, cut, clientWidth - cut]].forEach(([side, from, width]) => {
+      if (width <= 0) return;
+      renderer.setScissor(from, 0, width, clientHeight);
+      renderer.render(side.scene, camera);
+    });
   };
 
   function draw() {
@@ -115,33 +168,45 @@ export async function createView(stage, turn) {
     const { clientWidth, clientHeight } = stage;
     if (!clientWidth || !clientHeight) return;
     renderer.setSize(clientWidth, clientHeight, false);
+    resolution.set(clientWidth, clientHeight);
     camera.aspect = clientWidth / clientHeight;
+    camera.fov = lens.fov;
     camera.updateProjectionMatrix();
     draw();
   };
   new ResizeObserver(fit).observe(stage);
 
-  async function show(image) {
-    const { model } = image.dataset;
-    const showsChange = "heat" in image.dataset;
-    wanted = image;
-    if (!models.has(model)) models.set(model, loader.loadAsync(model).then((file) => file.scene));
-    const object = await models.get(model);
-    if (wanted !== image) return;
-    object.traverse((part) => {
-      if (!part.isMesh) return;
-      part.userData.finish ??= part.material;
-      part.userData.finish.vertexColors = false;
-      part.material = showsChange ? heat : part.userData.finish;
-    });
-    table.clear();
-    table.add(object, shadow);
-    table.rotation.y = 0;
+  const aim = ({ position, target, fov, exposure, name }) => {
+    centre.set(...target);
+    const offset = new three.Vector3(...position).sub(centre);
+    lens.fov = fov;
+    lens.reach = offset.length();
+    lens.height = Math.asin(offset.y / lens.reach);
+    lens.heading = Math.atan2(offset.x, offset.z);
+    camera.near = lens.reach / 50;
+    camera.far = lens.reach * 20;
+    renderer.toneMappingExposure = exposure;
+    canvas.setAttribute("aria-label", `${name} in 3D. Use the arrow keys to rotate it.`);
+  };
+
+  async function show(shot) {
+    const { model, change, view } = shot.dataset;
+    wanted = shot;
+    const [object, painted] = await Promise.all([fetchModel(model), change && fetchModel(change)]);
+    if (wanted !== shot) return;
+    if (painted) painted.traverse((part) => { if (part.isMesh) part.material = heat; });
+    else if (!drawings.has(model)) drawings.set(model, draft(object));
+    near.table.clear();
+    near.table.add(object, shadow);
+    past.table.clear();
+    past.table.add(painted || drawings.get(model));
+    near.table.rotation.y = 0;
     const box = new three.Box3().setFromObject(object);
     const size = box.getSize(new three.Vector3());
     shadow.position.set((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
     shadow.scale.set(size.x * 1.34, size.z * 1.34, 1);
-    draw();
+    aim(views[view]);
+    fit();
   }
 
   return { canvas, draw, show };

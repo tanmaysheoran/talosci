@@ -22,7 +22,7 @@ modules:
 - path: sample/compressor-wheel/scripts/wheel.py
   responsibility: Build the wheel solid from the values in wheel.yaml.
 - path: sample/tools/page.py
-  responsibility: Generate the homepage cards and comparison from the Talos histories and diffs.
+  responsibility: Generate the homepage hero and comparison from the Talos histories and diffs.
 tests:
 - path: scripts/check-site.py
   verifies: Every model and image named by the generated homepage exists and no published file is unused.
@@ -54,13 +54,15 @@ sources:
   sample/diving-helmet/scripts/render.py: Render one step or a GLB and save the shared camera.
   sample/diving-helmet/scripts/strip_png.py: Remove the text metadata that Blender writes into PNG files.
   sample/diving-helmet/scripts/studio.py: Set up the lights, background, camera and render quality.
+  sample/tools/comparison.html: Hold the markup of the homepage surface comparison filled by page.py.
+  sample/tools/hero.html: Hold the markup of the homepage hero filled by page.py.
   sample/tools/changes.sh: Compare the last edits with Talos and color the changed surfaces.
   sample/tools/commit.sh: Create a sample repository, commit its five steps and write the bundle.
   sample/tools/measure.py: Measure the distance from every changed point to the previous surface.
   sample/tools/pack.sh: Compress the web models into site/models.
-  sample/tools/page.py: Write the homepage cards and comparison from Talos output and page.json.
+  sample/tools/page.py: Fill the homepage hero and comparison templates from Talos output and page.json.
   sample/tools/paint_changes.py: Turn surface distances into vertex colors and check them against Talos.
-  sample/tools/pictures.mjs: Save still pictures from the live 3D views.
+  sample/tools/pictures.mjs: Save drawings and comparison pictures from either side of the live 3D views.
 safety: {}
 length_exceptions: {}
 design_notes:
@@ -73,5 +75,11 @@ design_notes:
   - The dents need a dense surface. A coarser dome made them several millimetres too shallow in the web model.
   sample/diving-helmet/scripts/render.py:
   - The camera is fitted to the third step and reused, so the pictures line up when a visitor switches commits.
+  sample/tools/pictures.mjs:
+  - The finished pictures of both projects are Cycles renders from each project's build.sh. This tool only writes
+    drawn and compare pictures, so it never replaces a finished picture with a WebGL one.
+  sample/compressor-wheel/scripts/camera.py:
+  - The scale value widens the fitted lens around the picture center, which leaves room for the text beside the
+    wheel. sample/tools/page.json holds the same angle for the live view.
   sample/compressor-wheel/scripts/params.py:
   - Each step changes only the listed values, which keeps the talos diff of wheel.yaml short.

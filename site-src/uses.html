@@ -1,18 +1,40 @@
   <section class="sec" id="uses" aria-labelledby="uses-h">
     <div class="wrap">
-      <h2 id="uses-h">One history for <em class="art">modelling</em> and <span class="eng">engineering</span></h2>
-      <div class="uses">
-        <div>
-          <h3 class="art">3D modelling</h3>
-          <ul>
+      <h2 id="uses-h">One history for modelling and engineering</h2>
+      <div class="pair">
+        <div class="half half--made">
+          <div class="half__show">
+            <ul class="materials" aria-label="Materials in the diving helmet">
+              <li style="--spot:52.3% 22.0%">Copper</li>
+              <li style="--spot:38.6% 30.4%">Glass</li>
+              <li style="--spot:46.2% 89.4%">Brass</li>
+              <li style="--spot:48.9% 19.3%">Patina</li>
+            </ul>
+            <dl class="sheet-list mono">
+              <div><dt>helmet.blend</dt><dd>6.52 MB</dd></div>
+              <div><dt>helmet.glb</dt><dd>5.83 MB</dd></div>
+              <div><dt>helmet.stl</dt><dd>6.37 MB</dd></div>
+            </dl>
+          </div>
+          <h3>3D modelling</h3>
+          <ul class="reasons">
             <li>Try an idea on a branch and leave the original untouched.</li>
             <li>Keep the source file, its textures and its exports in one commit.</li>
             <li>Go back to any saved version, including the one you sent to print.</li>
           </ul>
         </div>
-        <div>
-          <h3 class="drafted">Engineering</h3>
-          <ul>
+        <div class="half half--drawn">
+          <div class="half__show">
+            <dl class="sheet-list sheet-list--values mono">
+              <div><dt>outlet_diameter_mm</dt><dd>76</dd></div>
+              <div><dt>full_blades</dt><dd>6</dd></div>
+              <div><dt>splitter_blades</dt><dd>6</dd></div>
+              <div class="is-changed"><dt>backsweep_deg</dt><dd><del>30</del> <ins>38</ins></dd></div>
+              <div><dt>blade_tip_thickness_mm</dt><dd>0.85</dd></div>
+            </dl>
+          </div>
+          <h3>Engineering</h3>
+          <ul class="reasons">
             <li>Keep CAD, meshes and solver settings together.</li>
             <li>See which values changed in a YAML file, and by how much.</li>
             <li>Run checks before you merge, and trace a result to the files behind it.</li>

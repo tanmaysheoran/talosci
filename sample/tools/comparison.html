@@ -1,0 +1,21 @@
+  <section class="compare" id="compare" data-viewer data-seam="42 66 94" data-travel aria-labelledby="compare-h">
+    <div class="compare__sheet past-seam" aria-hidden="true"></div>
+    <div class="stage" data-scene data-views='{views}'>
+{shots}    </div>
+{grip}    <div class="wrap">
+      <div class="compare__text">
+        <h2 id="compare-h">See what changed on the surface</h2>
+        <p class="sec__lead">TalosCI compares two versions of a model and measures how far the surface moved. These are real commits from the two sample projects.</p>
+        <div class="compare__facts">
+          <div class="tabs" role="group" aria-label="Sample project">
+{tabs}          </div>
+{facts}          {rotate}
+        </div>
+        <p class="note">Surface comparison works on binary STL. On large edits it measures up to 4,096 points in each direction.</p>
+      </div>
+    </div>
+    <div class="compare__scale past-seam">
+      <div class="wrap">
+{labels}      </div>
+    </div>
+  </section>

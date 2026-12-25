@@ -4,7 +4,7 @@ import trimesh
 import params
 
 WIDTH, HEIGHT = 1200, 900
-MAIN = {"azimuth": -62.0, "elevation": 36.0, "lens": 70.0, "fill": 0.82}
+MAIN = {"azimuth": -62.0, "elevation": 36.0, "lens": 70.0, "fill": 0.82, "scale": 0.8}
 SENSOR_WIDTH = 36.0
 
 
@@ -40,7 +40,7 @@ def fit_main(points):
         mid = (lo + hi) / 2
         target = target + distance * tan_v * (mid[0] * aspect * right + mid[1] * up)
         distance *= (hi[1] - lo[1]) / 2 / MAIN["fill"]
-    return target + toward * distance, target, tan_v, aspect
+    return target + toward * distance, target, tan_v / MAIN["scale"], aspect
 
 
 def to_gltf(v):

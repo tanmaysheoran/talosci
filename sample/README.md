@@ -58,8 +58,8 @@ These tools connect the projects to the site. They need `talos` on your `PATH`, 
 | `tools/commit.sh <project>` | Starts a repository with `talos init`, commits the five steps and writes the bundle |
 | `tools/changes.sh` | Colors the edited surfaces with the distances from `talos diff` |
 | `tools/pack.sh` | Compresses the models into `site/models` |
-| `tools/page.py` | Writes the homepage cards from the two histories |
-| `tools/pictures.mjs [name]` | Takes the still pictures from the 3D views |
+| `tools/page.py` | Writes the homepage hero and comparison from the two histories |
+| `tools/pictures.mjs [name]` | Takes the line drawings and comparison pictures from the 3D views |
 
 `page.py` reads the repositories in `sample/<project>/repo`. Restore a bundle to that folder to use the published history. New commits get new IDs, so run `page.py` and `python3 scripts/quality/assemble.py` after `commit.sh`.
 

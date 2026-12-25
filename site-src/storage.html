@@ -1,25 +1,24 @@
-  <section class="sec sec--tint" id="storage" aria-labelledby="storage-h">
+  <section class="sec" id="storage" aria-labelledby="storage-h">
     <div class="wrap">
-      <div class="sec__head">
+      <div class="sec__head sec__head--row">
         <h2 id="storage-h">What a new version costs to store</h2>
-        <p class="sec__lead">TalosCI looks for data it already has and stores the rest. Savings depend on the file: a mesh can shrink a lot, while a file full of compressed images shrinks much less.</p>
+        <p class="sec__lead">TalosCI looks for data it already has and stores the rest. A mesh can shrink a lot, while a file full of compressed images shrinks much less.</p>
       </div>
       <table class="costs">
-        <thead><tr><th scope="col">Change</th><th scope="col">New file</th><th scope="col">Data added</th><th scope="col"><span class="visually-hidden">Share of the file</span></th></tr></thead>
+        <thead><tr><th scope="col">Change</th><th scope="col">Data added, as a share of the new file</th><th scope="col">Added</th><th scope="col">New file</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Compressor wheel, blades bent <span>STL, on by default</span></th><td>9.42 MB</td><td>1.68 MB</td><td><i style="--share:17.8%"></i></td></tr>
-          <tr><th scope="row">Helmet scene, dents added <span>Blender, saved uncompressed</span></th><td>5.57 MB</td><td>1.58 MB</td><td><i style="--share:28.5%"></i></td></tr>
-          <tr><th scope="row">Helmet with painted textures <span>GLB, images already compressed</span></th><td>5.83 MB</td><td>3.88 MB</td><td><i style="--share:66.5%"></i></td></tr>
-          <tr><th scope="row"><a href="research/adaptive-streams/">Race car assembly, one entity added</a> <span>STEP, on by default</span></th><td>46.6 MB</td><td>0.20 MB</td><td><i style="--share:.4%"></i></td></tr>
-          <tr><th scope="row"><a href="research/adaptive-chunking/">Print file with its contents reordered</a> <span>3MF, optional setting</span></th><td>2.51 MB</td><td>0.007 MB</td><td><i style="--share:.3%"></i></td></tr>
-          <tr><th scope="row"><a href="research/mesh-revision/">Car body mesh with new deflectors</a> <span>OpenFOAM, optional setting</span></th><td>7,599 MB</td><td>1,345 MB</td><td><i style="--share:17.7%"></i></td></tr>
+          <tr><th scope="row">Compressor wheel, blades bent <span>STL, on by default</span></th><td><i style="--share:17.8%"></i></td><td>1.68 MB</td><td>9.42 MB</td></tr>
+          <tr><th scope="row">Helmet scene, dents added <span>Blender, saved uncompressed</span></th><td><i style="--share:28.5%"></i></td><td>1.58 MB</td><td>5.57 MB</td></tr>
+          <tr><th scope="row">Helmet with painted textures <span>GLB, images already compressed</span></th><td><i style="--share:66.5%"></i></td><td>3.88 MB</td><td>5.83 MB</td></tr>
+          <tr><th scope="row"><a href="research/adaptive-streams/">Race car assembly, one entity added</a> <span>STEP, on by default</span></th><td><i style="--share:.4%"></i></td><td>0.20 MB</td><td>46.6 MB</td></tr>
+          <tr><th scope="row"><a href="research/adaptive-chunking/">Print file with its contents reordered</a> <span>3MF, optional setting</span></th><td><i style="--share:.3%"></i></td><td>0.007 MB</td><td>2.51 MB</td></tr>
+          <tr><th scope="row"><a href="research/mesh-revision/">Car body mesh with new deflectors</a> <span>OpenFOAM, optional setting</span></th><td><i style="--share:17.7%"></i></td><td>1,345 MB</td><td>7,599 MB</td></tr>
         </tbody>
       </table>
-      <p class="note">Each row is one measured case. A script made the STEP and 3MF edits. Storage for archives stays off by default because large ones can take several times longer to restore.</p>
       <div class="reading">
-        <h3>More measurements</h3>
-        <ul>
-          <li><a href="research/transfer-performance/">How a one-file push went from 274 requests to 10</a></li>
+        <p class="note">Each row is one measured case. A script made the STEP and 3MF edits. Storage for archives stays off by default because large ones can take several times longer to restore.</p>
+        <ul aria-label="More measurements">
+          <li><a href="research/transfer-performance/">How a one-file push went from 274 requests to&nbsp;10</a></li>
           <li><a href="research/adaptive-streams/">Unpacking CAD files without losing a byte</a></li>
           <li><a href="research/codecs/">How the mesh storage formats work</a></li>
           <li><a href="research/openfoam-cuda/">Where a GPU saves time on OpenFOAM meshes</a></li>

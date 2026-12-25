@@ -1,4 +1,5 @@
 import { createView } from "./view.js";
+import { seamOf } from "./seam.js";
 
 const canHover = matchMedia("(hover: hover)").matches;
 const holdsStill = matchMedia("(prefers-reduced-motion: reduce)");
@@ -6,18 +7,19 @@ const savesData = navigator.connection?.saveData === true;
 
 function setUp(stage) {
   const viewer = stage.closest("[data-viewer]");
-  const button = stage.querySelector("[data-rotate]");
+  const button = viewer.querySelector("[data-rotate]");
   const label = button.querySelector("span");
+  const seam = seamOf(viewer);
   const turn = { yaw: 0, pitch: 0, zoom: 1, spin: 0 };
+  const pinch = new Map();
   let view;
   let opening;
   let drag;
-  const pinch = new Map();
 
-  const current = () => stage.querySelector("img[data-model]:not([hidden])");
+  const current = () => stage.querySelector("[data-image]:not([hidden])");
 
   const open = () => {
-    opening ??= createView(stage, turn).then((created) => {
+    opening ??= createView(stage, turn, () => seam.value / 100 * viewer.clientWidth - stage.offsetLeft).then((created) => {
       view = created;
       return view.show(current());
     }).catch(() => {
@@ -54,7 +56,7 @@ function setUp(stage) {
   };
 
   stage.addEventListener("pointerdown", (event) => {
-    if (event.target.closest("button") || event.button > 0 || stage.classList.contains("stage--still")) return;
+    if (event.button > 0 || stage.classList.contains("stage--still")) return;
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     stage.setPointerCapture(event.pointerId);
     turn.spin = 0;
@@ -116,6 +118,7 @@ function setUp(stage) {
     }
   });
 
+  seam.onmove = () => view?.draw();
   viewer.addEventListener("versionchange", () => {
     if (view) view.show(current()).catch(() => stage.classList.remove("is-live"));
   });

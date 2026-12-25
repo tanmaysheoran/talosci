@@ -5,15 +5,17 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 PROJECTS = TOOLS.parent
 SITE = PROJECTS.parent / "site-src"
-WIDTHS = "600.webp 600w, {0}-1200.webp 1200w"
-HERO_SIZES = "(max-width: 940px) 100vw, 590px"
-ROTATE = '''          <button class="stage__rotate" type="button" data-rotate hidden>
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
-              <span>Drag to rotate</span>
-            </button>
-'''
-
 MODELS = json.loads((TOOLS / "page.json").read_text())
+GRIP = '''      <div class="seam">
+        <div class="seam__grip" data-grip role="slider" tabindex="0" aria-label="{label}" aria-valuemin="{low}" aria-valuemax="{high}" aria-valuenow="{rest}">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6.5 3 11l4.5 4.5M14.5 6.5 19 11l-4.5 4.5"/></svg>
+        </div>
+      </div>
+'''
+ROTATE = '''<button class="rotate" type="button" data-rotate hidden>
+{indent}  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+{indent}  <span>Rotate in 3D</span>
+{indent}</button>'''
 
 
 def talos(slug, *arguments):
@@ -21,50 +23,61 @@ def talos(slug, *arguments):
     return result.stdout
 
 
-def size(count):
-    return f"{count / 1e6:.2f}&nbsp;MB" if count >= 1e5 else f"{count / 1e3:.1f}&nbsp;KB"
+def commit_ids(model):
+    entries = json.loads(talos(model["slug"], "log", "--json"))
+    return {entry["message"].strip(): entry["id"][:8] for entry in entries}
 
 
-def view(model, which):
-    camera = {**model["views"][which], "aspect": 1.3333, "exposure": model["exposure"]}
-    return json.dumps(camera, separators=(",", ":"))
+def views(which):
+    cameras = {
+        model["short"]: {"name": model["name"], "exposure": model["exposure"], **model["views"][which]} for model in MODELS
+    }
+    return json.dumps(cameras, separators=(",", ":"))
 
 
-def picture(name, alt, key, attributes):
+def picture(name, side, alt, load, sizes):
     source = f"models/{name}"
     return (
-        f'            <img data-image="{key}" data-model="{attributes["model"]}"{attributes.get("extra", "")} src="{source}-1200.webp" '
-        f'srcset="{source}-{WIDTHS.format(source)}" sizes="{HERO_SIZES}" width="1200" height="900"{attributes["load"]} alt="{alt}">\n'
+        f'          <img class="{side}" src="{source}-1200.webp" srcset="{source}-600.webp 600w, {source}-1200.webp 1200w" '
+        f'sizes="{sizes}" width="1200" height="900"{load} alt="{alt}">\n'
     )
 
 
-def hero_card(model):
-    slug, short = model["slug"], model["short"]
-    commits = json.loads(talos(slug, "log", "--json"))
-    pictures = buttons = files = ""
-    for position, version in enumerate(reversed(model["versions"])):
-        commit = next(entry for entry in commits if entry["message"].strip() == version["message"])
-        number = commit["id"][:8]
-        shown = position == 0
-        load = ' fetchpriority="high"' if shown else " hidden"
-        attributes = {"model": f'models/{short}-{version["key"]}.glb', "load": load}
-        pictures += picture(f'{short}-{version["key"]}', version["alt"], version["key"], attributes)
-        buttons += (
-            f'            <button type="button" data-show="{version["key"]}" aria-pressed="{str(shown).lower()}">\n'
-            f'              <strong>{version["message"]}</strong>\n              <span class="mono">{number}</span>\n            </button>\n'
+def shot(key, attributes, pictures, hidden):
+    return f'        <div class="shot" data-image="{key}" {attributes}{" hidden" if hidden else ""}>\n{pictures}        </div>\n'
+
+
+def project_tabs(chosen):
+    return "".join(
+        f'            <button type="button" data-project="{model["short"]}" aria-pressed="{str(model is chosen).lower()}">{model["tab"]}</button>\n'
+        for model in MODELS
+    )
+
+
+def hero():
+    shots = logs = ""
+    for place, model in enumerate(MODELS):
+        commits, buttons = commit_ids(model), ""
+        for position, version in enumerate(reversed(model["versions"])):
+            key = f'{model["short"]}-{version["key"]}'
+            first = place == position == 0
+            load = ' fetchpriority="high"' if first else ' loading="lazy"'
+            sizes = "(max-width: 940px) 130vw, 900px"
+            pictures = picture(key, "near", version["alt"], load, sizes) + picture(f"{key}-drawn", "past", "", load, sizes)
+            shots += shot(key, f'data-model="models/{key}.glb" data-view="{model["short"]}"', pictures, not first)
+            buttons += (
+                f'              <button type="button" data-show="{key}" aria-pressed="{str(position == 0).lower()}">'
+                f'<strong>{version["message"]}</strong> <span class="mono">{commits[version["message"]]}</span></button>\n'
+            )
+        logs += (
+            f'            <div class="commits" data-log="{model["short"]}" role="group" '
+            f'aria-label="{model["name"]} commits, newest first"{" hidden" if place else ""}>\n{buttons}            </div>\n'
         )
-        listed = " ".join(f"<span>{name} <b>{size(len(talos(slug, "show", f"{number}:{name}")))}</b></span>" for name in model["files"])
-        files += f'            <p data-panel="{version["key"]}"{"" if shown else " hidden"}>{listed}</p>\n'
-    return f'''        <article class="model model--{model["look"]}" data-viewer>
-          <div class="stage" data-scene="{model["name"]}" data-view='{view(model, "main")}'>
-{pictures}  {ROTATE}{model["note"]}          </div>
-          <h2 class="model__title">{model["name"]} <span>{model["kind"]}</span></h2>
-          <div class="commits" role="group" aria-label="{model["name"]} commits, newest first">
-{buttons}          </div>
-          <div class="model__files" aria-live="polite">
-{files}          </div>
-        </article>
-'''
+    page = (TOOLS / "hero.html").read_text()
+    return page.format(
+        views=views("main"), shots=shots, tabs=project_tabs(MODELS[0]), logs=logs, rotate=ROTATE.format(indent=" " * 10),
+        grip=GRIP.format(label="Drag between the finished model and its drawing", low=30, rest=50, high=70),
+    )
 
 
 def edit_facts(files):
@@ -79,65 +92,42 @@ def edit_facts(files):
     return facts[:3], mesh
 
 
-def compare_card(model):
-    slug, short, edit = model["slug"], model["short"], model["edit"]
-    commits = {entry["message"].strip(): entry["id"][:8] for entry in json.loads(talos(slug, "log", "--json"))}
-    messages = {version["key"]: version["message"] for version in model["versions"]}
-    before, after = commits[messages[edit["before"]]], commits[messages[edit["after"]]]
-    facts, mesh = edit_facts(json.loads(talos(slug, "diff", before, after, "--heatmap", "--json"))["files"])
-    pictures = "".join(
-        picture(f"{short}-compare-{key}", edit["alt"][key], key, {
-            "model": f"models/{short}-{source}.glb", "extra": extra, "load": f' loading="lazy"{hidden}',
-        })
-        for key, source, extra, hidden in (
-            ("change", "change", " data-heat", ""), ("before", edit["before"], "", " hidden"), ("after", edit["after"], "", " hidden"),
-        )
-    )
-    listed = "".join(f"            <div><dt>{name}</dt><dd>{value}</dd></div>\n" for name, value in facts)
-    return f'''        <article class="model model--{model["look"]}" data-viewer>
-          <div class="stage" data-scene="{model["name"]}" data-view=\'{view(model, "compare")}\'>
-{pictures}  {ROTATE}            <div class="stage__bar">
-              <div class="segmented" role="group" aria-label="{model["name"]} version to show">
-                <button type="button" data-show="before" aria-pressed="false">Before</button>
-                <button type="button" data-show="after" aria-pressed="false">After</button>
-                <button type="button" data-show="change" aria-pressed="true">Change</button>
-              </div>
-              <div class="scale" data-panel="change"><span>0</span><i></i><span>{mesh["max_dev_mm"]:.2f} mm</span></div>
+def comparison():
+    order = list(reversed(MODELS))
+    shots = facts = labels = ""
+    for place, model in enumerate(order):
+        short, edit, commits = model["short"], model["edit"], commit_ids(model)
+        messages = {version["key"]: version["message"] for version in model["versions"]}
+        before, after = commits[messages[edit["before"]]], commits[messages[edit["after"]]]
+        listed, mesh = edit_facts(json.loads(talos(model["slug"], "diff", before, after, "--heatmap", "--json"))["files"])
+        rows = "".join(f"              <div><dt>{name}</dt><dd>{value}</dd></div>\n" for name, value in listed)
+        hidden = " hidden" if place else ""
+        sizes = "(max-width: 940px) 130vw, 1100px"
+        pictures = picture(f"{short}-compare-before", "near", edit["alt"]["before"], ' loading="lazy"', sizes)
+        pictures += picture(f"{short}-compare-change", "past", edit["alt"]["change"], ' loading="lazy"', sizes)
+        model_files = f'data-model="models/{short}-{edit["before"]}.glb" data-change="models/{short}-change.glb" data-view="{short}"'
+        shots += shot(short, model_files, pictures, place)
+        facts += f'''          <div data-panel="{short}"{hidden}>
+            <h3>{edit["title"]}</h3>
+            <dl class="facts">
+{rows}            </dl>
+            <div class="command">
+              <pre data-copy-src>talos diff {before} {after} <span>--heatmap</span></pre>
+              <button type="button" data-copy-btn aria-label="Copy the diff command for the {model["name"].lower()}"><span aria-live="polite">Copy</span></button>
             </div>
           </div>
-          <h3 class="model__title">{edit["title"]}</h3>
-          <dl class="facts">
-{listed}          </dl>
-          <div class="command">
-            <pre data-copy-src>talos diff {before} {after} <span>--heatmap</span></pre>
-            <button type="button" data-copy-btn aria-label="Copy the diff command for the {model["name"].lower()}"><span aria-live="polite">Copy</span></button>
-          </div>
-        </article>
 '''
-
-
-COMPARISON = '''  <section class="sec sec--dark" id="compare" aria-labelledby="compare-h">
-    <div class="wrap">
-      <div class="sec__head">
-        <h2 id="compare-h">See what changed on the surface</h2>
-        <p class="sec__lead">TalosCI compares two versions of a model and measures how far the surface moved. These are real commits from the two projects above.</p>
-      </div>
-      <div class="models">
-{cards}      </div>
-      <p class="note">Surface comparison works on binary STL, so both projects commit an STL next to the source file. On large edits it measures up to 4,096 points in each direction. YAML gets a value-by-value diff, and other text a line diff.</p>
-    </div>
-  </section>
-'''
+        labels += f'          <div class="scale" data-panel="{short}"{hidden}><span>0</span><i></i><span>{mesh["max_dev_mm"]:.2f} mm</span></div>\n'
+    page = (TOOLS / "comparison.html").read_text()
+    return page.format(
+        views=views("compare"), shots=shots, tabs=project_tabs(order[0]), facts=facts, labels=labels, rotate=ROTATE.format(indent=" " * 10),
+        grip=GRIP.format(label="Drag between the older version and the measured change", low=42, rest=66, high=94),
+    )
 
 
 def main():
-    header = SITE / "header.html"
-    text = header.read_text()
-    begin = text.index('      <div class="models">')
-    end = text.index("    </div>\n  </section>", begin)
-    cards = "".join(hero_card(model) for model in MODELS)
-    header.write_text(f'{text[:begin]}      <div class="models">\n{cards}      </div>\n{text[end:]}')
-    (SITE / "comparison.html").write_text(COMPARISON.format(cards="".join(compare_card(model) for model in MODELS)))
+    (SITE / "hero.html").write_text(hero())
+    (SITE / "comparison.html").write_text(comparison())
 
 
 if __name__ == "__main__":

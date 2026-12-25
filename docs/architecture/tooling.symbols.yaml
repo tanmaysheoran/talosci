@@ -28,6 +28,7 @@ modules:
   scripts/backup-talos.sh: {"symbols": []}
   scripts/build-plugins.sh: {"symbols": ["build", "copy_checkout", "die", "usage"]}
   scripts/build-site-three.sh: {"symbols": []}
+  scripts/build-site-wordmark.py: {"symbols": ["main", "outlines"]}
   scripts/check-site.py: {"symbols": ["check_installer", "check_readme_links", "check_site_assets", "fail", "main"]}
   scripts/durability/archive.py: {"symbols": ["Entry", "_header", "_padded", "console", "file", "link", "pack"]}
   scripts/durability/build_guest.py: {"symbols": ["PrerequisiteError", "build", "compiler", "decompressed", "digest", "kernel", "libraries", "main", "modules", "output", "packages", "programs", "read_messages", "source_digest", "source_files", "test_binary"]}
@@ -53,17 +54,20 @@ modules:
   site-src/comparison.html: {"symbols": []}
   site-src/formats.html: {"symbols": []}
   site-src/header.html: {"symbols": []}
+  site-src/hero.html: {"symbols": []}
   site-src/installation.html: {"symbols": []}
   site-src/storage.html: {"symbols": []}
   site-src/uses.html: {"symbols": []}
   site-src/workbench.html: {"symbols": []}
   site/install.sh: {"symbols": ["check_link", "cleanup", "die", "fetch", "have", "main", "node_ok", "plugin_packages", "rust_ok", "say", "stage_plugins", "usage"]}
-  site/scripts/formats.js: {"symbols": ["matches"]}
+  site/scripts/formats.js: {"symbols": ["choose", "matches"]}
   site/scripts/install.js: {"symbols": ["render"]}
   site/scripts/nav.js: {"symbols": ["isOpen", "setOpen"]}
   site/scripts/scene.js: {"symbols": ["canHover", "holdsStill", "savesData", "setUp", "setUp.current", "setUp.move", "setUp.open", "setUp.release", "setUp.spread", "setUp.start", "setUp.zoomBy"]}
-  site/scripts/view.js: {"symbols": ["contactShadow", "createView", "createView.draw", "createView.fit", "createView.paint", "createView.show", "library", "lightRoom", "load"]}
-  site/scripts/viewer.js: {"symbols": []}
+  site/scripts/seam.js: {"symbols": ["createSeam", "createSeam.onmove", "createSeam.place", "createSeam.release", "createSeam.resist", "createSeam.settle", "createSeam.stop", "createSeam.take", "holdsStill", "onScroll", "seamOf", "seams", "travel"]}
+  site/scripts/view.js: {"symbols": ["contactShadow", "createView", "createView.aim", "createView.draw", "createView.fetchModel", "createView.fit", "createView.makeSide", "createView.paint", "createView.show", "draftsman", "library", "lightRoom", "load"]}
+  site/scripts/viewer.js: {"symbols": ["show"]}
   site/styles/base.css: {"symbols": []}
   site/styles/product.css: {"symbols": []}
   site/styles/reference.css: {"symbols": []}
+  site/styles/stage.css: {"symbols": []}

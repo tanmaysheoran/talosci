@@ -24,7 +24,7 @@ def check_site_assets() -> None:
         fail("site/index.html is missing")
 
     html = index.read_text(encoding="utf-8")
-    attrs = re.findall(r'(?:href|src|data-model)="([^"]+)"', html)
+    attrs = re.findall(r'(?:href|src|data-model|data-change)="([^"]+)"', html)
     for srcset in re.findall(r'srcset="([^"]+)"', html):
         attrs += [candidate.split()[0] for candidate in srcset.split(",")]
     referenced: set[Path] = set()

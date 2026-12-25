@@ -3,29 +3,30 @@
 
   const input = document.getElementById("format-search");
   const status = document.getElementById("format-status");
-  const groups = [...document.querySelectorAll(".formats tbody")].map((body) => ({
-    body,
-    rows: [...body.querySelectorAll("[data-keys]")],
-  }));
+  const wall = document.querySelector(".wall");
+  const words = [...wall.querySelectorAll(".ext")];
+  const panels = document.querySelectorAll(".format-detail [data-panel]");
 
-  function matches(row, query) {
-    const keys = row.dataset.keys.split(/[\s,]+/);
-    return query.split(/\s+/).every((word) => keys.some((key) => key.startsWith(word) || key.startsWith("." + word)));
+  function choose(word) {
+    words.forEach((other) => other.setAttribute("aria-pressed", String(other === word)));
+    panels.forEach((panel) => { panel.hidden = panel.dataset.panel !== word.dataset.format; });
   }
+
+  function matches(word, query) {
+    const keys = [word.textContent.toLowerCase(), ...word.dataset.keys.split(/\s+/)];
+    return query.split(/\s+/).every((part) => keys.some((key) => key.startsWith(part) || key.startsWith("." + part)));
+  }
+
+  words.forEach((word) => word.addEventListener("click", () => choose(word)));
 
   input.addEventListener("input", () => {
     const query = input.value.trim().toLowerCase();
-    let count = 0;
-    groups.forEach(({ body, rows }) => {
-      const visible = rows.filter((row) => {
-        row.hidden = Boolean(query) && !matches(row, query);
-        return !row.hidden;
-      });
-      body.hidden = !visible.length;
-      count += visible.length;
-    });
+    const found = query ? words.filter((word) => matches(word, query)) : [];
+    wall.classList.toggle("is-searching", found.length > 0);
+    words.forEach((word) => word.classList.toggle("is-found", found.includes(word)));
+    if (found.length) choose(found[0]);
     if (!query) status.textContent = "";
-    else if (count) status.textContent = count === 1 ? "1 match" : count + " matches";
-    else status.textContent = "Not in this table. You can still commit the file and restore it exactly.";
+    else if (found.length) status.textContent = found.length === 1 ? "1 match" : found.length + " matches";
+    else status.textContent = "Not listed here. You can still commit the file and restore it exactly.";
   });
 })();

@@ -1,77 +1,62 @@
-  <section class="sec" id="install" aria-labelledby="install-h">
-    <div class="wrap split split--install">
-      <div>
+  <section class="sec sec--sheet" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <div class="sec__head sec__head--row">
         <h2 id="install-h">Install on Linux or macOS</h2>
         <p class="sec__lead">Choose the parts you need and run the command. It builds TalosCI in your home folder and never uses sudo.</p>
-        <p class="note">You need a C compiler. The Workbench also needs Node.js 22 or later. The <a href="https://github.com/tanmaysheoran/talosci/blob/main/site/install.sh">install script</a> downloads Rust and uv if they’re missing. On Windows, run it in WSL.</p>
       </div>
-      <div class="installer">
-        <div class="segmented" role="group" aria-label="Installation presets">
-          <button type="button" data-profile="base" aria-pressed="false">Command line</button>
-          <button type="button" data-profile="workbench" aria-pressed="true">With Workbench</button>
-          <button type="button" data-profile="all" aria-pressed="false">Everything</button>
-        </div>
-        <div class="command command--install">
-          <pre data-copy-src id="install-command" aria-live="polite">curl -fsSL https://talosci.com/install.sh | sh -s -- server cad</pre>
-          <button type="button" data-copy-btn aria-label="Copy install command"><span aria-live="polite">Copy</span></button>
-        </div>
-        <p class="installer__next">Then run <code id="install-next">talos ui --open</code> in your project folder.</p>
-        <p class="installer__info" id="install-info" hidden></p>
-        <details class="components">
-          <summary>Choose individual components</summary>
+      <div class="segmented" role="group" aria-label="Installation presets">
+        <button type="button" data-profile="base" aria-pressed="false">Command line</button>
+        <button type="button" data-profile="workbench" aria-pressed="true">With Workbench</button>
+        <button type="button" data-profile="all" aria-pressed="false">Everything</button>
+      </div>
+      <div class="command command--install">
+        <pre data-copy-src id="install-command" aria-live="polite">curl -fsSL https://talosci.com/install.sh | sh -s -- server cad</pre>
+        <button type="button" data-copy-btn aria-label="Copy install command"><span aria-live="polite">Copy</span></button>
+      </div>
+      <p class="installer__next">Then run <code id="install-next">talos ui --open</code> in your project folder.</p>
+      <p class="installer__info" id="install-info" hidden></p>
+      <div class="components">
           <fieldset>
             <legend>Tools</legend>
-            <label><input type="checkbox" value="server"><span>Workbench <small>Browser interface and server</small></span></label>
-            <label><input type="checkbox" value="cad"><span>CAD <small>STEP, IGES and FreeCAD tessellation</small></span></label>
-            <label><input type="checkbox" value="fluent"><span>Fluent <small>Meshes and results in the Workbench</small></span></label>
-            <label><input type="checkbox" value="mcp"><span>MCP <small>Connect an AI agent with set limits</small></span></label>
-            <label><input type="checkbox" value="ci"><span>Pipelines <small>Run checks and build reports</small></span></label>
-            <label><input type="checkbox" value="sso"><span>Single sign-on <small>OIDC for a hosted Workbench</small></span></label>
+            <label class="part"><input type="checkbox" value="server"><span>Workbench <small>Browser interface and server</small></span></label>
+            <label class="part"><input type="checkbox" value="cad"><span>CAD <small>STEP, IGES and FreeCAD tessellation</small></span></label>
+            <label class="part"><input type="checkbox" value="fluent"><span>Fluent <small>Meshes and results in the Workbench</small></span></label>
+            <label class="part"><input type="checkbox" value="mcp"><span>MCP <small>Connect an AI agent with set limits</small></span></label>
+            <label class="part"><input type="checkbox" value="ci"><span>Pipelines <small>Run checks and build reports</small></span></label>
+            <label class="part"><input type="checkbox" value="sso"><span>Single sign-on <small>OIDC for a hosted Workbench</small></span></label>
           </fieldset>
           <fieldset>
             <legend>Simulation plugins</legend>
-            <label><input type="checkbox" value="openfoam"><span>OpenFOAM <small>Run CFD in Docker or on Slurm</small></span></label>
-            <label><input type="checkbox" value="lapsim"><span>LapSim <small>Simulate lap times</small></span></label>
-            <label><input type="checkbox" value="aero"><span>Aero <small>Wing geometry and quick estimates</small></span></label>
-            <label><input type="checkbox" value="motorsport"><span>Motorsport <small>All three simulation plugins</small></span></label>
+            <label class="part"><input type="checkbox" value="openfoam"><span>OpenFOAM <small>Run CFD in Docker or on Slurm</small></span></label>
+            <label class="part"><input type="checkbox" value="lapsim"><span>LapSim <small>Simulate lap times</small></span></label>
+            <label class="part"><input type="checkbox" value="aero"><span>Aero <small>Wing geometry and quick estimates</small></span></label>
+            <label class="part"><input type="checkbox" value="motorsport"><span>Motorsport <small>All three simulation plugins</small></span></label>
           </fieldset>
-        </details>
       </div>
+      <p class="note">You need a C compiler. The Workbench also needs Node.js 22 or later. The <a href="https://github.com/tanmaysheoran/talosci/blob/main/site/install.sh">install script</a> downloads Rust and uv if they’re missing. On Windows, run it in WSL.</p>
     </div>
   </section>
 
-  <section class="sec sec--tint" id="questions" aria-labelledby="questions-h">
-    <div class="wrap split split--questions">
+  <section class="sec" id="questions" aria-labelledby="questions-h">
+    <div class="wrap questions">
       <h2 id="questions-h">Common questions</h2>
-      <div class="questions">
-        <details>
-          <summary>Does TalosCI use Git?</summary>
-          <p>No. It has its own version control engine and works offline. You can sync through a shared folder, SSH, S3 or a TalosCI server. To bring over an existing project, use <code>talos git import</code>.</p>
-        </details>
-        <details>
-          <summary>Do I need to convert my files?</summary>
-          <p>No. Keep saving from Blender, Fusion or whichever app you use. TalosCI stores the original file, and any preview is kept separately.</p>
-        </details>
-        <details>
-          <summary>Can two people edit the same model?</summary>
-          <p>Yes, on separate branches. When both change a binary model, you choose which version to keep. Text and YAML files can merge, and OpenFOAM meshes can merge by region. Use <code>talos lock</code> to avoid the conflict.</p>
-        </details>
-        <details>
-          <summary>Does it run simulations?</summary>
-          <p>Only if you add a plugin. OpenFOAM, LapSim and Motorsport live in their own repositories, and the <a href="https://docs.talosci.com/development/plugins-and-mcp/">plugin guide</a> explains how to write another.</p>
-        </details>
-        <details>
-          <summary>Can I use it at work?</summary>
-          <p>Yes. TalosCI is open source under Apache 2.0. You can host it yourself, with no seat fees.</p>
-        </details>
-      </div>
+      <dl>
+        <div><dt>Does TalosCI use Git?</dt><dd>No. It has its own version control engine and works offline. You can sync through a shared folder, SSH, S3 or a TalosCI server. To bring over an existing project, use <code>talos git import</code>.</dd></div>
+        <div><dt>Do I need to convert my files?</dt><dd>No. Keep saving from Blender, Fusion or whichever app you use. TalosCI stores the original file, and any preview is kept separately.</dd></div>
+        <div><dt>Can two people edit the same model?</dt><dd>Yes, on separate branches. When both change a binary model, you choose which version to keep. Text and YAML files can merge, and OpenFOAM meshes can merge by region. Use <code>talos lock</code> to avoid the conflict.</dd></div>
+        <div><dt>Does it run simulations?</dt><dd>Only if you add a plugin. OpenFOAM, LapSim and Motorsport live in their own repositories, and the <a href="https://docs.talosci.com/development/plugins-and-mcp/">plugin guide</a> explains how to write another.</dd></div>
+        <div><dt>Can I use it at work?</dt><dd>Yes. TalosCI is open source under Apache 2.0. You can host it yourself, with no seat fees.</dd></div>
+      </dl>
     </div>
   </section>
 </main>
 
-<footer class="footer">
-  <div class="wrap">
-    <a class="brand" href="#top"><img src="favicon.svg" width="28" height="28" alt="">TalosCI</a>
+<footer class="close" data-seam="34 50 66" data-lean>
+  <div class="close__sheet past-seam" aria-hidden="true"></div>
+  <div class="close__name" aria-hidden="true"><div class="wrap"><img src="wordmark.svg" width="1435" height="327" loading="lazy" alt=""></div></div>
+  <div class="close__name past-seam" aria-hidden="true"><div class="wrap"><img src="wordmark-drawn.svg" width="1435" height="327" loading="lazy" alt=""></div></div>
+  <div class="wrap close__foot">
+    <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
     <nav aria-label="Footer">
       <a href="https://docs.talosci.com/">Documentation</a>
       <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
@@ -80,7 +65,6 @@
       <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
       <a href="https://arp244.dev">arp244.dev</a>
     </nav>
-    <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
   </div>
 </footer>
 </body>

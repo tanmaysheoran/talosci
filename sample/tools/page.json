@@ -3,7 +3,6 @@
   "slug": "diving-helmet",
   "short": "helmet",
   "name": "Diving helmet",
-  "kind": "Blender",
   "files": [
    "helmet.blend",
    "helmet.glb",
@@ -42,8 +41,7 @@
    "title": "Dents in the copper",
    "alt": {
     "change": "Gray helmet with only its dents colored, blue at their edges and green in the middle",
-    "before": "The helmet dome before it was dented",
-    "after": "The helmet dome with its dents"
+    "before": "The helmet dome before it was dented"
    }
   },
   "views": {
@@ -67,22 +65,20 @@
      0.88
     ],
     "target": [
-     0.05,
-     0.33,
-     0.06
+     0.01,
+     0.235,
+     0.0
     ],
-    "fov": 20
+    "fov": 29
    }
   },
-  "look": "art",
-  "note": "            <p class=\"stage__note swatches\" data-panel=\"weathered\"><span><i style=\"--swatch:#af6e4f\"></i>Copper</span><span><i style=\"--swatch:#8e7345\"></i>Brass</span><span><i style=\"--swatch:#699e8e\"></i>Patina</span><span><i style=\"--swatch:#122223\"></i>Glass</span></p>\n",
-  "exposure": 1.75
+  "exposure": 1.75,
+  "tab": "helmet.blend"
  },
  {
   "slug": "compressor-wheel",
   "short": "wheel",
   "name": "Compressor wheel",
-  "kind": "CAD",
   "files": [
    "wheel.yaml",
    "wheel.step",
@@ -121,8 +117,7 @@
    "title": "Blades bent back 8°",
    "alt": {
     "change": "Gray compressor wheel with its blades colored from blue near the middle to red at the tips",
-    "before": "The compressor wheel before its blades were bent",
-    "after": "The compressor wheel with its blades bent further back"
+    "before": "The compressor wheel before its blades were bent"
    }
   },
   "views": {
@@ -137,7 +132,7 @@
      10.5346,
      4.2157
     ],
-    "fov": 21.8318
+    "fov": 27.1076
    },
    "compare": {
     "position": [
@@ -146,15 +141,14 @@
      161.2
     ],
     "target": [
-     4.5,
-     8.5,
-     11
+     1.5,
+     6.5,
+     4.0
     ],
-    "fov": 16.3
+    "fov": 20.5
    }
   },
-  "look": "eng",
-  "note": "            <p class=\"stage__note\"><span class=\"dimension\" style=\"--across:73%\"><b>76 mm</b></span></p>\n",
-  "exposure": 1
+  "exposure": 1,
+  "tab": "wheel.step"
  }
 ]
