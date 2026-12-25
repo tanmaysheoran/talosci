@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from preview_payload import read_preview
 from talos_ci.server import ServerSettings, create_app
 from talos_ci.server.run_store import RunStore
 from talos_ci.workers import WorkerContext, WorkerResult
@@ -58,6 +59,13 @@ def test_runs_survive_restart_and_outputs_are_served_uncommitted(
         prev_resp = client.get(f"/api/repos/wing/runs/{run_id}/outputs/mesh/mesh/preview")
         assert prev_resp.status_code == 200
         assert prev_resp.json()["original_triangle_count"] > 0
+        packed = client.get(
+            f"/api/repos/wing/runs/{run_id}/outputs/mesh/mesh/preview",
+            params={"format": "binary", "max_triangles": 1_000_000, "original": True},
+        )
+        assert packed.status_code == 200, packed.text
+        preview = read_preview(packed.content)
+        assert preview["preview_triangle_count"] == prev_resp.json()["original_triangle_count"]
 
         log_resp = client.get(f"/api/repos/wing/runs/{run_id}/log")
         assert log_resp.status_code == 200

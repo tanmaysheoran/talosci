@@ -2,6 +2,10 @@ schema_version: 1
 subsystem: bindings
 purpose: Expose the Rust repository through NativeRepo and TalosRepository.
 invariants:
+- A MeshPreview owns decoded arrays. Release the repository guard before serializing them. The binary
+  response carries a little-endian u32 metadata length, UTF-8 JSON padded to four-byte alignment, then
+  float32 positions and normals, u32 indices and optional float32 sRGB colors. Bound counts against the
+  request and require finite coordinates before transferring the arrays.
 - Map a native storage failure to talos_ci.StorageDurabilityError, a RuntimeError with phase, path, os_code,
   installed and recorded. Callers that translate RuntimeError must re-raise it first. Confirm large key sets
   in slices of at most 1024 so no call holds the native guard for an unbounded batch.
@@ -11,6 +15,18 @@ invariants:
   owned JSON, strings or byte buffers and map Rust failures to Python exceptions. Optional extras load only
   on demand.
 modules:
+- path: crates/talos-py/src/mesh_preview.rs
+  responsibility: Decode mesh data with the GIL released and enforce preview request and transfer limits.
+  functions:
+  - name: preview_stl
+    visibility: private
+    purpose: Read standalone binary STL with optional source-ordered RGB8 values from the CAD cache.
+  - name: NativeRepo::preview_at_rev
+    visibility: private
+    purpose: Decode verified snapshot mesh data for a requested level of detail.
+  - name: NativeRepo::preview_content
+    visibility: private
+    purpose: Decode stored run output by content hash.
 - path: crates/talos-py/src/lib.rs
   responsibility: Define the NativeRepo PyO3 wrapper, shared guard/JSON marshaling helpers, and top-level native exports.
   types:
@@ -133,6 +149,7 @@ tests:
 - path: tests/test_acquisition.py
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/mesh_preview.rs: Validate preview budgets and serialize stored and standalone surfaces to JSON or packed arrays.
   crates/talos-py/src/outgoing.rs: Validate provided layout bytes through the native selector and return deduplicated chunk identities to the sender.
   crates/talos-py/src/acquisition.rs: Own a single-consumer native acquisition, convert typed keys, pages and probe results and release state on failure, cancellation and finish.
   crates/talos-py/src/unchanged.rs: Compare owned hashes and remote state or perform a native branch lookup and return an unverified observation as JSON.
@@ -140,7 +157,8 @@ sources:
   crates/talos-py/src/interchange.rs: Expose native integrity, transfer and release interchange reports and own the SSH byte buffers passed across the PyO3 boundary.
   crates/talos-py/src/changes.rs: Bind reset, restore, rm, mv, compare, hunk staging, stash, and sequencer operations to PyO3.
   crates/talos-py/src/history.rs: Bind commit, branch, log, snapshot, derivation, and lineage queries to PyO3.
-  crates/talos-py/src/lib.rs: Define NativeRepo guard and error mapping, global configuration, and native module registration including blob sizes.
+  crates/talos-py/src/lib.rs: Define NativeRepo guards, global configuration and native registrations including
+    blob sizes, MeshPreview, preview_stl and PreviewLimitError.
   crates/talos-py/src/mesh_merge.rs: Bind grouped OpenFOAM mesh merge, preview, region resolution, and approval methods to PyO3.
   crates/talos-py/src/recovery.rs: Bind revision resolution, tags, reflog, branch tracking, and strategy merges to PyO3.
   crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, format inspection and audit

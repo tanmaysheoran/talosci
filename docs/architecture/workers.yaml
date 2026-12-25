@@ -20,6 +20,18 @@ modules:
   - name: load_worker_fn
     visibility: public
     purpose: Import the selected implementation after checking component availability.
+- path: python/talos_ci/cad_preview.py
+  responsibility: Keep part names and material colors through tessellation and select the STL used for previews.
+  functions:
+  - name: source_parts
+    visibility: public
+    purpose: Rejoin the per-material pieces of each glTF mesh node and align one color row with each triangle.
+  - name: write_colored_stl
+    visibility: public
+    purpose: Keep one RGB8 row per source triangle beside its derived STL.
+  - name: stl_preview
+    visibility: public
+    purpose: Check the file size and call the shared native preview algorithm.
 - path: python/talos_ci/worker_agent.py
   responsibility: Run the distributed compute daemon polling hosted job leases, executing pipelines, and streaming heartbeats.
   types:
@@ -33,7 +45,13 @@ modules:
 tests:
 - path: tests/integration/test_docker_runner.py
 - path: tests/integration/test_remote_worker.py
+- path: tests/integration/test_step_cad.py
+- path: tests/integration/test_step_previews.py
 sources:
+  python/talos_ci/cad_preview.py: Name CAD cache entries, join glTF material pieces into source parts, write
+    colored preview STLs and select one by part.
+  tests/integration/test_step_previews.py: Verify STEP colors, part names and selection, cache reuse and
+    repair, and both preview formats.
   tests/integration/test_docker_runner.py: Verify container opt-in, limits, allowlist enforcement and cancellation with a fake Docker command.
   python/talos_ci/cad_tools.py: First-class CAD STEP/IGES tessellation, assembly part extraction, and content-addressed
     disk cache.
@@ -64,3 +82,18 @@ length_exceptions:
     assumptions.
   python/talos_ci/worker_agent.py: Polling, heartbeat and job cleanup share daemon lifetime and cancellation
     signals.
+design_notes:
+  python/talos_ci/cad_preview.py:
+  - cascadio writes one primitive per material and trimesh loads each as a separate node. Group nodes marked
+    from_gltf_primitive under their parent, so a multicolored solid stays one named, watertight part.
+  - Tag materials in the in-memory Cascadio GLB by index to retain linear factors across import. Convert the
+    original floating-point factors to sRGB once. Keep RGB8 rows in matching triangle order beside the preview
+    STL to avoid intermediate 8-bit linear or 5-bit STL quantization. Uncolored faces in mixed assemblies
+    use neutral gray. STEP previews do not carry textures or transparency.
+  python/talos_ci/cad_tools.py:
+  - The cache name covers the content hash, file type, quality, tolerances, cascadio version and CACHE_REVISION.
+    Raise CACHE_REVISION whenever the generated files change. Build in a private sibling directory and rename
+    it into place. Verify every referenced file against its SHA-256 digest before reuse and rebuild incomplete
+    or corrupt entries. Refuse cache redirects outside the directory.
+  - combined.stl and parts/ stay uncolored for analysis and export. Colored copies serve previews only.
+  - OpenCASCADE tessellation itself has no triangle or time limit. Limits apply to the resulting STL.

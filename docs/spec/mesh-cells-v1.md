@@ -9,7 +9,7 @@
 2. **Encoding-independent identity:** `Artifact` stores identity & `semantic_meta` only. Storage layout is stored separately in a `Layout` object keyed by `content_hash`, so switching between `raw-cdc` and `mesh-cells-v1` never alters `artifact_id`, `tree_id`, `snapshot_id`, or `derivation_key`.
 3. **Order- and presentation-invariant geometry identity:** `geom_hash` and per-cell `GEOM` chunk hashes depend exclusively on the multiset of canonically wound triangles.
 4. **Safe fallback:** Any input failing eligibility (`not_binary_stl`, `too_small`, `too_large`, `zero_triangles`, `codec_disabled`), failing the in-memory verification gate (`roundtrip_mismatch`), or failing the uncompressed size gate (`no_size_gain`) is stored as `raw-cdc`.
-5. **Reduced-resolution UI preview (`decode_preview`):** Reads only `GEOM` cells (skipping `HEAD`, `AUX`, `ORD`) and applies spatial voxel vertex clustering to meet a triangle budget for Three.js without storing a second copy or altering the byte-exact full artifact.
+5. **UI preview (`decode_preview`):** Read `GEOM`, `HEAD` and any `AUX` stream to recover coordinates, triangles and supported source colors. `ORD` is unnecessary. Within budget the viewer keeps all finite faces. For larger surfaces, it collapses eligible edges while preserving topology and winding. The result may exceed a requested budget if no further safe reduction is available. Display geometry is derived and never changes the stored artifact.
 
 ## 2. Canonicalization & Spatial Segmentation
 

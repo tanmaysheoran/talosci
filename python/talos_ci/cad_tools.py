@@ -3,15 +3,24 @@
 from __future__ import annotations
 
 import importlib.util
-import io
 import json
 import re
+import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
 
 from talos_ci._optional import install_hint
+from talos_ci.cad_preview import (
+    cache_digests,
+    cache_name,
+    load_cad_glb,
+    source_parts,
+    stl_preview,
+    write_colored_stl,
+)
 from talos_ci.stl_tools import stl_bbox, write_binary_stl_arrays
 from talos_ci.vcs import TalosRepository, canonicalize_stl
 
@@ -81,7 +90,6 @@ def tessellate_step_bytes(
         raise RuntimeError(cap.get("reason") or "STEP CAD tessellation backend is not installed.")
 
     import cascadio
-    import trimesh
 
     q_key = quality if quality in TESSELLATION_PRESETS else "standard"
     tol_linear, tol_angular = TESSELLATION_PRESETS[q_key]
@@ -98,42 +106,31 @@ def tessellate_step_bytes(
     if not glb_bytes:
         raise ValueError(f"OpenCASCADE returned empty geometry while tessellating {filename}.")
 
-    loaded = trimesh.load(io.BytesIO(glb_bytes), file_type="glb")
+    loaded = load_cad_glb(glb_bytes)
 
     parts_dir = out_dir / "parts"
     parts_dir.mkdir(parents=True, exist_ok=True)
 
-    extracted_meshes: list[tuple[str, Any]] = []
-    if isinstance(loaded, trimesh.Scene):
-        for idx, node_name in enumerate(loaded.graph.nodes_geometry):
-            transform, geom_name = loaded.graph[node_name]
-            geom = loaded.geometry.get(geom_name)
-            if geom is None or len(getattr(geom, "faces", ())) == 0:
-                continue
-            mesh = geom.copy()
-            if transform is not None:
-                mesh.apply_transform(transform)
-            label = str(node_name or geom_name or f"part_{idx}")
-            extracted_meshes.append((label, mesh))
-    elif hasattr(loaded, "faces") and len(loaded.faces) > 0:
-        extracted_meshes.append((Path(filename).stem or "body", loaded.copy()))
-
-    if not extracted_meshes:
+    extracted_parts = source_parts(loaded, Path(filename).stem or "body")
+    if not extracted_parts:
         raise ValueError(f"No solid or surface triangles were extracted from {filename}.")
 
     all_v0: list[np.ndarray] = []
     all_v1: list[np.ndarray] = []
     all_v2: list[np.ndarray] = []
+    all_colors: list[np.ndarray] = []
     parts_meta: list[dict[str, Any]] = []
     seen_files: set[str] = set()
 
-    for idx, (label, mesh) in enumerate(extracted_meshes):
+    for idx, (label, mesh, colors) in enumerate(extracted_parts):
         mesh.apply_scale(float(unit_scale_to_mm))
         mesh.merge_vertices()
         verts = np.asarray(mesh.vertices, dtype=np.float32)
         faces = np.asarray(mesh.faces, dtype=np.int64)
         if len(faces) == 0:
             continue
+        if len(colors) != len(faces):
+            colors = np.full((len(faces), 3), -1, dtype=np.int16)
 
         v0 = verts[faces[:, 0]]
         v1 = verts[faces[:, 1]]
@@ -141,13 +138,17 @@ def tessellate_step_bytes(
         all_v0.append(v0)
         all_v1.append(v1)
         all_v2.append(v2)
+        all_colors.append(colors)
 
         stem = _safe_part_filename(label, idx)
-        if stem in seen_files:
+        while stem in seen_files:
             stem = f"{stem}_{idx}"
         seen_files.add(stem)
         part_stl = parts_dir / f"{stem}.stl"
         write_binary_stl_arrays(part_stl, v0, v1, v2, header_text=f"talos-step:{stem}")
+        part_preview = f"part-previews/{stem}.preview.stl"
+        if not write_colored_stl(out_dir / part_preview, v0, v1, v2, colors):
+            part_preview = f"parts/{stem}.stl"
 
         bmin = verts.min(axis=0).tolist()
         bmax = verts.max(axis=0).tolist()
@@ -156,6 +157,7 @@ def tessellate_step_bytes(
                 "id": stem,
                 "name": label,
                 "stl_file": f"parts/{stem}.stl",
+                "preview_file": part_preview,
                 "triangle_count": len(faces),
                 "vertex_count": len(verts),
                 "watertight": bool(mesh.is_watertight),
@@ -179,6 +181,9 @@ def tessellate_step_bytes(
         canonicalize_stl(raw_stl, combined_stl)
     finally:
         raw_stl.unlink(missing_ok=True)
+    colored = write_colored_stl(
+        out_dir / "combined.preview.stl", comb_v0, comb_v1, comb_v2, np.concatenate(all_colors)
+    )
 
     bbox = stl_bbox(combined_stl)
     total_tris = len(comb_v0)
@@ -191,10 +196,12 @@ def tessellate_step_bytes(
         "tol_angular": tol_angular,
         "triangle_count": total_tris,
         "part_count": len(parts_meta),
+        "preview_file": "combined.preview.stl" if colored else "combined.stl",
         "bbox_min_mm": [round(float(x), 3) for x in bbox[0]] if bbox else [0.0, 0.0, 0.0],
         "bbox_max_mm": [round(float(x), 3) for x in bbox[1]] if bbox else [0.0, 0.0, 0.0],
         "parts": parts_meta,
     }
+    manifest["sha256"] = cache_digests(out_dir, manifest)
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
@@ -206,7 +213,7 @@ def ensure_step_cache(
     *,
     quality: str = "standard",
 ) -> tuple[Path, dict[str, Any]]:
-    """Return `(cache_dir, manifest)` for a versioned STEP/IGES file, tessellating once per `(content_hash, quality)`."""
+    """Return `(cache_dir, manifest)` for a versioned CAD file, tessellating once per input."""
     tree = repo.snapshot_tree(snapshot_id)
     entry = next((e for e in tree["entries"] if e["path"] == rel_path), None)
     if entry is None:
@@ -215,71 +222,53 @@ def ensure_step_cache(
     content_hash = str(artifact.get("content_hash") or entry["artifact_id"])
     q_key = quality if quality in TESSELLATION_PRESETS else "standard"
 
-    cache_dir = repo.root / ".talos" / "workbench" / "cad-cache" / f"{content_hash}_{q_key}"
-    manifest_path = cache_dir / "manifest.json"
-    combined_stl = cache_dir / "combined.stl"
-    if manifest_path.is_file() and combined_stl.is_file():
-        return cache_dir, json.loads(manifest_path.read_text(encoding="utf-8"))
+    tol_linear, tol_angular = TESSELLATION_PRESETS[q_key]
+    filename = Path(rel_path).name
+    cache_root = repo.root / ".talos" / "workbench" / "cad-cache"
+    cache_dir = cache_root / cache_name(
+        content_hash,
+        q_key,
+        file_type=_file_type_for_name(filename),
+        tol_linear=tol_linear,
+        tol_angular=tol_angular,
+    )
+    cached = _cached_manifest(cache_dir)
+    if cached is not None:
+        return cache_dir, cached
 
     raw_bytes = repo.read_snapshot_file(snapshot_id, rel_path)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    manifest = tessellate_step_bytes(raw_bytes, cache_dir, filename=Path(rel_path).name, quality=q_key)
+    cache_root.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".build-", dir=cache_root) as scratch:
+        built = Path(scratch) / "entry"
+        built.mkdir()
+        manifest = tessellate_step_bytes(raw_bytes, built, filename=filename, quality=q_key)
+        try:
+            built.rename(cache_dir)
+        except OSError:
+            cached = _cached_manifest(cache_dir)
+            if cached is not None:
+                return cache_dir, cached
+            shutil.rmtree(cache_dir, ignore_errors=True)
+            built.rename(cache_dir)
     return cache_dir, manifest
 
 
+def _cached_manifest(cache_dir: Path) -> dict[str, Any] | None:
+    try:
+        path = cache_dir / "manifest.json"
+        if cache_dir.is_symlink() or path.is_symlink() or path.stat().st_size > 16 << 20:
+            return None
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        if manifest["sha256"] != cache_digests(cache_dir, manifest):
+            return None
+        return manifest
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        return None
+
+
 def stl_file_to_preview_dict(stl_path: Path, *, max_triangles: int = 40_000) -> dict[str, Any]:
-    """Decode a binary STL into `PreviewMeshData` JSON with optional uniform triangle decimation."""
-    raw = stl_path.read_bytes()
-    if len(raw) < 84:
-        raise ValueError("Invalid binary STL.")
-    tri_count = int.from_bytes(raw[80:84], "little")
-    if len(raw) < 84 + tri_count * 50:
-        raise ValueError("Truncated binary STL.")
-
-    dt = np.dtype(
-        [
-            ("n", "<f4", (3,)),
-            ("v0", "<f4", (3,)),
-            ("v1", "<f4", (3,)),
-            ("v2", "<f4", (3,)),
-            ("attr", "<u2"),
-        ]
-    )
-    recs = np.frombuffer(raw, dtype=dt, count=tri_count, offset=84)
-    decimated = False
-    if tri_count > max_triangles > 0:
-        stride = max(1, (tri_count + max_triangles - 1) // max_triangles)
-        recs = recs[::stride]
-        decimated = True
-
-    n_out = len(recs)
-    verts = np.empty((n_out * 3, 3), dtype=np.float32)
-    verts[0::3] = recs["v0"]
-    verts[1::3] = recs["v1"]
-    verts[2::3] = recs["v2"]
-
-    e1 = recs["v1"] - recs["v0"]
-    e2 = recs["v2"] - recs["v0"]
-    fn = np.cross(e1, e2)
-    lens = np.linalg.norm(fn, axis=1, keepdims=True)
-    lens = np.where(lens > 1e-12, lens, 1.0)
-    fn = (fn / lens).astype(np.float32)
-    normals = np.repeat(fn, 3, axis=0)
-
-    bmin = verts.min(axis=0).tolist() if n_out else [0.0, 0.0, 0.0]
-    bmax = verts.max(axis=0).tolist() if n_out else [0.0, 0.0, 0.0]
-
-    return {
-        "original_triangle_count": int(tri_count),
-        "preview_triangle_count": int(n_out),
-        "vertex_count": int(n_out * 3),
-        "decimated": decimated,
-        "bbox_min": [round(float(x), 4) for x in bmin],
-        "bbox_max": [round(float(x), 4) for x in bmax],
-        "positions": np.round(verts.reshape(-1), 4).tolist(),
-        "indices": list(range(n_out * 3)),
-        "normals": np.round(normals.reshape(-1), 4).tolist(),
-    }
+    """Decode a binary STL into `PreviewMeshData` JSON with the shared preview decimation."""
+    return json.loads(stl_preview(stl_path, max_triangles=max_triangles).to_json())
 
 
 def analyze_binary_stl_metrics(stl_path: Path) -> dict[str, Any]:
@@ -297,7 +286,9 @@ def analyze_binary_stl_metrics(stl_path: Path) -> dict[str, Any]:
     span_y_m = max(0.0, (bmax[1] - bmin[1]) * 0.001)
     height_z_m = max(0.0, (bmax[2] - bmin[2]) * 0.001)
     frontal_area_m2 = round(span_y_m * height_z_m, 5)
-    vol_cm3 = round(abs(float(getattr(mesh, "volume", 0.0))) / 1000.0, 3) if mesh.is_watertight else 0.0
+    vol_cm3 = (
+        round(abs(float(getattr(mesh, "volume", 0.0))) / 1000.0, 3) if mesh.is_watertight else 0.0
+    )
     non_finite = int(np.count_nonzero(~np.isfinite(verts)))
     return {
         "triangle_count": len(faces),
@@ -325,13 +316,28 @@ def make_step_box_bytes(
 ) -> bytes:
     """Generate a valid ISO-10303-21 AP214 MANIFOLD_SOLID_BREP STEP box in millimeters (for tests & fixtures)."""
     pts = [
-        (x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
-        (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1),
+        (x0, y0, z0),
+        (x1, y0, z0),
+        (x1, y1, z0),
+        (x0, y1, z0),
+        (x0, y0, z1),
+        (x1, y0, z1),
+        (x1, y1, z1),
+        (x0, y1, z1),
     ]
     edges = [
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
+        (0, 1),
+        (1, 2),
+        (2, 3),
+        (3, 0),
+        (4, 5),
+        (5, 6),
+        (6, 7),
+        (7, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
     ]
     faces = [
         ([(0, False), (3, False), (2, False), (1, False)], 0, (0, 0, -1), (1, 0, 0)),

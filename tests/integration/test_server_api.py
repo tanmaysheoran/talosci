@@ -115,8 +115,12 @@ def test_fastapi_endpoints_3d_preview_ws_and_static_export(fixture_plugin, tmp_p
     assert bundle["mode"] == "static_demo"
     assert bundle["report_markdown"].startswith("# TalosCI Engineering Review:")
     assert ("report_fsae_design" in bundle) is not bool(missing_components("aero"))
-    for side in ("base", "head"):
-        assert len(bundle["meshes"]["build/panel.stl"][side]["positions"]) > 300
+    for side, ref in refs.items():
+        exported = bundle["meshes"]["build/panel.stl"][side]
+        assert len(exported["positions"]) > 300
+        stored = repo.mesh_preview_at_rev(ref, "build/panel.stl", max_triangles=4000)
+        assert exported["positions"] == stored["positions"]
+        assert exported["normals"] == stored["normals"]
 
 
 @needs("aero", "lapsim")

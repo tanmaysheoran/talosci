@@ -23,7 +23,15 @@ It sorts the triangles, then cuts spatial cells at content-defined boundaries, n
 
 **HEAD** — Preserves the 80-byte header, declared triangle count and any trailer bytes.
 
-The decoder reverses those transformations and checks the original hash. The encoder falls back to raw when the uncompressed codec payload isn’t smaller or the trial fails. A preview can read just GEOM and simplify the surface. That preview cannot replace the original.
+The decoder reverses those transformations and checks the original hash. The default encoder falls back to raw when the uncompressed codec payload isn’t smaller or the trial fails. The viewer reads the surface and any supported face colors without reconstructing the original triangle order.
+
+## Inspect a large model
+
+In a live Workbench, **Auto** requests a small preview first and adds detail while you look around. Targets are 50,000, 250,000 and one million triangles, followed by the full surface when it fits. Changing the detail keeps the current camera. **Standard** and **High** stop at the corresponding intermediate targets. Choose **Original** to request all triangles. The server limit is two million triangles per binary preview, and devices can set a lower budget shared between comparison views.
+
+Reduction collapses edges on the surface. A narrow gap between sheets stays open, and disconnected parts stay separate. If the next safe surface exceeds the requested budget, Workbench can try a larger tier or retain the previous view. The triangle counts distinguish a reduced view from the complete mesh. For STEP and IGES, Original means the entire tessellation at your chosen quality.
+
+**Source colors** uses supported face attributes, including a `COLOR=` header or consistent VisCAM flags. Choose **Neutral** to examine shape without the colors. An STL color is a display hint; it cannot identify a material grade or a simulation result.
 
 On the 101,136-triangle test wing, shuffling triangles reused 100% of GEOM cells. A local edit reused 93.8%, but a full flap change reused only 28.6%. These percentages count cells, not bytes.
 

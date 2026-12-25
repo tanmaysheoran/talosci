@@ -139,6 +139,8 @@ design_notes:
   - 'Directed edge counts for watertightness: For a closed manifold oriented mesh, every undirected edge {u,
     v} (u < v) must appear exactly once as (u -> v) and once as (v -> u).'
   crates/talos-core/src/mesh/preview.rs:
+  - preview_stl_with_colors accepts explicit sRGB8 triples from the CAD preview cache only with one row per
+    face. This overrides embedded attribute colors before welding and reduction. Stored files are unchanged.
   - mesh-cells-v1 previews read GEOM cells and the small HEAD chunk, which holds the STL color marker. Read AUX only
     when it is stored as a stream, because a trivial AUX section means every attribute is zero.
   - Triangles with a non-finite coordinate are omitted. The decimated flag reports any missing source triangle.

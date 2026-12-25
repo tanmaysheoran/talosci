@@ -21,7 +21,20 @@ invariants:
 - Authorize access to the selected project and enforce branch policy before writes. Scratch workspaces use
   separate operation state. Reviews and runs are evaluated for the current head snapshot. Persist jobs before
   streaming events so reconnections can recover history.
+- Resolve a preview's revision once before reading a mesh or CAD file. Return the immutable X-Talos-Snapshot
+  identifier with binary and JSON responses so later tiers can use the same source. JSON stays the default
+  format with at most 200,000 requested triangles. Binary accepts 2,000,000. Report an exceeded limit as 413 and
+  never truncate a payload.
 modules:
+- path: python/talos_ci/server/mesh_previews.py
+  responsibility: Validate preview options, admit large requests and encode JSON or binary responses.
+  functions:
+  - name: preview_options
+    visibility: public
+    purpose: Parse format, max_triangles and original, applying the limit for the selected format.
+  - name: render_preview
+    visibility: public
+    purpose: Build a native preview, encode it and map PreviewLimitError to 413.
 - path: python/talos_ci/server/plugin_routes.py
   responsibility: Integrate installed API routers and browser assets into the authenticated server.
   functions:
@@ -95,7 +108,13 @@ tests:
 - path: tests/integration/test_plugin_server.py
 - path: tests/integration/test_server_api.py
 - path: tests/integration/test_storage_failure_responses.py
+- path: tests/integration/test_mesh_previews.py
 sources:
+  python/talos_ci/server/mesh_previews.py: Serve snapshot, CAD and run output previews through one validated
+    JSON or binary response path.
+  tests/integration/test_mesh_previews.py: Check both formats against each other, request limits, admission,
+    revision pinning, damaged input and face colors.
+  tests/preview_payload.py: Decode binary previews strictly, rejecting nonzero padding and trailing bytes.
   python/talos_ci/server/transfer_api.py: Serve hosted probe, read and write POSTs with bounded bodies and identity encoding, and report timing by phase.
   python/talos_ci/server/transfer_limits.py: Reserve page, writer, waiter and byte capacity per process and repository with bounded admission waits.
   python/talos_ci/server/transfer_store.py: Plan ordered pages, verify members before sending and route ordered writes to singleton or bounded chunk installation.
@@ -195,6 +214,17 @@ length_exceptions:
   tests/integration/test_rules_tracks_gc_sso.py: Hosted policy and retention regression cases share the same
     authenticated server and project fixtures.
 design_notes:
+  python/talos_ci/server/mesh_previews.py:
+  - A binary preview is a little-endian u32 metadata length, UTF-8 JSON metadata, zero padding to four bytes,
+    then float32 positions and normals, uint32 indices and, when has_vertex_colors is true, float32 colors.
+  - With original=true return every source triangle or 413. Stored cells and UGRID counts are checked before
+    decoding. Raw STL counts are known only after its stream is read, which is limited to 2 GiB.
+  - Topology-preserving reduction can stop above the requested count. Binary then returns 413. JSON returns
+    the larger preview with its count, up to 200,000 triangles, as existing clients expect.
+  - Requests above 200,000 triangles share two slots per process and return 503 with Retry-After after 30
+    seconds. CAD tessellation runs before a slot is taken.
+  python/talos_ci/server/demo.py:
+  - Export preview coordinates and normals at full float32 precision.
   python/talos_ci/server/transfer_api.py:
   - Advertise subset-v1 only when explicitly configured with operational probe and read methods.
     Selection uses the same authorized page routes and native client policy. No new endpoint.

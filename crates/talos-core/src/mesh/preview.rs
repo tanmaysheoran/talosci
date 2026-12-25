@@ -104,8 +104,28 @@ pub fn decode_preview<S: ChunkSource + ?Sized>(
 
 /// Build a preview directly from binary STL bytes, with the same guarantees as [`decode_preview`].
 pub fn preview_binary_stl(bytes: &[u8], max_triangles: u32) -> Result<PreviewMesh> {
+    preview_stl_with_colors(bytes, max_triangles, None)
+}
+
+/// Preview binary STL with optional source-ordered sRGB8 triples from a CAD tessellator.
+/// An explicit palette takes precedence over the lower precision STL attribute word.
+pub fn preview_stl_with_colors(
+    bytes: &[u8],
+    max_triangles: u32,
+    face_rgb: Option<&[u8]>,
+) -> Result<PreviewMesh> {
     let stl = parse_binary_stl(bytes)?;
-    let colors = face_colors(&stl.header, &stl.attrs);
+    let colors = match face_rgb {
+        Some(rgb) if rgb.len() == stl.vertices.len() * 3 => {
+            Some(rgb.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
+        }
+        Some(_) => {
+            return Err(TalosError::MeshCodec(
+                "expected one RGB triple per face".into(),
+            ))
+        }
+        None => face_colors(&stl.header, &stl.attrs),
+    };
     let triangles: Vec<[[f32; 3]; 3]> = stl
         .vertices
         .par_iter()

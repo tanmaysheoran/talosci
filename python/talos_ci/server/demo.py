@@ -31,8 +31,6 @@ def export_static_demo_json(
                 preview = repo.mesh_preview_at_rev(ref, path, max_triangles=max_preview_triangles)
             except RuntimeError:
                 continue
-            preview["positions"] = [round(value, 3) for value in preview["positions"]]
-            preview["normals"] = [round(value, 4) for value in preview["normals"]]
             meshes.setdefault(path, {})[label] = preview
 
     bundle = {

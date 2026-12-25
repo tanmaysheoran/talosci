@@ -14,8 +14,10 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocke
 from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
+from talos_ci._native import StorageDurabilityError
 from talos_ci.server.auth import CurrentUser, authenticate, require_repo_role
 from talos_ci.server.files import IMAGE_TYPES, file_kind
+from talos_ci.server.mesh_previews import PreviewQuery, content_preview
 from talos_ci.server.projects import Repository
 from talos_ci.server.run_store import TERMINAL_STATES, RunStore
 from talos_ci.server.workspaces import (
@@ -240,16 +242,15 @@ async def get_run_output_preview(
     stage: str,
     name: str,
     request: Request,
-    max_triangles: int = Query(default=40_000, ge=100, le=200_000),
-) -> dict:
+    options: PreviewQuery,
+) -> Response:
     store = request.app.state.jobs.store(repository.root)
     artifact_id, _ = _resolve_output_artifact(store, run_id, stage, name)
     try:
         art = await run_in_threadpool(repository.get_artifact, artifact_id)
-        content_hash = art["content_hash"]
-        return await run_in_threadpool(
-            lambda: repository.mesh_preview(content_hash, max_triangles=max_triangles)
-        )
+        return await run_in_threadpool(content_preview, repository, art["content_hash"], options)
+    except StorageDurabilityError:
+        raise
     except RuntimeError as exc:
         raise HTTPException(404, str(exc)) from exc
 

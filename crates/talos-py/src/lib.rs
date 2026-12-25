@@ -269,6 +269,7 @@ mod history;
 mod installation;
 mod interchange;
 mod mesh_merge;
+mod mesh_preview;
 mod outgoing;
 mod publication;
 mod recovery;
@@ -353,6 +354,12 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(global_config_unset, m)?)?;
     m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;
+    m.add_function(wrap_pyfunction!(mesh_preview::preview_stl, m)?)?;
+    m.add_class::<mesh_preview::MeshPreview>()?;
+    m.add(
+        "PreviewLimitError",
+        m.py().get_type::<mesh_preview::PreviewLimitError>(),
+    )?;
     m.add_class::<NativeRepo>()?;
     m.add(
         "StorageDurabilityError",

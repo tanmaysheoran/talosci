@@ -7,12 +7,11 @@ from typing import Any
 
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from talos_ci._native import parse_cutoff
+from talos_ci._native import StorageDurabilityError, parse_cutoff
 from talos_ci._optional import MissingExtraError
-from talos_ci.cad_tools import ensure_step_cache, is_step_path, stl_file_to_preview_dict
 from talos_ci.pipeline.schema import load_pipeline_config
 from talos_ci.report.analysis import (
     build_audit_summary,
@@ -23,6 +22,7 @@ from talos_ci.report.analysis import (
 from talos_ci.report.builder import generate_review_report, report_formats
 from talos_ci.server.auth import CurrentUser, require_repo_role
 from talos_ci.server.collab_store import CollabStore
+from talos_ci.server.mesh_previews import PreviewQuery, snapshot_preview
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import repo_lock
 from talos_ci.vcs import TalosRepository
@@ -113,26 +113,16 @@ def api_diff(
 def api_mesh_preview(
     repository: Repository,
     rev: str,
+    options: PreviewQuery,
     path: str = "build/rear_wing.stl",
-    max_triangles: int = Query(default=40_000, ge=100, le=200_000),
     quality: str = "standard",
     part: str | None = None,
-) -> dict[str, Any]:
+) -> Response:
     try:
-        if is_step_path(path):
-            snapshot = repository.get_snapshot(rev)["id"]
-            cache_dir, manifest = ensure_step_cache(repository, snapshot, path, quality=quality)
-            target_stl = cache_dir / "combined.stl"
-            if part:
-                matched = next((p for p in manifest.get("parts", []) if p.get("id") == part or p.get("name") == part), None)
-                if matched is None:
-                    raise HTTPException(404, f"Assembly part not found: {part}")
-                target_stl = cache_dir / matched["stl_file"]
-            return stl_file_to_preview_dict(target_stl, max_triangles=max_triangles)
-        return repository.mesh_preview_at_rev(rev, path, max_triangles=max_triangles)
-    except HTTPException:
+        return snapshot_preview(repository, rev, path, options, quality=quality, part=part)
+    except (HTTPException, StorageDurabilityError):
         raise
-    except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
+    except (LookupError, RuntimeError, ValueError, OSError) as exc:
         raise HTTPException(404, str(exc)) from exc
 
 

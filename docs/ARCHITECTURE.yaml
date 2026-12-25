@@ -244,6 +244,12 @@ flows:
   - bindings
   - storage
   - mesh
+  progressive_preview:
+  - workbench
+  - server
+  - workers
+  - bindings
+  - mesh
   step_iges_preview:
   - workbench
   - server

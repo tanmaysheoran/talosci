@@ -1,7 +1,8 @@
 schema_version: 1
 subsystem: workers
 modules:
-  python/talos_ci/cad_tools.py: {"symbols": ["_file_type_for_name", "_safe_part_filename", "analyze_binary_stl_metrics", "cad_capabilities", "ensure_step_cache", "is_step_path", "make_step_box_bytes", "stl_file_to_preview_dict", "tessellate_step_bytes"]}
+  python/talos_ci/cad_preview.py: {"symbols": ["SourcePart", "_join", "cache_digests", "cache_name", "load_cad_glb", "material_rgb", "preview_file", "source_parts", "stl_preview", "write_colored_stl"]}
+  python/talos_ci/cad_tools.py: {"symbols": ["_cached_manifest", "_file_type_for_name", "_safe_part_filename", "analyze_binary_stl_metrics", "cad_capabilities", "ensure_step_cache", "is_step_path", "make_step_box_bytes", "stl_file_to_preview_dict", "tessellate_step_bytes"]}
   python/talos_ci/stl_tools.py: {"symbols": ["_looks_like_ascii_stl", "ascii_to_binary", "parse_ascii_stl", "read_binary_stl_arrays", "scale_binary_stl", "sniff_stl", "stl_bbox", "write_binary_stl", "write_binary_stl_arrays"]}
   python/talos_ci/track_tools.py: {"symbols": []}
   python/talos_ci/worker_agent.py: {"symbols": ["TalosWorkerAgent", "TalosWorkerAgent.__init__", "TalosWorkerAgent._client", "TalosWorkerAgent._headers", "TalosWorkerAgent._sync_repo_to_workspace", "TalosWorkerAgent.execute_job", "TalosWorkerAgent.execute_job._hb_loop", "TalosWorkerAgent.execute_job._on_event", "TalosWorkerAgent.execute_job._on_log", "TalosWorkerAgent.execute_job._on_telemetry", "TalosWorkerAgent.execute_job._post_events", "TalosWorkerAgent.poll_once", "TalosWorkerAgent.register", "TalosWorkerAgent.run_forever", "_now_iso"]}
@@ -22,4 +23,5 @@ modules:
   tests/integration/test_docker_runner.py: {"symbols": ["_install_fake_docker", "test_docker_probe_requires_opt_in", "test_fake_docker_runner_flags_allowlist_sentinel_and_kill", "test_fake_docker_runner_flags_allowlist_sentinel_and_kill.trigger_cancel"]}
   tests/integration/test_remote_worker.py: {"symbols": ["_install_fake_slurm", "test_remote_worker_pool_dispatch_execute_stream_and_cancel", "test_slurm_executor_script_generation_streaming_and_cancel", "test_slurm_executor_script_generation_streaming_and_cancel._trigger"]}
   tests/integration/test_step_cad.py: {"symbols": ["test_geometry_worker_accepts_step_input", "test_step_model_runs_a_cfd_study", "test_step_tessellation_produces_mm_stl_and_named_parts", "test_step_upload_analysis_preview_and_export_stl"]}
+  tests/integration/test_step_previews.py: {"symbols": ["_colored_box", "_painted_box", "_style", "test_cache_entries_follow_inputs_and_replace_damage", "test_cache_entries_follow_inputs_and_replace_damage.counted", "test_material_factors_convert_from_linear_to_srgb", "test_material_pieces_rejoin_their_source_part", "test_parts_are_selected_by_id_before_name", "test_step_colors_and_names_reach_both_formats", "test_step_colors_and_names_reach_both_formats.get"]}
   tests/test_stl_tools.py: {"symbols": ["_cube_triangles", "_write_ascii_cube", "test_ascii_to_binary_and_mesh_metadata_match", "test_binary_stl_starting_with_solid_stays_binary", "test_invalid_stl_sniff", "test_scale_binary_stl_meters_to_mm"]}
