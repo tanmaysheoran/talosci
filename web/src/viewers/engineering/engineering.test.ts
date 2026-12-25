@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Color, MeshBasicMaterial, MeshStandardMaterial } from "three";
-import { boxGlbWithoutNormals, previewPng, texturedGlb } from "../../../e2e/engineeringFixtures";
+import { boxGlbWithoutNormals, boxMesh, previewPng, texturedGlb } from "../../../e2e/engineeringFixtures";
 import { boundedBody, decodeFormatScene, usesFormatPreview, type FormatReport, type FormatScene } from "../../core/formatPreview";
 import { parseGlb } from "./glbScene";
 import { validateGlb } from "./glbValidation";
-import { fieldColors, fieldRange, MISSING_COLOR, sceneMetrics } from "./sceneGeometry";
+import { fieldColors, fieldRange, MISSING_COLOR, sceneMetrics, sourceGeometry } from "./sceneGeometry";
 
 const snapshot = "a".repeat(64);
 const contentHash = "b".repeat(64);
@@ -77,6 +77,56 @@ describe("field colors", () => {
     const colors = fieldColors(geometry, field, fieldRange(field)).array;
     expect(colors.slice(0, 3)).not.toEqual(colors.slice(3, 6));
     expect(Array.from(colors.slice(9))).toEqual([...missing, ...missing, ...missing]);
+  });
+});
+
+describe("native scene normals", () => {
+  it("keeps cube faces flat while smoothing neighboring facets on a curved surface", () => {
+    const box = boxMesh([1, 1, 1]);
+    const colored = { ...box, vertex_colors: box.positions.map((_, index) => (index % 3) / 2) };
+    const cube = sourceGeometry(colored);
+    const cubePositions = cube.getAttribute("position");
+    const cubeNormals = cube.getAttribute("normal");
+    const cubeColors = cube.getAttribute("color");
+    expect(cubePositions.count).toBe(24);
+    expect(cube.index?.count).toBe(box.indices.length);
+    for (let face = 0; face < box.indices.length / 3; face++) {
+      const ids = [0, 1, 2].map((corner) => cube.index!.getX(face * 3 + corner));
+      const firstNormal = [cubeNormals.getX(ids[0]), cubeNormals.getY(ids[0]), cubeNormals.getZ(ids[0])];
+      for (const id of ids.slice(1)) {
+        expect([cubeNormals.getX(id), cubeNormals.getY(id), cubeNormals.getZ(id)]).toEqual(firstNormal);
+      }
+      for (let corner = 0; corner < 3; corner++) {
+        const original = box.indices[face * 3 + corner];
+        const output = ids[corner];
+        expect([cubePositions.getX(output), cubePositions.getY(output), cubePositions.getZ(output)])
+          .toEqual(box.positions.slice(original * 3, original * 3 + 3));
+        const colorAt = original * 3;
+        const expected = new Color().setRGB(colored.vertex_colors[colorAt], colored.vertex_colors[colorAt + 1],
+          colored.vertex_colors[colorAt + 2], "srgb").toArray();
+        [cubeColors.getX(output), cubeColors.getY(output), cubeColors.getZ(output)]
+          .forEach((component, channel) => expect(component).toBeCloseTo(expected[channel], 6));
+      }
+    }
+    expect(cubeNormals.getX(cube.index!.getX(0))).toBeCloseTo(-1);
+    expect(cubeNormals.getX(cube.index!.getX(6))).toBeCloseTo(1);
+    cube.dispose();
+
+    const segments = 32;
+    const positions = Array.from({ length: segments }, (_, index) => {
+      const angle = 2 * Math.PI * index / segments;
+      return [Math.cos(angle), Math.sin(angle), -1, Math.cos(angle), Math.sin(angle), 1];
+    }).flat();
+    const indices = Array.from({ length: segments }, (_, index) => {
+      const bottom = index * 2;
+      const next = ((index + 1) % segments) * 2;
+      return [bottom, next, next + 1, bottom, next + 1, bottom + 1];
+    }).flat();
+    const curved = sourceGeometry({ positions, indices });
+    expect(curved.getAttribute("position").count).toBe(segments * 2);
+    expect(curved.getAttribute("normal").getX(0)).toBeGreaterThan(0.98);
+    expect(Math.abs(curved.getAttribute("normal").getY(0))).toBeLessThan(0.1);
+    curved.dispose();
   });
 });
 

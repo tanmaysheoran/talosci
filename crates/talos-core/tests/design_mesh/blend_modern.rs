@@ -126,6 +126,74 @@ fn blender_50_wide_header_reads_attribute_storage_and_nodetree_block() {
 }
 
 #[test]
+fn blender_53_uses_saved_root_object_components_when_world_matrix_is_absent() {
+    let scene = blend::scene(&blend_50_fixture::blend_53_components()).unwrap();
+    assert_eq!(scene["up_axis"], "z");
+    let object = &scene["objects"][0];
+    assert_eq!(object["properties"]["blender_version"], 503);
+    assert_eq!(object["properties"]["world_x"], 1.0);
+    assert_eq!(object["properties"]["world_y"], 2.0);
+    assert_eq!(object["properties"]["world_z"], 3.0);
+    assert_eq!(object["triangle_count"], 1);
+    let positions: Vec<_> = scene["geometry"]["positions"]
+        .as_array()
+        .unwrap()
+        .chunks_exact(3)
+        .map(|xyz| {
+            [
+                xyz[0].as_f64().unwrap(),
+                xyz[1].as_f64().unwrap(),
+                xyz[2].as_f64().unwrap(),
+            ]
+        })
+        .collect();
+    assert_eq!(positions.len(), 3);
+    for (actual, expected) in
+        positions
+            .iter()
+            .zip([[1.0, 2.0, 3.0], [1.0, 4.0, 3.0], [0.0, 2.0, 3.0]])
+    {
+        for (&actual, expected) in actual.iter().zip(expected) {
+            near(actual, expected, 1e-6);
+        }
+    }
+}
+
+#[test]
+fn blender_53_rejects_unresolved_parenting_and_constraints() {
+    for (bytes, reason) in [
+        (blend_50_fixture::blend_53_parented(), "parented objects"),
+        (
+            blend_50_fixture::blend_53_constrained(),
+            "constrained objects",
+        ),
+    ] {
+        assert!(blend::scene(&bytes).unwrap_err().contains(reason));
+    }
+}
+
+#[test]
+fn blender_53_rejects_non_identity_delta_transforms() {
+    for bytes in blend_50_fixture::blend_53_unsupported_deltas() {
+        assert!(blend::scene(&bytes)
+            .unwrap_err()
+            .contains("delta transforms"));
+    }
+}
+
+#[test]
+fn blender_53_reflected_scale_flips_triangle_winding() {
+    let scene = blend::scene(&blend_50_fixture::blend_53_reflected()).unwrap();
+    let indices: Vec<_> = scene["geometry"]["indices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|index| index.as_u64().unwrap())
+        .collect();
+    assert_eq!(indices, [0, 2, 1]);
+}
+
+#[test]
 fn zstd_rejects_expansion_bomb_and_truncated_stream() {
     let payload = vec![0u8; 64 * 1024 * 1024 + 4096];
     let bomb = zstd::encode_all(&payload[..], 1).unwrap();

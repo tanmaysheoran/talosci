@@ -16,6 +16,7 @@ from talos_ci._native import StorageDurabilityError
 from talos_ci.server.accounts import ROLE_LEVELS
 from talos_ci.server.auth import CurrentUser, role_for
 from talos_ci.server.collab_settings import _collab
+from talos_ci.server.project_registry import open_project
 from talos_ci.server.webhooks import schedule_repo_webhooks
 from talos_ci.server.workspaces import (
     _scratch_owner,
@@ -475,14 +476,14 @@ def reconcile_pending_merges_on_startup(projects) -> None:
     """Re-verify GC pins for pending merges and clean up incomplete scratch stubs on startup."""
     for entry in projects.list():
         try:
-            repo = TalosRepository.open(entry.path)
+            repo = open_project(entry)
         except (HTTPException, RuntimeError, OSError):
             continue
         merges_dir = repo.root / ".talos" / "workbench-merges"
-        if not merges_dir.is_dir():
+        if merges_dir.is_symlink() or not merges_dir.is_dir():
             continue
         for item in merges_dir.iterdir():
-            if not item.is_dir():
+            if item.is_symlink() or not item.is_dir():
                 continue
             worktree = item / "worktree"
             state = read_merge_state(item)

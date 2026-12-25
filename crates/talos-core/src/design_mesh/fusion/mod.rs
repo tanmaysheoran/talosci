@@ -2,8 +2,18 @@ mod archive;
 mod asm_brep;
 mod asm_surfaces;
 mod mesh_blobs;
+mod ogs_archive;
+mod ogs_mesh;
+mod ogs_package;
+mod ogs_protein;
+mod ogs_world;
+mod preview;
 mod sab_tokenizer;
 
+#[cfg(test)]
+mod ogs_packed_tests;
+#[cfg(test)]
+mod ogs_tests;
 #[cfg(test)]
 mod test_builders;
 #[cfg(test)]
@@ -35,6 +45,16 @@ pub fn scene(bytes: &[u8]) -> std::result::Result<Value, String> {
     if bytes.len() > MAX_INPUT {
         return Err("Fusion archive exceeds the 32 MiB input limit".into());
     }
+    match ogs_archive::scene(bytes) {
+        Some(Ok(scene)) => Ok(scene),
+        Some(Err(cache_error)) => legacy_scene(bytes).map_err(|error| {
+            format!("no_3d_geometry: Fusion display cache unavailable ({cache_error}); {error}")
+        }),
+        None => legacy_scene(bytes),
+    }
+}
+
+fn legacy_scene(bytes: &[u8]) -> std::result::Result<Value, String> {
     let extracted = archive::extract_archive(bytes)?;
     let (bodies, units, warnings) = collect_bodies(&extracted)?;
     if bodies.is_empty() {
@@ -86,7 +106,7 @@ pub fn preview_png(bytes: &[u8]) -> std::result::Result<Vec<u8>, String> {
     if bytes.len() > MAX_INPUT {
         return Err("Fusion archive exceeds the 32 MiB input limit".into());
     }
-    archive::extract_preview_png(bytes)
+    preview::extract_preview_png(bytes)
 }
 
 fn collect_bodies(

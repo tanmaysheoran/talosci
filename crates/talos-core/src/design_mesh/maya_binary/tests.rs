@@ -1,5 +1,8 @@
 use super::scene;
 
+#[path = "tests/extended.rs"]
+mod extended;
+
 fn chunk(tag: &[u8; 4], payload: &[u8], wide: bool) -> Vec<u8> {
     let mut out = Vec::from(&tag[..]);
     if wide {
@@ -235,78 +238,6 @@ fn cmp_chunks_edge_pairs_and_radian_pivot_transform() {
 }
 
 #[test]
-fn procedural_cube_plane_shading_visibility_and_script_warning() {
-    let f = false;
-    let bc: Vec<u8> = [0.25f32, 0.5, 0.0]
-        .iter()
-        .flat_map(|c| c.to_be_bytes())
-        .collect();
-    let cube = [
-        crea("polyCube1", None, f),
-        attr(b"DBLE", "w", &2.0f64.to_be_bytes(), f),
-        attr(b"DBLE", "h", &3.0f64.to_be_bytes(), f),
-        attr(b"DBLE", "d", &4.0f64.to_be_bytes(), f),
-    ];
-    let plane = [
-        crea("polyPlane1", None, f),
-        attr(b"LONG", "sw", &2i32.to_be_bytes(), f),
-        attr(b"LONG", "sh", &3i32.to_be_bytes(), f),
-    ];
-    let kids = [
-        head("2024", "mm", "deg", f),
-        group(b"PCUB", &cube, f),
-        group(b"PPLN", &plane, f),
-        group(b"DMSH", &[crea("cubeShape", None, f)], f),
-        group(b"DMSH", &[crea("planeShape", None, f)], f),
-        group(
-            b"DMSH",
-            &[crea("origShape", None, f), attr(b"BOOL", "io", &[1], f)],
-            f,
-        ),
-        group(
-            b"XFRM",
-            &[crea("hGrp", None, f), attr(b"BOOL", "v", &[0], f)],
-            f,
-        ),
-        group(b"DMSH", &[crea("hShape", Some("hGrp"), f)], f),
-        group(
-            b"DPLY",
-            &[crea("layer1", None, f), attr(b"BOOL", "v", &[0], f)],
-            f,
-        ),
-        group(b"DMSH", &[crea("layerShape", None, f)], f),
-        group(
-            b"STDS",
-            &[crea("aiMat", None, f), attr(b"FLT3", "bc", &bc, f)],
-            f,
-        ),
-        group(b"SHSE", &[crea("aiSG", None, f)], f),
-        group(b"SCRP", &[crea("badScript", None, f)], f),
-        cons("polyCube1.outMesh", "cubeShape.inMesh", f),
-        cons("polyPlane1.out", "planeShape.inMesh", f),
-        cons("aiMat.outColor", "aiSG.surfaceShader", f),
-        cons("cubeShape.iog", "aiSG.dsm", f),
-        cons("layer1.drawInfo", "layerShape.drawOverride", f),
-    ];
-    let val = scene(&group(b"Maya", &kids, f)).unwrap();
-    let objs = val["objects"].as_array().unwrap();
-    assert_eq!((val["units"].as_str(), objs.len()), (Some("mm"), 2));
-    assert_eq!(
-        (&objs[0]["triangle_count"], &objs[0]["material"]),
-        (&12.into(), &"aiMat".into())
-    );
-    assert_eq!(objs[1]["triangle_count"], 12);
-    let vc = val["geometry"]["vertex_colors"].as_array().unwrap();
-    assert!((vc[0].as_f64().unwrap() - 0.537_098_7).abs() < 1e-4);
-    assert!((vc[1].as_f64().unwrap() - 0.735_356_9).abs() < 1e-4);
-    assert!(val["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|w| w.as_str().unwrap().contains("inert")));
-}
-
-#[test]
 fn rejects_malformed_truncated_oob_and_cyclic_inputs() {
     let f = false;
     let tri = f32s(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
@@ -317,7 +248,7 @@ fn rejects_malformed_truncated_oob_and_cyclic_inputs() {
     assert!(scene(&empty).is_err());
     assert!(scene(&empty[..empty.len() - 4]).is_err());
     let mut bad8 = group(b"Maya", &[head("2024", "cm", "deg", true)], true);
-    bad8[4] = 1;
+    bad8[8..16].copy_from_slice(&u64::MAX.to_be_bytes());
     assert!(scene(&bad8).is_err());
     let ov = [
         crea("ov", None, f),
@@ -346,5 +277,26 @@ fn rejects_malformed_truncated_oob_and_cyclic_inputs() {
         group(b"XFRM", &[crea("a", Some("b"), f)], f),
         group(b"XFRM", &[crea("b", Some("a"), f)], f),
     );
-    assert!(scene(&group(b"Maya", &[head("2024", "cm", "deg", f), a, b], f)).is_err());
+    let error = scene(&group(b"Maya", &[head("2024", "cm", "deg", f), a, b], f))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("cyclic parent hierarchy"), "{error}");
+}
+
+#[test]
+fn dag_parent_depth_is_bounded() {
+    let mut children = vec![head("2024", "cm", "deg", false)];
+    for index in 0..=super::MAX_DAG_DEPTH {
+        let name = format!("dag{index}");
+        let parent = index.checked_sub(1).map(|parent| format!("dag{parent}"));
+        children.push(group(
+            b"XFRM",
+            &[crea(&name, parent.as_deref(), false)],
+            false,
+        ));
+    }
+    let error = scene(&group(b"Maya", &children, false))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("Maya DAG parent depth exceeded"), "{error}");
 }

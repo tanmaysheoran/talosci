@@ -1,38 +1,74 @@
 mod display_lists;
+mod native_assembly;
+mod native_display;
 mod parasolid;
+mod preview;
+mod references;
 mod streams;
 
 use std::collections::{BTreeMap, HashSet};
-use std::io::Write;
 
-use flate2::write::ZlibEncoder;
-use flate2::Compression;
 use serde_json::{Map, Value};
 
-use crate::formats::container::compression::crc32;
+use crate::formats::input::find;
 
 use super::geom::{apply, det3};
-use super::{Result, Scene};
+use super::{Result, Scene, MAX_OBJECTS, MAX_TRIANGLES, MAX_VERTICES};
 
-const NO_3D_ERR: &str =
-    "no_3d_geometry: SOLIDWORKS file contains no cached 3D tessellation or readable BRep";
+const NO_3D_ERR: &str = "no_3d_geometry: no supported SOLIDWORKS 3D geometry is available";
 const FEATURE_TREE_WARNING: &str =
     "Cached display geometry is shown; the SOLIDWORKS parametric feature tree was not evaluated.";
 const DEFAULT_COLOR: [f32; 3] = [0.75, 0.78, 0.82];
-const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 const MAX_PROPS: usize = 128;
 const MAX_WARNINGS: usize = 128;
-const MAX_DIM: u32 = 2048;
 
 /// Extract a bounded static engineering scene from a SOLIDWORKS document.
 pub fn scene(bytes: &[u8]) -> std::result::Result<Value, String> {
     let extracted = streams::extract(bytes, streams::Mode::Scene)?;
+    let drawing = extracted.drawing
+        || extracted
+            .display_streams
+            .iter()
+            .any(|(_, data)| data.starts_with(native_display::DRAWING_HEADER));
     let mut display_meshes = Vec::new();
-    for stream in &extracted.display_streams {
-        display_meshes.extend(display_lists::parse_stream(&stream.0, &stream.1));
+    let (mut vertices, mut triangles) = (0, 0);
+    for (name, data) in &extracted.display_streams {
+        let meshes = if data.starts_with(native_display::HEADER) {
+            if let Some(marker) = find(data, native_assembly::ASSEMBLY) {
+                native_assembly::parse(name, data, marker).unwrap_or_default()
+            } else {
+                native_display::parse_part(name, data).unwrap_or_default()
+            }
+        } else if drawing {
+            continue;
+        } else {
+            display_lists::parse_stream(name, data)
+        };
+        for mesh in meshes {
+            vertices += mesh.vertices.len();
+            triangles += mesh.triangles.len();
+            if display_meshes.len() == MAX_OBJECTS
+                || vertices > MAX_VERTICES
+                || triangles > MAX_TRIANGLES
+            {
+                return Err(
+                    "no_3d_geometry: SOLIDWORKS display geometry exceeds the scene limit".into(),
+                );
+            }
+            display_meshes.push(mesh);
+        }
     }
     if !display_meshes.is_empty() {
-        return build_display_scene(&extracted, display_meshes);
+        return build_display_scene(&extracted, display_meshes).map_err(|error| {
+            if error.starts_with("no_3d_geometry:") {
+                error
+            } else {
+                format!("no_3d_geometry: {error}")
+            }
+        });
+    }
+    if drawing {
+        return Err(NO_3D_ERR.into());
     }
     let (mut ps_warnings, mut ps_meshes) = (Vec::new(), Vec::new());
     for stream in &extracted.partition_streams {
@@ -49,26 +85,16 @@ pub fn scene(bytes: &[u8]) -> std::result::Result<Value, String> {
 /// Extract an embedded preview PNG from a SOLIDWORKS document.
 pub fn preview_png(bytes: &[u8]) -> std::result::Result<Vec<u8>, String> {
     let extracted = streams::extract(bytes, streams::Mode::Preview)?;
-    if let Some(ref png) = extracted.preview_png {
-        if png.starts_with(PNG_SIG) && validate_png(png) {
-            return Ok(png.clone());
-        }
-        if let Ok(converted) = dib_to_png(png) {
-            return Ok(converted);
-        }
-    }
-    if let Some(ref dib) = extracted.preview_dib {
-        if dib.starts_with(PNG_SIG) && validate_png(dib) {
-            return Ok(dib.clone());
-        }
-        return dib_to_png(dib);
-    }
-    Err("SOLIDWORKS file contains no valid preview image".into())
+    [extracted.preview_png, extracted.preview_dib]
+        .iter()
+        .flatten()
+        .find_map(|preview| preview::decode(preview).ok())
+        .ok_or_else(|| "SOLIDWORKS file contains no valid preview image".into())
 }
 
 /// Extract referenced relative part or sub-assembly names from a SOLIDWORKS assembly.
 pub fn assembly_references(bytes: &[u8]) -> std::result::Result<Vec<String>, String> {
-    streams::extract_references(bytes)
+    references::extract(bytes)
 }
 
 fn build_display_scene(
@@ -220,122 +246,8 @@ fn unique_id(name: &str, idx: usize, used: &mut HashSet<String>) -> String {
     }
 }
 
-fn validate_png(data: &[u8]) -> bool {
-    if data.len() > streams::MAX_PREVIEW_BYTES || data.len() < 33 || !data.starts_with(PNG_SIG) {
-        return false;
-    }
-    let (mut pos, mut ihdr, mut idat) = (8usize, false, false);
-    while pos + 12 <= data.len() {
-        let len =
-            u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
-        let kind = &data[pos + 4..pos + 8];
-        let Some(end) = pos.checked_add(8).and_then(|s| s.checked_add(len)) else {
-            return false;
-        };
-        let Some(next) = end.checked_add(4) else {
-            return false;
-        };
-        if next > data.len() {
-            return false;
-        }
-        let sum = u32::from_be_bytes([data[end], data[end + 1], data[end + 2], data[end + 3]]);
-        if crc32(&data[pos + 4..end]) != sum {
-            return false;
-        }
-        if !ihdr {
-            if kind != b"IHDR" || len != 13 {
-                return false;
-            }
-            let w =
-                u32::from_be_bytes([data[pos + 8], data[pos + 9], data[pos + 10], data[pos + 11]]);
-            let h = u32::from_be_bytes([
-                data[pos + 12],
-                data[pos + 13],
-                data[pos + 14],
-                data[pos + 15],
-            ]);
-            if w == 0 || h == 0 || w > 16_384 || h > 16_384 {
-                return false;
-            }
-            ihdr = true;
-        } else if kind == b"IDAT" {
-            idat = true;
-        } else if kind == b"IEND" {
-            return len == 0 && idat && next == data.len();
-        }
-        pos = next;
-    }
-    false
-}
-
-fn dib_to_png(raw: &[u8]) -> Result<Vec<u8>> {
-    let u32_le = |o: usize| u32::from_le_bytes([raw[o], raw[o + 1], raw[o + 2], raw[o + 3]]);
-    let i32_le = |o: usize| i32::from_le_bytes([raw[o], raw[o + 1], raw[o + 2], raw[o + 3]]);
-    let u16_le = |o: usize| u16::from_le_bytes([raw[o], raw[o + 1]]);
-    let (hdr, px) = if raw.starts_with(b"BM") && raw.len() >= 54 {
-        (14usize, u32_le(10) as usize)
-    } else if raw.len() >= 40 {
-        (0usize, 40usize)
-    } else {
-        return Err("preview image is not a supported BMP or DIB".into());
-    };
-    if hdr + 40 > raw.len() || u32_le(hdr) != 40 {
-        return Err("unsupported DIB header size".into());
-    }
-    let (wi, hi, planes, bpp, comp) = (
-        i32_le(hdr + 4),
-        i32_le(hdr + 8),
-        u16_le(hdr + 12),
-        u16_le(hdr + 14),
-        u32_le(hdr + 16),
-    );
-    if wi <= 0 || hi == 0 || planes != 1 || comp != 0 || !matches!(bpp, 24 | 32) {
-        return Err("unsupported BMP/DIB format".into());
-    }
-    let (w, h, top_down) = (wi as u32, hi.unsigned_abs(), hi < 0);
-    if w > MAX_DIM || h > MAX_DIM {
-        return Err("BMP/DIB dimensions out of range".into());
-    }
-    let step = usize::from(bpp / 8);
-    let stride = (w as usize * step).next_multiple_of(4);
-    let need = stride.checked_mul(h as usize).ok_or("BMP size overflow")?;
-    if px < hdr + 40 || px.checked_add(need).is_none_or(|e| e > raw.len()) {
-        return Err("BMP/DIB pixel buffer is truncated".into());
-    }
-    let mut scanlines = Vec::with_capacity(h as usize * (1 + w as usize * 3));
-    for y in 0..h as usize {
-        let sy = if top_down { y } else { h as usize - 1 - y };
-        let row = &raw[px + sy * stride..];
-        scanlines.push(0u8);
-        for x in 0..w as usize {
-            scanlines.extend_from_slice(&[row[x * step + 2], row[x * step + 1], row[x * step]]);
-        }
-    }
-    let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
-    enc.write_all(&scanlines).map_err(|e| e.to_string())?;
-    let idat = enc.finish().map_err(|e| e.to_string())?;
-    let mut ihdr = Vec::with_capacity(13);
-    ihdr.extend_from_slice(&w.to_be_bytes());
-    ihdr.extend_from_slice(&h.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
-    let mut png = PNG_SIG.to_vec();
-    put_chunk(&mut png, b"IHDR", &ihdr);
-    put_chunk(&mut png, b"IDAT", &idat);
-    put_chunk(&mut png, b"IEND", &[]);
-    if png.len() > streams::MAX_PREVIEW_BYTES {
-        return Err("encoded preview PNG exceeds 8 MiB limit".into());
-    }
-    Ok(png)
-}
-
-fn put_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-    let start = out.len();
-    out.extend_from_slice(kind);
-    out.extend_from_slice(data);
-    let sum = crc32(&out[start..]);
-    out.extend_from_slice(&sum.to_be_bytes());
-}
-
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod native_tests;

@@ -4,10 +4,6 @@ from pathlib import Path
 
 import typer
 
-from talos_ci import (
-    TalosRepository,
-)
-
 from .application import (
     _open_repo,
     _require_cli_extra,
@@ -31,7 +27,11 @@ def ui(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
 ) -> None:
-    """Launch the local engineering Workbench (requires the server extra)."""
+    """Launch the local engineering Workbench (requires the server extra).
+
+    In Projects, remove a folder from the list or permanently delete the
+    project, its files and local history after confirming the project name.
+    """
     import webbrowser
 
     _require_cli_extra("server")
@@ -39,13 +39,7 @@ def ui(
 
     from talos_ci.server import ServerSettings, create_app
 
-    initial = repo_path
-    if initial is None:
-        try:
-            initial = TalosRepository.open().root
-        except RuntimeError:
-            pass
-    settings = ServerSettings(initial_project=initial)
+    settings = ServerSettings(initial_project=repo_path or ".", initial_project_explicit=repo_path is not None)
     if host not in {"0.0.0.0", "::"}:
         from dataclasses import replace
 
@@ -55,7 +49,7 @@ def ui(
     console.print(f"Starting [bold cyan]TalosCI Workbench[/bold cyan] at {url}")
     if open_browser:
         webbrowser.open(url)
-    uvicorn.run(web_app, host=host, port=port)
+    uvicorn.run(web_app, host=host, port=port, proxy_headers=False)
 
 
 @app.command()

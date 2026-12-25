@@ -1,18 +1,17 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use crate::formats::container::cfb::{self, CompoundFile};
 use crate::formats::container::compression::unzlib;
 use crate::formats::container::inflate::inflate;
 use crate::formats::container::xml::{decode, Event, Reader};
-use crate::formats::input::{find, Budget, Limits, Stop};
-use crate::formats::solidworks_blocks::{read, scan};
+use crate::formats::input::{Budget, Limits, Stop};
+use crate::formats::solidworks_blocks::next_header;
 
 use super::super::MAX_INPUT;
 
-const BLOCK_MARKER: &[u8] = b"\x14\x00\x06\x00\x08\x00";
 const MAX_MEMBER: usize = 32 << 20;
 pub(super) const MAX_PREVIEW_BYTES: usize = 8 << 20;
-const MAX_REFS: usize = 256;
+const DRAWING: &str = "DWG/DWG_HEADER";
 const DOC_STREAMS: &[&str] = &[
     "isolidworksinformation.xml",
     "swxmlcontents",
@@ -40,6 +39,7 @@ pub(super) type Named = (String, Vec<u8>);
 pub(super) struct Extracted {
     pub(super) container: &'static str,
     pub(super) config_count: usize,
+    pub(super) drawing: bool,
     pub(super) display_streams: Vec<Named>,
     pub(super) partition_streams: Vec<Named>,
     pub(super) custom_properties: BTreeMap<String, String>,
@@ -89,16 +89,11 @@ fn is_partition(path: &str) -> bool {
 fn is_props(p: &str) -> bool {
     p.eq_ignore_ascii_case("docprops/custom.xml")
 }
-fn is_known(n: &str) -> bool {
-    is_doc(n)
-        || is_display(n)
-        || is_partition(n)
-        || is_props(n)
-        || matches!(base_lower(n).as_str(), "previewpng" | "preview")
-}
 fn wanted(n: &str, mode: Mode) -> bool {
     match mode {
-        Mode::Scene => is_display(n) || is_partition(n) || is_props(n),
+        Mode::Scene => {
+            is_display(n) || is_partition(n) || is_props(n) || n.eq_ignore_ascii_case(DRAWING)
+        }
         Mode::Preview => matches!(base_lower(n).as_str(), "previewpng" | "preview"),
         Mode::Refs => {
             matches!(base_lower(n).as_str(), "header2" | "swxmlcontents")
@@ -175,34 +170,44 @@ fn load_streams(
         }
         return Ok(("compound_file", cfgs, streams));
     }
-    if find(bytes, BLOCK_MARKER).is_none() {
+    let mut blocks = Vec::new();
+    let mut at = 0;
+    while let Some(block) = next_header(bytes, &mut at, budget).map_err(stop_msg)? {
+        if blocks.len() == budget.limits.archive_entries {
+            return Err("the SOLIDWORKS file has too many block headers".into());
+        }
+        blocks.push(block);
+    }
+    if blocks.is_empty() {
         return Err("unrecognized SOLIDWORKS container format".into());
     }
-    let mut blocks = scan(bytes, is_known, budget).map_err(stop_msg)?;
-    if !blocks.iter().any(|b| is_doc(&b.name)) {
-        blocks = scan(bytes, is_doc, budget).map_err(stop_msg)?;
-    }
-    let (pi, proof) = blocks
+    let (proof_index, rotation, proof) = blocks
         .iter()
         .enumerate()
-        .filter(|(_, b)| is_doc(&b.name))
-        .min_by_key(|(_, b)| b.size)
-        .ok_or_else(|| "block container has no SOLIDWORKS document streams".to_string())?;
-    let pdata = read(bytes, proof, budget).map_err(stop_msg)?;
+        .find_map(|(index, block)| {
+            let rotation = (0..8).find(|&r| block.name(r).is_some_and(|name| is_doc(&name)))?;
+            let proof = block.read_verified(budget).ok()?;
+            Some((index, rotation, proof))
+        })
+        .ok_or("block container has no verified SOLIDWORKS document stream")?;
+    let mut proof = Some(proof);
     let mut streams = Vec::new();
-    for (idx, b) in blocks.iter().enumerate() {
-        count_cfg(&b.name, &mut cfgs);
-        if !wanted(&b.name, mode) {
-            continue;
-        }
-        let d = if idx == pi {
-            pdata.clone()
-        } else if let Ok(v) = read(bytes, b, budget) {
-            v
-        } else {
+    for (index, block) in blocks.iter().enumerate() {
+        let Some(name) = block.name(rotation) else {
             continue;
         };
-        streams.push((b.name.clone(), d));
+        count_cfg(&name, &mut cfgs);
+        if !wanted(&name, mode) {
+            continue;
+        }
+        let data = if index == proof_index {
+            proof.take()
+        } else {
+            block.read_verified(budget).ok()
+        };
+        if let Some(data) = data {
+            streams.push((name, data));
+        }
     }
     Ok(("block_container", cfgs, streams))
 }
@@ -231,6 +236,7 @@ pub(super) fn extract(bytes: &[u8], mode: Mode) -> Result<Extracted, String> {
                 let d = decompress_maybe(&name, data, &mut budget)?;
                 out.ref_streams.push((name, d));
             }
+            Mode::Scene if name.eq_ignore_ascii_case(DRAWING) => out.drawing = true,
             Mode::Scene if is_props(&name) => {
                 out.custom_properties = parse_props(&data, &budget).unwrap_or_default();
             }
@@ -275,72 +281,4 @@ fn parse_props(raw: &[u8], budget: &Budget) -> Result<BTreeMap<String, String>, 
         }
     }
     Ok(props)
-}
-
-pub(super) fn extract_references(bytes: &[u8]) -> Result<Vec<String>, String> {
-    let ext = extract(bytes, Mode::Refs)?;
-    let (mut out, mut seen) = (Vec::new(), HashSet::new());
-    for (_, data) in &ext.ref_streams {
-        let mut i = 0usize;
-        while i < data.len() && out.len() < MAX_REFS {
-            if is_delim(data[i]) {
-                i += 1;
-                continue;
-            }
-            let start = i;
-            while i < data.len() && !is_delim(data[i]) {
-                i += 1;
-            }
-            if let Ok(t) = std::str::from_utf8(&data[start..i]) {
-                push_ref(t, &mut out, &mut seen);
-            }
-        }
-        for off in [0usize, 1] {
-            let mut units = Vec::new();
-            let it = data[off..]
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
-            for u in it.chain([0]) {
-                if out.len() >= MAX_REFS {
-                    break;
-                }
-                if u > 0x7e || is_delim(u as u8) {
-                    if units.len() >= 8 {
-                        push_ref(&String::from_utf16_lossy(&units), &mut out, &mut seen);
-                    }
-                    units.clear();
-                } else {
-                    units.push(u);
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
-fn is_delim(b: u8) -> bool {
-    b == 0 || b >= 0x7f || b"\"'<>;|,*\n\r\t?".contains(&b)
-}
-
-fn push_ref(raw: &str, out: &mut Vec<String>, seen: &mut HashSet<String>) {
-    let s = raw.trim();
-    if out.len() >= MAX_REFS || s.len() > 512 || s.chars().any(char::is_control) {
-        return;
-    }
-    let bad = s.starts_with(['/', '\\'])
-        || s.contains(':')
-        || s.split(['/', '\\']).any(|p| p.is_empty() || p == "..");
-    let chosen = if bad {
-        s.rsplit(['/', '\\']).next().unwrap_or("")
-    } else {
-        s
-    };
-    let low = chosen.to_ascii_lowercase();
-    let ok = low
-        .strip_suffix(".sldprt")
-        .or_else(|| low.strip_suffix(".sldasm"))
-        .is_some_and(|st| !st.is_empty());
-    if ok && !chosen.contains(':') && !matches!(chosen, "." | "..") && seen.insert(low) {
-        out.push(chosen.to_string());
-    }
 }

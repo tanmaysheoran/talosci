@@ -3,7 +3,15 @@ use super::nodes::Document;
 use super::{primitive_mesh, Result, MAX_TRIANGLES, MAX_VERTICES};
 use std::collections::BTreeMap;
 
+#[path = "mesh/edges.rs"]
+mod edges;
+mod emit;
+#[path = "mesh/serialized.rs"]
+mod serialized;
+pub(super) use emit::emit_mesh;
+
 const MAX_FACE_EDGES: usize = 128;
+pub(super) const OMITTED_HOLES_ERROR: &str = "Maya polygons with holes were omitted";
 
 pub(super) struct MeshData {
     pub positions: Vec<[f64; 3]>,
@@ -14,7 +22,14 @@ pub(super) struct MeshData {
 pub(super) fn decode_mesh(doc: &Document<'_>, node_idx: usize) -> Result<Option<MeshData>> {
     let (mut verts, mut tweaks, mut edges, mut face_blobs) =
         (BTreeMap::new(), Vec::new(), BTreeMap::new(), Vec::new());
+    let cached_input_safe = !has_input_history(doc, node_idx);
     for chunk in &doc.nodes[node_idx].geom_chunks {
+        if &chunk.tag == b"MESH" {
+            if let Some(data) = serialized::decode(chunk.body, cached_input_safe)? {
+                return Ok(Some(data));
+            }
+            continue;
+        }
         let (attr, body) = if &chunk.tag == b"CMP#" {
             let Some((a, b)) = split_cmp(chunk.body) else {
                 continue;
@@ -32,7 +47,7 @@ pub(super) fn decode_mesh(doc: &Document<'_>, node_idx: usize) -> Result<Option<
                 let (s, items) = decode_vec3_list(body)?;
                 tweaks.extend(items.into_iter().enumerate().map(|(o, d)| (s + o, d)));
             }
-            (b"EDGE", _) | (b"CMP#", "ed" | "edge") => decode_edges_into(body, &mut edges)?,
+            (b"EDGE", _) | (b"CMP#", "ed" | "edge") => edges::decode_into(body, &mut edges)?,
             (b"FACE" | b"POLY", _) => face_blobs.push((&chunk.tag, body)),
             (b"CMP#", "fc" | "face") => face_blobs.push((b"FACE", body)),
             _ => {}
@@ -72,6 +87,18 @@ pub(super) fn decode_mesh(doc: &Document<'_>, node_idx: usize) -> Result<Option<
         faces,
         generator: None,
     }))
+}
+
+fn has_input_history(doc: &Document<'_>, node_idx: usize) -> bool {
+    let node = &doc.nodes[node_idx];
+    let has_tweak_data = node.geom_chunks.iter().any(|chunk| {
+        if &chunk.tag == b"PNTS" {
+            return true;
+        }
+        &chunk.tag == b"CMP#"
+            && split_cmp(chunk.body).is_some_and(|(attr, _)| matches!(attr, "pt" | "pnts"))
+    });
+    doc.cached_input_blocked.contains(&node.name) || has_tweak_data
 }
 
 fn split_cmp(body: &[u8]) -> Option<(&str, &[u8])> {
@@ -172,45 +199,6 @@ fn decode_vec3_list(bytes: &[u8]) -> Result<(usize, Vec<[f64; 3]>)> {
     Ok((start, out))
 }
 
-fn decode_edges_into(bytes: &[u8], target: &mut BTreeMap<usize, [usize; 2]>) -> Result<()> {
-    let pair_ok = |b: &[u8]| {
-        b.chunks_exact(8).all(|c| {
-            let (a, d) = (read_i32_be(&c[0..4]), read_i32_be(&c[4..8]));
-            a >= 0 && d >= 0 && a != d && (a as usize) < MAX_VERTICES && (d as usize) < MAX_VERTICES
-        })
-    };
-    let triple_ok = |c: &[u8]| {
-        let (a, b, f) = (
-            read_i32_be(&c[0..4]),
-            read_i32_be(&c[4..8]),
-            read_i32_be(&c[8..12]),
-        );
-        a >= 0 && b >= 0 && a != b && (f == 0 || f == 1)
-    };
-    let (start, body, stride) = match range_header(bytes) {
-        Some((s, e, r)) if r.len() == (e - s + 1).saturating_mul(12) => (s, r, 12usize),
-        _ if bytes.len() % 12 == 0
-            && (bytes.len() % 8 != 0 || bytes.chunks_exact(12).all(triple_ok)) =>
-        {
-            (0, bytes, 12)
-        }
-        _ if bytes.len() % 8 == 0 && pair_ok(bytes) => (0, bytes, 8),
-        Some((s, e, r)) if r.len() == (e - s + 1).saturating_mul(8) => (s, r, 8),
-        _ => return Err("Maya edge buffer has invalid byte length".into()),
-    };
-    if start.saturating_add(body.len() / stride) > MAX_VERTICES {
-        return Err("Maya edge buffer exceeds budget".into());
-    }
-    for (o, c) in body.chunks_exact(stride).enumerate() {
-        let (a, b) = (read_i32_be(&c[0..4]), read_i32_be(&c[4..8]));
-        if a < 0 || b < 0 || a == b {
-            return Err("invalid vertex index in Maya edge buffer".into());
-        }
-        target.insert(start + o, [a as usize, b as usize]);
-    }
-    Ok(())
-}
-
 fn contiguous<T>(rows: BTreeMap<usize, T>) -> Result<Vec<T>> {
     rows.into_iter()
         .enumerate()
@@ -276,7 +264,7 @@ fn decode_face_records(
         if tagged {
             let code = take_slice(body, &mut at, 1)?[0];
             if code == b'h' {
-                return Err("Maya polygons with holes were omitted".into());
+                return Err(OMITTED_HOLES_ERROR.into());
             } else if code == b'm' {
                 let sub = take_slice(body, &mut at, 1)?[0];
                 if matches!(sub, b'u' | b'c') {

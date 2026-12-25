@@ -40,7 +40,11 @@ pub fn scene(bytes: &[u8]) -> Result<Value, String> {
             .strip_suffix(" scene")
     });
     if !header.is_some_and(|version| {
-        !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        version.len() <= 64
+            && version.bytes().next().is_some_and(|b| b.is_ascii_digit())
+            && version
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
     }) {
         return Err("Maya ASCII scene header is missing or malformed".into());
     }

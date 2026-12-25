@@ -2,6 +2,7 @@ use super::*;
 
 impl TalosRepo {
     pub fn lock(&self, raw_path: &str, owner: Option<&str>, reason: &str) -> Result<LockRecord> {
+        let _guard = self.write_lock()?;
         let rel = self.normalize_rel_path(raw_path)?;
         let (branch_opt, _) = self.read_head()?;
         let branch = branch_opt.unwrap_or_else(|| "detached".to_string());
@@ -35,6 +36,7 @@ impl TalosRepo {
     }
 
     pub fn unlock(&self, raw_path: &str, force: bool) -> Result<()> {
+        let _guard = self.write_lock()?;
         let rel = self.normalize_rel_path(raw_path)?;
         if let Some(existing) = self.index.get_lock(&rel)? {
             if !force && !self.owns_lock(&existing.owner) {

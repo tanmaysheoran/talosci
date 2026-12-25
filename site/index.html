@@ -279,10 +279,10 @@
           <tbody>
             <tr class="formats__group"><th colspan="4" scope="colgroup">Modelling and CAD</th></tr>
             <tr data-keys="blender .blend .blend1 .blend2"><th scope="row">Blender</th><td class="mono">.blend .blend1</td><td><span class="tag tag--3d">3D view</span></td><td>Shows saved meshes, transforms and diffuse or Principled BSDF colors from Blender 2.48–5.x files, including Zstd-compressed files and numbered backups.</td></tr>
-            <tr data-keys="autodesk fusion .f3d .f3z"><th scope="row">Autodesk Fusion</th><td class="mono">.f3d .f3z</td><td><span class="tag tag--3d">3D view</span></td><td>Shows ShapeManager BRep and embedded mesh bodies from .f3d and .f3z archives (including Zstd entries), falling back to the saved preview image.</td></tr>
-            <tr data-keys="autodesk maya .ma .mb"><th scope="row">Autodesk Maya</th><td class="mono">.ma .mb</td><td><span class="tag tag--3d">3D view</span></td><td>Shows saved meshes, transforms, primitives and shader colors from both .ma and .mb (FOR4/FOR8) files without running scripts.</td></tr>
+            <tr data-keys="autodesk fusion .f3d .f3z"><th scope="row">Autodesk Fusion</th><td class="mono">.f3d .f3z</td><td><span class="tag tag--3d">3D view</span></td><td>Shows supported OGS display meshes with saved body colors, ShapeManager BRep and embedded mesh bodies from .f3d and .f3z archives, including Zstd entries. A saved image can appear when 3D data is unavailable.</td></tr>
+            <tr data-keys="autodesk maya .ma .mb"><th scope="row">Autodesk Maya</th><td class="mono">.ma .mb</td><td><span class="tag tag--3d">3D view</span></td><td>Shows supported static meshes, transforms, primitives and shader colors from .ma and .mb (FOR4/FOR8) files. Skinning and scripts are not evaluated.</td></tr>
             <tr data-keys="solidworks .sldprt .sldasm .slddrw"><th scope="row">SOLIDWORKS</th><td class="mono">.sldprt .sldasm .slddrw</td><td><span class="tag tag--3d">3D view</span></td><td>Shows cached display tessellations and Parasolid bodies, resolves snapshot-pinned .sldasm sibling parts, and falls back to embedded PNG/DIB previews.</td></tr>
-            <tr data-keys="freecad .fcstd"><th scope="row">FreeCAD</th><td class="mono">.FCStd</td><td><span class="tag tag--3d">3D view</span></td><td>Shows cached BRep triangulations, BMS meshes, placements, styles and fallback primitives directly from the archive.</td></tr>
+            <tr data-keys="freecad .fcstd"><th scope="row">FreeCAD</th><td class="mono">.FCStd</td><td><span class="tag tag--3d">3D view</span></td><td>Shows cached BRep triangulations, BMS meshes, placements and styles. Install the CAD component to tessellate supported shapes without cached triangles.</td></tr>
             <tr data-keys="step and iges .step .stp .p21 .iges .igs"><th scope="row">STEP and IGES</th><td class="mono">.step .stp .p21 .iges .igs</td><td><span class="tag tag--3d">3D view</span></td><td>Shows tessellated geometry and parts with the STEP and IGES component.</td></tr>
           </tbody>
           <tbody>
@@ -358,7 +358,7 @@
           <fieldset>
             <legend>Tools</legend>
             <label><input type="checkbox" value="server"><span>Workbench <small>Browser interface and server</small></span></label>
-            <label><input type="checkbox" value="cad"><span>STEP and IGES <small>3D previews of CAD files</small></span></label>
+            <label><input type="checkbox" value="cad"><span>CAD <small>STEP, IGES and FreeCAD tessellation</small></span></label>
             <label><input type="checkbox" value="fluent"><span>Fluent <small>Meshes and results in the Workbench</small></span></label>
             <label><input type="checkbox" value="mcp"><span>MCP <small>Connect an AI agent with set limits</small></span></label>
             <label><input type="checkbox" value="ci"><span>Pipelines <small>Run checks and build reports</small></span></label>

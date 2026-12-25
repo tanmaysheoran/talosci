@@ -34,10 +34,13 @@ invariants:
   source download and any explicitly opened file viewers. Failed or unsupported previews retain the inspection and download
   when available. The toolbar uses repository locks independently of scene downloads, and explicitly opened source viewers
   keep the normal file viewer registry and edit checks.
+- Local project cards allow removal of stale registrations. Require typed confirmation for deleting a
+  folder and its history. Refresh the shared project list after either action, including the last project.
 - Native engineering scenes declare optional up_axis (y or z), model triangle/vertex/part/dimension metrics,
   wireframe rendering, single-part isolation, and part focus while preserving raycasting over visible geometry only.
 - Engineering surface scenes use source positions, supplied sRGB vertex colors, object triangle ranges and source properties.
-  Field display is separate from source materials. Face samples are constant per triangle and missing vertex samples make the
+  Split rendered normals at sharp corners, copying source colors while preserving triangle order for
+  picking, field values and part ranges. Count source vertices in the inspector. Face samples are constant per triangle and missing vertex samples make the
   affected triangle neutral; vertex values interpolate only inside a fully sampled triangle. The inspector distinguishes field
   association, frame, component and units, keeps distinct series selectable even when their field names match, and exposes
   the source samples for the selected surface. The inspector stacks below the canvas and its toolbar wraps at narrow widths.
@@ -167,6 +170,8 @@ tests:
 - path: web/src/viewers/files/modelGeometry.test.ts
 - path: web/e2e/geometry.spec.ts
 - path: web/e2e/engineering.spec.ts
+- path: web/e2e/project-actions.spec.ts
+- path: web/e2e/engineering-error.spec.ts
 - path: web/src/viewers/engineering/engineering.test.ts
 - path: web/src/core/plugins.test.ts
 - path: web/src/app/plugins.test.ts
@@ -189,6 +194,8 @@ sources:
   web/e2e/geometry.spec.ts: Verify viewport controls and progressive previews, cancellation, retries and older servers in Playwright.
   web/e2e/engineering.spec.ts: Check pinned requests, field readouts, desktop and mobile inspector widths,
     image-only previews, GLB orbit axes, unlit and neutral shading, rendered textures and URI rejection.
+  web/e2e/project-actions.spec.ts: Check local removal, stale entries, typed deletion, mode gating, failure feedback and refresh after success.
+  web/e2e/engineering-error.spec.ts: Check linked export guidance and retry controls on failed native scenes.
   web/e2e/engineeringFixtures.ts: Construct exact GLB triangles with embedded PNG textures and a negative external URI fixture.
   web/e2e/hosted.spec.ts: Verify hosted authentication, pull requests, branch merges, and admin settings in Playwright.
   web/e2e/models.spec.ts: Verify uploaded 3D model inspection, comparison modes, and legality overlays in Playwright.
@@ -285,7 +292,7 @@ sources:
   web/src/pages/BranchesPage.tsx: Summarize local and hosted branches, tracking divergence, and merge actions across projects.
   web/src/pages/CommitsPage.tsx: Filter snapshot history and offer file downloads at matching revisions.
   web/src/pages/ComparePage.tsx: Select base and head revisions to open engineering diffs or create pull requests.
-  web/src/pages/DashboardPage.tsx: List accessible repositories, recent runs, and project creation entry points.
+  web/src/pages/DashboardPage.tsx: List accessible repositories and recent runs, open or create projects and expose local project actions.
   web/src/pages/DiffReviewPage.tsx: Review geometry heatmaps, unified text patches, parameter tables, lap traces, and gates.
   web/src/pages/ModelComparePage.tsx: Compare two 3D model revisions side by side with deviation heatmaps and section cuts.
   web/src/pages/NewProjectPage.tsx: Create new hosted projects defaulting to an empty repository while keeping installed starter templates selectable.
@@ -409,6 +416,10 @@ design_notes:
   - Source colors arrive as sRGB and are converted once to linear values through a lookup table. The solid, wire and ghost
     surfaces share one geometry, and applySurfaceColor swaps its color attribute without discarding the others.
   web/src/viewers/engineering/SceneViewport.tsx:
+  - Bounds and counts describe the displayed geometry. EngineeringViewer shows scene warnings below
+    the viewport so users can identify omitted shapes before relying on those dimensions.
+  - Fit the eight model or selection bounds corners to both perspective axes, accounting for depth and viewport
+    aspect ratio. Recompute the fit on resize. Orient native surface lights with the scene's vertical axis.
   - Respect scene.up_axis (defaulting to Y-up for GLB and Z-up for native scenes) before constructing OrbitControls,
     which caches the rotation axis. Track GLB base wireframe state so toggling wireframe restores original materials.
     Filter raycasts to visible meshes during isolation. Preserve authored unlit colors without tone mapping and use

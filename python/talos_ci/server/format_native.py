@@ -1,5 +1,3 @@
-"""Native 3D scene dispatch, preview fallbacks, assembly resolution, and STEP P21 scenes."""
-
 import base64
 import io
 import json
@@ -11,6 +9,7 @@ from fastapi import HTTPException
 
 from talos_ci import _native
 from talos_ci.cad_tools import cad_capabilities
+from talos_ci.server.format_freecad import freecad_scene
 from talos_ci.server.format_fusion import fusion_scene, validate_png
 from talos_ci.server.format_scene import (
     MAX_JSON,
@@ -24,7 +23,7 @@ MAX_ASSEMBLY_PARTS = 64
 DEFAULT_SW_COLOR = (0.75, 0.78, 0.82)
 DEFAULT_STEP_COLOR = (204.0 / 255.0, 204.0 / 255.0, 204.0 / 255.0)
 _BLEND_BACKUP = re.compile(r"\.blend\d+")
-_SW_PREVIEW_WARNING = "Image only. This SOLIDWORKS file contains no cached 3D geometry."
+_SW_PREVIEW_WARNING = "Image only. No supported interactive 3D geometry is available."
 _PREVIEW_META = {
     "f3z": (
         "fusion-embedded-thumbnail",
@@ -57,9 +56,11 @@ def render_native_scene(
         raise
     except (ValueError, RuntimeError) as exc:
         message = str(exc)
-        if message.startswith("no_3d_geometry:"):
+        if not message.startswith("no_3d_geometry:"):
+            raise SceneError(message[:512]) from exc
+        if kind != "fcstd" or not message.startswith("no_3d_geometry: FreeCAD analytic BRep"):
             return _fallback_no_3d(files, path, data, kind, max_input, message)
-        raise SceneError(message[:512]) from exc
+        raw = freecad_scene(data)
     if len(raw.encode("utf-8")) > max_json:
         raise HTTPException(413, "Scene exceeds the JSON byte limit.")
     try:
@@ -160,8 +161,6 @@ def _resolve_assembly_parts(files, path: str, refs: list) -> list[str]:
         if candidate is not None and candidate not in seen:
             seen.add(candidate)
             resolved.append(candidate)
-            if len(resolved) >= MAX_ASSEMBLY_PARTS:
-                break
     return resolved
 
 
@@ -179,10 +178,8 @@ def _solidworks_assembly_scene(files, path: str, data: bytes, max_input: int) ->
     if not isinstance(refs, list) or not refs:
         return None
     part_paths = _resolve_assembly_parts(files, path, refs)
-    if not part_paths:
-        return None
     decoded_parts: list[tuple[str, dict]] = []
-    total_bytes = len(data)
+    total_bytes, total_json = len(data), 0
     for part_path in part_paths:
         remaining = max_input - total_bytes
         if remaining <= 0:
@@ -193,7 +190,11 @@ def _solidworks_assembly_scene(files, path: str, data: bytes, max_input: int) ->
         part_bytes = files.read(part_artifact, remaining)
         total_bytes += len(part_bytes)
         try:
-            parsed = json.loads(scene_provider("sldprt", part_bytes))
+            raw = scene_provider("sldprt", part_bytes)
+            total_json += len(raw.encode("utf-8"))
+            if total_json > MAX_JSON:
+                raise HTTPException(413, "SOLIDWORKS assembly exceeds the scene JSON byte limit.")
+            parsed = json.loads(raw)
         except _native.StorageDurabilityError:
             raise
         except (ValueError, RuntimeError):

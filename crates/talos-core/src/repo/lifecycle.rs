@@ -60,8 +60,15 @@ impl TalosRepo {
                 ));
             }
             if candidate.is_dir() {
-                let repo = Self::open_at(cur, candidate)?;
-                let _guard = repo.write_lock()?;
+                let common = Self::worktree_common_dir(&candidate)?;
+                let _guard = Self::lock_repository(&common)?;
+                if Self::worktree_common_dir(&candidate)? != common {
+                    return Err(TalosError::InvalidOperation(
+                        "worktree locator changed while opening the repository".into(),
+                    ));
+                }
+                let repo = Self::open_at(cur, candidate, common)?;
+                repo.recover_workspace()?;
                 repo.flush_pending_ref_audit()?;
                 return Ok(repo);
             }
@@ -71,8 +78,31 @@ impl TalosRepo {
         }
     }
 
-    pub(super) fn open_at(root: PathBuf, talos_dir: PathBuf) -> Result<Self> {
-        let common_dir = Self::worktree_common_dir(&talos_dir)?;
+    pub(in crate::repo) fn lock_repository(common_dir: &Path) -> Result<File> {
+        let path = common_dir.join("write.lock");
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)?;
+        fs2::FileExt::lock_exclusive(&file)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+
+            let held = file.metadata()?;
+            let current = fs::symlink_metadata(&path)?;
+            if held.dev() != current.dev() || held.ino() != current.ino() {
+                return Err(TalosError::InvalidOperation(
+                    "repository write lock changed while waiting for it".into(),
+                ));
+            }
+        }
+        Ok(file)
+    }
+
+    fn open_at(root: PathBuf, talos_dir: PathBuf, common_dir: PathBuf) -> Result<Self> {
         let mut index = SqliteIndex::open(&common_dir.join(INDEX_FILE))?;
         if common_dir != talos_dir {
             let id = index

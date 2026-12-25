@@ -23,7 +23,7 @@ from pathlib import Path
 
 optional = (
     "click", "yaml", "numpy", "pyarrow", "scipy", "neuralfoil", "talos_lapsim",
-    "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh", "h5py",
+    "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh", "h5py", "OCP",
     "talos_motorsport", "talos_lapsim_plugin", "talos_openfoam", "broken_plugin",
 )
 sys.modules.update(dict.fromkeys(optional))
@@ -113,6 +113,12 @@ def test_plugin_hints_include_package_preparation(extra):
     assert "bash scripts/build-plugins.sh" in hint
     assert "TALOS_PLUGIN_DIR" in hint
     assert "build-plugins" not in _optional.install_hint("ci")
+
+
+def test_ocp_is_only_required_by_cad_and_all(monkeypatch):
+    monkeypatch.setattr(_optional, "find_spec", lambda name: None if name == "OCP" else name)
+    for extra in _optional.COMPONENTS:
+        assert _optional.missing_modules(extra) == (["OCP"] if extra in {"cad", "all"} else [])
 
 
 def test_worker_specs_can_be_discovered_without_optional_engines(distributions, block_modules):

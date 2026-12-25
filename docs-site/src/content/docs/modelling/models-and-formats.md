@@ -28,13 +28,17 @@ Open a committed file in Workbench. **File inspection** shows what the reader re
 | --- | --- |
 | Binary STL, STEP, Part 21 (`.p21`) and IGES | [Progressive detail](/handbook/stl/#inspect-a-large-model) and supported face colors. STEP, `.p21` and IGES require `cad` on the server. |
 | GLB | Static glTF 2 geometry, material factors and embedded textures in the supported subset. External resources, animation, skins and morph targets are unavailable. |
-| FreeCAD (`.FCStd`) | Cached BRep triangulations, BMS meshes, placements, styles and fallback primitives (Z-up). |
-| SOLIDWORKS (`.sldprt`, `.sldasm`, `.slddrw`) | Cached display tessellations or Parasolid XT partitions (Y-up), snapshot-pinned `.sldasm` sibling `.sldprt` resolution, or embedded PNG/DIB preview when no 3D streams exist. |
-| Maya ASCII (`.ma`) and binary (`.mb`) | Saved polygon meshes, supported transforms, primitives and shader assignments (Y-up). Both `FOR4` and `FOR8` binary containers are supported. Scripts never run. |
-| Blender (`.blend`, `.blend1`, …) | Saved mesh instances, transforms, `CustomData` attributes, and diffuse or Principled BSDF colors across 2.48–5.x, including Zstd-compressed files (Z-up). |
-| Fusion (`.f3d`, `.f3z`) | ShapeManager SAB BRep and embedded mesh blobs (including Zstd-compressed ZIP archives, Y-up), with validated embedded PNG fallback when no 3D bodies exist. |
+| FreeCAD (`.FCStd`) | Cached BRep triangulations, BMS meshes, placements, styles and fallback primitives (Z-up). When no surface is available, `cad` can tessellate supported analytic BReps. The server must support process CPU and address-space limits. |
+| SOLIDWORKS (`.sldprt`, `.sldasm`, `.slddrw`) | Saved part and assembly tessellations or supported Parasolid XT partitions (Y-up). When the assembly lacks usable display data, Workbench can load referenced `.sldprt` files from the same snapshot with identity placement. A 2D drawing can show its embedded image. |
+| Maya ASCII (`.ma`) and binary (`.mb`) | Saved polygon meshes, supported transforms, primitives and shader assignments (Y-up). Both `FOR4` and `FOR8` binary containers are supported. For rigged models, save the evaluated mesh or link a GLB. Workbench does not evaluate skinning or run scripts. |
+| Blender (`.blend`, `.blend1`, …) | Saved mesh instances, transforms, `CustomData` attributes, and diffuse or Principled BSDF colors across 2.48–5.x, including Zstd-compressed files (Z-up). For 5.x files without saved world matrices, simple objects can use their location, XYZ Euler rotation and scale. |
+| Fusion (`.f3d`, `.f3z`) | Saved OGS display meshes with supported body colors (Z-up), or supported ShapeManager SAB BRep and embedded mesh blobs (Y-up), including Zstd ZIP archives. Fusion history and joints are not evaluated. Packaged designs can appear in their individual saved coordinates. |
 | Ansys Mechanical APDL (`.cdb`) | Exterior triangles for 19 solid, shell and plane element families (including degenerate prisms, pyramids and tets, Z-up). Archives over 2,000 elements group objects by material and type. |
 | Ansys Fluent CFF | Supported `.cas.h5` or `.msh.h5` geometry and explicitly paired `.dat.h5` results. Install `fluent` on the server. |
+
+Check the warnings below the viewer before using the dimensions. For example, a Maya scene can show a saved mesh while skipping another shape that needs skinning or contains polygon holes. The part count and dimensions describe the displayed geometry.
+
+**Embedded image** means the viewer found a saved picture in a Fusion or SOLIDWORKS file. Only interactive surfaces offer orbit, wireframe and part selection. If the file has no usable 3D cache, save it again with display data or link a GLB export.
 
 Any native design format can still use an explicit `.talos-preview.json` static GLB export committed beside the source. The companion link pins both files by content hash and takes precedence when present.
 

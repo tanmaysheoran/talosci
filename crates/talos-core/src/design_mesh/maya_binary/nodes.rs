@@ -1,8 +1,6 @@
-use super::iff::{
-    decode_attr, parse_chunks, parse_header, sanitize_text, AttrVal, Chunk, HeaderInfo, MAX_DEPTH,
-};
+use super::iff::{decode_attr, parse_chunks, parse_header, AttrVal, Chunk, HeaderInfo, MAX_DEPTH};
 use super::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub(super) const NEUTRAL_COLOR: [f32; 3] = [0.65, 0.65, 0.65];
 
@@ -43,7 +41,7 @@ impl NodeKind {
         })
     }
 
-    fn is_primitive(self) -> bool {
+    pub(super) fn is_primitive(self) -> bool {
         !matches!(
             self,
             Self::Transform
@@ -183,6 +181,7 @@ pub(super) struct Document<'a> {
     pub header: HeaderInfo,
     pub nodes: Vec<Node<'a>>,
     pub conns: Vec<(String, String)>,
+    pub cached_input_blocked: HashSet<String>,
     pub shader_of_engine: HashMap<usize, usize>,
     pub engine_of_mesh: HashMap<usize, usize>,
     pub prim_of_mesh: HashMap<usize, usize>,
@@ -193,23 +192,6 @@ pub(super) fn parse_document<'a>(root_body: &'a [u8], wide: bool) -> Result<Docu
     let (mut doc, mut seen) = (Document::default(), 0usize);
     walk(root_body, wide, 0, &mut seen, &mut doc)?;
     Ok(doc)
-}
-
-fn collect_conns(
-    chunk: Chunk<'_>,
-    seen: &mut usize,
-    conns: &mut Vec<(String, String)>,
-) -> Result<()> {
-    if let Some((_, sub, sw)) = chunk.is_group().then(|| chunk.group()).flatten() {
-        for leaf in parse_chunks(sub, sw, seen)? {
-            if matches!(&leaf.tag, b"CONN" | b"CONS") {
-                conns.extend(split_pair(leaf.body, true));
-            }
-        }
-    } else {
-        conns.extend(split_pair(chunk.body, true));
-    }
-    Ok(())
 }
 
 fn walk<'a>(
@@ -223,8 +205,8 @@ fn walk<'a>(
         return Err("Maya binary nesting depth exceeded".into());
     }
     for chunk in parse_chunks(body, wide, seen)? {
-        if matches!(&chunk.tag, b"CONN" | b"CONS") {
-            collect_conns(chunk, seen, &mut doc.conns)?;
+        if matches!(&chunk.tag, b"CWFL" | b"CONN" | b"CONS") {
+            super::connections::collect(chunk, seen, &mut doc.conns)?;
             continue;
         }
         let Some((kind, sub, sw)) = chunk.is_group().then(|| chunk.group()).flatten() else {
@@ -236,7 +218,7 @@ fn walk<'a>(
                 parse_header(sub, sw, seen, &mut doc.header)?;
             }
             b"SCRP" => doc.header.script_count += 1,
-            b"CONN" | b"CONS" => collect_conns(chunk, seen, &mut doc.conns)?,
+            b"CONN" | b"CONS" => super::connections::collect(chunk, seen, &mut doc.conns)?,
             _ => match NodeKind::from_tag(&kind) {
                 Some(nk) if depth < MAX_DEPTH => {
                     let n = parse_node(nk, sub, sw, seen, doc)?;
@@ -261,13 +243,15 @@ fn parse_node<'a>(
     for chunk in parse_chunks(body, wide, seen)? {
         match &chunk.tag {
             b"CREA" => {
-                if let Some((n, p)) = split_pair(chunk.body, false) {
+                if let Some((n, p)) = super::connections::split_pair(chunk.body, false) {
                     node.name = n;
                     node.parent_raw = (!p.is_empty()).then_some(p);
                 }
             }
-            b"CONN" | b"CONS" => collect_conns(chunk, seen, &mut doc.conns)?,
-            b"VTBF" | b"VRTS" | b"EDGE" | b"FACE" | b"POLY" | b"PNTS" | b"CMP#" => {
+            b"CWFL" | b"CONN" | b"CONS" => {
+                super::connections::collect(chunk, seen, &mut doc.conns)?
+            }
+            b"VTBF" | b"VRTS" | b"EDGE" | b"FACE" | b"POLY" | b"PNTS" | b"CMP#" | b"MESH" => {
                 node.geom_chunks.push(chunk)
             }
             b"DBL3" | b"DBLE" | b"FLT3" | b"FLOT" | b"FLGS" | b"BOOL" | b"SHRT" | b"LONG" => {
@@ -276,73 +260,11 @@ fn parse_node<'a>(
             _ => match chunk.is_group().then(|| chunk.group()).flatten() {
                 Some((k, _, _)) if &k == b"SCRP" => doc.header.script_count += 1,
                 Some((k, _, _)) if matches!(&k, b"CONN" | b"CONS") => {
-                    collect_conns(chunk, seen, &mut doc.conns)?
+                    super::connections::collect(chunk, seen, &mut doc.conns)?
                 }
                 _ => {}
             },
         }
     }
     Ok((!node.name.is_empty()).then_some(node))
-}
-
-fn split_pair(body: &[u8], need_second: bool) -> Option<(String, String)> {
-    let mut parts = body.get(1..)?.split(|&b| b == 0);
-    let first = sanitize_text(parts.next()?, 512);
-    let second = parts
-        .next()
-        .map(|s| sanitize_text(s, 512))
-        .unwrap_or_default();
-    (!first.is_empty() && (!need_second || !second.is_empty())).then_some((first, second))
-}
-
-pub(super) fn resolve_connections(doc: &mut Document<'_>) {
-    let (mut by_dag, mut by_name) = (HashMap::new(), HashMap::new());
-    for (i, n) in doc.nodes.iter().enumerate() {
-        by_dag.entry(n.dag_path.as_str()).or_insert(i);
-        by_name.entry(n.name.as_str()).or_insert(i);
-    }
-    let find = |raw: &str| {
-        let t = raw.trim();
-        let rooted = format!("|{}", t.trim_start_matches('|'));
-        let leaf = t.rsplit('|').next().unwrap_or(t);
-        by_dag
-            .get(rooted.as_str())
-            .or_else(|| by_name.get(leaf))
-            .copied()
-    };
-    use NodeKind::{DisplayLayer, Mesh, Shader, ShadingEngine, StandardSurface, SurfaceShader};
-    for (sp, dp) in &doc.conns {
-        let (Some((sn, sa)), Some((dn, da))) = (sp.split_once('.'), dp.split_once('.')) else {
-            continue;
-        };
-        let (Some(s), Some(d)) = (find(sn), find(dn)) else {
-            continue;
-        };
-        let (sk, dk) = (doc.nodes[s].kind, doc.nodes[d].kind);
-        match (
-            sa.split(['.', '[']).next().unwrap_or(sa),
-            da.split(['.', '[']).next().unwrap_or(da),
-        ) {
-            ("oc" | "outColor", "ss" | "surfaceShader")
-                if matches!(sk, Shader | StandardSurface | SurfaceShader)
-                    && dk == ShadingEngine =>
-            {
-                doc.shader_of_engine.insert(d, s);
-            }
-            ("iog" | "instObjGroups", "dsm" | "dagSetMembers")
-                if sk == Mesh && dk == ShadingEngine =>
-            {
-                doc.engine_of_mesh.insert(s, d);
-            }
-            ("out" | "output" | "outMesh", "i" | "inMesh") if sk.is_primitive() && dk == Mesh => {
-                doc.prim_of_mesh.insert(d, s);
-            }
-            ("di" | "drawInfo", "do" | "drawOverride")
-                if sk == DisplayLayer && !doc.nodes[s].visibility =>
-            {
-                doc.layer_hidden.insert(d, true);
-            }
-            _ => {}
-        }
-    }
 }

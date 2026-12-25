@@ -161,6 +161,24 @@
   padding-inline-start: 2rem;
 }
 
+.engineering-preview-help {
+  max-width: 65ch;
+  padding: 0.75rem 1rem;
+  margin-block: 1rem;
+  border-inline-start: 3px solid var(--accent-ink);
+  background: var(--bg-panel);
+  overflow-wrap: anywhere;
+}
+
+.engineering-preview-help p {
+  margin: 0 0 0.65rem;
+}
+
+.engineering-preview-help pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .engineering-inspection summary {
   cursor: pointer;
 }

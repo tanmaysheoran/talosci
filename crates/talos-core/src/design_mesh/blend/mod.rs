@@ -4,10 +4,12 @@ mod dna;
 mod materials;
 mod polygons;
 mod record;
+mod transform;
 mod triangulate;
 
 use self::archive::{Archive, Record};
 use self::polygons::{count, Mesh};
+use self::transform::Matrix;
 use super::{Result, Scene, MAX_OBJECTS};
 use flate2::read::MultiGzDecoder;
 use serde_json::{json, Value};
@@ -130,41 +132,6 @@ impl Slots {
     }
 }
 
-struct Matrix {
-    raw: [f64; 16],
-    reflected: bool,
-}
-
-impl Matrix {
-    fn read(object: Record<'_, '_>) -> Result<Self> {
-        let field = if object.has("object_to_world") {
-            "object_to_world"
-        } else {
-            "obmat"
-        };
-        let raw = object.float_array::<16>(field)?.map(f64::from);
-        if [raw[3], raw[7], raw[11], raw[15]] != [0.0, 0.0, 0.0, 1.0] {
-            return Err("Blender object has no supported saved affine placement".into());
-        }
-        let determinant = raw[0] * (raw[5] * raw[10] - raw[6] * raw[9])
-            + raw[1] * (raw[6] * raw[8] - raw[4] * raw[10])
-            + raw[2] * (raw[4] * raw[9] - raw[5] * raw[8]);
-        Ok(Self {
-            raw,
-            reflected: determinant < 0.0,
-        })
-    }
-
-    fn apply(&self, point: [f64; 3]) -> [f64; 3] {
-        std::array::from_fn(|i| {
-            self.raw[i] * point[0]
-                + self.raw[4 + i] * point[1]
-                + self.raw[8 + i] * point[2]
-                + self.raw[12 + i]
-        })
-    }
-}
-
 fn render_object(
     archive: &Archive<'_>,
     object_address: u64,
@@ -188,7 +155,7 @@ fn render_object(
         scene.warn("Mesh objects without polygon faces are omitted.");
         return Ok(());
     }
-    let transform = Matrix::read(object)?;
+    let transform = Matrix::read(object, archive.version)?;
     let name = object.id(b"OB")?;
     let mesh_name = record.id(b"ME")?;
     let slots = Slots::read(archive, object, record)?;
@@ -229,9 +196,9 @@ fn render_object(
             ("material_slot".into(), json!(slot)),
             ("source_vertex_count".into(), json!(mesh.vertices.len())),
             ("source_polygon_count".into(), json!(mesh.polygon_count)),
-            ("world_x".into(), json!(transform.raw[12])),
-            ("world_y".into(), json!(transform.raw[13])),
-            ("world_z".into(), json!(transform.raw[14])),
+            ("world_x".into(), json!(transform.matrix[0][3])),
+            ("world_y".into(), json!(transform.matrix[1][3])),
+            ("world_z".into(), json!(transform.matrix[2][3])),
         ]);
         if let Some(material) = &material {
             properties.extend([

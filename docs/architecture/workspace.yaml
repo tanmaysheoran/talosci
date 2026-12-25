@@ -156,6 +156,9 @@ length_exceptions:
   crates/talos-core/src/repo/workspace/patch.rs: Hunk selection and the unified comparison share workspace identity,
     text limits and historical materialization rules.
 design_notes:
+  crates/talos-core/src/repo/workspace/transaction.rs:
+  - Share the repository lifecycle lock with open and recovery. Check the linked workspace registration
+    and recover the workspace journal while still holding that lock.
   crates/talos-core/src/repo/workspace/staging.rs:
   - Collect explicit targets and tracked deletions before expanding directory inputs. Collapse sorted
     directory prefixes on component boundaries and select each enumerated path by its predecessor

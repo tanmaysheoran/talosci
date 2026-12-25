@@ -56,17 +56,140 @@ export function faceSamples(source: SceneGeometry, field: SceneField, face: numb
   return [field.values[source.indices[at]], field.values[source.indices[at + 1]], field.values[source.indices[at + 2]]];
 }
 
+const CREASE_COS = Math.cos(Math.PI / 4);
+
+function creasedNormals(source: SceneGeometry) {
+  const vertexCount = source.positions.length / 3;
+  const cornerCount = source.indices.length;
+  const offsets = new Uint32Array(vertexCount + 1);
+  for (const vertex of source.indices) offsets[vertex + 1]++;
+  for (let vertex = 0; vertex < vertexCount; vertex++) offsets[vertex + 1] += offsets[vertex];
+  const cursor = offsets.slice(0, vertexCount);
+  const corners = new Uint32Array(cornerCount);
+  for (let corner = 0; corner < cornerCount; corner++) {
+    corners[cursor[source.indices[corner]]++] = corner;
+  }
+
+  let normalSums = new Float32Array(vertexCount * 3);
+  let normalCapacity = vertexCount;
+  let outputCount = vertexCount;
+  let splitSources: Uint32Array | undefined;
+  let splitCount = 0;
+  let remapped: Uint32Array | undefined;
+  const seedX: number[] = [];
+  const seedY: number[] = [];
+  const seedZ: number[] = [];
+  const validSeed: boolean[] = [];
+  const groupIds: number[] = [];
+
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    let groups = 0;
+    for (let slot = offsets[vertex]; slot < offsets[vertex + 1]; slot++) {
+      const corner = corners[slot];
+      const face = Math.floor(corner / 3) * 3;
+      const first = source.indices[face] * 3;
+      const second = source.indices[face + 1] * 3;
+      const third = source.indices[face + 2] * 3;
+      const abX = source.positions[second] - source.positions[first];
+      const abY = source.positions[second + 1] - source.positions[first + 1];
+      const abZ = source.positions[second + 2] - source.positions[first + 2];
+      const acX = source.positions[third] - source.positions[first];
+      const acY = source.positions[third + 1] - source.positions[first + 1];
+      const acZ = source.positions[third + 2] - source.positions[first + 2];
+      const x = abY * acZ - abZ * acY;
+      const y = abZ * acX - abX * acZ;
+      const z = abX * acY - abY * acX;
+      const length = Math.hypot(x, y, z);
+      const nx = length ? x / length : 0;
+      const ny = length ? y / length : 0;
+      const nz = length ? z / length : 0;
+      let group = length ? -1 : groups ? 0 : -1;
+      for (let candidate = 0; group < 0 && candidate < groups; candidate++) {
+        if (!validSeed[candidate] || nx * seedX[candidate] + ny * seedY[candidate] + nz * seedZ[candidate] >= CREASE_COS) {
+          group = candidate;
+        }
+      }
+      if (group < 0) {
+        group = groups++;
+        validSeed[group] = length > 0;
+        seedX[group] = nx;
+        seedY[group] = ny;
+        seedZ[group] = nz;
+        if (group === 0) groupIds[group] = vertex;
+        else {
+          remapped ??= new Uint32Array(source.indices);
+          if (!splitSources) splitSources = new Uint32Array(Math.min(16, cornerCount));
+          if (splitCount === splitSources.length) {
+            const grown = new Uint32Array(Math.min(cornerCount, Math.max(16, splitSources.length * 2)));
+            grown.set(splitSources);
+            splitSources = grown;
+          }
+          if (outputCount === normalCapacity) {
+            normalCapacity = Math.max(outputCount + 1, normalCapacity * 2);
+            const grown = new Float32Array(normalCapacity * 3);
+            grown.set(normalSums);
+            normalSums = grown;
+          }
+          groupIds[group] = outputCount++;
+          splitSources[splitCount++] = vertex;
+        }
+      } else if (length && !validSeed[group]) {
+        validSeed[group] = true;
+        seedX[group] = nx;
+        seedY[group] = ny;
+        seedZ[group] = nz;
+      }
+      const output = groupIds[group] * 3;
+      normalSums[output] += x;
+      normalSums[output + 1] += y;
+      normalSums[output + 2] += z;
+      if (remapped) remapped[corner] = groupIds[group];
+    }
+  }
+
+  for (let at = 0; at < outputCount * 3; at += 3) {
+    const length = Math.hypot(normalSums[at], normalSums[at + 1], normalSums[at + 2]);
+    if (length) {
+      normalSums[at] /= length;
+      normalSums[at + 1] /= length;
+      normalSums[at + 2] /= length;
+    }
+  }
+  return {
+    normals: normalSums.subarray(0, outputCount * 3),
+    indices: remapped,
+    splitSources: splitSources?.subarray(0, splitCount),
+    outputCount,
+  };
+}
+
 export function sourceGeometry(source: SceneGeometry): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(source.positions, 3));
-  geometry.setIndex(source.indices);
-  geometry.computeVertexNormals();
+  const { normals, indices, splitSources, outputCount } = creasedNormals(source);
+  if (splitSources) {
+    const positions = new Float32Array(outputCount * 3);
+    positions.set(source.positions);
+    for (let split = 0; split < splitSources.length; split++) {
+      const from = splitSources[split] * 3;
+      const to = source.positions.length + split * 3;
+      positions[to] = source.positions[from];
+      positions[to + 1] = source.positions[from + 1];
+      positions[to + 2] = source.positions[from + 2];
+    }
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  } else {
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(source.positions, 3));
+  }
+  geometry.setIndex(indices ? new THREE.BufferAttribute(indices, 1) : source.indices);
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   if (source.vertex_colors) {
-    const colors = new Float32Array(source.vertex_colors.length);
+    const colors = new Float32Array(outputCount * 3);
     const color = new THREE.Color();
-    for (let at = 0; at < colors.length; at += 3) {
+    for (let output = 0; output < outputCount; output++) {
+      const vertex = output < source.positions.length / 3 ? output : splitSources![output - source.positions.length / 3];
+      const at = vertex * 3;
       color.setRGB(source.vertex_colors[at], source.vertex_colors[at + 1], source.vertex_colors[at + 2], THREE.SRGBColorSpace);
-      color.toArray(colors, at);
+      color.toArray(colors, output * 3);
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   }

@@ -262,6 +262,12 @@ flows:
   - bindings
   - storage
   - mesh
+  local_project_removal:
+  - workbench
+  - server
+  - bindings
+  - repository
+  - workspace
   engineering_scene:
   - workbench
   - server

@@ -21,7 +21,7 @@ Install TalosCI from source.
 
 With no components you get the VCS, the talos command and remote sync.
 
-  cad          STEP and IGES tools
+  cad          STEP, IGES and FreeCAD tessellation tools
   fluent       Fluent HDF5 mesh and result previews (use with server)
   ci           Simulation pipelines and reports
   server       Workbench server and browser UI (needs Node.js 22+ and npm)

@@ -9,6 +9,17 @@ The browser puts snapshots, model views, runs and review comments together. Star
 
 ![TalosCI pull request with CAD review comments, checks and merge status](/media/shot-pr.jpg)
 
+## Remove or delete a local project
+
+In `talos ui`, go to **Projects** and choose an action on the project card. Check the full path, especially if two folders have the same name.
+
+- **Remove from Workbench** clears the entry from the list. You can do this after moving or deleting the folder. If the folder still exists, use **Open repository** or `talos ui --repo /path/to/project` to add it again.
+- **Delete project and files** permanently deletes the entire local folder. That includes the `.talos` history, uncommitted edits, untracked files and ignored files. Back up anything you need first. Type the project name to confirm. Other copies and remote repositories are separate.
+
+Both actions require a connection from the same machine. You can remove a missing project from the list. Permanent deletion is available on Linux and macOS for standalone local folders. Finish any active runs and pending operations and release path locks first. Workbench refuses to delete linked worktrees, folders with nested repositories, and protected locations.
+
+`talos serve` discovers projects under its data directory and does not offer these local actions.
+
 ## Review a change from branch to merge
 
 1. Create a branch for the design and lock shared binary CAD paths when appropriate.
