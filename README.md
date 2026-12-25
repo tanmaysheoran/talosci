@@ -16,6 +16,7 @@
     <a href="https://docs.talosci.com">docs.talosci.com</a> ·
     <a href="#workbench-walkthrough">UI Walkthrough</a> ·
     <a href="#quick-start">Quick Start</a> ·
+    <a href="#supported-file-formats">File Formats</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#distributed-compute--slurm-hpc">Remote Workers &amp; Slurm</a> ·
     <a href="#cli-reference">CLI Reference</a> ·
@@ -402,24 +403,92 @@ stay the same. For `talos fsck`, set `TMPDIR` outside the repository if needed;
 verifying OpenFOAM topology deltas still requires space for the base files,
 patch and sibling outputs.
 
-Run `talos inspect PATH --rev HEAD` to check the format, units and dependencies of a
-committed engineering file. Use `--json` for the full report, including warnings
-and partial results. See [formats and codecs](docs-site/src/content/docs/reference/formats.md).
+## Supported file formats
 
-To try **adaptive storage**, run `talos config codec.adaptive true` before adding
-files. Talos prices new chunks and their layout against ordinary chunking.
-Eligible binary STLs can use `mesh-cells-v1`. Structured cuts in archives,
-supported HDF5 files and design records keep the `raw-cdc` encoding.
-The [handbook](docs-site/src/content/docs/handbook/raw.mdx) explains
-when a revision can reuse stored data and how to turn the option off.
+TalosCI stores files with **any extension** and restores the original bytes
+offline without the design application. The tables below list additional
+capabilities. Format matching ignores the case of the extension.
 
-Workbench loads large STL and tessellated CAD models progressively. It also shows
-supported [engineering scenes](docs-site/src/content/docs/modelling/models-and-formats.md#review-a-saved-engineering-scene),
-including material properties and embedded GLB textures. Fluent results can show
-temperature, static pressure and individual velocity components.
-Install `cad` for STEP and IGES, or `fluent` for Fluent HDF5 views, alongside `server`.
-Offline checkout needs neither component. See the [archive measurements](research/benchmarks/adaptive_history/results/summary.md)
-before choosing a storage policy.
+- **Recognized** means TalosCI assigns a file type. A recognized file may have no built-in viewer.
+- **Inspection** reads supported metadata from a committed file. Run `talos inspect PATH --rev HEAD --json` for format evidence, units, references and warnings.
+- **Linked 3D** displays a static `.glb` export committed alongside the source. [Link the two files by content hash](docs-site/src/content/docs/modelling/models-and-formats.md#link-an-export-or-result) and update the export when the design changes.
+
+### CAD and 3D models
+
+Install `cad` alongside `server` for STEP and IGES previews. Workbench can
+load large binary STL and tessellated CAD models progressively.
+
+| Format | Extensions | What you can do |
+| --- | --- | --- |
+| STL | `.stl` | Inspect ASCII and binary STL. Binary STL supports progressive 3D, face colors, geometry diffs and mesh analysis. Workbench can convert ASCII to binary in a new commit. |
+| STEP | `.step`, `.stp` | Inspection and adaptive storage. With `cad`, view tessellated geometry, parts and supported face colors. |
+| STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is available. |
+| IGES | `.iges`, `.igs` | View tessellated geometry and parts with `cad`. |
+| Autodesk Fusion | `.f3d`, `.f3z` | Inspection and linked 3D. Supported `.f3d` designs can display a saved PNG preview. Archives with Zstandard-compressed entries require a linked GLB for preview. |
+| SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspect container properties and use linked 3D for parts, assemblies and drawings. |
+| SOLIDWORKS blocks | `.sldblk` | Recognized. |
+| FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection of document objects and links, and linked 3D. |
+| Blender | `.blend` | Inspection, linked 3D and adaptive storage for uncompressed blocks. Supported Blender 2.48–2.79 files also display saved meshes, transforms and diffuse colors directly. |
+| Blender backups | `.blend1`, `.blend2`, … | Inspect numbered backup files. |
+| Maya ASCII | `.ma` | Adaptive storage, inspection and direct display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
+| Maya binary | `.mb` | Adaptive storage, inspection and linked 3D. |
+| Wavefront OBJ and Stanford PLY | `.obj`, `.ply` | Preview polygon meshes. |
+| Binary glTF | `.glb` | View static glTF 2 geometry, materials and embedded textures. |
+| glTF and FBX | `.gltf`, `.fbx` | Recognized. |
+| 3D Manufacturing Format | `.3mf` | Adaptive ZIP storage is available. No built-in 3D preview. |
+
+### CFD, FEA and simulation
+
+| Format | Extensions or filenames | What you can do |
+| --- | --- | --- |
+| Ansys Mechanical APDL | `.cdb` | Adaptive storage and linked 3D. View exterior faces and material records directly for supported SOLID185, SOLID186 and SOLID187 elements. |
+| Ansys Workbench | `.wbpj`, `.wbpz` | Inspect project files, companion directories and packaged projects. |
+| Fluent HDF5 geometry | `.cas.h5`, `.msh.h5` | Inspect cases and meshes. Install `fluent` alongside `server` to view supported geometry. |
+| Fluent HDF5 results | `.dat.h5` | Inspect results. With `fluent`, [pair the file with its case or mesh](docs-site/src/content/docs/modelling/models-and-formats.md#link-an-export-or-result) to view fields. |
+| Fluent legacy | `.cas`, `.dat`, `.msh`, `.cas.gz`, `.dat.gz`, `.msh.gz` | Inspect supported case, data and mesh records. |
+| Gmsh | `.msh` | Inspect mesh metadata. TalosCI distinguishes Gmsh from Fluent by file contents. |
+| AFLR3 UGRID | `.b8.ugrid`, `.lb8.ugrid`, `.b4.ugrid`, `.lb4.ugrid`, unambiguous `.ugrid` | Preview the boundary of supported binary volume meshes with 32-bit labels. Optional `ugrid-v1` storage. |
+| OpenFOAM `polyMesh` | `points`, `faces`, `owner`, `neighbour`, `boundary` | Stage these five files together for mesh history and merge review. Optional delta storage for compatible binary meshes. |
+| CGNS and STAR-CCM+ | `.cgns`, `.ccm`, `.sim` | Recognized. |
+| VTK | `.vtk`, `.vtu`, `.vtp`, `.vti`, `.vtr`, `.vts`, `.vtm`, `.pvtu`, `.pvtp`, `.pvti`, `.pvtr`, `.pvts`, `.pvd` | Recognized. |
+| HDF5 | `.h5`, `.hdf5` | Adaptive storage can reuse supported dataset ranges. Field visualization requires a supported Fluent file. |
+
+The Fluent viewer shows **temperature, static pressure and stored velocity
+components U, V and W** when present. Choose a frame, phase and cell or face
+channel where available. Missing samples stay distinct from zero. Structural
+stress, strain and displacement plots are unavailable. See the
+[engineering scene limits](docs-site/src/content/docs/modelling/models-and-formats.md#review-a-saved-engineering-scene).
+
+### Data, configuration and other files
+
+| File type | Extensions | What you can do |
+| --- | --- | --- |
+| Parquet | `.parquet` | Preview up to 200 rows and chart numeric columns. |
+| Configuration | `.yaml`, `.yml`, `.json`, `.toml` | Read text and compare revisions. YAML also supports semantic diffs. |
+| Track data | `.csv`, `.gpx`, `.json`, `.yaml`, `.yml` | Preview supported files under `tracks/` with the LapSim plugin. |
+| Documentation and reports | `.md`, `.markdown`, `.html`, `.pdf` | Render Markdown, read HTML source and download PDF reports. |
+| Images | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.svg` | Preview images in Workbench. |
+| Source and text | `.py`, `.rs`, `.ts`, `.tsx`, `.js`, `.sh`, `.txt`, `.csv` and other UTF-8 text | Browse source and compare text changes. |
+| ZIP archives | `.zip` and compatible ZIP-based packages | Adaptive storage can reuse unchanged compressed members. |
+
+### Storage codecs and defaults
+
+| Storage option | Eligible files | Default or command to enable |
+| --- | --- | --- |
+| `raw-cdc` | Any file | Always available as the lossless fallback |
+| `mesh-cells-v1` | Binary STL | Enabled by default |
+| `ugrid-v1` | Supported binary AFLR3 UGRID | `talos config codec.ugrid true` |
+| `polymesh-delta-v1` | Compatible OpenFOAM `polyMesh` revisions | `talos config codec.polymesh_delta true` |
+| Adaptive selection | Supported ZIP, compound and HDF5 files, uncompressed Blender blocks, Maya ASCII and binary, STEP, Ansys CDB and binary STL | `talos config codec.adaptive true` |
+
+Enable optional settings **before** staging a revision. Adaptive selection compares
+the cost of new chunks and their layout. It keeps ordinary chunking on a tie.
+Structured byte ranges use `raw-cdc`; eligible binary STL can use `mesh-cells-v1`.
+See [formats and codecs](docs-site/src/content/docs/reference/formats.md),
+[how adaptive storage works](docs-site/src/content/docs/handbook/raw.mdx) and the
+[archive measurements](research/benchmarks/adaptive_history/results/summary.md).
+
+### OpenFOAM mesh storage
 
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
@@ -443,7 +512,7 @@ candidates because this build cannot bind that report to the reviewed bytes.
 Coupled time or partition changes need a jointly prepared revision. See the
 [mesh review configuration](docs-site/src/content/docs/reference/configuration.md#openfoam-polymesh-merge-policy).
 
-### Binary UGRID and other engineering formats
+### Binary UGRID storage
 
 [Research v5: The cost of cell order](https://talosci.com/research/lossless-ugrid/) ·
 [Full paper](https://lackofabetter.work/technical-papers/lossless-ugrid/) ·
@@ -506,13 +575,7 @@ When a mesh exceeds available device memory, Talos can fall back to the CPU
 for that stage. No new storage format is required.
 See [measurements and Colab commands](./research/README.md#experimental-cuda-add-and-restore).
 
-### Other engineering formats
-
-The Workbench also previews polygonal OBJ and PLY files. The VCS recognizes
-SolidWorks parts, assemblies, blocks and drawings, IGES, Blender, FBX, glTF/GLB,
-CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy
-`.msh`), Gmsh and VTK XML families. These get typed artifacts and explicit
-conflict resolution; recognition alone does not imply native CAD parsing.
+### Memory limits
 
 For low-memory runs, `RAYON_NUM_THREADS=4` selects four CPU workers.
 Raw chunk reads and writes and UGRID processing use batches of at most four.

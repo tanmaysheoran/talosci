@@ -1,6 +1,16 @@
 schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
+file_format_documentation:
+  matrix: README.md#supported-file-formats
+  references:
+  - docs-site/src/content/docs/reference/formats.md
+  - docs-site/src/content/docs/modelling/models-and-formats.md
+  verification: Check extension lists against ArtifactKind::classify in crates/talos-core/src/objects/mod.rs
+    and formats in crates/talos-core/src/formats/registry.rs. Check scene and companion eligibility in
+    python/talos_ci/server/formats.py, file_kind in python/talos_ci/server/files.py and viewer registrations
+    in web/src/plugins/index.ts. Keep recognition, metadata inspection, direct previews and linked exports
+    distinct. The storage table separates adaptive write policy from persisted codecs and their defaults.
 transfer_documentation:
   handbook: docs-site/src/content/docs/handbook/transfer-performance.md
   settings: docs-site/src/content/docs/reference/configuration.md

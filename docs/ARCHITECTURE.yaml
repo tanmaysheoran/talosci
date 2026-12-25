@@ -47,6 +47,7 @@ planning_references:
     dependencies: [storage, mesh, polymesh, formats, repository, workspace, bindings, cli, server, workers, workbench, research]
     status: Adaptive writes are opt-in. See reference/formats in the handbook for supported views and limits.
   engineering_formats:
+    support_matrix: ../README.md#supported-file-formats
     status: See format_inspection for implemented readers. Catalog entries describe intended coverage.
     common_plan: future enhancement plans/codec/README.md
     lookup: future enhancement plans/codec/extensions.md
