@@ -58,6 +58,7 @@ modules:
   web/src/components/ui/ResizeHandle.tsx: {"symbols": ["ResizeHandle", "ResizeHandle.endDrag", "ResizeHandle.onPointerDown", "ResizeHandle.onPointerMove", "ResizeHandleProps"]}
   web/src/components/ui/RunWorkflowDialog.tsx: {"symbols": ["RunWorkflowDialog", "RunWorkflowDialog.handleSubmit"]}
   web/src/components/ui/StatusMessage.tsx: {"symbols": ["EmptyState", "ErrorState", "LoadingState"]}
+  web/src/components/ui/Timestamp.tsx: {"symbols": ["ShareOffset", "TimeViewPicker", "Timestamp"]}
   web/src/core/ApiContext.ts: {"symbols": ["ApiContext", "useApiClient"]}
   web/src/core/api.ts: {"symbols": ["ApiClient", "ApiClient.account", "ApiClient.audit", "ApiClient.cancelRun", "ApiClient.createProject", "ApiClient.dag", "ApiClient.diff", "ApiClient.file", "ApiClient.fileUrl", "ApiClient.getRun", "ApiClient.getRunLog", "ApiClient.listRuns", "ApiClient.meshPreview", "ApiClient.mutate", "ApiClient.openProject", "ApiClient.plugins", "ApiClient.projects", "ApiClient.repoData", "ApiClient.report", "ApiClient.run", "ApiClient.snapshots", "ApiClient.startRun", "ApiClient.status", "ApiClient.streamRun", "ApiClient.tree", "ApiClient.updateProfile", "ApiClient.uploadForm", "AuthProviderInfo", "AuthProvidersResponse", "CadCapability", "CreateProjectOptions", "DockerCapability", "FileData", "HttpApiClient", "HttpApiClient.endpoint", "HttpApiClient.file", "HttpApiClient.json", "HttpApiClient.meshPreview", "HttpApiClient.request", "HttpApiClient.run", "HttpApiClient.startRun", "HttpApiClient.streamRun", "HttpApiClient.streamRun.abort", "HttpApiClient.url", "HttpApiClient.write", "HttpError", "Project", "ProjectList", "ProjectSnapshotSummary", "ProjectTemplate", "ReportFormat", "RunEvent", "RunOptions", "RunRecord", "Session", "StaticBundleClient", "StaticBundleClient.audit", "StaticBundleClient.dag", "StaticBundleClient.diff", "StaticBundleClient.file", "StaticBundleClient.meshPreview", "StaticBundleClient.openProject", "StaticBundleClient.projects", "StaticBundleClient.report", "StaticBundleClient.run", "StaticBundleClient.snapshots", "StaticBundleClient.status", "StaticBundleClient.tree", "Tree", "WorkersCapability", "appRoot", "checked", "connectClient", "createEventDeduper", "eventSeq"]}
   web/src/core/author.test.ts: {"symbols": []}
@@ -72,6 +73,10 @@ modules:
   web/src/core/registry.ts: {"symbols": ["Comparison", "FileResource", "Registration", "Registry", "Viewer", "ViewerProps", "canWrite"]}
   web/src/core/runEvents.test.ts: {"symbols": ["makeEvent"]}
   web/src/core/templates.ts: {"symbols": ["PREFERRED", "orderTemplates", "orderTemplates.rank", "templateLabel"]}
+  web/src/core/timePreferences.test.ts: {"symbols": ["localStorage", "stored"]}
+  web/src/core/timePreferences.ts: {"symbols": ["SHARE_KEY", "VIEW_KEY", "listeners", "offsetHeaders", "read", "session", "setSharesOffset", "setTimeView", "sharesOffset", "subscribe", "timeView", "useSharesOffset", "useTimeView", "write"]}
+  web/src/core/timestamps.test.ts: {"symbols": []}
+  web/src/core/timestamps.ts: {"symbols": ["RFC3339", "TIME_VIEWS", "TimeView", "UNRECORDED", "formatOffset", "formatOffset.part", "formatTimestamp", "localOffset", "offsetMinutes"]}
   web/src/core/tree.test.ts: {"symbols": []}
   web/src/core/tree.ts: {"symbols": ["DirectoryListing", "DirectoryNode", "TreeEntry", "detectOpenFoamCases", "listDirectory", "makeDir", "pathBreadcrumbs", "treeOf"]}
   web/src/core/upload.test.ts: {"symbols": ["makeFakeXhr"]}

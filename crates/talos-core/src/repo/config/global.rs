@@ -28,70 +28,97 @@ pub struct GlobalConfig {
     pub editor: Option<String>,
     #[serde(default, skip_serializing_if = "ComputeSection::is_empty")]
     pub compute: ComputeSection,
+    #[serde(default, skip_serializing_if = "HistorySection::is_empty")]
+    pub history: HistorySection,
 }
 
-pub(super) fn get_shared_key(
-    user: &Option<UserSection>,
-    editor: &Option<String>,
-    compute: &ComputeSection,
-    key: &str,
-) -> Option<Option<String>> {
-    match key {
-        "core.editor" => Some(editor.clone()),
-        "compute.gpu" => Some(compute.gpu.map(|v| v.to_string())),
-        "user.name" => Some(user.as_ref().and_then(|u| u.name.clone())),
-        "user.email" => Some(user.as_ref().and_then(|u| u.email.clone())),
-        _ => None,
-    }
+pub(super) struct Shared<'a> {
+    pub(super) user: &'a Option<UserSection>,
+    pub(super) editor: &'a Option<String>,
+    pub(super) compute: &'a ComputeSection,
+    pub(super) history: &'a HistorySection,
 }
 
-pub(super) fn set_shared_key(
-    user: &mut Option<UserSection>,
-    editor: &mut Option<String>,
-    compute: &mut ComputeSection,
-    key: &str,
-    value: &str,
-) -> Result<bool> {
-    match key {
-        "core.editor" => *editor = Some(value.to_owned()),
-        "compute.gpu" => compute.gpu = Some(boolean(key, value)?),
-        "user.name" => {
-            user.get_or_insert_with(UserSection::default).name = Some(validate_user_name(value)?);
+impl Shared<'_> {
+    pub(super) fn get(&self, key: &str) -> Option<Option<String>> {
+        match key {
+            "core.editor" => Some(self.editor.clone()),
+            "compute.gpu" => Some(self.compute.gpu.map(|v| v.to_string())),
+            "history.record_offset" => Some(self.history.record_offset.map(|v| v.to_string())),
+            "user.name" => Some(self.user.as_ref().and_then(|u| u.name.clone())),
+            "user.email" => Some(self.user.as_ref().and_then(|u| u.email.clone())),
+            _ => None,
         }
-        "user.email" => {
-            user.get_or_insert_with(UserSection::default).email = Some(validate_user_email(value)?);
-        }
-        _ => return Ok(false),
     }
-    Ok(true)
 }
 
-pub(super) fn unset_shared_key(
-    user: &mut Option<UserSection>,
-    editor: &mut Option<String>,
-    compute: &mut ComputeSection,
-    key: &str,
-) -> Option<bool> {
-    let changed = match key {
-        "core.editor" => editor.take().is_some(),
-        "compute.gpu" => compute.gpu.take().is_some(),
-        "user.name" => user.as_mut().and_then(|u| u.name.take()).is_some(),
-        "user.email" => user.as_mut().and_then(|u| u.email.take()).is_some(),
-        _ => return None,
-    };
-    if user.as_ref().is_some_and(UserSection::is_empty) {
-        *user = None;
+pub(super) struct SharedMut<'a> {
+    pub(super) user: &'a mut Option<UserSection>,
+    pub(super) editor: &'a mut Option<String>,
+    pub(super) compute: &'a mut ComputeSection,
+    pub(super) history: &'a mut HistorySection,
+}
+
+impl SharedMut<'_> {
+    pub(super) fn set(self, key: &str, value: &str) -> Result<bool> {
+        match key {
+            "core.editor" => *self.editor = Some(value.to_owned()),
+            "compute.gpu" => self.compute.gpu = Some(boolean(key, value)?),
+            "history.record_offset" => self.history.record_offset = Some(boolean(key, value)?),
+            "user.name" => {
+                self.user.get_or_insert_with(UserSection::default).name =
+                    Some(validate_user_name(value)?);
+            }
+            "user.email" => {
+                self.user.get_or_insert_with(UserSection::default).email =
+                    Some(validate_user_email(value)?);
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
-    Some(changed)
+
+    pub(super) fn unset(self, key: &str) -> Option<bool> {
+        let changed = match key {
+            "core.editor" => self.editor.take().is_some(),
+            "compute.gpu" => self.compute.gpu.take().is_some(),
+            "history.record_offset" => self.history.record_offset.take().is_some(),
+            "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
+            "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
+            _ => return None,
+        };
+        if self.user.as_ref().is_some_and(UserSection::is_empty) {
+            *self.user = None;
+        }
+        Some(changed)
+    }
 }
 
 fn unsupported_global(key: &str) -> TalosError {
     TalosError::InvalidOperation(format!(
-        "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu, core.editor)"
+        "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu, core.editor, history.record_offset)"
     ))
 }
 
 impl GlobalConfig {
+    fn shared(&self) -> Shared<'_> {
+        Shared {
+            user: &self.user,
+            editor: &self.editor,
+            compute: &self.compute,
+            history: &self.history,
+        }
+    }
+
+    fn shared_mut(&mut self) -> SharedMut<'_> {
+        SharedMut {
+            user: &mut self.user,
+            editor: &mut self.editor,
+            compute: &mut self.compute,
+            history: &mut self.history,
+        }
+    }
+
     pub fn load_from(path: &Path) -> Result<Self> {
         if !path.exists() {
             return Ok(Self::default());
@@ -115,25 +142,21 @@ impl GlobalConfig {
     }
 
     pub fn get_key(&self, key: &str) -> Result<Option<String>> {
-        get_shared_key(&self.user, &self.editor, &self.compute, key)
+        self.shared()
+            .get(key)
             .ok_or_else(|| unsupported_global(key))
     }
 
     pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
-        if !set_shared_key(
-            &mut self.user,
-            &mut self.editor,
-            &mut self.compute,
-            key,
-            value,
-        )? {
+        if !self.shared_mut().set(key, value)? {
             return Err(unsupported_global(key));
         }
         Ok(())
     }
 
     pub fn unset_key(&mut self, key: &str) -> Result<bool> {
-        unset_shared_key(&mut self.user, &mut self.editor, &mut self.compute, key)
+        self.shared_mut()
+            .unset(key)
             .ok_or_else(|| unsupported_global(key))
     }
 

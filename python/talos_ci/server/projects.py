@@ -125,6 +125,7 @@ class ProjectRegistry:
             with TemporaryDirectory(dir=parent, prefix=".new-project-") as temporary:
                 repo = TalosRepository.init(Path(temporary))
                 if source is not None:
+                    repo.set_author_offset(0)
                     repo.add(copy_template(source, repo.root))
                     repo.commit(f"Initialize {template} project", author=author)
                 meta: dict = {}

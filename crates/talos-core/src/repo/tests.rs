@@ -4,6 +4,7 @@ use crate::objects::{Actor, ComputeStats, SolverRef};
 
 mod durability;
 mod durability_guest;
+mod history_time;
 
 #[test]
 fn full_vcs_workflow_branch_diff_lock_merge_lazy_lineage_gc() {

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from talos_ci._native import parse_cutoff
 from talos_ci._optional import MissingExtraError
 from talos_ci.cad_tools import ensure_step_cache, is_step_path, stl_file_to_preview_dict
 from talos_ci.pipeline.schema import load_pipeline_config
@@ -75,6 +76,10 @@ def api_snapshots(
     grep: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
 ) -> dict[str, Any]:
+    try:
+        since = parse_cutoff(since) if since else None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     try:
         entries = repository.log(rev=branch, limit=limit, paths=[path] if path else None,
                                  author=author, since=since, grep=grep)

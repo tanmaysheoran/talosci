@@ -19,6 +19,7 @@ from talos_ci.server.collab_settings import _collab
 from talos_ci.server.webhooks import schedule_repo_webhooks
 from talos_ci.server.workspaces import (
     _scratch_owner,
+    author_offset,
     branch_name,
     branch_tip,
     enforce_locks,
@@ -268,6 +269,7 @@ def start_branch_merge(
     """Start a hosted branch or PR merge, persisting durable scratch state when review is needed."""
     target = branch_name(branch)
     protect_branch(target, role)
+    offset = author_offset(request)
     location = merge_root(repository, target)
     with repo_lock(repository):
         if location.exists():
@@ -297,6 +299,7 @@ def start_branch_merge(
         keep = False
         try:
             scratch = initialize_workspace(repository, scratch_path, parent, branch=target)
+            scratch.set_author_offset(offset)
             if named_source and named_source != target:
                 scratch.set_branch_ref(named_source, source)
             merge_arg = named_source if (named_source and named_source != target) else source
@@ -376,6 +379,7 @@ def finalize_branch_merge(
     """Revalidate PR rules, freshness, approvals, and locks, then conditionally publish."""
     target = branch_name(branch)
     protect_branch(target, role)
+    offset = author_offset(request)
     with repo_lock(repository):
         location, state = merge_for_write(repository, target, user.username, role)
         check_merge_version(state, operation_id, expected_generation)
@@ -396,6 +400,7 @@ def finalize_branch_merge(
                     409, "Pull request requirements no longer pass: " + "; ".join(enriched["blockers"])
                 )
         scratch = TalosRepository.open(location / "worktree")
+        scratch.set_author_offset(offset)
         status = scratch.status()
         pending_mesh = scratch.pending_mesh_merge()
         ordinary_conflicts = [c for c in status["conflicts"] if c["kind"] != "binary:mesh.openfoam"]

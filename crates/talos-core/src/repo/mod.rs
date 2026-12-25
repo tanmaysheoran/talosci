@@ -22,7 +22,7 @@ pub use linked_trees::WorktreeInfo;
 mod locks;
 mod paths;
 mod settings;
-pub use history::BranchTracking;
+pub use history::{parse_cutoff, BranchTracking};
 mod workspace;
 use workspace::Workspace;
 mod merge;
@@ -93,6 +93,7 @@ pub struct TalosRepo {
     index: SqliteIndex,
     audit: AuditLedger,
     config: RepoConfig,
+    author_offset: Option<chrono::FixedOffset>,
 }
 
 fn matches_working_stat(

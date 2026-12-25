@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "rea
 import { Dialog } from "../../components/ui/Dialog";
 import { Icon } from "../../components/ui/Icon";
 import type { ApiClient } from "../../core/api";
+import { ShareOffset } from "../../components/ui/Timestamp";
 import { fromFileList, type StagedUploadFile } from "../../core/dropFiles";
 import {
   UploadError,
@@ -341,6 +342,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
           />
           <span>Replace existing files at the same paths</span>
         </label>
+        <ShareOffset disabled={busy} />
 
         <label className="form-field">
           <span>Commit message</span>

@@ -24,6 +24,7 @@ import { AddFileMenu } from "./AddFileMenu";
 import { ClonePopover } from "./ClonePopover";
 import { DropZone } from "./DropZone";
 import { UploadDialog } from "./UploadDialog";
+import { ShareOffset, Timestamp } from "../../components/ui/Timestamp";
 
 export const CodePage: React.FC = () => {
   const { client, mode, staticDemo } = useSession();
@@ -232,7 +233,7 @@ export const CodePage: React.FC = () => {
                     {latestSnapshot.id.slice(0, 8)}
                   </Link>
                   <span className="snapshot-time">
-                    {latestSnapshot.timestamp.slice(0, 16).replace("T", " ")}
+                    <Timestamp value={latestSnapshot.timestamp} />
                   </span>
                 </div>
               </>
@@ -454,6 +455,7 @@ export const CodePage: React.FC = () => {
               disabled={saving}
             />
           </label>
+          <ShareOffset disabled={saving} />
           {saveError && <p className="form-error" role="alert">{saveError}</p>}
           <div className="modal-actions">
             <button type="button" className="btn" onClick={() => setCreateOpen(false)} disabled={saving}>

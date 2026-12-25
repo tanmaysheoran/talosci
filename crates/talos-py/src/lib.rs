@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
-use pyo3::exceptions::PyRuntimeError;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
@@ -292,6 +292,14 @@ fn global_config_get(key: &str) -> PyResult<Option<String>> {
     g.get_key(key).map_err(to_py_err)
 }
 
+/// Resolve a history cutoff to its RFC 3339 UTC instant.
+#[pyfunction]
+fn parse_cutoff(value: &str) -> PyResult<String> {
+    talos_core::repo::parse_cutoff(value)
+        .map(|time| time.to_rfc3339())
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+}
+
 #[pyfunction]
 fn global_config_set(key: &str, value: &str) -> PyResult<()> {
     let mut g = GlobalConfig::load().map_err(to_py_err)?;
@@ -341,6 +349,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mesh_bench_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_config_get, m)?)?;
     m.add_function(wrap_pyfunction!(global_config_set, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_cutoff, m)?)?;
     m.add_function(wrap_pyfunction!(global_config_unset, m)?)?;
     m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;

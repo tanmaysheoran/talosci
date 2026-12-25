@@ -41,6 +41,7 @@ class CommitPlan:
     work_dir: Path | None = None
     new_branch: bool = False
     author: str | None = None
+    author_offset_minutes: int = 0
 
 
 @dataclass
@@ -149,6 +150,7 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
             if not staged_paths:
                 raise HTTPException(422, "All changes are ignored or match the existing snapshot.")
 
+            scratch.set_author_offset(plan.author_offset_minutes)
             snapshot = scratch.commit(plan.message, author=plan.author or plan.actor)
             publish_snapshot(
                 source,

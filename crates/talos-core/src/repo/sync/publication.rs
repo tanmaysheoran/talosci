@@ -1,5 +1,8 @@
 use super::*;
 
+const MAX_LISTED_PATHS: usize = 65_536;
+const MAX_LISTED_BYTES: usize = 8 * 1024 * 1024;
+
 /// Dependencies of a publication target observed under one repository guard.
 ///
 /// This result expires with that guard and does not authorize publication.
@@ -7,15 +10,55 @@ use super::*;
 pub struct PublicationPreflight {
     pub inventory: SyncInventory,
     pub missing: Option<&'static str>,
+    /// Each distinct path in the history, or nothing when there are too many to list.
+    pub paths: Option<BTreeSet<String>>,
+}
+
+struct PathList {
+    paths: Option<BTreeSet<String>>,
+    max_paths: usize,
+    remaining: usize,
+}
+
+impl PathList {
+    fn new(max_paths: usize, max_bytes: usize) -> Self {
+        Self {
+            paths: Some(BTreeSet::new()),
+            max_paths,
+            remaining: max_bytes,
+        }
+    }
+
+    fn add(&mut self, tree: &Tree) {
+        let Some(paths) = &mut self.paths else {
+            return;
+        };
+        for entry in &tree.entries {
+            if paths.contains(&entry.path) {
+                continue;
+            }
+            if paths.len() == self.max_paths || entry.path.len() > self.remaining {
+                self.paths = None;
+                return;
+            }
+            self.remaining -= entry.path.len();
+            paths.insert(entry.path.clone());
+        }
+    }
 }
 
 impl TalosRepo {
     /// Collect the complete history of `target` and name the first kind with an absent key.
     pub fn preflight_publication(&self, target: &str) -> Result<PublicationPreflight> {
         let _guard = self.write_lock()?;
-        let inventory = self.collect_inventory(target, true)?;
+        let mut list = PathList::new(MAX_LISTED_PATHS, MAX_LISTED_BYTES);
+        let inventory = self.collect_inventory(target, |tree| list.add(tree))?;
         let missing = self.first_missing_kind(&inventory)?;
-        Ok(PublicationPreflight { inventory, missing })
+        Ok(PublicationPreflight {
+            inventory,
+            missing,
+            paths: list.paths,
+        })
     }
 
     fn first_missing_kind(&self, inventory: &SyncInventory) -> Result<Option<&'static str>> {
@@ -44,7 +87,7 @@ pub enum HostedPublication {
 }
 
 impl TalosRepo {
-    /// Confirm the complete hosted graph and conditionally publish a branch under one guard.
+    /// Confirm and index the complete hosted graph, then conditionally publish a branch, under one guard.
     pub fn publish_hosted_branch(
         &self,
         branch: &str,
@@ -66,7 +109,7 @@ impl TalosRepo {
             }
             self.ensure_branch_available(branch)?;
         }
-        self.confirm_hosted_graph(target, expected.filter(|_| !force_with_lease))?;
+        self.admit_hosted_graph(target, expected.filter(|_| !force_with_lease))?;
         let old = self.entries(expected.copied())?;
         let new = self.entries(Some(*target))?;
         fn identity(entry: &TreeEntry) -> (Hash, &str) {
@@ -109,13 +152,13 @@ impl TalosRepo {
     /// Require complete hosted content even when the tag points to an existing lazy history.
     pub fn publish_hosted_tag(&self, tag: &crate::index::TagInfo) -> Result<HostedPublication> {
         let _guard = self.write_lock()?;
-        self.confirm_hosted_graph(&tag.target, None)?;
+        self.admit_hosted_graph(&tag.target, None)?;
         self.index.import_tag(tag, &self.effective_author())?;
         Ok(self.finish_hosted_publication())
     }
 
-    fn confirm_hosted_graph(&self, target: &Hash, ancestor: Option<&Hash>) -> Result<()> {
-        let inventory = self.collect_inventory(&target.to_hex(), true)?;
+    fn admit_hosted_graph(&self, target: &Hash, ancestor: Option<&Hash>) -> Result<()> {
+        let inventory = self.collect_inventory(&target.to_hex(), |_| {})?;
         if inventory.snapshot_id != *target
             || ancestor.is_some_and(|id| !inventory.snapshots.contains(id))
         {
@@ -131,6 +174,13 @@ impl TalosRepo {
             for batch in keys.chunks(crate::cas::CONFIRM_BATCH) {
                 self.confirm_raw_blobs(kind, batch)?;
             }
+        }
+        for id in &inventory.snapshots {
+            let snapshot: Snapshot = self.objects.get(id)?;
+            for derivation in &snapshot.derivations {
+                self.index_confirmed_derivation(derivation)?;
+            }
+            self.index_confirmed_snapshot(id)?;
         }
         Ok(())
     }

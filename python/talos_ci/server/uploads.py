@@ -13,10 +13,14 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from talos_ci.server.auth import CurrentUser, require_repo_role
-from talos_ci.server.commits import CommitPlan, PathConflictError, commit_changes
+from talos_ci.server.commits import (
+    CommitPlan,
+    PathConflictError,
+    commit_changes,
+)
 from talos_ci.server.projects import Repository
 from talos_ci.server.settings import ServerSettings
-from talos_ci.server.workspaces import branch_name, protect_branch, safe_path
+from talos_ci.server.workspaces import author_offset, branch_name, protect_branch, safe_path
 from talos_ci.stl_tools import (
     UNIT_TO_MM,
     ascii_to_binary,
@@ -230,6 +234,7 @@ async def upload_files(
     stl_units = str(form.get("stl_units") or "mm").strip().lower()
     if stl_units not in UNIT_TO_MM:
         raise HTTPException(400, "stl_units must be one of mm, cm, m, in.")
+    author_offset_minutes = author_offset(request)
 
     uploaded: list[UploadFile] = []
     for key in ("files[]", "files"):
@@ -360,6 +365,7 @@ async def upload_files(
                     parent=parent,
                     actor=user.username,
                     author=user.commit_author,
+                    author_offset_minutes=author_offset_minutes,
                     message=commit_msg,
                     files_to_write=files_to_write,
                     allow_replace=replace,

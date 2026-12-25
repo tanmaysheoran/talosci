@@ -20,6 +20,19 @@ transfer_limits:
     under its own write guard. Neither a ref observation nor a catalog hit can replace that guard.
   - A pair compares preflight with the additional cost of rebuilding and checking a catalog. Lookup alone
     consumes a previously supplied inventory. Known-key confirmation omits discovery. Neither times a push.
+hosted_pairs:
+  status: Local comparison tool. Results describe one host over loopback TLS.
+  guide: ../../research/benchmarks/hosted_pairs/README.md
+  invocation: Run python -m hosted_pairs.pairs with research/benchmarks on PYTHONPATH, the hosted dependencies and
+    matching release bindings. --root selects the filesystem being measured.
+  boundaries:
+  - The client and each server are separate processes. fetch uses one server and two clones. group and preflight use
+    two servers that differ in one setting and receive the same pushes.
+  - The first pair warms both arms and is excluded. Order alternates. Every pair requires equal transfer reports, and
+    push comparisons clone both servers and compare every file before reporting.
+  - history compares two source folders, each with its own server, clients and native extension, starting from copies
+    of one generated branching history. Writers push separate branches at the same moment. Every pair requires equal
+    transfer counters and checks that each server names the pushed snapshots.
 transfer_study:
   publication:
     article: ../../site/research/transfer-performance/index.html
@@ -179,6 +192,21 @@ modules:
   - name: replay
     visibility: public
     purpose: Recompute historical medians, counts and failures and list every mismatch.
+- path: research/benchmarks/hosted_pairs/pairs.py
+  responsibility: Time matched hosted operations in alternating pairs and report the paired ratio with its interval.
+  functions:
+  - name: compare_fetch
+    visibility: internal
+    purpose: Fetch one edited file into a legacy clone and a batch clone from the same server.
+  - name: compare_push
+    visibility: internal
+    purpose: Push identical new files to servers with one setting off and on, then repeat each push and verify both.
+- path: research/benchmarks/hosted_pairs/history.py
+  responsibility: Compare pushes between two Talos source folders on one branching history with concurrent writers.
+  functions:
+  - name: compare
+    visibility: internal
+    purpose: Seed both servers from the same history, alternate the arms and check counters and published tips.
 - path: research/benchmarks/transfer_limits/generation.py
   responsibility: Model a checked member catalog scoped to a hypothetical immutable generation.
   functions:
@@ -198,6 +226,8 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: tests/test_hosted_pairs.py
+  verifies: Run every comparison on a small history, check the paired summary and require an empty scratch root.
 - path: tests/test_transfer_limits_lab.py
   verifies: Check canonical membership, damaged and stale catalogs, loose-file removal or replacement,
     paired measurement order and complete recovery of the generated branching history.
@@ -236,6 +266,11 @@ sources:
     prefixes.
   research/benchmarks/series.py: 'Storage-only sweep: increasingly widespread perturbations, same anchor and
     permutation.'
+  research/benchmarks/hosted_pairs/__init__.py: Mark the paired comparison directory as an importable package.
+  research/benchmarks/hosted_pairs/pairs.py: Compare hosted fetch modes and server settings in alternating pairs.
+  research/benchmarks/hosted_pairs/history.py: Compare two source folders on small pushes to a branching history.
+  research/benchmarks/hosted_pairs/writer.py: Generate the branching history, then commit and push on request.
+  research/benchmarks/hosted_pairs/server.py: Serve one disposable project over loopback TLS with selected settings.
   research/benchmarks/transfer_limits/fixtures.py: Generate and verify short and branching histories including lazy and derived data.
   research/benchmarks/transfer_limits/generation.py: Check exact encoded identities and typed closure against a modeled generation.
   research/benchmarks/transfer_limits/study.py: Compare hosted preflight, catalog rebuild, lookup and known-key confirmation.
@@ -301,6 +336,7 @@ sources:
   tests/test_transfer_limits_lab.py: Exercise membership, failure recovery and real storage invalidation in temporary repositories.
   tests/test_transfer_study.py: Test transfer study workflows, evidence custody, verdicts, recovery and historical
     replay.
+  tests/test_hosted_pairs.py: Exercise the paired transfer comparisons on small loopback histories.
 safety:
   crates/talos-core/examples/raw_cdc_delta.rs:
     measure_file:

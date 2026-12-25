@@ -25,6 +25,7 @@ from talos_ci.server.mesh_merges import (
 )
 from talos_ci.server.projects import Repository
 from talos_ci.server.workspaces import (
+    author_offset,
     branch_name,
     branch_tip,
     enforce_locks,
@@ -156,6 +157,7 @@ def commit(repo: str, body: Commit, repository: Repository, request: Request, us
             parent=body.parent,
             actor=user.username,
             author=user.commit_author,
+            author_offset_minutes=author_offset(request),
             message=body.message,
             files_to_write=files_to_write,
             paths_to_delete=paths_to_delete,

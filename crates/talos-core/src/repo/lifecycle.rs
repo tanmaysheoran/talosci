@@ -39,6 +39,7 @@ impl TalosRepo {
             index,
             audit,
             config,
+            author_offset: None,
         })
     }
 
@@ -96,6 +97,7 @@ impl TalosRepo {
             index,
             audit,
             config,
+            author_offset: None,
         })
     }
 

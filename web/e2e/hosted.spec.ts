@@ -53,6 +53,39 @@ test("signing in discovers plugins and a plain project supports commits and stor
   await expect(page.locator(".form-notice")).toContainText(/GC reclaimed/i);
 });
 
+test.describe("away from UTC", () => {
+  test.use({ timezoneId: "Asia/Kolkata" });
+
+  test("commit dates follow the chosen clock and filter from midnight UTC", async ({ page }) => {
+    await signIn(page);
+    const project = await createProject(page);
+    await page.getByRole("button", { name: "Create a file" }).click();
+    const dialog = page.getByRole("dialog", { name: "Create new file" });
+    await dialog.getByLabel("File path").fill("notes.txt");
+    await dialog.getByLabel("Commit message").fill("Add notes");
+    const share = dialog.getByLabel("Record my UTC offset (+05:30)");
+    await expect(share).toBeChecked();
+    await dialog.getByRole("button", { name: "Commit file" }).click();
+    await expect(page.locator(".cm-editor")).toBeVisible();
+
+    await page.goto(`${server}/${project}/commits`);
+    const row = page.getByRole("row").filter({ hasText: "Add notes" });
+    await expect(row.locator("time")).toHaveText(/ \+05:30$/);
+    await page.getByLabel("Times").selectOption("utc");
+    await expect(row.locator("time")).toHaveText(/ \+00:00$/);
+    await page.reload();
+    await expect(page.getByLabel("Times")).toHaveValue("utc");
+    await page.getByLabel("Times").selectOption("author");
+    await expect(row.locator("time")).toHaveText(/ \+05:30$/);
+
+    const since = page.getByLabel("Since (UTC date)");
+    await since.fill("2999-01-01");
+    await expect(page.getByText("No matching snapshots")).toBeVisible();
+    await since.fill("2026-01-01");
+    await expect(row).toBeVisible();
+  });
+});
+
 test("nested URLs load cold and survive reload, including YAML and Parquet viewers", async ({ page }) => {
   await signIn(page);
   await requireStarter(page);

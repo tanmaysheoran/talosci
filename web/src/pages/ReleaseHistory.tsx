@@ -4,6 +4,7 @@ import { treePath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { useConfirm } from "../components/ui/Dialog";
+import { Timestamp } from "../components/ui/Timestamp";
 import { useResource } from "../core/useResource";
 
 interface Tag {
@@ -83,7 +84,7 @@ export function ReleaseHistory() {
         <tbody>{log.data?.map(item => <tr key={item.id}>
           <td>{item.reference}</td><td>{item.operation}</td>
           <td>{item.old_snapshot && <button className="btn btn-sm" title="Use as revision" onClick={() => setRevision(item.old_snapshot!)}>{item.old_snapshot.slice(0,12)}</button>}</td>
-          <td>{item.new_snapshot?.slice(0,12)}</td><td>{item.actor}</td><td>{item.timestamp}</td>
+          <td>{item.new_snapshot?.slice(0,12)}</td><td>{item.actor}</td><td><Timestamp value={item.timestamp} precision="seconds" /></td>
         </tr>)}</tbody>
       </table></div>
       <form className="account-row" onSubmit={async e => {

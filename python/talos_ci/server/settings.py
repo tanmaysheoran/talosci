@@ -70,7 +70,7 @@ class ServerSettings:
     group_install: bool = field(default_factory=lambda: os.environ.get("TALOS_GROUP_INSTALL") == "1")
 
     publication_preflight: bool = field(
-        default_factory=lambda: os.environ.get("TALOS_PUBLICATION_PREFLIGHT") == "1"
+        default_factory=lambda: os.environ.get("TALOS_PUBLICATION_PREFLIGHT") != "0"
     )
 
     @property

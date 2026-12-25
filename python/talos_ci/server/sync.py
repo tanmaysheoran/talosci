@@ -74,13 +74,6 @@ def _publication_inventory(request: Request, repository: Repository, target: str
     return verified_inventory(repository, target)
 
 
-def index_inventory(repository: Repository, inventory: dict) -> None:
-    for snapshot in inventory["snapshots"]:
-        for derivation in repository.get_snapshot(snapshot)["snapshot"]["derivations"]:
-            repository.index_imported_derivation(derivation)
-        repository.index_imported_snapshot(snapshot)
-
-
 @router.get("")
 def repo_metadata(repository: Repository, request: Request) -> dict:
     branches = repository.branches()
@@ -192,7 +185,6 @@ def update_ref(
                 {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)},
                 user.username,
             )
-            index_inventory(repository, inventory)
             updated = repository._native._publish_hosted_branch(
                 branch, body.expected_old, body.new, user.username, body.force_with_lease
             )
@@ -246,7 +238,7 @@ def update_tag(
     try:
         checked_ref(f"refs/tags/{body.name}")
         with repo_lock(repository):
-            index_inventory(repository, _publication_inventory(request, repository, body.target))
+            _publication_inventory(request, repository, body.target)
             repository._native._publish_hosted_tag(body.model_dump_json())
     except PublicationAuditError as exc:
         raise _pending_receipt("tag") from exc

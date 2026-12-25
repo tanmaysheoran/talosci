@@ -370,7 +370,7 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos init [--example NAME] [--offline]` | Initialize a standalone `.talos/` engineering repository, optionally from a plugin's example |
 | `talos install [<component> ...]` / `talos update [--check]` | Manage optional components and updates for an install-script copy |
 | `talos status` / `talos add [-A\|-u\|-p\|--lazy] <paths>` / `talos unstage` | Inspect workspace status, stage whole artifacts or text hunks, and unstage files |
-| `talos commit -m "..." [--amend]` / `talos log [--author\|--since\|--grep] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
+| `talos commit -m "..." [--amend]` / `talos log [--author\|--since\|--grep\|--time] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
 | `talos diff [--staged] [base] [head] [--stat\|--name-only\|--heatmap] [-- <paths>]` | Unified text diffs, exact-content renames, YAML `%` diffs, and 3D STL Hausdorff diffs |
 | `talos branch [-m\|-d\|-D\|-a\|-r\|-vv\|--set-upstream-to]` / `talos switch [-c]` / `talos checkout` | Create, rename, track, switch, and safely delete branches |
 | `talos merge [--preview\|--accept-auto\|--export-inputs\|--regenerate\|--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path> [--region\|--whole-mesh\|--from-dir]` | 3-way text/YAML merge, grouped OpenFOAM `polyMesh` regional review and validation, and explicit binary or manual conflict resolution |
@@ -545,7 +545,7 @@ A hosted clone with `--depth` or `--filter blob:none` selects one branch and req
 See [how to deepen a clone and hydrate files](docs-site/src/content/docs/handbook/interchange.md#hosted-transfers).
 
 Leave `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset outside
-[isolated server tests](docs/DEPLOYMENT.md#server-experiments). Both default off.
+[isolated server tests](docs/DEPLOYMENT.md#server-experiments).
 The server checks path locks even for mode-only changes and confirms the entire
 required history before publishing a branch or tag. If a push reports pending
 audit recovery, fetch and inspect the remote state before retrying.

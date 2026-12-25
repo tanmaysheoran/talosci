@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { humanizeIdentifier, humanizeProfile, humanizeStage } from "../../core/formatLabel";
 import { ResizeHandle } from "../ui/ResizeHandle";
+import { Timestamp } from "../ui/Timestamp";
 import { ParameterValue } from "../diff/ParameterValue";
 import type { DagNode, DagPayload } from "../../types";
 
@@ -189,7 +190,7 @@ export const DagGraph: React.FC<DagGraphProps> = ({ dag, loading, stages }) => {
           <div className="section-panel-head">
             <span className="section-panel-title">Stage metrics</span>
             <span className="mono" style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-              {activeNode.created_at ?? ""}
+              {activeNode.created_at && <Timestamp value={activeNode.created_at} precision="seconds" />}
             </span>
           </div>
           <div className="kv-list">

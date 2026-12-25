@@ -19,6 +19,16 @@ impl TalosRepo {
         cfg.resolve_author(&global, env_author.as_deref(), env_user.as_deref())
     }
 
+    pub(in crate::repo) fn records_offset(&self) -> bool {
+        let local = RepoConfig::load(&self.common_dir.join(CONFIG_FILE));
+        match local.map(|config| config.history.record_offset) {
+            Ok(Some(choice)) => choice,
+            Ok(None) => GlobalConfig::load()
+                .is_ok_and(|global| global.history.record_offset.unwrap_or(true)),
+            Err(_) => false,
+        }
+    }
+
     pub fn has_explicit_identity(&self) -> bool {
         let (cfg, global, env_author, _) = self.identity_context();
         cfg.has_explicit_identity(&global, env_author.as_deref())
@@ -110,7 +120,13 @@ impl TalosRepo {
         let global = GlobalConfig::load()?;
         let mut out = BTreeMap::new();
         let local = (!global_only).then(|| self.live_config());
-        for key in ["compute.gpu", "user.name", "user.email", "core.editor"] {
+        for key in [
+            "compute.gpu",
+            "user.name",
+            "user.email",
+            "core.editor",
+            "history.record_offset",
+        ] {
             let value = match &local {
                 Some(cfg) => cfg.get_key(key)?.or(global.get_key(key)?),
                 None => global.get_key(key)?,

@@ -41,6 +41,9 @@ modules:
   - name: commit
     visibility: public
     purpose: Record staged snapshots or amend HEAD, launching the configured editor when amend omits a message.
+  - name: log
+    visibility: public
+    purpose: Filter history and show each date with its UTC offset on the reader's, UTC or the author's clock.
   - name: diff
     visibility: public
     purpose: Render human stat summaries, unified patches, parameter deltas, STL geometry metrics, or JSON reports.
@@ -190,6 +193,8 @@ sources:
   python/talos_ci/cli/simulation_bisect.py: Render durable bisect progress and run bounded, shell-free
     simulation or command probes in private offline checkouts.
   python/talos_ci/cli/workspace.py: Register init, status, add, checkout, hydrate, lock, and unlock CLI commands.
+  python/talos_ci/timestamps.py: Format a stored timestamp for the reader, UTC or author view with its offset,
+    marking zero author offsets as possibly unrecorded and returning unreadable text unchanged.
   python/talos_ci/cli/workspace_history.py: Expose linked checkout, sparse checkout, artifact blame,
     parameter history and historical text search.
   python/talos_ci/updates.py: Find and install updates for a copy of TalosCI made by site/install.sh.

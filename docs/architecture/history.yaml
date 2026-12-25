@@ -4,9 +4,14 @@ purpose: Resolve revisions and record immutable snapshots with provenance.
 planning_references:
   time_zones: ../FUTURE_ENHANCEMENTS.md
 invariants:
-- Local snapshot creation records UTC. Git imports preserve the recorded numeric offset. Transfers
-  keep the stored timestamp and identity. TalosRepo::log sorts timestamp strings and the Python
-  since filter compares text. Mixed-offset ordering and author-local display are open under P3-19.
+- Local snapshot creation records this machine's UTC offset when the snapshot's author is the effective author.
+  Other authors, history.record_offset set to false and an unreadable configuration all record UTC, so a broken
+  file never discloses an offset. TalosRepo::set_author_offset overrides that for one handle. Git
+  imports preserve the recorded numeric offset. Transfers keep the stored timestamp and identity. A zero offset
+  cannot show whether the author was in UTC or recorded none, so presentation labels it that way.
+- TalosRepo::log_since orders by instant, newest first, with ties in discovery order, and stops after the limit.
+  A parent can sort above its child when a clock was wrong. Unreadable timestamps sort last and never match a
+  cutoff. parse_cutoff reads a year, month or date as midnight UTC, so a filter means the same everywhere.
 - Confirm the complete snapshot graph before a branch, tag, detached HEAD, stash or receipt names it. Bisect
   probes hold a deliberately partial graph, so they publish a detached HEAD for the probe tree without
   confirming its ancestry.
@@ -25,6 +30,15 @@ modules:
   - name: TalosRepo::commit
     visibility: public
     purpose: Commit staged changes under the workspace transaction lock, including during an interactive rebase edit pause.
+- path: crates/talos-core/src/repo/history/instants.rs
+  responsibility: Compare stored timestamps as instants, parse cutoffs and choose the offset for new snapshots.
+  functions:
+  - name: parse_cutoff
+    visibility: public
+    purpose: Read a partial date as midnight UTC or an RFC 3339 time as its instant.
+  - name: TalosRepo::set_author_offset
+    visibility: public
+    purpose: Use one author offset, within 14 hours of UTC, for snapshots created through this handle.
 - path: crates/talos-core/src/repo/history/branches.rs
   responsibility: Create, rename, safely delete, and compute upstream divergence for local and remote branches.
   functions:
@@ -86,6 +100,8 @@ modules:
       visibility: public
       purpose: Recompute every row hash in order and detect modified, missing, or reordered audit events.
 tests:
+- path: crates/talos-core/src/repo/tests/history_time.rs
+- path: tests/test_history_time.py
 - path: crates/talos-core/tests/recovery.rs
 - path: tests/test_cli_worktree_history.py
 - path: tests/test_cli_simulation_bisect.py
@@ -103,8 +119,10 @@ sources:
     structured parameter changes or literal text in immutable snapshots.
   crates/talos-core/src/repo/history/commit.rs: Build immutable trees and snapshots, attach receipts and advance
     HEAD.
-  crates/talos-core/src/repo/history/log.rs: Traverse snapshot ancestry, attach current release tags and compute
-    common ancestors.
+  crates/talos-core/src/repo/history/instants.rs: Parse stored instants and history cutoffs and stamp new snapshots
+    with UTC or a recorded author offset.
+  crates/talos-core/src/repo/history/log.rs: Traverse snapshot ancestry in time order, attach current release tags
+    and compute common ancestors.
   crates/talos-core/src/repo/history/mod.rs: Validate names before creating references and export tracking
     state.
   crates/talos-core/src/repo/history/reflog.rs: Resolve reference names and query recovery records in movement
@@ -117,6 +135,10 @@ sources:
     annotations.
   crates/talos-core/src/repo/lineage.rs: Trace derivation input and output identities through the engineering
     dependency graph.
+  crates/talos-core/src/repo/tests/history_time.rs: Verify order and cutoffs across offsets, repeated local hours,
+    wrong clocks and unreadable stamps, plus recorded offsets.
+  tests/test_history_time.py: Compare order, filters and displayed times across viewer time zones, Git round trips
+    and hosted commits.
   crates/talos-core/tests/recovery.rs: Verify reflog recovery, branch tracking, immutable tags, and retention-aware GC.
 length_exceptions:
   crates/talos-core/src/audit/mod.rs: Receipt schema, canonical field order and verification remain together

@@ -6,9 +6,7 @@ from talos_ci.remote.transfer import layout_chunk_hashes
 from talos_ci.server import publication, sync
 from talos_ci.server.workspaces import safe_path
 from test_storage_durability import (
-    _assert_sanitized,
     _commit,
-    _fail_confirmation,
     _seed,
     _server,
     _upload,
@@ -115,7 +113,7 @@ def test_switch_selects_the_preflight_for_branches_and_tags(tmp_path, monkeypatc
     collected, checked = _observe(monkeypatch)
     assert _push(client, tip).status_code == 200
     assert _tag(client, tip).status_code == 200
-    if value == "1":
+    if value != "0":
         assert not collected
         assert sorted(checked) == ["a.txt", "a.txt", "b.bin", "b.bin"]
     else:
@@ -139,7 +137,9 @@ def test_a_full_path_memo_still_checks_every_entry(tmp_path, monkeypatch, limit)
     repo, tip = _history(tmp_path / "repo")
     monkeypatch.setattr(publication, limit, 0)
     _, checked = _observe(monkeypatch)
-    inventory = publication.verified_inventory(repo, tip)
+    inventory = repo.collect_sync_inventory(tip)
+    checked.clear()
+    publication._check_historical_paths(repo, inventory["snapshots"])
     entries = [
         entry["path"]
         for snapshot in inventory["snapshots"]
@@ -193,25 +193,8 @@ def test_damaged_old_data_blocks_an_incremental_push(tmp_path, hosted, kind, dam
     assert repo.get_ref(TOPIC) == second
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_confirmation_failure_leaves_references_unchanged(
-    tmp_path, monkeypatch, caplog, storage_failure, hosted, kind
-):
-    client, repo = hosted
-    source, tip = _seed(tmp_path / "source")
-    inventory = _upload(client, source, tip)
-    with monkeypatch.context() as patch:
-        calls = _fail_confirmation(patch, storage_failure, kind)
-        for response in (_push(client, tip), _tag(client, tip)):
-            _assert_sanitized(response, caplog, tmp_path)
-    assert calls == [(kind, inventory[kind + "s"])] * 2
-    assert repo.get_ref(TOPIC) is None
-    assert not repo.tag_list()
-    assert _push(client, tip).status_code == 200
-
-
 @pytest.mark.parametrize(("lazy", "eager"), [("a.bin", "z.bin"), ("z.bin", "a.bin")])
-def test_lazy_and_eager_uses_of_one_artifact_stay_distinct(tmp_path, monkeypatch, lazy, eager):
+def test_lazy_and_eager_uses_of_one_artifact_stay_distinct(tmp_path, lazy, eager):
     repo = TalosRepository.init(tmp_path / "repo")
     _commit(repo, {lazy: b"shared", "only.bin": b"deferred"}, lazy=True)
     tip = _commit(repo, {eager: b"shared"}, "eager use")
@@ -219,11 +202,9 @@ def test_lazy_and_eager_uses_of_one_artifact_stay_distinct(tmp_path, monkeypatch
     assert rows[lazy]["artifact_id"] == rows[eager]["artifact_id"]
     assert rows[lazy]["hydration"] != rows[eager]["hydration"]
     expected = repo.collect_sync_inventory(tip)
-    calls = _fail_confirmation(monkeypatch, None, after=len(KINDS))
     inventory = publication.verified_inventory(repo, tip)
     assert inventory == expected
     assert inventory["lazy_chunks"] == [_keys(repo, tip, "only.bin")["chunk"]]
-    assert calls == [(kind, expected[kind + "s"]) for kind in KINDS]
 
 
 def test_both_parents_and_derivation_only_data_are_required(tmp_path, hosted):

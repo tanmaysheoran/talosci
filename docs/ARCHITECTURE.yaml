@@ -4,9 +4,9 @@ planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
   transfer_performance:
-    status: Hosted batching defaults to automatic negotiation. Qualification remains open for small fetches,
-      crash recovery, representative workloads and multi-host measurements. Server experiments remain disabled by default.
-    related_proposals: [P0-01, P3-11, P3-12, P3-13, P3-17, P3-18, P4-16, P4-17, P4-18, P4-20]
+    status: Hosted batching defaults to automatic negotiation. Qualification remains open for crash
+      recovery, representative workloads and multi-host measurements. Grouped installation remains disabled by default.
+    related_proposals: [P0-01, P3-11, P3-12, P3-13, P3-18, P4-16, P4-17, P4-18, P4-20]
     scope: Hosted and native sync, local operations, mesh reconstruction and same-file contention.
     dependencies: [remotes, bindings, server, cli, workspace, repository, index, history, storage, mesh, polymesh, research, tooling]
     exit_criteria: Compare equivalent verified workloads across independent sessions. Cover mixed versions,

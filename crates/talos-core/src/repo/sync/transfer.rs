@@ -4,15 +4,17 @@ use crate::cas::durability::{checkpoint, Event};
 impl TalosRepo {
     /// Collect all deduplicated snapshots, objects, layouts, and chunks reachable from `rev`.
     pub fn collect_sync_inventory(&self, rev: &str) -> Result<SyncInventory> {
-        self.collect_inventory(rev, false)
+        self.collect_inventory(rev, |_| {})
     }
 
-    pub(super) fn collect_inventory(&self, rev: &str, deduplicate: bool) -> Result<SyncInventory> {
+    pub(super) fn collect_inventory(
+        &self,
+        rev: &str,
+        mut inspect: impl FnMut(&Tree),
+    ) -> Result<SyncInventory> {
         let mut visited_artifacts = HashSet::new();
         let mut visit = |id: Hash, lazy: bool| {
-            !deduplicate
-                || visited_artifacts.len() >= 65_536
-                || visited_artifacts.insert((id, lazy))
+            visited_artifacts.len() >= 65_536 || visited_artifacts.insert((id, lazy))
         };
         let tip = self.resolve_rev(rev)?;
         let promises = self.promises()?;
@@ -40,6 +42,7 @@ impl TalosRepo {
 
             objects_set.insert(snap.tree_id);
             let tree: Tree = self.objects.get(&snap.tree_id)?;
+            inspect(&tree);
             for entry in &tree.entries {
                 if !visit(entry.artifact_id, entry.hydration == Hydration::Lazy) {
                     continue;

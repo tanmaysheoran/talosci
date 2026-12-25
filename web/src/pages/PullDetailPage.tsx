@@ -14,6 +14,7 @@ import { useResource } from "../core/useResource";
 import { DiffReviewPage } from "./DiffReviewPage";
 import { ModelComparePage } from "./ModelComparePage";
 import type { PullSummary } from "./PullsPage";
+import { Timestamp } from "../components/ui/Timestamp";
 import { MeshMergeReview } from "../viewers/review/MeshMergeReview";
 import type { PendingMergeState } from "../viewers/review/meshMergeTypes";
 
@@ -339,7 +340,7 @@ export const PullDetailPage: React.FC = () => {
                       <span className={`pill run-state-pill state-${rev.state === "approved" ? "completed" : rev.state === "changes_requested" ? "failed" : "queued"}`}>
                         {rev.state.replace("_", " ")}
                       </span>
-                      <span className="muted mono">{rev.created_at.slice(0, 16).replace("T", " ")}</span>
+                      <span className="muted mono"><Timestamp value={rev.created_at} /></span>
                     </div>
                     {rev.body && <p className="pr-body-text">{rev.body}</p>}
                   </div>
@@ -354,7 +355,7 @@ export const PullDetailPage: React.FC = () => {
                           3D pin ({c.anchor.point_mm.map((v) => v.toFixed(1)).join(", ")} mm)
                         </span>
                       )}
-                      <span className="muted mono">{c.created_at.slice(0, 16).replace("T", " ")}</span>
+                      <span className="muted mono"><Timestamp value={c.created_at} /></span>
                     </div>
                     <p className="pr-body-text">{c.body}</p>
                   </div>

@@ -130,6 +130,14 @@
   gap: 8px;
 }
 
+.time-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
 .count-badge {
   padding: 1px 6px;
   border-radius: 999px;

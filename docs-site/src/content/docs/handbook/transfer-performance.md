@@ -25,12 +25,12 @@ Each row shows **legacy → batch**. Times are medians in milliseconds. Request 
 | Full clone | 200 → 6 | 5,769 → 3,372 |
 | One-file push | 274 → 10 | 1,409 → 346 |
 | Repeat push | 270 → 7 | 1,215 → 187 |
-| Fetch edit | 6 → 6 | 98 → 222 |
+| Fetch edit | 6 → 6 | 98 → 222 (see below) |
 | Repeat fetch | 1 → 1 | 50 → 57 |
 
 Both modes reported 9,559 payload bytes for the one-file push, including the records describing the change. When we pushed the same revision again, both reported zero new payload bytes. The client still had to check what the server held. Batching let it ask about many objects, layouts and chunks in one request.
 
-Fetching the edit took longer with batching in three of four pairs. If your workflow involves frequent small fetches, measure those separately from the initial clone.
+Fetching the edit took longer with batching in three of these four pairs. A [longer comparison](https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/hosted_pairs/README.md#small-fetches) did not repeat that gap. Over 100 pairs without disk waits, batching added about 5 ms (8%). Over 60 pairs on an SSD, the difference was smaller than the normal variation of disk writes.
 
 ### How we measured
 

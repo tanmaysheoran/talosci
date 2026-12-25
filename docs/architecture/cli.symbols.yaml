@@ -21,6 +21,7 @@ modules:
   python/talos_ci/cli/simulation_bisect.py: {"symbols": ["reset", "run", "run_probe", "start", "status"]}
   python/talos_ci/cli/workspace.py: {"symbols": ["add", "checkout", "hydrate", "init", "lock", "status", "unlock"]}
   python/talos_ci/cli/workspace_history.py: {"symbols": ["blame", "historical_search", "parameter_history", "sparse_disable", "sparse_list", "sparse_set", "worktree_add", "worktree_list", "worktree_remove"]}
+  python/talos_ci/timestamps.py: {"symbols": ["TimeZoneView", "format_timestamp"]}
   python/talos_ci/updates.py: {"symbols": ["Installation", "Installation.latest_file", "_refresh", "find_installation", "latest_commit", "run_installer", "update_available", "with_components"]}
   tests/test_cli_simulation_bisect.py: {"symbols": ["test_bisect_runs_real_pipeline_profile_without_touching_source"]}
   tests/test_cli_workspace_regressions.py: {"symbols": ["test_add_honors_new_ignores_only_for_untracked_paths", "test_graph_rebase_requires_resolved_and_staged_content_before_advancing", "test_worktree_refuses_occupied_primary_branch_before_registration"]}

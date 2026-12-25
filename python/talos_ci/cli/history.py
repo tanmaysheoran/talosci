@@ -5,6 +5,8 @@ from pathlib import Path
 import typer
 from rich.table import Table
 
+from talos_ci.timestamps import TimeZoneView, format_timestamp
+
 from .application import _emit_json, _open_repo, app, console, edit_text, err_console
 
 
@@ -52,11 +54,20 @@ def log(
     ctx: typer.Context,
     start: str | None = typer.Argument(None),
     author: str | None = typer.Option(None, "--author"),
-    since: str | None = typer.Option(None, "--since"),
+    since: str | None = typer.Option(
+        None,
+        "--since",
+        help="Earliest snapshot time. A date or a time without an offset is UTC.",
+    ),
     grep: str | None = typer.Option(None, "--grep"),
     rev: str | None = typer.Option(None, "--rev", help="Starting branch, tag, or snapshot hash."),
     limit: int = typer.Option(20, "--limit", "-n", help="Maximum snapshots to display."),
     graph: bool = typer.Option(False, "--graph", help="Show parent links."),
+    time: TimeZoneView = typer.Option(
+        TimeZoneView.LOCAL,
+        "--time",
+        help="Show times in your zone, in UTC or as the author recorded them.",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """Display Snapshot DAG history."""
@@ -79,7 +90,8 @@ def log(
         tag_str = f" [yellow]({', '.join(e['tags'])})[/yellow]" if e["tags"] else ""
         console.print(
             f"{prefix}[bold cyan]{e['id'][:12]}[/bold cyan]{tag_str} "
-            f"[dim]{e['timestamp']}[/dim] {e['author']} ({e['actor_type']}){parents}\n"
+            f"[dim]{format_timestamp(e['timestamp'], time)}[/dim] "
+            f"{e['author']} ({e['actor_type']}){parents}\n"
             f"    {e['message']}  "
             f"[dim][gates: {gs['passed']} pass / {gs['warned']} warn / {gs['failed']} fail | "
             f"derivations: {e['derivation_count']}][/dim]"

@@ -172,6 +172,7 @@ def test_put_reports_a_real_store_failure(tmp_path, caplog):
 def test_reference_update_confirms_the_inventory_first(
     tmp_path, monkeypatch, caplog, storage_failure, kind
 ):
+    monkeypatch.setenv("TALOS_PUBLICATION_PREFLIGHT", "0")
     client, repo = _server(tmp_path)
     source, first = _seed(tmp_path / "source")
     _upload(client, source, first)
@@ -198,6 +199,7 @@ def test_reference_update_confirms_the_inventory_first(
 def test_hosted_publication_confirms_chunks_deferred_by_an_existing_branch(
     tmp_path, monkeypatch, caplog, storage_failure
 ):
+    monkeypatch.setenv("TALOS_PUBLICATION_PREFLIGHT", "0")
     client, repo = _server(tmp_path)
     source = TalosRepository.init(tmp_path / "source")
     tip = _commit(source, {"lazy.bin": b"deferred payload"}, lazy=True)

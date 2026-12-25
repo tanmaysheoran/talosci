@@ -35,6 +35,7 @@ Repository settings override the global default where both exist. For `compute.g
 | `core.editor` | `talos config` | Global or repository | Interactive rebase editor, falling back to VISUAL then EDITOR |
 | `user.name` | `talos config` | Global or repository | Author name recorded in commits |
 | `user.email` | `talos config` | Global or repository | Author email recorded in commits |
+| `history.record_offset` | `talos config` | Global or repository | Record your UTC offset in new commits, on by default |
 | `compute.gpu` | `talos config` | Global or repository | Prefer CUDA for eligible operations when available |
 | `codec.ugrid` | `talos config` | Repository | Opt in to `ugrid-v1` for eligible AFLR3 volume meshes |
 | `codec.polymesh_delta` | `talos config` | Repository | Opt in to `polymesh-delta-v1` for eligible OpenFOAM meshes |
@@ -50,6 +51,20 @@ max_bytes = 2147483648
 ```
 
 The normal mesh size window is above 64 KiB and up to 2 GiB by default. Files outside the window, unsupported headers, or transforms that do not save space take the raw path. Setting a lower `max_bytes` bounds memory for large STL or UGRID files without preventing them from being stored.
+
+## Record your UTC offset
+
+New commits you author store their time with your computer's UTC offset, so teammates can see what time it was for you. To store plain UTC instead:
+
+```bash
+talos config --global history.record_offset false
+```
+
+Leave out `--global` to change one repository. A repository setting overrides the global one.
+
+The offset becomes a permanent part of each snapshot and is visible to everyone who can read the repository. It can suggest where you were working. Switching it off affects new commits only. Existing commits keep their timestamps and IDs. Commits you record for another author stay in UTC.
+
+In the Workbench, commits, uploads and merges use your browser's offset. Untick **Record my UTC offset** when you commit or upload to stop sending it. That choice is saved in the browser, separately from this setting. A server never records its own offset.
 
 ## GPU preference and codec switches are separate
 
@@ -80,7 +95,7 @@ Account servers advertise `batch-probe-v1` and `batch-read-v1` for downloads plu
 
 The extra capability `subset-v1` stays off by default. A [shallow or filtered hosted clone](/handbook/interchange/#hosted-transfers) requires `auto` or `batch` plus `subset-v1`. An explicit subset never falls back to a full clone.
 
-Leave the separate server experiments `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset for normal use. Batching works independently of both. See [server setup and rollback](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers) and [how to compare modes](/handbook/transfer-performance/#compare-modes-on-a-test-server).
+Leave `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset for normal use. The first is an experiment that stays off. The second is on, and `0` restores an extra read of every stored file before each push is published. Batching works independently of both. See [server setup and rollback](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#testing-hosted-batch-transfers) and [how to compare modes](/handbook/transfer-performance/#compare-modes-on-a-test-server).
 
 ## OpenFOAM polyMesh merge policy
 

@@ -8,6 +8,7 @@ import { useRepo } from "../app/RepoContext";
 import { GateSummaryStatus } from "../components/diff/GateStatus";
 import { RefPicker } from "../components/ui/RefPicker";
 import { EmptyState, LoadingState } from "../components/ui/StatusMessage";
+import { TimeViewPicker, Timestamp } from "../components/ui/Timestamp";
 import { parseAuthor } from "../core/author";
 
 export const CommitsPage: React.FC = () => {
@@ -22,10 +23,12 @@ export const CommitsPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [path, setPath] = useState(initialPath);
   const [file, setFile] = useState(initialPath);
+  const [since, setSince] = useState("");
   const load = useCallback(() => client.repoData!<SnapshotsPayload>(repo, "snapshots",
-    { branch: ref, limit: "500", ...(file ? { path: file } : {}) }), [client, repo, ref, file, snapshots]);
+    { branch: ref, limit: "500", ...(file ? { path: file } : {}), ...(since ? { since } : {}) }),
+    [client, repo, ref, file, since, snapshots]);
   const history = useResource(!staticDemo && client.repoData && snapshots?.snapshots.length ? load : null);
-  const source = history.data ?? (file ? null : snapshots);
+  const source = history.data ?? (file || since ? null : snapshots);
   const entries = (source?.snapshots ?? []).filter(entry =>
     [entry.id, entry.author, entry.message, ...entry.tags].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
 
@@ -54,6 +57,7 @@ export const CommitsPage: React.FC = () => {
       }}>
         <label>Search history<input type="search" placeholder="Message, author, tag or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
         {!staticDemo && client.repoData && <>
+          <label>Since (UTC date)<input type="date" value={since} onChange={e => setSince(e.target.value)} /></label>
           <label>File path<input value={path} onChange={e => setPath(e.target.value)} placeholder="params/wing.yaml" /></label>
           <button className="btn">Filter by path</button>
           {file && <button type="button" className="btn" onClick={() => { setFile(""); setPath(""); setSearchParams({}); }}>Clear path</button>}
@@ -64,8 +68,8 @@ export const CommitsPage: React.FC = () => {
 
       {snapshots && entries.length === 0 && (
         <EmptyState
-          title={search || file ? "No matching snapshots" : "No commits yet"}
-          description={search || file ? "Change the search or clear the file path." : "Upload or create a file to record the first snapshot."}
+          title={search || file || since ? "No matching snapshots" : "No commits yet"}
+          description={search || file || since ? "Change the search, date or file path." : "Upload or create a file to record the first snapshot."}
         />
       )}
 
@@ -73,6 +77,7 @@ export const CommitsPage: React.FC = () => {
         <section className="section-panel">
           <div className="section-panel-head">
             <span className="section-panel-title">Commits ({entries.length})</span>
+            <TimeViewPicker />
           </div>
           <div className="table-scroll">
             <table className="data-table mono">
@@ -90,9 +95,6 @@ export const CommitsPage: React.FC = () => {
               <tbody>
                 {entries.map((entry) => {
                   const parent = entry.parents[0];
-                  const stamp = entry.timestamp.length >= 16 && entry.timestamp[10] === "T"
-                    ? entry.timestamp.slice(0, 16).replace("T", " ")
-                    : entry.timestamp;
                   return (
                     <tr key={entry.id}>
                       <td className="col-fit">
@@ -127,7 +129,7 @@ export const CommitsPage: React.FC = () => {
                         <GateSummaryStatus summary={entry.gate_summary} />
                       </td>
                       <td className="right col-fit">{entry.derivation_count}</td>
-                      <td className="col-fit muted">{stamp}</td>
+                      <td className="col-fit muted"><Timestamp value={entry.timestamp} /></td>
                       <td className="right col-fit">
                         <div className="inline-actions">
                           <Link to={treePath(repo, entry.id)} className="btn btn-sm">

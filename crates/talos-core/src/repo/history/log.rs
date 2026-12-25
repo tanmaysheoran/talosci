@@ -1,7 +1,28 @@
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+use chrono::DateTime;
+
+use super::instants::{instant, parse_cutoff};
 use super::*;
+
+type Recency = (Option<DateTime<Utc>>, Reverse<usize>);
 
 impl TalosRepo {
     pub fn log(&self, rev: Option<&str>, limit: usize) -> Result<Vec<LogEntry>> {
+        self.log_since(rev, limit, None)
+    }
+
+    /// List history newest first by instant, optionally from a cutoff read by
+    /// [`parse_cutoff`]. The walk starts at `rev`, so a parent never precedes the only child
+    /// that leads to it, even when a clock was wrong.
+    pub fn log_since(
+        &self,
+        rev: Option<&str>,
+        limit: usize,
+        since: Option<&str>,
+    ) -> Result<Vec<LogEntry>> {
+        let cutoff = since.map(parse_cutoff).transpose()?;
         let start = match rev {
             Some(r) => self.resolve_rev(r)?,
             None => match self.read_head()?.1 {
@@ -10,10 +31,16 @@ impl TalosRepo {
             },
         };
 
-        let mut visited: HashSet<Hash> = HashSet::new();
-        let mut queue: VecDeque<Hash> = VecDeque::new();
-        queue.push_back(start);
-        visited.insert(start);
+        let mut visited = HashSet::from([start]);
+        let mut found: Vec<Option<(Hash, Snapshot)>> = Vec::new();
+        let mut frontier: BinaryHeap<Recency> = BinaryHeap::new();
+        let discover = |id: Hash, frontier: &mut BinaryHeap<Recency>, found: &mut Vec<_>| {
+            let snap: Snapshot = self.objects.get(&id)?;
+            frontier.push((instant(&snap.timestamp), Reverse(found.len())));
+            found.push(Some((id, snap)));
+            Ok::<_, TalosError>(())
+        };
+        discover(start, &mut frontier, &mut found)?;
 
         let mut tags = HashMap::<Hash, Vec<String>>::new();
         for tag in self.tag_list()? {
@@ -21,33 +48,34 @@ impl TalosRepo {
         }
         let mut entries = Vec::new();
         let promises = self.promises()?;
-        while let Some(id) = queue.pop_front() {
-            let snap: Snapshot = self.objects.get(&id)?;
-            for &p in &snap.parents {
-                if self.is_deferred_parent(&promises, &id, &p)? {
-                    continue;
-                }
-                if visited.insert(p) {
-                    queue.push_back(p);
+        while let Some((time, Reverse(position))) = frontier.pop() {
+            let Some((id, snap)) = found[position].take() else {
+                continue;
+            };
+            let parents = snap.parents.clone();
+            if cutoff.is_none_or(|cutoff| time.is_some_and(|time| time >= cutoff)) {
+                entries.push(LogEntry {
+                    id,
+                    parents: snap.parents,
+                    tree_id: snap.tree_id,
+                    author: snap.author,
+                    actor_type: snap.actor_type,
+                    timestamp: snap.timestamp,
+                    message: snap.message,
+                    gate_summary: snap.gate_summary,
+                    derivation_count: snap.derivations.len(),
+                    tags: tags.remove(&id).unwrap_or_default(),
+                });
+                if limit > 0 && entries.len() >= limit {
+                    break;
                 }
             }
-            entries.push(LogEntry {
-                id,
-                parents: snap.parents,
-                tree_id: snap.tree_id,
-                author: snap.author,
-                actor_type: snap.actor_type,
-                timestamp: snap.timestamp,
-                message: snap.message,
-                gate_summary: snap.gate_summary,
-                derivation_count: snap.derivations.len(),
-                tags: tags.remove(&id).unwrap_or_default(),
-            });
-            if limit > 0 && entries.len() >= limit {
-                break;
+            for parent in parents {
+                if !self.is_deferred_parent(&promises, &id, &parent)? && visited.insert(parent) {
+                    discover(parent, &mut frontier, &mut found)?;
+                }
             }
         }
-        entries.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
         Ok(entries)
     }
 

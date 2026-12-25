@@ -16,9 +16,11 @@ def verified_inventory(repository: TalosRepository, target: str) -> dict:
         raise HTTPException(422, "Push target is not a snapshot.")
     if preflight["missing"] is not None:
         raise HTTPException(422, f"Push is missing referenced {preflight['missing']} data.")
-    _check_historical_paths(repository, inventory["snapshots"])
-    for kind in ("chunk", "layout", "object"):
-        repository._confirm_raw_blobs(kind, inventory[kind + "s"])
+    if preflight["paths"] is None:
+        _check_historical_paths(repository, inventory["snapshots"])
+    else:
+        for path in preflight["paths"]:
+            safe_path(repository.root, path)
     return inventory
 
 

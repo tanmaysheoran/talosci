@@ -108,7 +108,8 @@ impl TalosRepo {
             }
         }
         snap.tree_id = id;
-        snap.timestamp = Utc::now().to_rfc3339();
+        let rewritten_at = Utc::now().to_rfc3339();
+        snap.timestamp = self.author_timestamp(&snap.author);
         snap.tags.clear();
         let new = self.write_snapshot(&snap, operation)?;
         let actor = self.effective_author();
@@ -118,7 +119,7 @@ impl TalosRepo {
             &actor,
             operation,
             validation_required,
-            &snap.timestamp,
+            &rewritten_at,
         )?;
         for orig in extra_originals {
             self.record_rewrite(
@@ -127,7 +128,7 @@ impl TalosRepo {
                 &actor,
                 operation,
                 validation_required,
-                &snap.timestamp,
+                &rewritten_at,
             )?;
         }
         Ok(new)

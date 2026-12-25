@@ -3,6 +3,7 @@ import type {
   SnapshotsPayload, StaticDemoBundle,
 } from "../types";
 import type { PluginRegistry } from "./plugins";
+import { offsetHeaders } from "./timePreferences";
 
 export interface ProjectSnapshotSummary {
   id: string;
@@ -252,7 +253,7 @@ export class HttpApiClient implements ApiClient {
   async write<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
     return this.json(path, undefined, {
       method,
-      headers: { "Content-Type": "application/json", "X-Talos-Request": "1" },
+      headers: { "Content-Type": "application/json", "X-Talos-Request": "1", ...offsetHeaders() },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
@@ -283,7 +284,7 @@ export class HttpApiClient implements ApiClient {
   uploadForm = <T,>(repo: string, path: string, form: FormData) =>
     this.json<T>(this.endpoint(repo, path), undefined, {
       method: "POST",
-      headers: { "X-Talos-Request": "1" },
+      headers: { "X-Talos-Request": "1", ...offsetHeaders() },
       body: form,
     });
   repoData = <T,>(repo: string, path: string, query?: Record<string, string>) =>

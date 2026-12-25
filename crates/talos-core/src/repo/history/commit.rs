@@ -92,17 +92,18 @@ impl TalosRepo {
             }
         }
 
+        let author = author
+            .map(str::to_string)
+            .unwrap_or_else(|| self.effective_author());
         let snap = Snapshot {
             obj_type: "snapshot".to_string(),
             parents,
             tree_id,
             derivations: all_derivations,
             gate_summary: gate_summary.unwrap_or_default(),
-            author: author
-                .map(str::to_string)
-                .unwrap_or_else(|| self.effective_author()),
+            timestamp: self.author_timestamp(&author),
+            author,
             actor_type,
-            timestamp: Utc::now().to_rfc3339(),
             message: message.to_string(),
             tags: tags.clone(),
         };

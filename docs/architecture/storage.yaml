@@ -130,7 +130,7 @@ sources:
     caller obtains its own proof.
   crates/talos-core/src/repo/storage/confirm.rs: Enumerate and confirm the unproven dependencies of a
     snapshot, staged artifact or external identity.
-  crates/talos-core/src/repo/tests/durability.rs: Provide disposable sites, state comparison and graph
+  crates/talos-core/src/repo/tests/durability.rs: Provide disposable sites under resolved temporary paths, state comparison and graph
     enumeration for repository durability tests.
   crates/talos-core/src/repo/tests/durability/adapters.rs: Check custom remote adapters and offline work
     against the shared publication order.
@@ -148,6 +148,8 @@ sources:
     merge candidates under storage faults.
   crates/talos-core/src/repo/tests/durability/partial.rs: Cover promise order, retirement, inaccessible shards,
     interrupted parent imports and writer exclusion during layout selection.
+  crates/talos-core/src/repo/tests/durability/publication.rs: Require confirmed content before hosted snapshots are
+    indexed or named, and list every key and path of a merged history.
   crates/talos-core/src/repo/tests/durability/remotes.rs: Cover filesystem push, leases, lost responses,
     competing writers and stale locks.
   crates/talos-core/src/repo/tests/durability/ssh.rs: Check that the receiving SSH process confirms the whole

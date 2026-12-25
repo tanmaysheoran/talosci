@@ -18,6 +18,8 @@ import {
   humanizeStage,
 } from "../core/formatLabel";
 import { useResource } from "../core/useResource";
+import { useTimeView } from "../core/timePreferences";
+import { formatTimestamp } from "../core/timestamps";
 
 interface StageReportItem {
   stage: string;
@@ -50,6 +52,7 @@ export const RunPage: React.FC = () => {
   const dagRes = useResource(run ? loadDag : null);
 
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const timeView = useTimeView();
   const [stageStates, setStageStates] = useState<Record<string, string>>({});
   const [streamError, setStreamError] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -426,7 +429,7 @@ export const RunPage: React.FC = () => {
           ) : (
             visibleLogEvents.map((ev, idx) => (
               <div key={ev.seq ?? idx} className={`log-line log-level-${ev.level}`}>
-                <span className="log-ts">{ev.timestamp.slice(11, 19)}</span>{" "}
+                <span className="log-ts" title={ev.timestamp}>{formatTimestamp(ev.timestamp, timeView, "seconds").slice(11, 19)}</span>{" "}
                 <span className="log-tag">[{ev.level}]</span> {ev.message}
               </div>
             ))

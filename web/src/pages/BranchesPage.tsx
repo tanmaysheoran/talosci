@@ -1,6 +1,7 @@
 import React from "react";
 import type { SnapshotsPayload } from "../types";
 import { GateSummaryStatus } from "../components/diff/GateStatus";
+import { TimeViewPicker, Timestamp } from "../components/ui/Timestamp";
 
 interface BranchesPageProps {
   data: SnapshotsPayload | null;
@@ -83,6 +84,7 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
       <section className="section-panel">
         <div className="section-panel-head">
           <span className="section-panel-title">Snapshot history ({data.snapshots.length})</span>
+          <TimeViewPicker />
         </div>
         <div className="table-scroll">
           <table className="data-table mono">
@@ -99,9 +101,6 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
             </thead>
             <tbody>
               {data.snapshots.map((s) => {
-                const stamp = s.timestamp.length >= 16 && s.timestamp[10] === "T"
-                  ? s.timestamp.slice(0, 16).replace("T", " ")
-                  : s.timestamp;
                 return (
                   <tr key={s.id}>
                     <td className="col-fit" style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
@@ -127,7 +126,7 @@ export const BranchesPage: React.FC<BranchesPageProps> = ({
                       <GateSummaryStatus summary={s.gate_summary} />
                     </td>
                     <td className="right col-fit">{s.derivation_count}</td>
-                    <td className="col-fit" title={s.timestamp} style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{stamp}</td>
+                    <td className="col-fit" style={{ color: "var(--ink-muted)", fontSize: 11.5 }}><Timestamp value={s.timestamp} /></td>
                     {onSelectCompare && <td className="right col-fit">
                       <div style={{ display: "inline-flex", gap: 6 }}>
                         <button

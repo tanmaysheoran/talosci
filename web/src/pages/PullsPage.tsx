@@ -7,6 +7,7 @@ import { Dialog } from "../components/ui/Dialog";
 import { Icon } from "../components/ui/Icon";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
 import { useResource } from "../core/useResource";
+import { Timestamp } from "../components/ui/Timestamp";
 
 export interface PullSummary {
   number: number;
@@ -162,7 +163,7 @@ export const PullsPage: React.FC = () => {
                   <div className="pr-row-meta mono">
                     <span>{pr.source_branch} → {pr.target_branch}</span>
                     <span>by {pr.author}</span>
-                    <span>updated {pr.updated_at.slice(0, 16).replace("T", " ")}</span>
+                    <span>updated <Timestamp value={pr.updated_at} /></span>
                   </div>
                 </div>
                 <div className="pr-row-badges">

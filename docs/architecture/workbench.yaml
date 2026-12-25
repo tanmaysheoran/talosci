@@ -15,6 +15,10 @@ invariants:
   buffers and disposal. Preserve CSS import order and responsive overrides.
 - Generic views use neutral engineering labels and examples, because they also appear when no plugin is installed.
   Domain terms belong to plugin views, controls shown only with their plugin, and storage settings.
+- Show stored times through Timestamp or formatTimestamp, always with an offset. The view preference lives in browser
+  storage and falls back to local time. Every write carries offsetHeaders until ShareOffset is unticked. When storage is blocked,
+  both choices last until the page is reloaded.
+- CommitsPage passes the since date to the server unchanged, so it means midnight UTC like the CLI filter.
 - RunPage exposes events, stage descriptions and the shared 3D field renderer to the OpenFOAM RunResults view.
   Only the plugin requests residuals and surface fields. The run log, metrics and download links work independently.
 - The server injects a base element so relative assets load on nested routes. Static preview does not, so the mocked
@@ -146,6 +150,11 @@ sources:
   web/src/components/diff/parameterCharts.test.ts: Verify domain binning, label disambiguation, and series extraction for parameter charts.
   web/src/components/diff/parameterDiff.test.ts: Verify nested parameter diff flattening, filtering, and numeric change detection.
   web/src/components/diff/parameterDiff.ts: Transform raw snapshot parameter diff payloads into grouped table and chart models.
+  web/src/components/ui/Timestamp.tsx: Render stored times in the chosen view, the view picker and the offset opt-out.
+  web/src/core/timePreferences.ts: Keep the time view and offset choice in browser storage and share changes between components.
+  web/src/core/timePreferences.test.ts: Verify defaults, the offset opt-out and blocked browser storage.
+  web/src/core/timestamps.ts: Format RFC 3339 instants for local, UTC and author views without changing unreadable text.
+  web/src/core/timestamps.test.ts: Verify offsets, date boundaries, daylight saving changes and unavailable author offsets.
   web/src/components/ui/Dialog.tsx: Provide accessible modal dialog framing, focus handling, and keyboard dismissal.
   web/src/components/ui/Icon.tsx: Render crisp inline SVG icons shared across Workbench navigation and controls.
   web/src/components/ui/MarkdownDocument.tsx: Render sanitized Markdown documentation, reports, and review comments cleanly.

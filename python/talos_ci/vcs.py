@@ -180,8 +180,8 @@ class TalosRepository(References, WorkspaceChanges, Replay, WorkspaceHistory, Me
             base, rev = rev.split("..", 1)
             excluded = {entry["id"] for entry in self.log(base or "HEAD", limit=0)}
             rev = rev or "HEAD"
-        filtered = bool(author or since or grep or paths or excluded)
-        entries = json.loads(self._native.log_json(rev, 0 if filtered else limit))
+        filtered = bool(author or grep or paths or excluded)
+        entries = json.loads(self._native.log_json(rev, 0 if filtered else limit, since or None))
         if not filtered:
             return entries
         clean_paths = (
@@ -204,7 +204,7 @@ class TalosRepository(References, WorkspaceChanges, Replay, WorkspaceHistory, Me
 
         result = []
         for entry in entries:
-            if entry["id"] in excluded or (since and entry["timestamp"] < since):
+            if entry["id"] in excluded:
                 continue
             if (author and author not in entry["author"]) or (
                 grep and grep not in entry["message"]
@@ -334,6 +334,10 @@ class TalosRepository(References, WorkspaceChanges, Replay, WorkspaceHistory, Me
     def set_gpu_preference(self, enabled: bool) -> None:
         """Override the saved compute setting for this repository handle only."""
         self._native.set_gpu_preference(enabled)
+
+    def set_author_offset(self, minutes: int) -> None:
+        """Record this UTC offset in snapshots created through this repository handle only."""
+        self._native.set_author_offset(minutes)
 
     def local_gpu_preference(self) -> bool | None:
         """None means this repository inherits the machine's global setting."""

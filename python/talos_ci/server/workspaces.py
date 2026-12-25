@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from talos_ci.pipeline.schema import PipelineConfig, load_pipeline_config
 from talos_ci.protection import check_branch_update
@@ -21,7 +21,18 @@ from talos_ci.vcs import TalosRepository
 
 _locks: dict[Path, RLock] = {}
 _locks_guard = RLock()
+UTC_OFFSET_HEADER = "X-Talos-UTC-Offset"
+MAX_OFFSET_MINUTES = 14 * 60
 BRANCH = re.compile(r"[a-zA-Z0-9_-][a-zA-Z0-9_./-]{0,127}\Z")
+
+
+def author_offset(request: Request) -> int:
+    value = request.headers.get(UTC_OFFSET_HEADER, "0")
+    if not re.fullmatch(r"-?[0-9]{1,3}", value) or abs(int(value)) > MAX_OFFSET_MINUTES:
+        raise HTTPException(
+            400, f"{UTC_OFFSET_HEADER} must be within {MAX_OFFSET_MINUTES} minutes of UTC."
+        )
+    return int(value)
 
 
 def repo_lock(repo: TalosRepository) -> RLock:
@@ -107,6 +118,7 @@ def initialize_workspace(
 
     (metadata / "HEAD").write_text(f"ref: refs/heads/{branch}\n" if branch else f"{parent or ''}\n")
     workspace = TalosRepository.open(root)
+    workspace.set_author_offset(0)
     if parent and branch:
         workspace.set_branch_ref(branch, parent)
     parent_entries = source.snapshot_tree(parent)["entries"] if parent else []

@@ -45,22 +45,7 @@ pub(super) fn publish(guest: &Guest, site: &Site, repo: &TalosRepo) -> Result<Va
     let target = incoming.snapshot_id;
     let plan = repo.preflight_publication(&target.to_hex())?;
     assert_eq!(plan.missing, None);
-    let inventory = plan.inventory;
-    assert_eq!(inventory.snapshot_id, target);
-    for (kind, ids) in [
-        ("chunk", &inventory.chunks),
-        ("layout", &inventory.layouts),
-        ("object", &inventory.objects),
-    ] {
-        repo.confirm_raw_blobs(kind, ids)?;
-    }
-    for id in inventory.snapshots {
-        let snapshot: Snapshot = repo.objects.get(&id)?;
-        for did in snapshot.derivations {
-            repo.index_imported_derivation(&did)?;
-        }
-        repo.index_imported_snapshot(&id)?;
-    }
+    assert_eq!(plan.inventory.snapshot_id, target);
     let old = repo.read_head()?.1.unwrap();
     assert!(matches!(
         repo.publish_hosted_branch(BRANCH, Some(&old), &target, "Tester", false)?,

@@ -1,4 +1,5 @@
 import React from "react";
+import { Timestamp } from "../components/ui/Timestamp";
 import { parseAuthor } from "../core/author";
 import { humanizeStage } from "../core/formatLabel";
 import type { AuditPayload } from "../types";
@@ -134,9 +135,6 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
             </thead>
             <tbody>
               {audit.entries.map((e) => {
-                const stamp = e.created_at && e.created_at.length >= 19 && e.created_at[10] === "T"
-                  ? e.created_at.slice(0, 19).replace("T", " ")
-                  : e.created_at ?? "—";
                 return (
                   <tr key={e.derivation_id}>
                     <td className="col-fit" style={{ color: "var(--ink-primary)", fontWeight: 500 }}>
@@ -166,7 +164,7 @@ export const AuditLedgerPage: React.FC<AuditLedgerPageProps> = ({
                     </td>
                     <td className="right col-fit">{(e.wall_seconds * 1000).toFixed(1)}</td>
                     <td className="right col-fit">{e.atr_units.toFixed(4)}</td>
-                    <td className="col-fit" title={e.created_at ?? undefined} style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{stamp}</td>
+                    <td className="col-fit" style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>{e.created_at ? <Timestamp value={e.created_at} precision="seconds" /> : "—"}</td>
                   </tr>
                 );
               })}

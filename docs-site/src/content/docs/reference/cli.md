@@ -71,12 +71,19 @@ talos gc --dry-run
 | `talos rm PATH` / `talos mv OLD NEW` | Stage removal or movement. Add `--cached` to rm to keep the local file. |
 | `talos show REV` / `talos show REV:PATH --out NEWFILE` | Inspect metadata or export exact historical bytes to a new file |
 | `talos log A..B --author NAME --since 2026-12-01 --grep flap -- PATH` | Combine optional reachability, author, time, message and file filters |
+| `talos log --time local\|utc\|author` / `talos show --time ...` | Choose which clock the dates use |
 | `talos blame PATH [--rev REV]` | Find who introduced an artifact revision, following exact renames |
 | `talos parameter-history PATH KEY [--rev A..B]` | Show who changed a JSON/YAML value and what it changed from and to |
 | `talos grep TEXT [REV\|A..B] [--path PATH]` | Search literal historical text without checking it out |
 | `talos worktree add\|list\|remove` / `talos sparse-checkout set\|list\|disable` | Manage linked checkouts and choose which tracked paths to materialize |
 
 References include branch names, tags, unique snapshot prefixes, `HEAD~2` for two first-parent steps, `HEAD^2` for the second parent and `HEAD@{2}` for a reflog entry.
+
+### Dates and time zones
+
+History is ordered by the instant of each commit, newest first, so every teammate sees the same order. Dates always show their UTC offset. The default is your computer's time zone. `--time utc` shows UTC and `--time author` shows the clock the author used. Commits record their author's offset unless it was [switched off](/reference/configuration/#record-your-utc-offset). Older native commits and those made with it off are stored in UTC, and the author view marks them as `UTC, or author offset not recorded`.
+
+`--since` selects the same commits in every time zone. A date such as `2026-12-24` starts at midnight UTC. To use your own midnight, give the offset: `--since 2026-12-24T00:00:00+05:30`. `--json` keeps the stored timestamps.
 
 ### Recovery and history editing
 

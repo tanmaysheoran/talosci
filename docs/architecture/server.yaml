@@ -100,9 +100,10 @@ sources:
   python/talos_ci/server/transfer_limits.py: Reserve page, writer, waiter and byte capacity per process and repository with bounded admission waits.
   python/talos_ci/server/transfer_store.py: Plan ordered pages, verify members before sending and route ordered writes to singleton or bounded chunk installation.
   tests/integration/test_group_install.py: Check bounded native page installs and replay, including invalid members and storage failures.
-  tests/integration/test_publish_once.py: Verify publication preflight on branch and tag routes with existing confirmation and historical validation.
-  tests/integration/test_publication_modes.py: Check mode changes, late locks, inherited lazy content, reference audit recovery and post-update failures in both publication modes.
-  python/talos_ci/server/publication.py: Apply hosted path checks and full confirmation to a server-derived publication inventory.
+  tests/integration/test_publish_once.py: Verify single-confirmation branch and tag publication, historical paths and damaged data.
+  tests/integration/test_publication_modes.py: Check mode changes, late locks, inherited lazy content, unreadable data,
+    repair by a repeated push, unlisted path sets, audit recovery and post-update failures in both publication modes.
+  python/talos_ci/server/publication.py: Apply hosted path checks to a server-derived publication inventory without confirming it.
   tests/integration/test_batch_server.py: Cover capability gates, authorization, malformed input, conflicts, durability failures, admission and disconnected streams.
   tests/integration/test_transfer_tls.py: Check default and overridden capabilities and run TLS through streaming or buffering proxies with lost replies and membership revocation.
   tests/integration/test_storage_failure_responses.py: Check that every hosted write, run, network fetch and
@@ -163,6 +164,8 @@ sources:
   tests/integration/test_models.py: Verify 3D model analysis, unit normalization, and ruleset legality routes.
   tests/integration/test_pulls_and_webhooks.py: Verify pull request lifecycle, branch policy, 3D pins, auto-CI, and signed webhooks.
   tests/integration/test_rules_tracks_gc_sso.py: Verify custom regulation rules, track imports, retention GC, and SSO routes.
+  tests/integration/test_batch_reservation.py: Verify batch reads reserve page memory before loading blobs, wait while
+    it is full and release it afterwards.
   tests/integration/test_run_history.py: Verify persistent run history, log pagination, cancellation, and worker event replay.
   tests/integration/test_server_api.py: Verify FastAPI review endpoints, 3D previews, WebSocket streams, and demo export.
   tests/integration/test_uploads.py: Verify folder upload conflicts, archive safety checks, and parent revision enforcement.
@@ -206,14 +209,15 @@ design_notes:
     space for transport, decoder and native buffers. Release admission on exceptions and disconnect.
     Include authentication and repository open durations in debug timings without tokens or keys.
   python/talos_ci/server/publication.py:
-  - TALOS_PUBLICATION_PREFLIGHT=1 affects branch and tag writes on the existing authenticated routes,
-    including legacy clients. Python's per-root RLock orders local handlers. Native locks cover separate
+  - TALOS_PUBLICATION_PREFLIGHT is on unless set to 0. It affects branch and tag writes on the existing
+    authenticated routes, including legacy clients. Python's per-root RLock orders local handlers. Native locks cover separate
     file operations. No native guard spans a Python callback and no check result authorizes a later publication.
-  - Within one publication, remember at most 65,536 successful exact path checks and 8,388,608
-    characters. Check every other historical path with safe_path, including
-    removed entries. Discard the set before confirming all chunks, layouts and objects.
-  - Both modes use the same native hosted mutation after indexing. Reconfirm inherited and lazy
-    content under the final guard and recheck path locks inside the branch transaction. A late
+  - Check each distinct historical path once with safe_path, including removed entries, from the native
+    list. When the history has too many paths to list, walk every tree and remember at most 65,536
+    successful checks and 8,388,608 characters.
+  - The default reads and checks each stored frame once, inside the native mutation. Setting 0 restores
+    the earlier confirmation before it. Both modes confirm inherited and lazy
+    content under the final guard, index it there and recheck path locks inside the branch transaction. A late
     lock conflict returns HTTP 423. A committed branch or tag with a pending reference receipt
     returns a sanitized HTTP 500. Reopening drains the existing queue idempotently. Keep push
     receipts and branch notifications separate. Do not issue a second conditional write.
@@ -225,7 +229,14 @@ design_notes:
   - With TALOS_GROUP_INSTALL=1 split only batch chunk writes into groups of at most 64 files and
     16 MiB of payload. Use singleton installation for larger members. Translate any failing offset
     back to the original page and return outcomes only after the whole page succeeds. Client mode,
-    route advertisement and publication preflight are independent. Grouping and preflight default off.
+    route advertisement and publication preflight are independent. Grouping defaults off and preflight defaults on.
+  python/talos_ci/server/workspaces.py:
+  - author_offset reads UTC_OFFSET_HEADER, within MAX_OFFSET_MINUTES of UTC, for commits, uploads and merges.
+    initialize_workspace and project templates pin UTC first, because a server whose own identity matches the
+    author would otherwise record the server's offset. It is stored in the snapshot permanently.
+  python/talos_ci/server/repos.py:
+  - Validate the since filter with the native parse_cutoff before reading history, so a malformed date returns
+    422 and hosted and local queries select the same snapshots.
   python/talos_ci/server/commits.py:
   - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
     blocked by the scratch workspace's local owner check.

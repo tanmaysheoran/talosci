@@ -29,8 +29,19 @@ def verified_frames(repo, inventory):
                 yield kind, key, repo._native._export_verified_blob(kind, key, length)
 
 
-def build(repo, target, generation):
+def confirm_members(repo, inventory):
+    for kind in ("chunk", "layout", "object"):
+        repo._confirm_raw_blobs(kind, inventory[kind + "s"])
+
+
+def confirmed_inventory(repo, target):
     inventory = verified_inventory(repo, target)
+    confirm_members(repo, inventory)
+    return inventory
+
+
+def build(repo, target, generation):
+    inventory = confirmed_inventory(repo, target)
     index, anchor = seal(generation, inventory, verified_frames(repo, inventory))
     return inventory, index, anchor
 
@@ -52,14 +63,9 @@ def revalidate(repo, target, generation, index, anchor):
     return current
 
 
-def confirm_members(repo, inventory):
-    for kind in ("chunk", "layout", "object"):
-        repo._confirm_raw_blobs(kind, inventory[kind + "s"])
-
-
 def sample(repo, target, generation, inventory, index, anchor, *, reverse):
     arms = [
-        ("preflight", partial(verified_inventory, repo, target)),
+        ("preflight", partial(confirmed_inventory, repo, target)),
         ("revalidate", partial(revalidate, repo, target, generation, index, anchor)),
     ]
     if reverse:

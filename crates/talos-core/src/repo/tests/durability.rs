@@ -13,6 +13,7 @@ mod ingest;
 mod journal;
 mod meshes;
 mod partial;
+mod publication;
 mod remotes;
 mod ssh;
 mod transfer;

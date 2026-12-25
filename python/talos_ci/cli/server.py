@@ -107,8 +107,8 @@ def serve(
     a comma-separated list to override these defaults, or an empty string to disable
     batching. Add subset-v1 to the list for hosted partial history. On a disposable
     server, TALOS_GROUP_INSTALL=1 groups incoming chunks on batch writes.
-    TALOS_PUBLICATION_PREFLIGHT=1 reuses metadata checks within each hosted
-    branch or tag update, including legacy pushes. Both experiments default off.
+    TALOS_PUBLICATION_PREFLIGHT=0 restores an extra read of every stored file
+    before each hosted branch or tag update is checked and published.
     """
     _require_cli_extra("server")
     import uvicorn

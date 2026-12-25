@@ -2,6 +2,8 @@ use super::*;
 
 mod branches;
 mod commit;
+mod instants;
+pub use instants::parse_cutoff;
 mod log;
 mod revisions;
 pub use branches::BranchTracking;

@@ -1,4 +1,5 @@
 import { appRoot } from "./api";
+import { offsetHeaders } from "./timePreferences";
 import type { StagedUploadFile } from "./dropFiles";
 
 export interface UploadProgress {
@@ -68,7 +69,9 @@ export function xhrUpload<T>(
       ? options.createXhr()
       : (new XMLHttpRequest() as unknown as XhrLike);
     xhr.open("POST", url);
-    xhr.setRequestHeader("X-Talos-Request", "1");
+    for (const [name, value] of Object.entries({ "X-Talos-Request": "1", ...offsetHeaders() })) {
+      xhr.setRequestHeader(name, value);
+    }
 
     const onAbort = () => xhr.abort();
     options.signal?.addEventListener("abort", onAbort, { once: true });

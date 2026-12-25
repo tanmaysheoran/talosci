@@ -6,6 +6,8 @@ from pathlib import Path
 
 import typer
 
+from talos_ci.timestamps import TimeZoneView, format_timestamp
+
 from .application import _emit_json, _open_repo, app
 
 
@@ -109,6 +111,11 @@ def mv(path: str, destination: str, as_json: bool = typer.Option(False, "--json"
 def show(
     target: str = typer.Argument("HEAD"),
     out: Path | None = typer.Option(None, "--out"),
+    time: TimeZoneView = typer.Option(
+        TimeZoneView.LOCAL,
+        "--time",
+        help="Show the time in your zone, in UTC or as the author recorded it.",
+    ),
     as_json: bool = typer.Option(False, "--json"),
 ):
     """Inspect a snapshot or export REV:PATH byte for byte."""
@@ -124,7 +131,7 @@ def show(
             snap = data["snapshot"]
             typer.echo(f"snapshot {data['id']}")
             typer.echo(f"Author: {snap['author']}")
-            typer.echo(f"Date:   {snap['timestamp']}\n")
+            typer.echo(f"Date:   {format_timestamp(snap['timestamp'], time)}\n")
             typer.echo(f"    {snap['message']}")
         return
     data = repo.read_snapshot_file(rev, path)

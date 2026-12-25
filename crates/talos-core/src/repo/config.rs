@@ -36,6 +36,19 @@ impl ComputeSection {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct HistorySection {
+    /// Store this machine's UTC offset in snapshots recorded under your own identity. On by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_offset: Option<bool>,
+}
+
+impl HistorySection {
+    fn is_empty(&self) -> bool {
+        self.record_offset.is_none()
+    }
+}
+
 fn first_nonempty(candidates: &[Option<&str>]) -> String {
     candidates
         .iter()
@@ -148,6 +161,8 @@ pub struct RepoConfig {
     pub merge: MergeSection,
     #[serde(default, skip_serializing_if = "ComputeSection::is_empty")]
     pub compute: ComputeSection,
+    #[serde(default, skip_serializing_if = "HistorySection::is_empty")]
+    pub history: HistorySection,
     #[serde(default)]
     pub remotes: BTreeMap<String, RemoteSpec>,
 }
@@ -169,6 +184,24 @@ impl Default for GcSection {
 }
 
 impl RepoConfig {
+    fn shared(&self) -> global::Shared<'_> {
+        global::Shared {
+            user: &self.user,
+            editor: &self.editor,
+            compute: &self.compute,
+            history: &self.history,
+        }
+    }
+
+    fn shared_mut(&mut self) -> global::SharedMut<'_> {
+        global::SharedMut {
+            user: &mut self.user,
+            editor: &mut self.editor,
+            compute: &mut self.compute,
+            history: &mut self.history,
+        }
+    }
+
     pub(crate) fn gpu_preference(&self) -> Option<bool> {
         self.compute
             .gpu
@@ -191,7 +224,7 @@ impl RepoConfig {
     }
 
     pub fn get_key(&self, key: &str) -> Result<Option<String>> {
-        if let Some(val) = global::get_shared_key(&self.user, &self.editor, &self.compute, key) {
+        if let Some(val) = self.shared().get(key) {
             return Ok(val);
         }
         if let Some(val) = self.merge.mesh.get_key(key) {
@@ -208,13 +241,7 @@ impl RepoConfig {
     }
 
     pub fn set_key(&mut self, key: &str, value: &str) -> Result<()> {
-        if global::set_shared_key(
-            &mut self.user,
-            &mut self.editor,
-            &mut self.compute,
-            key,
-            value,
-        )? {
+        if self.shared_mut().set(key, value)? {
             return Ok(());
         }
         if self.merge.mesh.set_key(key, value)? {
@@ -240,9 +267,7 @@ impl RepoConfig {
     }
 
     pub fn unset_key(&mut self, key: &str) -> Result<bool> {
-        if let Some(changed) =
-            global::unset_shared_key(&mut self.user, &mut self.editor, &mut self.compute, key)
-        {
+        if let Some(changed) = self.shared_mut().unset(key) {
             return Ok(changed);
         }
         if let Some(changed) = self.merge.mesh.unset_key(key) {

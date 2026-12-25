@@ -377,7 +377,7 @@ tests:
   - Check pinned wire vectors, native payload identities, incremental reads, malformed frames, continuation, control limits and memory credits.
 sources:
   crates/talos-core/src/repo/sync/install.rs: Validate and durably install a bounded group of exact hosted chunk frames under one repository write lock.
-  crates/talos-core/src/repo/sync/publication.rs: Prepare the hosted inventory and independently confirm the complete selected graph through conditional branch or tag publication.
+  crates/talos-core/src/repo/sync/publication.rs: List the hosted inventory and its paths, then confirm, index and conditionally publish the complete graph under one guard.
   crates/talos-core/src/repo/sync/outgoing.rs: Validate selected layout metadata, logical length and exact chunk dependencies for immutable uploads.
   crates/talos-core/tests/outgoing_history.rs: Check layout identity, logical size, encoding, unique dependency order and malformed history inputs.
   python/talos_ci/remote/hosted.py: Select negotiated hosted operations, reconcile uncertain publication and stage full or selected clones.
@@ -476,11 +476,15 @@ design_notes:
   crates/talos-core/src/repo/sync/publication.rs:
   - preflight_publication takes the ordinary write lock, including workspace recovery, for the
     complete inventory and presence checks. Report the first missing kind in legacy order. The
-    guard expires before path checks. Confirm and index under existing guards, then independently
-    validate the graph and expected tip at conditional branch or tag publication.
+    guard expires before path checks, so its result authorizes nothing. PathList collects each distinct
+    historical path up to MAX_LISTED_PATHS and MAX_LISTED_BYTES. Past either limit it returns none and
+    the caller checks every tree.
   - TalosRepo::publish_hosted_branch and TalosRepo::publish_hosted_tag rebuild the complete inventory
     under the final write guard and confirm every selected frame in bounded batches. Never exempt known
     history, promises or lazy chunks on this path. Keep local and tracking confirmation policies separate.
+  - admit_hosted_graph indexes derivations and snapshots only after every frame is confirmed, under the
+    same guard and before the reference moves. A failed confirmation leaves no new rows. A later lock
+    conflict or failed compare-and-swap can leave rows for complete, unnamed snapshots.
   - Recheck fast-forward ancestry or lease requirements and compare old and new artifact IDs and modes
     against current lock rows inside the branch transaction. The lease rewrite and CAS roll back together.
     Return HostedPublication::AuditPending if the committed ref still needs receipt recovery.
@@ -510,8 +514,8 @@ design_notes:
     check all of its own dependencies and require acknowledgments for the other records, including
     the earlier prefix. Stop after 64 layout races. A visible key cannot excuse failed confirmation.
   crates/talos-core/src/repo/sync/transfer.rs:
-  - The hosted preflight can skip decoding an artifact already visited in this walk with the same
-    hydration requirement. Bound the optional set at 65,536 pairs and resume ordinary work when full.
+  - collect_inventory skips decoding an artifact already visited in this walk with the same
+    hydration requirement. Every push, tag, bundle and hosted publication uses this walk. Bound the optional set at 65,536 pairs and resume ordinary work when full.
     Every snapshot, parent, tree and derivation is still visited. Derivation uses count as eager.
     Never use a prior index row, a previous request or a caller's proof to skip a dependency.
   crates/talos-core/src/repo/sync/outgoing.rs:

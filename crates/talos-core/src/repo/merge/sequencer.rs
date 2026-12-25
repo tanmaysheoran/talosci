@@ -316,7 +316,7 @@ impl TalosRepo {
                     );
                     snap.author = self.effective_author();
                     snap.actor_type = ActorType::Human;
-                    snap.timestamp = Utc::now().to_rfc3339();
+                    snap.timestamp = self.author_timestamp(&snap.author);
                     state.expected = self.write_snapshot(&snap, "revert")?;
                 } else if matches!(step.action.as_str(), "squash" | "fixup") {
                     let previous_id = state.expected;

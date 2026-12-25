@@ -14,7 +14,9 @@ from .application import _emit_json, _open_repo, app, err_console
 @app.command("config")
 def config_cmd(
     key: str | None = typer.Argument(
-        None, help="Identity, core.editor, gc.retention_days, compute.gpu or codec preferences."
+        None,
+        help="Identity, core.editor, history.record_offset, gc.retention_days, compute.gpu "
+        "or codec preferences.",
     ),
     value: str | None = typer.Argument(None, help="Value to set."),
     global_scope: bool = typer.Option(

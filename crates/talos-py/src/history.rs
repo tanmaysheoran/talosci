@@ -36,9 +36,13 @@ impl NativeRepo {
         })
     }
 
-    #[pyo3(signature = (rev=None, limit=20))]
-    fn log_json(&self, rev: Option<&str>, limit: usize) -> PyResult<String> {
-        self.call_json(|r| r.log(rev, limit))
+    #[pyo3(signature = (rev=None, limit=20, since=None))]
+    fn log_json(&self, rev: Option<&str>, limit: usize, since: Option<&str>) -> PyResult<String> {
+        self.call_json(|r| r.log_since(rev, limit, since))
+    }
+
+    fn set_author_offset(&self, minutes: i32) -> PyResult<()> {
+        self.guard()?.set_author_offset(minutes).map_err(to_py_err)
     }
 
     fn current_branch(&self) -> PyResult<Option<String>> {

@@ -5,6 +5,7 @@ import { canWrite, type Comparison } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import { registry } from "../../plugins";
 import type { ThemeSpec } from "../../themes";
+import { ShareOffset } from "../../components/ui/Timestamp";
 import type { RepoStatusPayload } from "../../types";
 import { CodeEditor } from "./Viewers";
 
@@ -129,6 +130,7 @@ export function FileTab(props: FileTabProps) {
               {branches.map(({ name }) => <option key={name}>{name}</option>)}
             </select></label>
             <label>Commit message <input value={message} onChange={(event) => setMessage(event.target.value)} required maxLength={4096} /></label>
+            <ShareOffset disabled={busy} />
             <button type="submit" className="btn btn-primary" disabled={busy || !dirty || !target || !message.trim()}>Commit</button>
             <button type="button" className="btn" disabled={busy} onClick={async () => {
               if (!dirty || await confirm({ title: "Discard changes?", message: "Discard unsaved edits to this file?", confirmLabel: "Discard", danger: true })) reset();
