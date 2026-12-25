@@ -77,6 +77,8 @@ fn proof_from(
     let writer = trace[observed].writer;
     let chain = required_directories(boundary, file)?;
     let reused = trace[observed].event == Event::ConfirmExisting;
+    let grouped =
+        (observed..trace.len()).find(|&at| succeeded(&trace[at], Event::GroupInstalled, boundary));
     if trace[observed].event == Event::Install {
         let synced = (0..observed)
             .rev()
@@ -86,15 +88,18 @@ fn proof_from(
             .rev()
             .find(|&at| trace[at].writer == writer && succeeded(&trace[at], Event::WriteTemp, file))
             .ok_or("file sync without a preceding payload write")?;
-        created_edges(trace, writer, observed, boundary, &chain)?;
+        if grouped.is_none() {
+            created_edges(trace, writer, observed, boundary, &chain)?;
+        }
     }
     let mut at = observed;
     for dir in &chain {
         let done = next(trace, writer, at, Event::SyncDirectory, dir)
             .or_else(|| next_joined(trace, at, dir).filter(|_| reused))
+            .or_else(|| next_joined(trace, at.max(grouped?), dir))
             .ok_or_else(|| format!("no barrier for {} after install", dir.display()))?;
         if trace[at..done].iter().any(|record| {
-            record.writer == writer
+            (record.writer == writer || grouped.is_some())
                 && matches!(record.outcome, Outcome::Failed(_))
                 && chain.contains(&record.path)
         }) {

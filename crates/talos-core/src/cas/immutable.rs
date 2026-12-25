@@ -5,8 +5,9 @@ use std::sync::Arc;
 use rayon::prelude::*;
 
 use super::durability::{
-    confirm_contents, ensure_directory, entry_present, establish_directory, install_group,
-    install_immutable, sync_parent_chain, DirectoryChain, GroupInstall, InstallOutcome,
+    confirm_contents, ensure_directory, entry_present, establish_directory, install_batch,
+    install_group, install_immutable, sync_parent_chain, DirectoryChain, GroupInstall,
+    InstallOutcome,
 };
 use crate::error::Result;
 
@@ -74,6 +75,16 @@ impl ImmutableRoot {
             }
         }
         self.confirm(&[file], |_, bytes| check(bytes))
+    }
+
+    /// Put independent files that share their directory barriers. Members without bytes must exist.
+    pub(crate) fn put_batch(
+        &self,
+        members: &[(PathBuf, Option<Vec<u8>>)],
+        check: impl Fn(usize, &[u8]) -> Result<()> + Sync,
+    ) -> Result<()> {
+        self.establish()?;
+        install_batch(&self.path, members, check)
     }
 
     pub(crate) fn put_group(

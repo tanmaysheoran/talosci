@@ -29,6 +29,18 @@ modules:
   - name: confirm_contents
     visibility: crate
     purpose: Read, check and sync an existing regular file before a caller adopts it.
+- path: crates/talos-core/src/cas/durability/batch.rs
+  responsibility: Install many independent files at once and share their directory syncs.
+  functions:
+  - name: install_batch
+    visibility: crate
+    purpose: Write, sync and install files in parallel, then sync each directory that names one a single time.
+- path: crates/talos-core/src/cas/store/group.rs
+  responsibility: Store the chunks of a file in bounded groups through install_batch.
+  functions:
+  - name: FsChunkStore::put_all
+    visibility: crate
+    purpose: Frame and store many chunks, returning their hashes in order once all of them are durable.
 - path: crates/talos-core/src/cas/immutable.rs
   responsibility: Apply one put and confirmation policy to every immutable key under a store root.
   types:
@@ -121,7 +133,16 @@ modules:
   - name: find
     visibility: crate
     purpose: Inflate whole payloads and embedded zlib or gzip streams that a known profile reproduces, then decode
-      long runs of Base64 text.
+      long runs of Base64 text. Long arrays that gain little stay packed.
+- path: crates/talos-core/src/streams/zlib/mod.rs
+  responsibility: Write the same DEFLATE bytes as zlib 1.4, without calling it.
+  functions:
+  - name: encode
+    visibility: crate
+    purpose: Compress one input at a level and memory level, passing each block to a callback that can stop it.
+- path: crates/talos-core/src/streams/separated.rs
+  responsibility: Divide a file into framing and content runs around its unpacked streams.
+  functions:
   - name: Separated<'a>::references
     visibility: crate
     purpose: Separate numbered references from STEP text.
@@ -134,6 +155,7 @@ modules:
 tests:
 - path: crates/talos-core/src/streams/tests.rs
 - path: crates/talos-core/src/streams/tests/text.rs
+- path: crates/talos-core/src/streams/tests/zlib.rs
 - path: crates/talos-core/tests/adaptive_storage/streams.rs
 - path: crates/talos-core/src/repo/storage/planner/solidworks_tests.rs
 - path: crates/talos-core/tests/adaptive_storage.rs
@@ -143,9 +165,12 @@ tests:
 - path: crates/talos-core/src/repo/storage/planner/capture_tests.rs
 - path: crates/talos-core/src/repo/storage/planner/native_tests.rs
 - path: crates/talos-core/src/repo/storage/planner/structured_tests.rs
+- path: crates/talos-core/src/repo/storage/planner/choice_tests.rs
+- path: crates/talos-core/src/repo/storage/planner/forms_tests.rs
 - path: crates/talos-core/tests/engineering_formats.rs
 - path: crates/talos-core/src/cas/durability/tests.rs
 - path: crates/talos-core/src/cas/immutable/tests/groups.rs
+- path: crates/talos-core/src/cas/immutable/tests/batches.rs
 - path: crates/talos-core/src/repo/tests/durability_guest/transfers.rs
 - path: crates/talos-core/src/cas/immutable/tests.rs
 - path: crates/talos-core/src/cas/immutable/tests/races.rs
@@ -154,6 +179,11 @@ tests:
 - path: tests/integration/test_storage_durability.py
 - path: tests/integration/test_storage_failure_responses.py
 sources:
+  crates/talos-core/src/cas/durability/batch.rs: Install or confirm independent files in parallel and sync
+    each directory that names one a single time.
+  crates/talos-core/src/cas/immutable/tests/batches.rs: Check batch barrier order, faults at every step,
+    existing and damaged winners, and retries.
+  crates/talos-core/src/cas/store/group.rs: Frame many chunks in parallel and store them in bounded groups.
   crates/talos-core/src/cas/durability/group.rs: Install a sequential page without replacing winners and share the final directory barriers.
   crates/talos-core/src/cas/durability.rs: Make file installation, replacement and confirmation durable
     through their directory entries.
@@ -237,26 +267,37 @@ sources:
     ordered chunks that cover a file.
   crates/talos-core/src/repo/storage/planner/streams.rs: Price a file's separated streams at two chunk sizes,
     then store and prove the selected layout.
+  crates/talos-core/src/repo/storage/planner/forms.rs: Choose how a chunk is rearranged from two samples, and
+    whether a compressed array gains enough to unpack.
+  crates/talos-core/src/repo/storage/planner/forms_tests.rs: Check that a chunk is shaped alike whatever the
+    compressor handled before it.
+  crates/talos-core/src/repo/storage/planner/choice_tests.rs: Check that every save compares both chunk sizes and
+    the adapter's cuts, and that arrays gaining little stay packed and are reused.
   crates/talos-core/src/repo/storage/planner/solidworks.rs: Locate the block payloads that newer SOLIDWORKS
     releases write instead of a compound file.
   crates/talos-core/src/cas/streams.rs: Define, build and validate adaptive-streams-v1 layout metadata.
   crates/talos-core/src/streams/mod.rs: Export the adaptive-streams-v1 codec and its memory limits.
   crates/talos-core/src/streams/planes.rs: Rearrange fixed-width binary records into byte planes and back.
-  crates/talos-core/src/streams/deflate.rs: Reproduce raw DEFLATE streams exactly with the bundled zlib and
-    identify the settings that wrote one.
+  crates/talos-core/src/streams/deflate.rs: Name the settings that zlib callers vary, identify the ones that
+    wrote a stream and rebuild it exactly.
+  crates/talos-core/src/streams/zlib/mod.rs: Find the matches that zlib finds at each level.
+  crates/talos-core/src/streams/zlib/blocks.rs: Collect symbols into blocks and write each in the form that zlib
+    would choose.
+  crates/talos-core/src/streams/zlib/trees.rs: Build Huffman code lengths with zlib's ordering and tie-breaking.
+  crates/talos-core/src/streams/separated.rs: Separate a file into framing and content runs.
   crates/talos-core/src/streams/references.rs: Replace numbered references in text with a marker and store their
     numbers relative to the entity being defined.
   crates/talos-core/src/streams/base64.rs: Find canonical Base64 runs in text and convert them to binary and back.
   crates/talos-core/src/streams/recipe.rs: Encode and validate the instruction stream that orders a file's
     segments and chunk forms.
-  crates/talos-core/src/streams/unpack.rs: Find reproducible compressed streams and separate a file into framing
-    and content runs.
+  crates/talos-core/src/streams/unpack.rs: Find reproducible compressed streams and Base64 text.
   crates/talos-core/src/streams/rebuild.rs: Restore files from adaptive-streams-v1 layouts through bounded
     parallel windows.
   crates/talos-core/src/streams/tests.rs: Check transforms, stable codes, zlib output, malformed layouts and
     recipes, and rebuilds at several thread counts.
   crates/talos-core/src/streams/tests/text.rs: Check that renumbered references keep their text, that Base64 is
     found and canonical, and that malformed reference blocks are rejected.
+  crates/talos-core/src/streams/tests/zlib.rs: Compare the encoder with the real zlib for every profile.
   crates/talos-core/tests/adaptive_storage/streams.rs: Check savings, historical reads, damage reports, collection
     and clones for separated layouts in real repositories.
   crates/talos-core/src/repo/storage/planner/solidworks_tests.rs: Check block recognition under every name
@@ -299,15 +340,10 @@ sources:
   crates/talos-core/src/repo/storage/read.rs: Resolve snapshot paths, validate indexed layouts and reconstruct
     historical bytes.
 safety:
-  crates/talos-core/src/streams/deflate.rs:
-    Encoder::new:
-    - Zeroed memory is zlib's documented initial state, with null allocators selecting its own. The box keeps
-      the address stable for zlib's internal back pointer.
-    - Only a successful deflateInit2_ call, which replaces both null allocators, makes every field valid.
-    Encoder::run:
-    - Both pointers and lengths describe live, separate slices, and zlib never writes through next_in.
-    Encoder::drop:
-    - The stream was initialized by deflateInit2_ and is released exactly once.
+  crates/talos-core/src/streams/tests/zlib.rs:
+    reference:
+    - deflateInit2_ accepts zeroed state with null allocators and is checked before any field is used. The state
+      stays in place until deflateEnd releases it, and both buffers outlive the single deflate call.
   crates/talos-core/tests/adaptive_storage/streams.rs:
     deflate:
     - Both buffers outlive every call, and the boxed state keeps its address until deflateEnd releases it.
@@ -323,6 +359,16 @@ length_exceptions:
   crates/talos-core/src/objects/mod.rs: Keeping serialized object shapes and their defaults together makes
     format compatibility review possible in one place.
 design_notes:
+  crates/talos-core/src/cas/durability/batch.rs:
+  - Create and sync the directories first, in order. Then up to 32 threads write, sync and install or confirm the
+    files, because a file system commits syncs that arrive together at once. GroupInstalled marks the point where
+    every file is in place. Each directory up to the root is then synced once, children before parents.
+  - Nothing is durable or acknowledged before the call returns. After a failure no further file starts, files
+    already installed stay visible, and a retry confirms them afresh. The error of the earliest file is reported.
+  - An existing file is never overwritten. It is read, checked against its key and synced like a single write.
+  crates/talos-core/src/cas/store/group.rs:
+  - A group holds about 64 MiB of input and at most 512 chunks, which bounds memory. The caller vouches for each
+    hash. Every plan is read back and hashed before its layout can be indexed.
   crates/talos-core/src/cas/durability/group.rs:
   - Only grouped chunk writes call install_group. Verify new frames in page order and retain the
     creation barriers, temporary write, file sync and no-clobber install for each member. For both
@@ -356,7 +402,8 @@ design_notes:
   crates/talos-core/src/cas/durability/oracle.rs:
   - A key is durable only after a file sync, an install and then a completed sync of every edge up to the
     root, all before the dependent event. A reused key needs a confirmation in place of the install. A sync by
-    another thread counts only if it was entered after the key was observed.
+    another thread counts only if it was entered after the key was observed. After a GroupInstalled event on
+    the root, a directory sync by any thread counts for the whole group.
   crates/talos-core/src/repo/tests/durability_guest/transfers.rs:
   - Use the ahead fixture's actual frames and selected layouts. Interrupt file sync, first and last
     installs, both sides of the final directory barriers, group return, layout indexing and committed
@@ -382,7 +429,9 @@ design_notes:
   - Precedence is a prepared polyMesh layout, a reusable indexed layout, enabled UGRID, STL, a structured
     plan, then ordinary raw-cdc. A forced raw add, a codec override or an explicit encoder configuration
     skips adaptive pricing, and codec.mesh settings do not control container planning.
-  - Take the cheapest of the adapter's cuts and the separated streams at two chunk sizes. Cost is the new
+  - On every save, price the separated streams at two chunk sizes and the adapter's cuts, and take the cheapest.
+    Stopping at the first one that beats ordinary storage would let a history alternate between layouts that
+    share no chunks. Each later candidate stops as soon as it costs more than the best so far. Cost is the new
     framed bytes of distinct chunks plus the serialized layout. The winner must cost strictly less than
     ordinary raw-cdc, except when it starts a history. That is a plan which reuses no stored chunk and
     either follows a recognized container or transforms something. It may cost up to one percent more,
@@ -397,11 +446,20 @@ design_notes:
     StructureAdapter that returns Regions drawn from original bytes.
   crates/talos-core/src/repo/storage/planner/streams.rs:
   - Cut content with FastCDC first, then choose a rearrangement from each chunk's bytes alone, so equal input
-    chunks always store equally. Two 4 KiB samples at zstd level 1 nominate one form and the full chunk must
-    confirm it at the storage level. A zstd upgrade can change a choice and lose reuse, never correctness.
+    chunks always store equally.
+  - Keep the frames made while pricing, up to 256 MiB, so that storing the plan does not compress them again.
   - Try averages of 64 KiB and 256 KiB, or 256 KiB and 1 MiB above 512 MiB, where layout size and chunk count
     matter more. When nothing is unpacked or rearranged the content stream equals the file, so the plan
     is stored as raw-cdc. Results do not depend on the thread count.
+  crates/talos-core/src/repo/storage/planner/forms.rs:
+  - Compress a 6 KiB sample at zstd level 1 in every width, add differences for the best two widths, and compare the
+    best three forms on a second sample. A form that wins by 15 percent is taken at once. Otherwise the whole
+    chunk decides at the storage level. A zstd upgrade can change a choice and lose reuse, never correctness.
+  - Restoring an unpacked array means compressing it again. Arrays in formats such as FBX are usually rewritten
+    whole, so unpacking helps them only by compressing better. One 64 KiB probe estimates the unpacked size, and an
+    array of at least 16 KiB stays packed unless it shrinks by 30 percent. On the measured FBX history this
+    kept most of the saving with about a third of the work. Archive members are always unpacked, because
+    reuse inside them matters more.
   crates/talos-core/src/repo/storage/planner/solidworks.rs:
   - Newer SOLIDWORKS files are a sequence of blocks with raw DEFLATE payloads and rotated names. Probe the first
     8 KiB for the block marker and require a known document stream. Names and checksums are not trusted.
@@ -410,11 +468,24 @@ design_notes:
     ranges of at most 4 MiB and stream sizes before use. Framing is limited to 256 MiB because it
     is held in memory. A recipe is limited to 16 MiB because a forged one can expand to millions of segments.
   crates/talos-core/src/streams/deflate.rs:
-  - zlib output is part of the storage format. libz-sys is pinned to an exact version and linked statically;
-    bundled_zlib_output_is_unchanged fails if any profile produces different bytes. Changing the
-    dependency needs a new layout version or proof that every profile is unchanged.
+  - The encoder's output is part of the storage format. bundled_zlib_output_is_unchanged fails if any profile
+    produces different bytes. A changed byte needs a new layout version.
   - A profile is a level from 1 to 9 with memory level 8 or 9, raw window bits 15 and the default strategy.
     Other encoders, including miniz and vendor libraries, usually match no profile and stay packed.
+  crates/talos-core/src/streams/zlib/mod.rs:
+  - zlib's output depends only on its input and settings, not on how the caller splits the input. The encoder keeps
+    the rules that affect output and drops the window copies. libz-sys is only a test dependency, pinned to
+    the version that bundles zlib 1.4, and serves as the reference.
+  - Positions are 16-bit and count from a base that advances by 32 KiB when fewer than 262 bytes are ready beyond
+    a position at least 65,274 past it. Position 0 is never a match, as in zlib.
+  - The first candidate of a chain may be exactly 32,506 bytes back. Later ones must be nearer. Random data almost
+    never tests this, so matches_at_the_largest_distance_match_zlib does. A wrong byte cannot damage a file,
+    because identify compares the whole stream, but it leaves data packed that could be unpacked.
+  - Level 1 looks at four candidates at most and stops at eight equal bytes, so search_four compares eight bytes of
+    all four without branching. This is most of the gain over zlib at that level, which FBX writers use.
+  crates/talos-core/src/streams/zlib/blocks.rs:
+  - A block ends after 16,383 symbols, or 32,767 at memory level 9. It is stored only when that is no larger and
+    its input is still inside zlib's window, and uses fixed codes when they are no longer than dynamic ones.
   crates/talos-core/src/streams/planes.rs:
   - Widths 4, 8, 12, 16 and 24 cover scalars, vectors and fixed-width columns. A wrong phase only reorders the
     planes, so no alignment or byte order is detected. In-plane differences replace integer differences,
@@ -443,6 +514,9 @@ design_notes:
     checksums or container metadata are never trusted. Unknown encoders leave the stream packed.
   - Bounds are 512 MiB of unpacked bytes per file, 256 MiB per stream, a 64 to 1 expansion and 65,536 false
     starts. Later streams stay packed once a bound is reached, in file order at any thread count.
+  - A zlib header records its level roughly, so that level is tried first. Streams that follow their own length, as
+    in FBX, are inflated in parallel. A wrong guess only costs the search that would have run anyway.
+  crates/talos-core/src/streams/separated.rs:
   - Gaps under 1 KiB between streams are framing, which keeps changing headers and timestamps out of content
     chunks. Contents under 16 KiB share a run with their neighbors; larger ones start their own.
   crates/talos-core/src/streams/rebuild.rs:

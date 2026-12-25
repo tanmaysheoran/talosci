@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use rayon::prelude::*;
 
 use crate::cas::polymesh_delta::decode_raw_to;
-use crate::cas::store::{compressed_frame_len, raw_frame_len};
+use crate::cas::store::{compressed_frame_len, raw_frame_len, Payload};
 use crate::cas::{
-    serialize_canonical, ChunkRef, ChunkSink, ChunkSlice, ChunkSource, FsChunkStore, Hash, Layout,
+    serialize_canonical, ChunkRef, ChunkSlice, ChunkSource, FsChunkStore, Hash, Layout,
 };
 use crate::error::{Result, TalosError};
 
@@ -13,7 +13,6 @@ use crate::error::{Result, TalosError};
 pub(super) struct Priced {
     layout: Layout,
     chunks: Vec<ChunkRef>,
-    incompressible: HashSet<Hash>,
     /// New chunk frames, each distinct chunk once, plus the serialized layout.
     pub new_bytes: u64,
     /// Whether the store already held at least one of the chunks.
@@ -34,7 +33,6 @@ pub(super) fn price(
 ) -> Result<Option<Priced>> {
     let mut chunks = Vec::new();
     let mut seen = HashSet::new();
-    let mut incompressible = HashSet::new();
     let mut new_bytes = 0u64;
     let mut reuses = false;
     loop {
@@ -62,9 +60,6 @@ pub(super) fn price(
             .collect();
         for (chunk, frame, raw_len) in priced {
             if seen.insert(chunk.hash) {
-                if frame.is_none() {
-                    incompressible.insert(chunk.hash);
-                }
                 reuses |= frame == Some(0);
                 new_bytes = add(new_bytes, frame.unwrap_or(raw_len))?;
             }
@@ -80,7 +75,6 @@ pub(super) fn price(
     Ok((new_bytes <= limit).then_some(Priced {
         layout,
         chunks,
-        incompressible,
         new_bytes,
         reuses,
     }))
@@ -104,6 +98,16 @@ fn add(total: u64, more: u64) -> Result<u64> {
         .ok_or_else(|| TalosError::MeshCodec("storage plan cost overflow".into()))
 }
 
+/// `bytes` with their hash, unless they no longer match the chunk that was priced.
+pub(super) fn unchanged(bytes: Vec<u8>, priced: Hash) -> Result<(Hash, Payload)> {
+    if Hash::of_bytes(&bytes) != priced {
+        return Err(TalosError::InvalidOperation(
+            "file changed while it was being stored".into(),
+        ));
+    }
+    Ok((priced, Payload::Raw(bytes)))
+}
+
 impl Priced {
     /// Store the priced chunks, then prove that they restore the exact input.
     pub(super) fn persist(self, store: &FsChunkStore, bytes: &[u8]) -> Result<Layout> {
@@ -113,20 +117,11 @@ impl Priced {
             .iter()
             .filter(|chunk| seen.insert(chunk.hash))
             .collect();
-        for batch in distinct.chunks(batch_len()) {
-            batch.par_iter().try_for_each(|chunk| -> Result<()> {
-                let raw = &bytes[chunk.offset as usize..][..chunk.size as usize];
-                if self.incompressible.contains(&chunk.hash) {
-                    return store.put_incompressible(&chunk.hash, raw);
-                }
-                if store.put(raw)?.hash != chunk.hash {
-                    return Err(TalosError::InvalidOperation(
-                        "file changed while it was being stored".into(),
-                    ));
-                }
-                Ok(())
-            })?;
-        }
+        let average = bytes.len() / self.chunks.len().max(1);
+        store.put_all(&distinct, average, |chunk| {
+            let raw = &bytes[chunk.offset as usize..][..chunk.size as usize];
+            unchanged(raw.to_vec(), chunk.hash)
+        })?;
         decode_raw_to(&self.layout, &self.chunks, store, &mut std::io::sink())?;
         Ok(self.layout)
     }

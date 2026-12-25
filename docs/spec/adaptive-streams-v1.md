@@ -55,7 +55,7 @@ The base is the latest definition before the segment, or 0. Unlike the lengths, 
 
 **Base64.** The standard alphabet with `=` padding and no line breaks (RFC 4648, section 4).
 
-**Profile.** Bits 0–3 hold the zlib level, 1 to 9. Bit 4 selects memory level 9 instead of 8. Every other setting is fixed: window bits −15 and the default strategy. The output must match the zlib bundled with `libz-sys` 1.1.33, which a golden test covers.
+**Profile.** Bits 0–3 hold the zlib level, 1 to 9. Bit 4 selects memory level 9 instead of 8. Every other setting is fixed: window bits −15 and the default strategy. The output must match zlib 1.4. Talos has its own encoder for this. Tests compare it with the zlib bundled in `libz-sys` 1.1.33 and with recorded hashes.
 
 **Chunk form.** `0` leaves the chunk unchanged. Otherwise the byte is a record width of 4, 8, 12, 16 or 24, plus 1 if differences are used. Whole records are split into one plane per byte position. With differences, each plane stores every byte minus the previous one, modulo 256. An incomplete last record stays unchanged at the end.
 

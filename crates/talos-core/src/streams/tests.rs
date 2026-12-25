@@ -5,11 +5,13 @@ use proptest::prelude::*;
 use super::deflate::{compress, identify, Profile};
 use super::planes::Planes;
 use super::recipe::{Recipe, Segment, Totals};
-use super::unpack::{find, Separated};
+use super::separated::Separated;
+use super::unpack::find;
 use super::*;
 use crate::cas::{ChunkRef, ChunkSink, Hash, InMemoryChunkStore, Layout, LayoutBody};
 
 mod text;
+mod zlib;
 
 fn decimals(len: usize) -> Vec<u8> {
     let mut state = 7u32;
@@ -53,7 +55,7 @@ proptest! {
     #[test]
     fn arbitrary_bytes_are_never_misread(bytes in proptest::collection::vec(any::<u8>(), 0..2_000)) {
         let whole = 0..bytes.len();
-        let found = find(&bytes, std::slice::from_ref(&whole));
+        let found = find(&bytes, std::slice::from_ref(&whole), |_, _| true);
         let parts = Separated::new(&bytes, found, &[]);
         let (layout, store) = store_parts(&bytes, &parts);
         if !bytes.is_empty() {
@@ -187,7 +189,7 @@ fn mixed() -> (Vec<u8>, usize) {
 #[test]
 fn wrapped_streams_are_found_separated_and_rebuilt() {
     let (bytes, first) = mixed();
-    let found = find(&bytes, std::slice::from_ref(&(5..5 + first)));
+    let found = find(&bytes, std::slice::from_ref(&(5..5 + first)), |_, _| true);
     let parts = Separated::new(&bytes, found, &[bytes.len() - 100]);
     let unpacked: Vec<u64> = parts
         .segments
@@ -229,7 +231,7 @@ fn malformed_layouts_are_rejected() {
     let (bytes, first) = mixed();
     let parts = Separated::new(
         &bytes,
-        find(&bytes, std::slice::from_ref(&(5..5 + first))),
+        find(&bytes, std::slice::from_ref(&(5..5 + first)), |_, _| true),
         &[],
     );
     let (layout, store) = store_parts(&bytes, &parts);

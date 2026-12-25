@@ -301,6 +301,9 @@ fn storing_a_plan_proves_the_input_and_reports_damage() {
     let mut changed = bytes.clone();
     changed[100] ^= 1;
     let mut plan = structured_plan(&bytes, &store).unwrap().unwrap();
+    if let PlanKind::Streams(streams, _) = &mut plan.kind {
+        streams.forget_frames();
+    }
     plan.bytes = &changed;
     plan.parts = Separated::new(&changed, Vec::new(), &[]);
     assert!(plan.persist(&store).is_err());
@@ -318,6 +321,9 @@ fn storing_a_plan_proves_the_input_and_reports_damage() {
 
 #[path = "structured_tests.rs"]
 mod structured;
+
+#[path = "choice_tests.rs"]
+mod choice;
 
 #[path = "solidworks_tests.rs"]
 mod solidworks_fixtures;

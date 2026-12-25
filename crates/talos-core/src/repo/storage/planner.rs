@@ -8,11 +8,13 @@ use crate::error::Result;
 use crate::mesh::{encode_file, ugrid, EncodeOutcome, FallbackReason, MeshCodecConfig};
 use crate::objects::ArtifactKind;
 use crate::repo::config::AdaptiveScope;
-use crate::streams::unpack::{find, Separated};
+use crate::streams::separated::Separated;
+use crate::streams::unpack::find;
 
 mod cdb;
 mod compound;
 mod cost;
+mod forms;
 mod hdf5;
 mod native;
 mod records;
@@ -207,38 +209,44 @@ fn structured_plan<'a>(bytes: &'a [u8], store: &FsChunkStore) -> Result<Option<P
         tracing::debug!(adapter = name, "container structure declined");
     }
     let content_hash = Hash::of_bytes(bytes);
-    let mut kind = None;
-    let (mut new_bytes, mut reuses) = (u64::MAX, false);
-    if let Some(slices) = regions.as_ref().and_then(|regions| regions.slices(bytes)) {
-        if let Some(plan) = cost::price(store, content_hash, bytes, slices.into_iter(), u64::MAX)? {
-            (new_bytes, reuses) = (plan.new_bytes, plan.reuses);
-            kind = Some(PlanKind::Cuts(plan));
-        }
-    }
     let recognized = regions.is_some();
     let regions = regions.unwrap_or_default();
     let parts = records::is_step(bytes)
         .then(|| Separated::references(bytes))
         .flatten()
-        .unwrap_or_else(|| Separated::new(bytes, find(bytes, &regions.payloads), &regions.edges()));
+        .unwrap_or_else(|| {
+            let found = find(bytes, &regions.payloads, forms::worth_unpacking);
+            Separated::new(bytes, found, &regions.edges())
+        });
+
+    let mut best = None;
+    let mut new_bytes = u64::MAX;
     for average in streams::averages(bytes.len()) {
         let limit = new_bytes.saturating_sub(1);
-        if let Some(plan) =
-            streams::price(store, content_hash, bytes.len(), &parts, average, limit)?
-        {
-            (new_bytes, reuses) = (plan.new_bytes, plan.reuses);
-            kind = Some(PlanKind::Streams(plan, average));
+        let plan = streams::price(store, content_hash, bytes.len(), &parts, average, limit)?;
+        if let Some(plan) = plan {
+            new_bytes = plan.new_bytes;
+            best = Some((plan.reuses, PlanKind::Streams(plan, average)));
         }
     }
-    let Some(kind) = kind else {
+    if let Some(slices) = regions.slices(bytes) {
+        let limit = new_bytes.saturating_sub(1);
+        let plan = cost::price(store, content_hash, bytes, slices.into_iter(), limit)?;
+        if let Some(plan) = plan {
+            new_bytes = plan.new_bytes;
+            best = Some((plan.reuses, PlanKind::Cuts(plan)));
+        }
+    }
+    let Some((reuses, kind)) = best else {
         return Ok(None);
     };
+    let starts_history = !reuses && (recognized || kind.transforms());
     let ordinary = cost::price(
         store,
         content_hash,
         bytes,
         chunk_iter(bytes),
-        cost::refusal_limit(new_bytes, !reuses && (recognized || kind.transforms())),
+        cost::refusal_limit(new_bytes, starts_history),
     )?;
     let plan = Plan {
         bytes,

@@ -1,7 +1,8 @@
 use proptest::prelude::*;
 
 use super::super::recipe::Segment;
-use super::super::unpack::{find, Separated};
+use super::super::separated::Separated;
+use super::super::unpack::find;
 use super::super::{base64, decode_bytes, references};
 use super::{decimals, store_parts};
 
@@ -99,7 +100,7 @@ fn base64_text_is_found_between_other_bytes() {
         bytes.extend(b"\n</DataArray>\n");
     }
     bytes.extend("0123456789abcdef".repeat(200).bytes());
-    let parts = Separated::new(&bytes, find(&bytes, &[]), &[]);
+    let parts = Separated::new(&bytes, find(&bytes, &[], |_, _| true), &[]);
     let found = parts.segments.iter().filter_map(|segment| match segment {
         Segment::Base64 { raw } => Some(*raw),
         _ => None,

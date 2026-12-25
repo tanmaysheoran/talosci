@@ -26,6 +26,7 @@ adaptive_history:
   guide: ../../research/benchmarks/adaptive_history/README.md
   evidence: ../../research/benchmarks/adaptive_history/results/report.json
   control: ../../research/benchmarks/adaptive_history/results/reorder.json
+  families: ../../research/benchmarks/adaptive_history/results/families.json
   family_pins: ../../research/benchmarks/adaptive_history/families.json
   publication:
     article: ../../site/research/adaptive-chunking/index.html

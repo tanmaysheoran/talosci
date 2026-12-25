@@ -9,7 +9,49 @@ There are two studies:
 
 ## Results by file family
 
-[`families.json`](families.json) pins every input by size and SHA-256 and says where it came from. No source files are published, and the results table is not recorded yet.
+<!-- families:start -->
+| Family | Model | Revisions | Saved | First save | Add, ordinary → adaptive | Restore, ordinary → adaptive | Restore ratio |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| ZIP archives | freecad-bim | 5, recorded | 37.6% | −6.0% | 97 → 800 ms | 54 → 258 ms | 4.76× |
+| ZIP archives | 3mf-cube-gears | 5, package edits | 76.0% | −12.1% | 42 → 138 ms | 62 → 81 ms | 1.30× |
+| ZIP archives | 3mf-prusa-seam | 5, package edits | 53.5% | +0.1% | 94 → 351 ms | 76 → 72 ms | 0.96× |
+| STEP | as1-tu-203 | 5, controlled edits | 60.2% | −58.2% | 44 → 78 ms | 43 → 64 ms | 1.50× |
+| STEP | w12 | 5, controlled edits | 59.1% | −30.5% | 320 → 937 ms | 708 → 779 ms | 1.10× |
+| STEP | formula-frame | 5, controlled edits | 48.0% | −10.6% | 121 → 295 ms | 123 → 139 ms | 1.13× |
+| STEP | formula-chassis-top | 5, controlled edits | 43.2% | −13.3% | 197 → 580 ms | 332 → 295 ms | 0.89× |
+| STEP | formula-driver | 5, controlled edits | 46.7% | −1.5% | 90 → 136 ms | 68 → 86 ms | 1.26× |
+| STEP | formula-spring-damper | 5, controlled edits | 31.1% | −18.3% | 71 → 125 ms | 74 → 64 ms | 0.88× |
+| STEP | formula-front-wing | 5, controlled edits | 28.1% | −21.3% | 71 → 110 ms | 54 → 79 ms | 1.45× |
+| SolidWorks | solidworks-pedal-bushing | 2, recorded | 21.8% | +0.8% | 55 → 98 ms | 60 → 55 ms | 0.91× |
+| SolidWorks | solidworks-lower-clevis | 2, recorded | 6.6% | −8.7% | 86 → 119 ms | 85 → 72 ms | 0.85× |
+| SolidWorks | solidworks-upright-lug | 2, recorded | 34.7% | −3.6% | 92 → 180 ms | 86 → 91 ms | 1.05× |
+| SolidWorks | solidworks-rod-end-ball | 2, recorded | 48.9% | −0.4% | 73 → 200 ms | 54 → 78 ms | 1.44× |
+| SolidWorks | solidworks-four-wheels | 2, recorded | 15.7% | −14.2% | 372 → 3,271 ms | 340 → 1,976 ms | 5.81× |
+| STAR-CCM+ | starccm-grid | 3, recorded | 58.0% | −59.3% | 248 → 530 ms | 354 → 512 ms | 1.45× |
+| STAR-CCM+ | starccm-depth | 4, recorded | 34.1% | −19.3% | 287 → 664 ms | 326 → 352 ms | 1.08× |
+| VTK | ahmedml-boundary | 2, recorded | 36.0% | −35.9% | 887 → 3,813 ms | 1,339 → 1,758 ms | 1.31× |
+| VTK | vtk-can | 1, one file | 26.7% | −26.7% | 129 → 143 ms | 69 → 80 ms | 1.15× |
+| VTK | vtk-office | 1, one file | 18.3% | −18.3% | 54 → 86 ms | 64 → 72 ms | 1.12× |
+| VTK | vtk-notch-disp | 1, one file | 0% | 0% | 87 → 120 ms | 72 → 81 ms | 1.13× |
+| FBX | perrinn-fbx | 2, recorded | 49.6% | −20.9% | 194 → 1,046 ms | 132 → 232 ms | 1.76× |
+| Blender | perrinn-blend | 2, recorded | 56.9% | −38.2% | 278 → 1,034 ms | 385 → 463 ms | 1.20× |
+| Fluent HDF5 | fluent-mixing-elbow | 1, one file | 9.3% | −9.3% | 76 → 318 ms | 80 → 133 ms | 1.66× |
+| Fluent HDF5 | fluent-mesh-3ddp | 1, one file | 14.1% | −14.1% | 90 → 614 ms | 95 → 192 ms | 2.03× |
+| Fluent HDF5 | fluent-static-mixer | 1, one file | 15.4% | −15.4% | 68 → 392 ms | 88 → 158 ms | 1.80× |
+| Fluent legacy | fluent-legacy-binary | 1, one file | 9.4% | −9.4% | 100 → 366 ms | 94 → 107 ms | 1.14× |
+| Fluent legacy | fluent-legacy-text | 1, one file | 13.4% | −13.4% | 171 → 541 ms | 137 → 134 ms | 0.97× |
+| PDF | autocfd5-meshes | 1, one file | 0% | 0% | 184 → 4,392 ms | 110 → 115 ms | 1.05× |
+<!-- families:end -->
+
+Talos measured every history with ordinary storage and with `codec.adaptive true`, three times each in alternating order, on a four-core i5-8250U laptop with a SATA SSD and two worker threads. Times are medians over all revisions. Other programs were running, so treat small differences in time as noise.
+
+- **STEP qualified** and is on by default. Seven models from three sources kept 28–60% less data, every first save was smaller, and the slowest restore took 1.50 times as long.
+- **FBX and Blender** kept 50% and 57% less data and restored within twice the ordinary time. Each has only two revisions here, so they stay optional. An FBX array stays compressed unless unpacking it saves at least 30%. That gives up about 6 points of saving to restore faster.
+- **Archives vary.** A compressed member has to be recreated on one core. FreeCAD took 4.8 times as long to restore and the large SolidWorks assembly 5.8 times. The Prusa median hides a slower case: the last save unpacks an 18 MB model and took about six times as long in a separate test, while the other saves need no unpacking.
+- **Adding a file is slower**, usually by up to 9 times. Talos tries several chunk sizes and arrangements, then restores the result once as a check.
+- **Some files gain nothing**, such as the PDF and `vtk-notch-disp`. Talos keeps ordinary chunks for them but still spends the time looking. The PDF took 24 times as long to add.
+
+[`results/families.json`](results/families.json) holds the exact byte counts, timings, build digest and script digests. [`families.json`](families.json) pins every input by size and SHA-256 and says where it came from. No source files are published.
 
 - **Recorded** histories are successive files from the source. **Controlled** STEP histories apply the edits in [`step_edits.py`](step_edits.py) to one file: an unchanged save, one moved point, a different entity order, then an inserted entity that renumbers the rest. **Package edits** come from the archive study below.
 - **Saved** compares all chunk frames and layouts kept for the whole history. **First save** compares the first revision alone.

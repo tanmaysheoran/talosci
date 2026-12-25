@@ -10,13 +10,16 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use crate::cas::chunker::{chunk_ranges, ChunkSlice};
+use crate::cas::chunker::{chunk_ranges, ChunkSlice, CDC_AVG_SIZE};
 use crate::cas::durability::{self, checkpoint, Event};
 use crate::cas::hash::Hash;
 use crate::cas::immutable::ImmutableRoot;
 use crate::error::{Result, TalosError};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+
+mod group;
+pub(crate) use group::Payload;
 
 const FLAG_RAW: u8 = 0x00;
 const FLAG_ZSTD: u8 = 0x01;
@@ -347,7 +350,7 @@ fn frame(flag: u8, payload: &[u8]) -> Vec<u8> {
 }
 
 /// Encode raw bytes into our self-describing framed chunk payload.
-fn encode_chunk_frame(raw: &[u8]) -> Vec<u8> {
+pub(crate) fn encode_chunk_frame(raw: &[u8]) -> Vec<u8> {
     match compress_chunk(raw) {
         Some(compressed) => frame(FLAG_ZSTD, &compressed),
         None => frame(FLAG_RAW, raw),
@@ -428,6 +431,20 @@ pub fn read_file_bytes(path: &Path) -> Result<Vec<u8>> {
 }
 
 impl ChunkSink for FsChunkStore {
+    fn put_stream(&self, bytes: &[u8]) -> Result<Vec<ChunkRef>> {
+        let ranges = chunk_ranges(bytes);
+        let hashes = self.put_all(&ranges, CDC_AVG_SIZE as usize, |slice| {
+            let raw = bytes[slice.offset..][..slice.length].to_vec();
+            Ok((Hash::of_bytes(&raw), Payload::Raw(raw)))
+        })?;
+        let refs = ranges.iter().zip(hashes).map(|(slice, hash)| ChunkRef {
+            hash,
+            offset: slice.offset as u64,
+            size: slice.length as u64,
+        });
+        Ok(refs.collect())
+    }
+
     fn put(&self, bytes: &[u8]) -> Result<ChunkRef> {
         let hash = Hash::of_bytes(bytes);
         self.store(&hash, || encode_chunk_frame(bytes))?;

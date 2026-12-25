@@ -5,14 +5,13 @@ use std::collections::HashSet;
 use fastcdc::v2020::FastCDC;
 use rayon::prelude::*;
 
-use crate::cas::store::{compressed_frame_len, raw_frame_len};
-use crate::cas::{
-    serialize_canonical, ChunkRef, ChunkSink, ChunkSource, FsChunkStore, Hash, Layout,
-};
-use crate::error::{Result, TalosError};
+use super::forms::{Shaped, Shaper};
+use crate::cas::store::{encode_chunk_frame, Payload};
+use crate::cas::{serialize_canonical, ChunkRef, ChunkSource, FsChunkStore, Hash, Layout};
+use crate::error::Result;
 use crate::streams::planes::Planes;
 use crate::streams::recipe::{Recipe, Segment};
-use crate::streams::unpack::Separated;
+use crate::streams::separated::Separated;
 use crate::streams::{decode_to, MAX_FRAMING_BYTES, MAX_RECIPE_BYTES};
 
 /// Average chunk sizes to try. Fine chunks reuse more; large files need coarser ones to keep
@@ -22,8 +21,8 @@ const LARGE_AVERAGES: [u32; 2] = [256 * 1024, 1024 * 1024];
 const LARGE_FILE_BYTES: usize = 512 * 1024 * 1024;
 
 const BATCH: usize = 64;
-const SAMPLE_BYTES: usize = 4096;
-const SAMPLE_LEVEL: i32 = 1;
+/// Frames held between pricing and storing a plan. Later ones are compressed again.
+const KEPT_FRAME_BYTES: u64 = 256 * 1024 * 1024;
 
 pub(super) fn averages(len: usize) -> [u32; 2] {
     if len > LARGE_FILE_BYTES {
@@ -37,8 +36,9 @@ pub(super) fn averages(len: usize) -> [u32; 2] {
 struct Chosen {
     chunk: ChunkRef,
     form: Option<Planes>,
-    /// Frame bytes, or `None` when the chunk does not compress.
-    frame: Option<u64>,
+    /// Size of a new frame, or zero for a chunk that the store already holds.
+    cost: u64,
+    frame: Option<Vec<u8>>,
 }
 
 /// A separated layout priced against the store without writing to it.
@@ -54,20 +54,21 @@ pub(super) struct StreamPlan {
 struct Cost {
     seen: HashSet<Hash>,
     new_bytes: u64,
+    kept: u64,
     reuses: bool,
 }
 
 impl Cost {
-    fn add(&mut self, store: &FsChunkStore, chosen: &Chosen) {
+    fn add(&mut self, chosen: &mut Chosen) {
         if !self.seen.insert(chosen.chunk.hash) {
+            chosen.frame = None;
             return;
         }
-        if store.exists(&chosen.chunk.hash) {
-            self.reuses = true;
-        } else {
-            self.new_bytes += chosen
-                .frame
-                .unwrap_or(raw_frame_len(&[]) + chosen.chunk.size);
+        self.reuses |= chosen.cost == 0;
+        self.new_bytes += chosen.cost;
+        self.kept += chosen.cost;
+        if self.kept > KEPT_FRAME_BYTES {
+            chosen.frame = None;
         }
     }
 }
@@ -105,10 +106,12 @@ pub(super) fn price(
         }
         let chosen: Vec<_> = batch
             .par_iter()
-            .map(|&(offset, raw)| choose(offset, raw))
+            .map_init(Shaper::new, |shaper, &(offset, raw)| {
+                stored(store, offset, shaper.shape(raw))
+            })
             .collect();
-        for chosen in chosen {
-            cost.add(store, &chosen);
+        for mut chosen in chosen {
+            cost.add(&mut chosen);
             content.push(chosen);
         }
         if cost.new_bytes > limit {
@@ -142,12 +145,20 @@ pub(super) fn price(
         }
         let side = |bytes: &[u8]| -> Vec<Chosen> {
             chunks(std::iter::once(bytes), average)
-                .map(|(offset, raw)| plain(offset, raw))
+                .map(|(offset, raw)| {
+                    let bytes = raw.to_vec();
+                    let shaped = Shaped {
+                        bytes,
+                        form: None,
+                        frame: None,
+                    };
+                    stored(store, offset, shaped)
+                })
                 .collect()
         };
-        let streams = [side(&recipe), side(&parts.framing), content];
-        for chosen in streams[..2].iter().flatten() {
-            cost.add(store, chosen);
+        let mut streams = [side(&recipe), side(&parts.framing), content];
+        for chosen in streams[..2].iter_mut().flatten() {
+            cost.add(chosen);
         }
         StreamPlan {
             layout: Layout::adaptive_streams_v1(
@@ -167,65 +178,33 @@ pub(super) fn price(
     Ok((plan.new_bytes <= limit).then_some(plan))
 }
 
-fn stored(offset: u64, bytes: &[u8], form: Option<Planes>, frame: Option<u64>) -> Chosen {
+fn stored(store: &FsChunkStore, offset: u64, shaped: Shaped) -> Chosen {
+    let Shaped { bytes, form, frame } = shaped;
+    let hash = Hash::of_bytes(&bytes);
+    let frame = (!store.exists(&hash)).then(|| frame.unwrap_or_else(|| encode_chunk_frame(&bytes)));
     Chosen {
         chunk: ChunkRef {
-            hash: Hash::of_bytes(bytes),
+            hash,
             offset,
             size: bytes.len() as u64,
         },
         form,
+        cost: frame.as_ref().map_or(0, |frame| frame.len() as u64),
         frame,
     }
-}
-
-fn plain(offset: u64, raw: &[u8]) -> Chosen {
-    stored(offset, raw, None, compressed_frame_len(raw))
-}
-
-/// Pick a rearrangement from the chunk's bytes alone, so equal chunks always store equally.
-fn choose(offset: u64, raw: &[u8]) -> Chosen {
-    let unchanged = compressed_frame_len(raw);
-    if let Some(form) = promising(raw) {
-        let planes = form.apply(raw);
-        let frame = compressed_frame_len(&planes);
-        let cost = |frame: Option<u64>| frame.unwrap_or(raw_frame_len(raw));
-        if cost(frame) < cost(unchanged) {
-            return stored(offset, &planes, Some(form), frame);
-        }
-    }
-    stored(offset, raw, None, unchanged)
-}
-
-/// The rearrangement that compresses two short samples best, if any beats leaving them alone.
-fn promising(raw: &[u8]) -> Option<Planes> {
-    let mut compressor = zstd::bulk::Compressor::new(SAMPLE_LEVEL).ok()?;
-    let samples = if raw.len() <= 2 * SAMPLE_BYTES {
-        [raw, &[]]
-    } else {
-        let quarter = raw.len() / 4;
-        [quarter, raw.len() - quarter - SAMPLE_BYTES].map(|at| &raw[at..][..SAMPLE_BYTES])
-    };
-    let mut measure = |form: Option<Planes>| -> Option<usize> {
-        samples.iter().try_fold(0, |total, sample| {
-            let packed = match form {
-                Some(form) => compressor.compress(&form.apply(sample)),
-                None => compressor.compress(sample),
-            };
-            Some(total + packed.ok()?.len())
-        })
-    };
-    let unchanged = measure(None)?;
-    let (size, form) = Planes::all()
-        .filter_map(|form| Some((measure(Some(form))?, form)))
-        .min_by_key(|(size, _)| *size)?;
-    (size < unchanged).then_some(form)
 }
 
 impl StreamPlan {
     /// Whether anything is unpacked or rearranged, rather than only cut differently.
     pub fn transforms(&self) -> bool {
         !self.recipe.is_empty()
+    }
+
+    #[cfg(test)]
+    pub fn forget_frames(&mut self) {
+        for chosen in self.streams.iter_mut().flatten() {
+            chosen.frame = None;
+        }
     }
 
     /// Store the priced chunks, then prove that they restore the exact input.
@@ -244,20 +223,18 @@ impl StreamPlan {
             .zip(recipe_plan)
             .chain(chunks(framing, average).zip(framing_plan))
             .chain(chunks(content, average).zip(content_plan));
-        let mut work = work.filter(|(_, chosen)| seen.insert(chosen.chunk.hash));
-        loop {
-            let batch: Vec<_> = work.by_ref().take(BATCH).collect();
-            if batch.is_empty() {
-                break;
+        let work: Vec<_> = work
+            .filter(|(_, chosen)| seen.insert(chosen.chunk.hash))
+            .collect();
+        store.put_all(&work, average as usize, |((_, raw), chosen)| {
+            if let Some(frame) = &chosen.frame {
+                return Ok((chosen.chunk.hash, Payload::Framed(frame.clone())));
             }
-            batch
-                .par_iter()
-                .try_for_each(|((_, raw), chosen)| match chosen.form {
-                    Some(form) => put(store, chosen, &form.apply(raw)),
-                    None => put(store, chosen, raw),
-                })?;
-        }
-        drop(work);
+            let bytes = chosen
+                .form
+                .map_or_else(|| raw.to_vec(), |form| form.apply(raw));
+            super::cost::unchanged(bytes, chosen.chunk.hash)
+        })?;
         match &self.layout.body {
             crate::cas::LayoutBody::RawCdc { chunks } => crate::cas::polymesh_delta::decode_raw_to(
                 &self.layout,
@@ -269,16 +246,4 @@ impl StreamPlan {
         }
         Ok(self.layout)
     }
-}
-
-fn put(store: &FsChunkStore, chosen: &Chosen, bytes: &[u8]) -> Result<()> {
-    if chosen.frame.is_none() {
-        return store.put_incompressible(&chosen.chunk.hash, bytes);
-    }
-    if store.put(bytes)?.hash != chosen.chunk.hash {
-        return Err(TalosError::InvalidOperation(
-            "file changed while it was being stored".into(),
-        ));
-    }
-    Ok(())
 }

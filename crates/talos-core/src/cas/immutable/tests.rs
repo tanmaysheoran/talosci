@@ -11,6 +11,7 @@ use super::super::store::{ChunkSink, ChunkSource, FsChunkStore};
 use super::super::Hash;
 use crate::error::{Result, TalosError};
 
+mod batches;
 mod groups;
 mod races;
 

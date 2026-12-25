@@ -37,11 +37,11 @@ toml.workspace = true
 tracing.workspace = true
 walkdir.workspace = true
 zstd.workspace = true
-# Its output is part of the storage format; see docs/architecture/storage.yaml before changing it.
-libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [dev-dependencies]
+# The reference that the built-in encoder must match; see docs/architecture/storage.yaml.
+libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 criterion.workspace = true
 proptest.workspace = true
 rand.workspace = true

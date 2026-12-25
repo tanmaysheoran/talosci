@@ -1,14 +1,12 @@
-//! Locate compressed streams that can be reproduced exactly, and separate a file into streams.
+//! Locate compressed streams that can be reproduced exactly.
 
-use std::borrow::Cow;
 use std::ops::Range;
 
 use rayon::prelude::*;
 
 use super::base64;
-use super::deflate::identify;
+use super::deflate::{identify, Profile};
 use super::recipe::Segment;
-use super::references::{separate, References};
 use super::MAX_UNPACKED_BYTES;
 use crate::formats::{inflate_raw, inflate_zlib};
 
@@ -21,16 +19,14 @@ const BATCH_BYTES: usize = 8 * 1024 * 1024;
 const MIN_PACKED_BYTES: usize = 64;
 /// Headers that turned out not to start a stream before the search gives up.
 const MAX_FALSE_STARTS: usize = 65_536;
-/// Shorter gaps between unpacked streams are framing rather than content.
-const FRAMING_BYTES: usize = 1024;
 /// Content at least this long is chunked on its own instead of with its neighbors.
-const ISOLATED_BYTES: usize = 16 * 1024;
+pub(super) const ISOLATED_BYTES: usize = 16 * 1024;
 
 /// Bytes that `segment` reproduces from `raw`.
 pub(crate) struct Unpacked {
-    range: Range<usize>,
-    raw: Vec<u8>,
-    segment: Segment,
+    pub(super) range: Range<usize>,
+    pub(super) raw: Vec<u8>,
+    pub(super) segment: Segment,
 }
 
 fn limit(packed: usize) -> usize {
@@ -39,14 +35,25 @@ fn limit(packed: usize) -> usize {
 
 /// Find reproducible streams: whole `payloads` first, then zlib and gzip streams between them, then
 /// Base64 text in what is left.
-pub(crate) fn find(bytes: &[u8], payloads: &[Range<usize>]) -> Vec<Unpacked> {
+///
+/// A long array that follows its own length is usually rewritten whole, so unpacking it can only
+/// help by compressing better. It stays packed unless it is `worth` unpacking.
+pub(crate) fn find(
+    bytes: &[u8],
+    payloads: &[Range<usize>],
+    worth: impl Fn(&[u8], usize) -> bool + Sync,
+) -> Vec<Unpacked> {
     let mut budget = BUDGET_BYTES;
-    let mut inflated = whole(bytes, payloads, &mut budget);
+    let arrays = prefixed(bytes, payloads);
+    let mut inflated = whole(bytes, arrays.as_deref().unwrap_or(payloads), &mut budget);
     let mut covered = 0;
     let mut wrapped = Vec::new();
     let mut false_starts = 0;
-    let ends = inflated.iter().map(|(range, _)| range.clone());
-    for next in ends.chain(std::iter::once(bytes.len()..bytes.len())) {
+    let ends: Vec<_> = inflated.iter().map(|(range, _)| range.clone()).collect();
+    for next in ends
+        .into_iter()
+        .chain(std::iter::once(bytes.len()..bytes.len()))
+    {
         embedded(
             bytes,
             covered..next.start,
@@ -56,13 +63,33 @@ pub(crate) fn find(bytes: &[u8], payloads: &[Range<usize>]) -> Vec<Unpacked> {
         );
         covered = next.end;
     }
+    let mut found = Vec::new();
+    if arrays.is_some() {
+        let keep: Vec<_> = inflated
+            .par_iter()
+            .map(|(range, raw)| range.len() >= ISOLATED_BYTES && !worth(raw, range.len()))
+            .collect();
+        let mut keep = keep.into_iter();
+        inflated.retain(|(range, _)| {
+            let keep = keep.next() == Some(true);
+            if keep {
+                found.push(Unpacked {
+                    range: range.clone(),
+                    raw: bytes[range.clone()].to_vec(),
+                    segment: Segment::Content {
+                        len: range.len() as u64,
+                    },
+                });
+            }
+            !keep
+        });
+    }
     inflated.append(&mut wrapped);
     inflated.sort_unstable_by_key(|(range, _)| range.start);
-
     let mut hint = None;
-    let mut found = Vec::new();
     let mut inflated = inflated.into_iter();
     let reproduce = |range: Range<usize>, raw: Vec<u8>, hint| {
+        let hint = recorded(bytes, range.start).or(hint);
         let profile = identify(&raw, &bytes[range.clone()], hint)?;
         let segment = Segment::Deflate {
             profile,
@@ -88,6 +115,7 @@ pub(crate) fn find(bytes: &[u8], payloads: &[Range<usize>]) -> Vec<Unpacked> {
         rest.into_par_iter()
             .filter_map(|(range, raw)| Some(reproduce(range, raw, hint)?.0)),
     );
+    found.sort_unstable_by_key(|stream| stream.range.start);
     let mut encoded = encoded(bytes, &found, &mut budget);
     if !encoded.is_empty() {
         found.append(&mut encoded);
@@ -124,6 +152,38 @@ fn encoded(bytes: &[u8], found: &[Unpacked], budget: &mut usize) -> Vec<Unpacked
             })
         })
         .collect()
+}
+
+/// The usual profile for the level that a zlib header right before `start` records.
+fn recorded(bytes: &[u8], start: usize) -> Option<Profile> {
+    let before = &bytes[start.checked_sub(2)?..start];
+    header(before).filter(|_| before[0] == 0x78)?;
+    Profile::from_byte([1, 5, 6, 9][usize::from(before[1] >> 6)])
+}
+
+/// Likely zlib streams that follow their own length, as in FBX arrays. Knowing where they end lets
+/// them be inflated in parallel.
+fn prefixed(bytes: &[u8], payloads: &[Range<usize>]) -> Option<Vec<Range<usize>>> {
+    if !payloads.is_empty() {
+        return None;
+    }
+    let mut found = Vec::new();
+    let mut at = 4;
+    while let Some(next) = bytes
+        .get(at..)
+        .and_then(|rest| rest.iter().position(|&byte| byte == 0x78))
+    {
+        at += next;
+        let len = u32::from_le_bytes(bytes[at - 4..at].try_into().expect("four bytes")) as usize;
+        let end = at.saturating_add(len);
+        if len >= MIN_PACKED_BYTES + 6 && end <= bytes.len() && header(&bytes[at..]).is_some() {
+            found.push(at + 2..end - 4);
+            at = end;
+        } else {
+            at += 1;
+        }
+    }
+    Some(found)
 }
 
 type Inflated = (Range<usize>, Vec<u8>);
@@ -236,84 +296,4 @@ fn header(bytes: &[u8]) -> Option<usize> {
     }
     at += usize::from(flags & 2);
     (at < bytes.len()).then_some(at)
-}
-
-/// A file separated into streams. Content is a sequence of runs that chunks never span.
-pub(crate) struct Separated<'a> {
-    pub segments: Vec<Segment>,
-    pub framing: Vec<u8>,
-    pub content: Vec<Cow<'a, [u8]>>,
-    /// Whether the last run collects short neighbors.
-    collecting: bool,
-}
-
-impl<'a> Separated<'a> {
-    /// Separate text whose lines refer to each other by number, if it does.
-    pub fn references(bytes: &[u8]) -> Option<Self> {
-        let References {
-            segments,
-            text,
-            numbers,
-        } = separate(bytes)?;
-        Some(Self {
-            segments,
-            framing: numbers,
-            content: vec![Cow::Owned(text)],
-            collecting: false,
-        })
-    }
-
-    /// `edges` are sorted offsets where stored content should start a new run.
-    pub fn new(bytes: &'a [u8], streams: Vec<Unpacked>, edges: &[usize]) -> Self {
-        let mut parts = Self {
-            segments: Vec::with_capacity(streams.len() * 2 + 1),
-            framing: Vec::new(),
-            content: Vec::new(),
-            collecting: false,
-        };
-        let packed = !streams.is_empty();
-        let mut at = 0;
-        for stream in streams {
-            parts.gap(bytes, at..stream.range.start, edges, packed);
-            at = stream.range.end;
-            parts.segments.push(stream.segment);
-            parts.push(Cow::Owned(stream.raw));
-        }
-        parts.gap(bytes, at..bytes.len(), edges, packed);
-        parts
-    }
-
-    fn gap(&mut self, bytes: &'a [u8], range: Range<usize>, edges: &[usize], packed: bool) {
-        if range.is_empty() {
-            return;
-        }
-        let len = range.len() as u64;
-        if packed && range.len() < FRAMING_BYTES {
-            self.framing.extend_from_slice(&bytes[range]);
-            self.segments.push(Segment::Framing { len });
-            return;
-        }
-        self.segments.push(Segment::Content { len });
-        let mut start = range.start;
-        let inside = edges.partition_point(|&edge| edge <= start);
-        let ends = edges[inside..]
-            .iter()
-            .copied()
-            .take_while(|&edge| edge < range.end);
-        for end in ends.chain([range.end]) {
-            if end > start {
-                self.push(Cow::Borrowed(&bytes[start..end]));
-                start = end;
-            }
-        }
-    }
-
-    fn push(&mut self, bytes: Cow<'a, [u8]>) {
-        let short = bytes.len() < ISOLATED_BYTES;
-        match self.content.last_mut() {
-            Some(run) if short && self.collecting => run.to_mut().extend_from_slice(&bytes),
-            _ => self.content.push(bytes),
-        }
-        self.collecting = short;
-    }
 }

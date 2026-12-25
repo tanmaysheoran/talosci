@@ -6,6 +6,7 @@ use tempfile::NamedTempFile;
 
 use crate::error::Result;
 
+mod batch;
 mod directories;
 mod failure;
 mod group;
@@ -16,6 +17,7 @@ mod tests;
 #[cfg(test)]
 pub(crate) mod trace;
 
+pub(crate) use batch::install_batch;
 use directories::{barrier, containing_directory, invalid_path};
 pub(crate) use directories::{
     create_dir_all_durable, ensure_directory, establish_directory, sync_directory,

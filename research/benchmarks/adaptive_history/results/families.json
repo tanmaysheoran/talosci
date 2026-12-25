@@ -1,0 +1,806 @@
+{
+  "schema": 1,
+  "pairs": 3,
+  "system": "Linux",
+  "machine": "x86_64",
+  "rayon_threads": 2,
+  "native": {
+    "filename": "_native.cpython-313-x86_64-linux-gnu.so",
+    "sha256": "87d4fd22b003170b24815f997d369a2e4c5e20950e0c0d8a3416e31567a3e486",
+    "core_version": "0.3.0"
+  },
+  "script_sha256": {
+    "archives.py": "45e4ce35a47b301bdb9daba672896f788ea08cfe97a6af511714ef623230b6a8",
+    "corpus.py": "09e2742411d5f53e2e13c23db2eae65a40fcb51b5d0eb7b43bbaf4b4d87485be",
+    "benchmark.py": "4024eabefa0c72167ce63abb008346be79398f4b5b379746efbab2b5afc3f3c3",
+    "measurement.py": "b9f5b1bc2f5be3bfae9ea08b9a51ac58779c6fe9456dd2d96d7052be4c324d21",
+    "families.py": "7821350742773acd1b5922e400db5f062f040defd3d1dd06ab95303e1eda503d",
+    "step_edits.py": "40be4195afdef6369817a7d06e2e094008755c6958164bd9d4757fcf2a6427bc"
+  },
+  "models": [
+    {
+      "family": "archives",
+      "model": "freecad-bim",
+      "history": "recorded",
+      "revisions": 5,
+      "input_bytes": 10462257,
+      "stored_bytes": {
+        "raw": 9125224,
+        "adaptive": 5691209
+      },
+      "relative_bytes": 0.6237,
+      "first_save_relative_bytes": 0.9404,
+      "median_ms": {
+        "add": {
+          "raw": 97.2,
+          "adaptive": 800.5
+        },
+        "checkout": {
+          "raw": 54.2,
+          "adaptive": 257.8
+        }
+      },
+      "checkout_median_ratio": 4.76,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "archives",
+      "model": "3mf-cube-gears",
+      "history": "prepared",
+      "revisions": 5,
+      "input_bytes": 2566090,
+      "stored_bytes": {
+        "raw": 1968619,
+        "adaptive": 472310
+      },
+      "relative_bytes": 0.2399,
+      "first_save_relative_bytes": 0.8794,
+      "median_ms": {
+        "add": {
+          "raw": 42.1,
+          "adaptive": 137.5
+        },
+        "checkout": {
+          "raw": 62.0,
+          "adaptive": 80.9
+        }
+      },
+      "checkout_median_ratio": 1.3,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "archives",
+      "model": "3mf-prusa-seam",
+      "history": "prepared",
+      "revisions": 5,
+      "input_bytes": 13572215,
+      "stored_bytes": {
+        "raw": 10610402,
+        "adaptive": 4928149
+      },
+      "relative_bytes": 0.4645,
+      "first_save_relative_bytes": 1.001,
+      "median_ms": {
+        "add": {
+          "raw": 93.7,
+          "adaptive": 351.1
+        },
+        "checkout": {
+          "raw": 75.9,
+          "adaptive": 72.5
+        }
+      },
+      "checkout_median_ratio": 0.96,
+      "encodings": [
+        "adaptive-streams-v1",
+        "raw-cdc"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "as1-tu-203",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 710343,
+      "stored_bytes": {
+        "raw": 101020,
+        "adaptive": 40222
+      },
+      "relative_bytes": 0.3982,
+      "first_save_relative_bytes": 0.4184,
+      "median_ms": {
+        "add": {
+          "raw": 43.6,
+          "adaptive": 77.9
+        },
+        "checkout": {
+          "raw": 42.6,
+          "adaptive": 63.7
+        }
+      },
+      "checkout_median_ratio": 1.5,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "w12",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 233107755,
+      "stored_bytes": {
+        "raw": 17414866,
+        "adaptive": 7128760
+      },
+      "relative_bytes": 0.4093,
+      "first_save_relative_bytes": 0.6947,
+      "median_ms": {
+        "add": {
+          "raw": 319.7,
+          "adaptive": 936.6
+        },
+        "checkout": {
+          "raw": 707.6,
+          "adaptive": 779.1
+        }
+      },
+      "checkout_median_ratio": 1.1,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-frame",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 40512099,
+      "stored_bytes": {
+        "raw": 5091930,
+        "adaptive": 2648653
+      },
+      "relative_bytes": 0.5202,
+      "first_save_relative_bytes": 0.8943,
+      "median_ms": {
+        "add": {
+          "raw": 121.2,
+          "adaptive": 294.8
+        },
+        "checkout": {
+          "raw": 122.9,
+          "adaptive": 139.3
+        }
+      },
+      "checkout_median_ratio": 1.13,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-chassis-top",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 100743835,
+      "stored_bytes": {
+        "raw": 10932844,
+        "adaptive": 6204736
+      },
+      "relative_bytes": 0.5675,
+      "first_save_relative_bytes": 0.8673,
+      "median_ms": {
+        "add": {
+          "raw": 197.0,
+          "adaptive": 580.5
+        },
+        "checkout": {
+          "raw": 332.0,
+          "adaptive": 295.2
+        }
+      },
+      "checkout_median_ratio": 0.89,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-driver",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 14174899,
+      "stored_bytes": {
+        "raw": 2491750,
+        "adaptive": 1328249
+      },
+      "relative_bytes": 0.5331,
+      "first_save_relative_bytes": 0.9851,
+      "median_ms": {
+        "add": {
+          "raw": 90.1,
+          "adaptive": 135.8
+        },
+        "checkout": {
+          "raw": 68.5,
+          "adaptive": 86.0
+        }
+      },
+      "checkout_median_ratio": 1.26,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-spring-damper",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 6726965,
+      "stored_bytes": {
+        "raw": 805644,
+        "adaptive": 555269
+      },
+      "relative_bytes": 0.6892,
+      "first_save_relative_bytes": 0.8167,
+      "median_ms": {
+        "add": {
+          "raw": 71.2,
+          "adaptive": 124.7
+        },
+        "checkout": {
+          "raw": 73.7,
+          "adaptive": 64.5
+        }
+      },
+      "checkout_median_ratio": 0.88,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-front-wing",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 3878533,
+      "stored_bytes": {
+        "raw": 564326,
+        "adaptive": 405527
+      },
+      "relative_bytes": 0.7186,
+      "first_save_relative_bytes": 0.7872,
+      "median_ms": {
+        "add": {
+          "raw": 71.3,
+          "adaptive": 110.3
+        },
+        "checkout": {
+          "raw": 54.3,
+          "adaptive": 79.0
+        }
+      },
+      "checkout_median_ratio": 1.45,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "solidworks",
+      "model": "solidworks-pedal-bushing",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 188337,
+      "stored_bytes": {
+        "raw": 178412,
+        "adaptive": 139607
+      },
+      "relative_bytes": 0.7825,
+      "first_save_relative_bytes": 1.0078,
+      "median_ms": {
+        "add": {
+          "raw": 55.1,
+          "adaptive": 97.5
+        },
+        "checkout": {
+          "raw": 60.2,
+          "adaptive": 55.0
+        }
+      },
+      "checkout_median_ratio": 0.91,
+      "encodings": [
+        "raw-cdc"
+      ]
+    },
+    {
+      "family": "solidworks",
+      "model": "solidworks-lower-clevis",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 602371,
+      "stored_bytes": {
+        "raw": 602915,
+        "adaptive": 563221
+      },
+      "relative_bytes": 0.9342,
+      "first_save_relative_bytes": 0.9128,
+      "median_ms": {
+        "add": {
+          "raw": 85.6,
+          "adaptive": 119.1
+        },
+        "checkout": {
+          "raw": 84.9,
+          "adaptive": 72.0
+        }
+      },
+      "checkout_median_ratio": 0.85,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "solidworks",
+      "model": "solidworks-upright-lug",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 8552201,
+      "stored_bytes": {
+        "raw": 8019498,
+        "adaptive": 5236278
+      },
+      "relative_bytes": 0.6529,
+      "first_save_relative_bytes": 0.964,
+      "median_ms": {
+        "add": {
+          "raw": 91.5,
+          "adaptive": 179.5
+        },
+        "checkout": {
+          "raw": 86.3,
+          "adaptive": 90.9
+        }
+      },
+      "checkout_median_ratio": 1.05,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "solidworks",
+      "model": "solidworks-rod-end-ball",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 5145670,
+      "stored_bytes": {
+        "raw": 5146436,
+        "adaptive": 2631050
+      },
+      "relative_bytes": 0.5112,
+      "first_save_relative_bytes": 0.9961,
+      "median_ms": {
+        "add": {
+          "raw": 72.6,
+          "adaptive": 199.9
+        },
+        "checkout": {
+          "raw": 54.4,
+          "adaptive": 78.4
+        }
+      },
+      "checkout_median_ratio": 1.44,
+      "encodings": [
+        "raw-cdc"
+      ]
+    },
+    {
+      "family": "solidworks",
+      "model": "solidworks-four-wheels",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 58377106,
+      "stored_bytes": {
+        "raw": 55836240,
+        "adaptive": 47062559
+      },
+      "relative_bytes": 0.8429,
+      "first_save_relative_bytes": 0.8578,
+      "median_ms": {
+        "add": {
+          "raw": 372.5,
+          "adaptive": 3271.2
+        },
+        "checkout": {
+          "raw": 339.8,
+          "adaptive": 1976.1
+        }
+      },
+      "checkout_median_ratio": 5.81,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "starccm",
+      "model": "starccm-grid",
+      "history": "recorded",
+      "revisions": 3,
+      "input_bytes": 96779248,
+      "stored_bytes": {
+        "raw": 12931009,
+        "adaptive": 5435165
+      },
+      "relative_bytes": 0.4203,
+      "first_save_relative_bytes": 0.4067,
+      "median_ms": {
+        "add": {
+          "raw": 248.5,
+          "adaptive": 529.7
+        },
+        "checkout": {
+          "raw": 353.6,
+          "adaptive": 511.8
+        }
+      },
+      "checkout_median_ratio": 1.45,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "starccm",
+      "model": "starccm-depth",
+      "history": "recorded",
+      "revisions": 4,
+      "input_bytes": 90593618,
+      "stored_bytes": {
+        "raw": 23248374,
+        "adaptive": 15323343
+      },
+      "relative_bytes": 0.6591,
+      "first_save_relative_bytes": 0.8067,
+      "median_ms": {
+        "add": {
+          "raw": 287.1,
+          "adaptive": 664.4
+        },
+        "checkout": {
+          "raw": 325.6,
+          "adaptive": 352.0
+        }
+      },
+      "checkout_median_ratio": 1.08,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "vtk",
+      "model": "ahmedml-boundary",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 177324974,
+      "stored_bytes": {
+        "raw": 83826118,
+        "adaptive": 53617203
+      },
+      "relative_bytes": 0.6396,
+      "first_save_relative_bytes": 0.6415,
+      "median_ms": {
+        "add": {
+          "raw": 886.8,
+          "adaptive": 3813.4
+        },
+        "checkout": {
+          "raw": 1339.3,
+          "adaptive": 1757.8
+        }
+      },
+      "checkout_median_ratio": 1.31,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "vtk",
+      "model": "vtk-can",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 1072878,
+      "stored_bytes": {
+        "raw": 396197,
+        "adaptive": 290373
+      },
+      "relative_bytes": 0.7329,
+      "first_save_relative_bytes": 0.7329,
+      "median_ms": {
+        "add": {
+          "raw": 129.1,
+          "adaptive": 143.0
+        },
+        "checkout": {
+          "raw": 69.2,
+          "adaptive": 79.8
+        }
+      },
+      "checkout_median_ratio": 1.15,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "vtk",
+      "model": "vtk-office",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 235391,
+      "stored_bytes": {
+        "raw": 122871,
+        "adaptive": 100398
+      },
+      "relative_bytes": 0.8171,
+      "first_save_relative_bytes": 0.8171,
+      "median_ms": {
+        "add": {
+          "raw": 54.1,
+          "adaptive": 86.3
+        },
+        "checkout": {
+          "raw": 63.9,
+          "adaptive": 71.8
+        }
+      },
+      "checkout_median_ratio": 1.12,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "vtk",
+      "model": "vtk-notch-disp",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 697400,
+      "stored_bytes": {
+        "raw": 521630,
+        "adaptive": 521627
+      },
+      "relative_bytes": 1.0,
+      "first_save_relative_bytes": 1.0,
+      "median_ms": {
+        "add": {
+          "raw": 87.3,
+          "adaptive": 120.4
+        },
+        "checkout": {
+          "raw": 71.9,
+          "adaptive": 81.1
+        }
+      },
+      "checkout_median_ratio": 1.13,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "fbx",
+      "model": "perrinn-fbx",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 21813848,
+      "stored_bytes": {
+        "raw": 20161623,
+        "adaptive": 10155243
+      },
+      "relative_bytes": 0.5037,
+      "first_save_relative_bytes": 0.7912,
+      "median_ms": {
+        "add": {
+          "raw": 193.6,
+          "adaptive": 1045.5
+        },
+        "checkout": {
+          "raw": 131.6,
+          "adaptive": 231.6
+        }
+      },
+      "checkout_median_ratio": 1.76,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "blender",
+      "model": "perrinn-blend",
+      "history": "recorded",
+      "revisions": 2,
+      "input_bytes": 56388760,
+      "stored_bytes": {
+        "raw": 16380475,
+        "adaptive": 7066701
+      },
+      "relative_bytes": 0.4314,
+      "first_save_relative_bytes": 0.6183,
+      "median_ms": {
+        "add": {
+          "raw": 277.6,
+          "adaptive": 1034.4
+        },
+        "checkout": {
+          "raw": 384.8,
+          "adaptive": 462.7
+        }
+      },
+      "checkout_median_ratio": 1.2,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "hdf5",
+      "model": "fluent-mixing-elbow",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 3062081,
+      "stored_bytes": {
+        "raw": 2581817,
+        "adaptive": 2342613
+      },
+      "relative_bytes": 0.9074,
+      "first_save_relative_bytes": 0.9074,
+      "median_ms": {
+        "add": {
+          "raw": 75.8,
+          "adaptive": 317.9
+        },
+        "checkout": {
+          "raw": 79.8,
+          "adaptive": 132.6
+        }
+      },
+      "checkout_median_ratio": 1.66,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "hdf5",
+      "model": "fluent-mesh-3ddp",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 5429150,
+      "stored_bytes": {
+        "raw": 4806012,
+        "adaptive": 4126128
+      },
+      "relative_bytes": 0.8585,
+      "first_save_relative_bytes": 0.8585,
+      "median_ms": {
+        "add": {
+          "raw": 90.4,
+          "adaptive": 614.2
+        },
+        "checkout": {
+          "raw": 94.8,
+          "adaptive": 192.3
+        }
+      },
+      "checkout_median_ratio": 2.03,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "hdf5",
+      "model": "fluent-static-mixer",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 3646168,
+      "stored_bytes": {
+        "raw": 3295394,
+        "adaptive": 2789327
+      },
+      "relative_bytes": 0.8464,
+      "first_save_relative_bytes": 0.8464,
+      "median_ms": {
+        "add": {
+          "raw": 67.9,
+          "adaptive": 391.5
+        },
+        "checkout": {
+          "raw": 87.6,
+          "adaptive": 157.7
+        }
+      },
+      "checkout_median_ratio": 1.8,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "fluent-legacy",
+      "model": "fluent-legacy-binary",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 6504224,
+      "stored_bytes": {
+        "raw": 3470833,
+        "adaptive": 3143958
+      },
+      "relative_bytes": 0.9058,
+      "first_save_relative_bytes": 0.9058,
+      "median_ms": {
+        "add": {
+          "raw": 99.5,
+          "adaptive": 365.7
+        },
+        "checkout": {
+          "raw": 94.5,
+          "adaptive": 107.4
+        }
+      },
+      "checkout_median_ratio": 1.14,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "fluent-legacy",
+      "model": "fluent-legacy-text",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 11215089,
+      "stored_bytes": {
+        "raw": 4226065,
+        "adaptive": 3658837
+      },
+      "relative_bytes": 0.8658,
+      "first_save_relative_bytes": 0.8658,
+      "median_ms": {
+        "add": {
+          "raw": 170.9,
+          "adaptive": 541.1
+        },
+        "checkout": {
+          "raw": 137.2,
+          "adaptive": 133.6
+        }
+      },
+      "checkout_median_ratio": 0.97,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "pdf",
+      "model": "autocfd5-meshes",
+      "history": "single",
+      "revisions": 1,
+      "input_bytes": 10450202,
+      "stored_bytes": {
+        "raw": 10151655,
+        "adaptive": 10151655
+      },
+      "relative_bytes": 1.0,
+      "first_save_relative_bytes": 1.0,
+      "median_ms": {
+        "add": {
+          "raw": 183.5,
+          "adaptive": 4392.3
+        },
+        "checkout": {
+          "raw": 109.6,
+          "adaptive": 115.4
+        }
+      },
+      "checkout_median_ratio": 1.05,
+      "encodings": [
+        "raw-cdc"
+      ]
+    }
+  ]
+}

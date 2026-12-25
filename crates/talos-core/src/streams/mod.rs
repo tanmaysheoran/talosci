@@ -6,9 +6,11 @@ pub(crate) mod planes;
 mod rebuild;
 pub(crate) mod recipe;
 mod references;
+pub(crate) mod separated;
 #[cfg(test)]
 mod tests;
 pub(crate) mod unpack;
+mod zlib;
 
 pub(crate) use rebuild::{decode_bytes, decode_file, decode_to};
 

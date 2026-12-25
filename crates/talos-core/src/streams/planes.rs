@@ -20,6 +20,17 @@ impl Planes {
             .flat_map(|width| [false, true].map(|delta| Self { width, delta }))
     }
 
+    pub fn delta(self) -> bool {
+        self.delta
+    }
+
+    pub fn with_delta(self) -> Self {
+        Self {
+            delta: true,
+            ..self
+        }
+    }
+
     pub fn to_byte(self) -> u8 {
         self.width | u8::from(self.delta)
     }

@@ -1,10 +1,11 @@
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
+use super::batch::run_all;
 use super::failure::{failure, StoragePhase};
 use super::{observe, Event};
 use crate::error::Result;
@@ -95,12 +96,16 @@ fn owned_directory(path: &Path) -> Result<bool> {
     }
 }
 
-fn establish_edge(parent: &Path, child: &Path) -> Result<()> {
-    match observe(Event::CreateDirectory, child, || fs::create_dir(child)) {
-        Ok(()) => {}
-        Err(error) if error.kind() == ErrorKind::AlreadyExists && owned_directory(child)? => {}
-        Err(error) => return Err(failure(StoragePhase::CreateDirectory, child, false, error)),
+fn create_directory(dir: &Path) -> Result<()> {
+    match observe(Event::CreateDirectory, dir, || fs::create_dir(dir)) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists && owned_directory(dir)? => Ok(()),
+        Err(error) => Err(failure(StoragePhase::CreateDirectory, dir, false, error)),
     }
+}
+
+fn establish_edge(parent: &Path, child: &Path) -> Result<()> {
+    create_directory(child)?;
     sync_directory(child)?;
     sync_directory(parent)
 }
@@ -137,6 +142,30 @@ pub(crate) fn create_dir_all_durable(base: &Path, dir: &Path) -> Result<()> {
             existing = false;
         }
         current = child;
+    }
+    Ok(())
+}
+
+/// Create the missing directories from `base` through `dir` without syncing them. The caller must
+/// sync the whole chain before anything depends on it.
+pub(super) fn create_directories(
+    base: &Path,
+    dir: &Path,
+    known: &mut HashSet<PathBuf>,
+) -> Result<()> {
+    if known.contains(dir) {
+        return Ok(());
+    }
+    let mut current = base.to_path_buf();
+    for name in owned_components(base, dir)? {
+        current.push(name);
+        if known.contains(&current) {
+            continue;
+        }
+        if !owned_directory(&current)? {
+            create_directory(&current)?;
+        }
+        known.insert(current.clone());
     }
     Ok(())
 }
@@ -178,6 +207,9 @@ pub(crate) fn establish_directory(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Concurrent directory syncs at one depth.
+const SYNCS: usize = 8;
+
 #[derive(Debug)]
 pub(crate) struct DirectoryChain {
     through: PathBuf,
@@ -214,13 +246,27 @@ impl DirectoryChain {
     }
 
     pub(crate) fn sync(self) -> Result<()> {
-        for ((_, dir), phase) in self.directories {
-            if dir != self.through && !owned_directory(&dir)? {
-                return Err(failure(phase, &dir, true, ErrorKind::NotFound.into()));
-            }
-            barrier(&dir, phase, true)?;
+        self.directories
+            .iter()
+            .try_for_each(|((_, dir), phase)| self.confirm(dir, *phase))
+    }
+
+    /// Sync each depth in parallel, and finish it before starting on the directories above.
+    pub(super) fn sync_together(self) -> Result<()> {
+        let directories: Vec<_> = self.directories.iter().collect();
+        for level in directories.chunk_by(|((a, _), _), ((b, _), _)| a == b) {
+            run_all(level, SYNCS, |_, ((_, dir), phase)| {
+                self.confirm(dir, **phase)
+            })?;
         }
         Ok(())
+    }
+
+    fn confirm(&self, dir: &Path, phase: StoragePhase) -> Result<()> {
+        if dir != self.through && !owned_directory(dir)? {
+            return Err(failure(phase, dir, true, ErrorKind::NotFound.into()));
+        }
+        barrier(dir, phase, true)
     }
 }
 
