@@ -7,7 +7,7 @@
   </p>
   <p>
     <a href="https://github.com/tanmaysheoran/talosci/actions/workflows/ci.yml"><img src="https://github.com/tanmaysheoran/talosci/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-0f1f10?labelColor=162a17&color=2e6b34" alt="Apache 2.0 License" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-AGPLv3-0f1f10?labelColor=162a17&color=2e6b34" alt="GNU AGPLv3 only" /></a>
     <img src="https://img.shields.io/badge/core-Rust%20%2B%20Python-162a17" alt="Rust + Python" />
     <img src="https://img.shields.io/badge/plugins-Motorsport%20%C2%B7%20OpenFOAM%20%C2%B7%20LapSim-162a17" alt="Plugins: Motorsport, OpenFOAM, LapSim" />
   </p>
@@ -614,7 +614,9 @@ STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
 - **Spatial Mesh Codec Specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)
 - **Architecture Plans &amp; Example Worker:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
 - **Track Attributions (MIT):** `crates/talos-lapsim/tracks/ATTRIBUTION.md` in the `talosci-lapsim` repository
-- **License:** [Apache License 2.0](./LICENSE)
+- **License** · [GNU Affero General Public License, version 3 only](./LICENSE) (`AGPL-3.0-only`)
+
+Copyright 2026 Tanmay Sheoran. If you modify TalosCI and let users interact with that version over a network, you must prominently offer those users its corresponding source code at no charge. See [section 13](./LICENSE).
 
 ## Everyday version control
 

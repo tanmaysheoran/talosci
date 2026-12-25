@@ -23,6 +23,9 @@ transfer_documentation:
     Compare both tables with the CSV samples under site/research/transfer-performance/ and keep
     shell timings that include command startup separate from the hosted measurements.
 invariants:
+- Keep the license in Cargo.toml, pyproject.toml and web/package.json aligned with LICENSE and the
+  registry. Use the same terms in the README, sample guide and site footers. Preserve upstream notices
+  and license records for research inputs and third-party assets.
 - The installer offers fluent separately from server and cad. Base VCS must not require h5py. Python CI
   tests the optional reader and Web CI exercises the engineering viewer with bounded scene fixtures,
   checks failure and retry behavior and covers local project actions on the dashboard.

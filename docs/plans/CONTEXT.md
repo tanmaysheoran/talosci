@@ -7,7 +7,7 @@
 
 ## 1. What We Are Building
 
-**TalosCI (`talosci`)** is an **Apache 2.0 open-source Engineering Version Control System + Simulation CI/CD Platform** built natively for motorsport (starting with Formula Student / FSAE and university labs, with a clear open-core path into GT3, WEC, and Formula 1).
+**TalosCI (`talosci`)** is an **open-source Engineering Version Control System + Simulation CI/CD Platform** built natively for motorsport (starting with Formula Student / FSAE and university labs, with a clear open-core path into GT3, WEC, and Formula 1). It is licensed under [GNU AGPLv3](../../LICENSE).
 
 It has **two tightly integrated layers**:
 1. **Part 1 — Talos VCS (The Base):** A brand-new, standalone version control & content-addressed artifact store built from scratch in Rust — **NOT wrapping Git or DVC** — designed natively for large binary engineering artifacts (CAD STEP/STL, meshes, CFD cases, aero maps, vehicle setups), FastCDC chunk deduplication, lazy/sparse workspace checkouts, binary locking, and Nix-style immutable **Derivation** provenance records.
@@ -24,7 +24,7 @@ It has **two tightly integrated layers**:
 | Decision | Choice | Why |
 |---|---|---|
 | **Project Name** | `talosci` (CLI binary: `talos`) | Distinct, DevOps-native, avoids overused names like "Apex". |
-| **License** | **Apache 2.0** (Open-Core model) | Maximum F1 hiring credibility + zero-friction adoption by Formula Student teams and universities; commercial enterprise layer (SSO/RBAC, air-gapped HPC, proprietary CAD/CFD/ATLAS adapters, FIA ATR audit packs) stays cleanly separable later. |
+| **License** | **GNU AGPLv3** (`AGPL-3.0-only`) | Users interacting with a modified version over a network must receive a prominent offer of its corresponding source code at no charge. |
 | **VCS Strategy** | **New standalone VCS (`.talos/`)** | Git's line-diff model, whole-blob packfiles, and lack of native artifact typing / provenance derivations force fragile Git + LFS + DVC hacks. Talos VCS unifies content-addressed chunking, typed engineering artifacts, and derivation lineage in one engine. |
 | **Core Stack (Option B)** | **Rust Core** (`talos-core`, `talos-lapsim`, PyO3 bindings) + **Python 3.13 / `uv`** (CLI, FastAPI server, physics/CFD workers, MCP server) + **React / TypeScript / Three.js** (Diff & Review UI) | Fast weekend velocity, blazing-fast hashing/chunking/lap-sim in Rust, Python ecosystem for aero/OpenFOAM/FSAE contributors, matches builder's existing public portfolio style. |
 | **LLM Integration** | **First-class MCP Server (`talos mcp`)** | Supports stdio (Claude Code, Codex, Cursor, Antigravity) & Streamable HTTP; exposes safe read/diff/lineage/audit tools + budget-capped, auditable experiment execution tools. |
@@ -43,7 +43,7 @@ It has **two tightly integrated layers**:
 - **Hard Operational Constraints:**
   - Full-time job, zero months financial runway, supports family — **must be built in shippable weekend milestones** with public working proof early.
   - **Anti-Trap Rule:** Do NOT turn this into an unshipped 6-month monolith. Every phase must produce a runnable, tested vertical deliverable.
-  - **Clean IP Hygiene:** 100% motorsport domain (zero overlap with employer's financial/investment domain); developed on personal hardware/time under Apache 2.0.
+  - **Clean IP Hygiene** — Developed on personal hardware and time, with no overlap between motorsport and the employer's financial domain.
 - **Working Style:** Concise, direct, technically rigorous, zero hype/corporate fluff.
 
 ---

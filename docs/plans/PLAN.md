@@ -1,6 +1,6 @@
 # TalosCI (`talosci`) — Master Architecture & Implementation Plan
 
-> **Apache 2.0 Open-Core Engineering VCS + Simulation CI/CD Platform for Motorsport**
+> **GNU AGPLv3 Open-Core Engineering VCS + Simulation CI/CD Platform for Motorsport**
 >
 > *Version control, content-addressed simulation lineage, physics regression gates, 3D/lap-time PR diffs, FIA ATR compute auditing, and first-class MCP tooling for LLM agents — built from the ground up for motorsport engineering.*
 
@@ -524,7 +524,7 @@ Built with the official Python `mcp` SDK (`python/talos_ci/mcp_server/`), compat
 talosci/
 ├── Cargo.toml                         # Rust workspace root
 ├── pyproject.toml                     # Python uv workspace root
-├── LICENSE                            # Apache 2.0
+├── LICENSE                            # AGPL-3.0-only
 ├── README.md
 ├── CONTEXT.md                         # Session handoff & strategic context
 ├── PLAN.md                            # This master architecture plan
@@ -594,7 +594,7 @@ Every phase ends with a **working, testable, commit-worthy milestone** — zero 
 
 ### Phase 0: Toolchain & Workspace Bootstrap *(2 hours)*
 - Install Rust toolchain (`rustup`, `rustc`, `cargo`) + `maturin`.
-- Initialize Git (for TalosCI's own source code) + Apache 2.0 `LICENSE` + Cargo workspace (`talos-core`, `talos-lapsim`, `talos-py`) + `uv` Python project + `web/` Vite/React/TS scaffold.
+- Initialize Git (for TalosCI's own source code) + GNU AGPLv3 `LICENSE` + Cargo workspace (`talos-core`, `talos-lapsim`, `talos-py`) + `uv` Python project + `web/` Vite/React/TS scaffold.
 - Verify `maturin develop` round-trip: Python calls a Rust function in `talos-core`.
 - Add GitHub Actions CI running `cargo test` + `pytest`.
 - **Exit Criteria:** Green Rust + Python + PyO3 build and passing smoke test in CI.

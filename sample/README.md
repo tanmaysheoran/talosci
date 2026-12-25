@@ -1,6 +1,6 @@
 # Sample models
 
-Two small projects made for TalosCI, each with a complete commit history. The homepage shows both. They were modelled from scratch by the scripts in this folder and use the repository's Apache 2.0 license, so you can reuse them.
+Two small projects made for TalosCI, each with a complete commit history. The homepage shows both. The scripts in this folder create both models from scratch. The models share TalosCI’s [GNU AGPLv3 license](../LICENSE).
 
 | Project | Made with | Latest files here | Commits |
 | --- | --- | --- | --- |

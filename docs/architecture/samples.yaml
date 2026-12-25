@@ -3,8 +3,8 @@ subsystem: samples
 purpose: Provide two original 3D projects with real commit histories for the homepage and for trying Talos.
 guide: ../../sample/README.md
 invariants:
-- Both models are original work made by the scripts under sample/. Do not add third-party geometry, textures,
-  logos or product names to them.
+- Both models are original work made by the scripts under sample/ and share the repository license.
+  Do not add third-party geometry, textures, logos or product names to them.
 - sample/<project>/history.talosbundle holds the published history. Its commit IDs appear on the homepage, so a
   new history needs sample/tools/page.py and a rebuilt site/index.html in the same change.
 - helmet.blend, wheel.step and wheel.yaml match the files in the last commit of their bundle.
