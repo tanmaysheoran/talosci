@@ -265,6 +265,7 @@ impl NativeRepo {
 
 mod acquisition;
 mod blob_sizes;
+mod design_scene;
 mod history;
 mod installation;
 mod interchange;
@@ -355,6 +356,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(global_config_list_json, m)?)?;
     m.add_function(wrap_pyfunction!(global_effective_author, m)?)?;
     m.add_function(wrap_pyfunction!(mesh_preview::preview_stl, m)?)?;
+    m.add_function(wrap_pyfunction!(design_scene::_design_scene, m)?)?;
     m.add_class::<mesh_preview::MeshPreview>()?;
     m.add(
         "PreviewLimitError",

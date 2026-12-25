@@ -10,6 +10,7 @@ extern crate self as talos_core;
 pub mod audit;
 pub mod cas;
 pub mod cuda;
+pub mod design_mesh;
 pub mod diff;
 pub mod error;
 pub mod formats;

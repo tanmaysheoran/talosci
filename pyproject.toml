@@ -49,6 +49,7 @@ mcp = [
     "mcp>=2.0",
     "websockets>=14",
 ]
+fluent = ["h5py>=3.11", "numpy>=2.0.0"]
 cad = [
     "cascadio>=0.0.16",
     "numpy>=2.0.0",
@@ -58,7 +59,7 @@ sso = [
     "talosci[server]",
     "PyJWT[crypto]>=2.9.0",
 ]
-all = ["talosci[cad,mcp,motorsport,sso]"]
+all = ["talosci[cad,fluent,mcp,motorsport,sso]"]
 
 [project.scripts]
 talos = "talos_ci.cli.main:app"

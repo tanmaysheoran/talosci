@@ -22,18 +22,24 @@ fn text_type(size: usize) -> Vec<u8> {
 }
 
 fn attribute(name: &str, value: i32) -> Vec<u8> {
+    let integer = [0x10, 8, 0, 0, 4, 0, 0, 0, 0, 0, 32, 0];
+    typed_attribute(name, &integer, &value.to_le_bytes())
+}
+
+fn typed_attribute(name: &str, datatype: &[u8], value: &[u8]) -> Vec<u8> {
     let mut body = vec![1, 0];
     let padded = (name.len() + 1).next_multiple_of(8);
-    for size in [name.len() + 1, 12, 16] {
+    for size in [name.len() + 1, datatype.len(), 16] {
         body.extend((size as u16).to_le_bytes());
     }
     let mut label = name.as_bytes().to_vec();
     label.resize(padded, 0);
     body.extend(label);
-    body.extend([0x10, 8, 0, 0, 4, 0, 0, 0, 0, 0, 32, 0, 0, 0, 0, 0]);
+    body.extend(datatype);
+    body.resize(body.len().next_multiple_of(8), 0);
     body.extend([1, 1, 0, 0, 0, 0, 0, 0]);
     body.extend(le(1));
-    body.extend(value.to_le_bytes());
+    body.extend(value);
     body
 }
 
@@ -114,6 +120,10 @@ impl Builder {
                         }
                         (6, link)
                     }));
+                }
+                if attributes.iter().any(|(name, _)| *name == "dimension") {
+                    let unit = typed_attribute("units", &text_type(3), b"in\0");
+                    messages.push((0x0c, unit));
                 }
                 let attributes = attributes.iter();
                 messages.extend(attributes.map(|(name, value)| (0x0c, attribute(name, *value))));
@@ -266,9 +276,11 @@ fn case_mesh_and_data_are_told_apart_by_their_groups() {
             };
             assert_eq!(found.superblock_version, if legacy { 0 } else { 2 });
             if id.contains("data") {
+                assert_eq!(report.units.length, None);
                 assert_eq!(found.fields.items, ["SV_P", "SV_T"]);
                 assert_eq!(found.phases, ["phase-1"]);
             } else {
+                assert_eq!(report.units.length.as_deref(), Some("in"));
                 assert_eq!(found.face_zones.items, ["inlet", "wall"]);
                 assert_eq!(found.cell_zones.items, ["air"]);
                 let counts = (found.dimension, found.cell_count, found.face_count);

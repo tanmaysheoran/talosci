@@ -23,7 +23,7 @@ from pathlib import Path
 
 optional = (
     "click", "yaml", "numpy", "pyarrow", "scipy", "neuralfoil", "talos_lapsim",
-    "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh",
+    "fastapi", "uvicorn", "mcp", "argon2", "jwt", "websockets", "cascadio", "trimesh", "h5py",
     "talos_motorsport", "talos_lapsim_plugin", "talos_openfoam", "broken_plugin",
 )
 sys.modules.update(dict.fromkeys(optional))

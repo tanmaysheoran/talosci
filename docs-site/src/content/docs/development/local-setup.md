@@ -29,7 +29,7 @@ The root `pyproject.toml` uses `maturin` as its build backend. `uv sync` therefo
 For host development, sync the host extras and the `dev` dependency group. This needs no plugins or sibling checkouts:
 
 ```bash
-uv sync --locked --extra mcp --extra cad --extra sso
+uv sync --locked --extra mcp --extra cad --extra fluent --extra sso
 ```
 
 The `dev` group adds `maturin`, `pytest`, `ruff` and `scipy`. Add `--no-dev` only to reproduce a user install.
@@ -86,7 +86,7 @@ Then restart any running server. You do not need to rebuild `web/`.
 uv does not rebuild the project when only Rust sources change. After editing `crates/talos-core` or `crates/talos-py`, force a rebuild of the package:
 
 ```bash
-uv sync --locked --extra mcp --extra cad --extra sso --reinstall-package talosci
+uv sync --locked --extra mcp --extra cad --extra fluent --extra sso --reinstall-package talosci
 ```
 
 After changing the lap solver, run `build-plugins.sh --only lapsim` and pass `--reinstall-package talosci-lapsim`.

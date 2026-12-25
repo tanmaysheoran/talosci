@@ -1,16 +1,35 @@
 schema_version: 1
 subsystem: mesh
-purpose: Encode and reconstruct STL and UGRID meshes and measure geometry changes.
+purpose: Encode and reconstruct STL and UGRID meshes, measure geometry changes, and read static design and solver surfaces.
 invariants:
-- Fall back to raw storage only for codec errors. A storage failure during encoding aborts the ingest. Confirm
-  blocks borrowed from an existing UGRID layout before the new layout names them.
+- Ineligible or unprofitable candidates and codec failures can use raw storage. The adaptive planner
+  records candidate_limit for an STL that exhausts its temporary capture budget. Keep the canonical
+  metadata when reusing that layout. See docs/spec/mesh-cells-v1.md and docs/architecture/storage.yaml.
+  Storage failures abort ingest. Confirm borrowed UGRID blocks before a new layout names them.
 - Keep canonical geometry separate from original ordering, headers and residuals. Decode must reproduce every
   source byte, including floating point bit patterns. Bound allocations from stream lengths and use raw storage
   if encoding is ineligible.
 - Previews within the triangle budget keep every finite source face and coordinate. Above it, reduction only
   collapses edges that preserve components, openings and edge incidence. Return more triangles than requested
   when no further safe collapse exists. Never sample faces or merge points by proximity.
+- Static design scenes are derived from supplied source bytes and never execute scripts, commands, modifiers or
+  solvers, or open linked projects or images. Block addresses identify stored records rather than memory locations.
+- Keep finite indexed geometry, sRGB swatches, source identities and auxiliary values distinct. Scene object
+  ranges are disjoint; split Blender vertices across material assignments. Enforce triangle, vertex, object
+  and serialized size limits before returning a scene.
 modules:
+- path: crates/talos-core/src/design_mesh/blend/mod.rs
+  responsibility: Read saved local mesh instances and material assignments from Blender 2.48 through 2.79.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Emit a bounded static surface using saved Blender world transforms and diffuse colors.
+- path: crates/talos-core/src/design_mesh/cdb/mod.rs
+  responsibility: Extract exterior faces and their source element and material identities from Ansys CDB solid archives.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Show full SOLID185 and SOLID186 hexahedra and SOLID187 tetrahedra with recorded source metadata.
 - path: crates/talos-core/src/geom/mod.rs
   responsibility: Measure exact triangle deltas and Cell-BVH sampled symmetric Hausdorff surface deviations between STL layouts.
   types:
@@ -56,6 +75,15 @@ modules:
     visibility: public
     purpose: Build the same preview from standalone binary STL bytes.
 tests:
+- path: crates/talos-core/tests/design_mesh/main.rs
+  scenarios:
+  - Check static placement, endianness, object material overrides, color seams, and malformed or unsupported Blender layouts.
+  - Validate fixed-width CDB records, shape support, source node and element identity, and rejection of invalid references.
+  - Check that later MP and MPDATA commands replace or withdraw material values, and that only first-temperature table samples are shown.
+  - With TALOS_SCENE_FIXTURES, verify the pinned 2.48 cubes, gzip-wrapped 2.52 cube, 2.79 polygon mesh and SOLID186 HexBeam archive.
+- path: crates/talos-core/src/design_mesh/blend/polygons.rs
+  scenarios:
+  - Preserve area and winding for concave polygons and reject self-intersecting rings.
 - path: crates/talos-core/src/mesh/preview/tests.rs
   scenarios:
   - Compare components, Euler characteristic, boundary loops and irregular edges before and after reduction across every STL path, UGRID boundaries and generated irregular meshes.
@@ -65,6 +93,16 @@ tests:
   scenarios:
   - Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
 sources:
+  crates/talos-core/src/design_mesh/mod.rs: Build indexed provider scenes with disjoint object ranges and bounded JSON serialization.
+  crates/talos-core/src/design_mesh/blend/mod.rs: Apply saved object placement and per-face material assignments to static Blender mesh surfaces.
+  crates/talos-core/src/design_mesh/blend/archive.rs: Validate Blender block framing, exact record shape, and typed address resolution.
+  crates/talos-core/src/design_mesh/blend/dna.rs: Parse bounded Blender structure catalogs and resolve checked member offsets for mesh records.
+  crates/talos-core/src/design_mesh/blend/polygons.rs: Decode Blender vertex and face records and triangulate projected polygon rings.
+  crates/talos-core/src/design_mesh/cdb/mod.rs: Find exterior faces by corner-node incidence and retain source element and material metadata.
+  crates/talos-core/src/design_mesh/cdb/archive.rs: Decode fixed-width Ansys node and element blocks, element types and declared length units.
+  crates/talos-core/src/design_mesh/cdb/materials.rs: Apply MP and MPDATA commands in order and retain selected first-temperature material samples.
+  crates/talos-core/tests/design_mesh/main.rs: Verify synthetic malformed and valid scenes and the pinned upstream geometry oracles.
+  crates/talos-core/tests/design_mesh/design_mesh_fixture.rs: Generate endian-specific inert Blender blocks and material seams for tests.
   crates/talos-core/tests/verify_streams.rs: Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
   crates/talos-core/src/mesh/verify.rs: Verify complete layouts through bounded streams or operation-owned temporary reconstruction and reuse compatible polyMesh scratch.
   crates/talos-core/src/geom/distance.rs: Compute exact point-to-triangle and AABB squared distance bounds for BVH queries.
@@ -125,6 +163,27 @@ length_exceptions:
   crates/talos-core/src/mesh/ugrid.rs: Variant detection and reversible block transforms need a consistent
     width, endianness and connectivity contract.
 design_notes:
+  crates/talos-core/src/design_mesh/blend/mod.rs:
+  - Read plain or bounded gzip-wrapped legacy files. Report unsupported newer layouts. Display stored base meshes
+    and saved affine placements across all local scenes. Use legacy RGB channels as display swatches and retain the
+    raw channel values and alpha in source properties. Shader evaluation, image texturing, evaluated geometry and
+    visibility are unavailable.
+  crates/talos-core/src/design_mesh/blend/polygons.rs:
+  - Resolve classic MFace triangles and quads or checked MPoly and MLoop ranges. Preserve winding and use the
+    dominant projected plane for ear clipping of simple concave faces. Bound polygon arity and charge cumulative
+    source vertex work across mesh instances before decoding coordinates.
+  crates/talos-core/src/design_mesh/cdb/mod.rs:
+  - Suppress shared solid faces using source corner-node IDs. Orient exterior triangles away from each owner center.
+    Linearize quadratic faces, retain midside IDs in source properties, and reject degenerate connectivity and unsupported
+    element kinds. Only exterior elements have selectable ranges. Node IDs on render vertices are source labels,
+    and the archive reader does not claim any computed solver results.
+  crates/talos-core/src/design_mesh/cdb/materials.rs:
+  - The last definition wins. A slot 1 MPDATA value, in blocked or plain form, is the first-temperature sample.
+    Later slots leave it unchanged. A blank slot means slot 1 only when that property has no earlier definition.
+  - Withdraw a value when its replacement is an expression, has an unresolved slot or is an MP polynomial with
+    nonzero temperature coefficients, because C0 alone is not a sample. An unresolved material ID withdraws that
+    property from every material defined so far. Each case sets the scene warning, which stays after a later
+    numeric definition. MPDELE, MPCOPY and other commands that change properties are not applied.
   crates/talos-core/src/mesh/verify.rs:
   - Raw CDC streams to a sink after checking the declared total; verification checks chunk and final logical
     identities. UGRID and STL use the verified file decoder in private scratch. Group complete polyMesh deltas

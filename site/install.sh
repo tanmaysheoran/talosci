@@ -9,7 +9,7 @@
 set -eu
 
 REPO="https://github.com/tanmaysheoran/talosci"
-EXTRAS="ci aero lapsim openfoam motorsport server mcp cad sso all"
+EXTRAS="ci aero lapsim openfoam motorsport server mcp cad fluent sso all"
 MIN_RUST=88
 MIN_NODE=22
 
@@ -22,6 +22,7 @@ Install TalosCI from source.
 With no components you get the VCS, the talos command and remote sync.
 
   cad          STEP and IGES tools
+  fluent       Fluent HDF5 mesh and result previews (use with server)
   ci           Simulation pipelines and reports
   server       Workbench server and browser UI (needs Node.js 22+ and npm)
   sso          OIDC single sign-on, includes server

@@ -17,6 +17,7 @@ pyo3::create_exception!(
 
 #[derive(serde::Serialize)]
 struct Metadata {
+    schema: &'static str,
     original_triangle_count: u32,
     preview_triangle_count: u32,
     vertex_count: u32,
@@ -49,6 +50,7 @@ impl MeshPreview {
             .map_err(PyRuntimeError::new_err)?;
 
         let metadata = serde_json::to_vec(&Metadata {
+            schema: "talos.mesh-preview.v1",
             original_triangle_count: mesh.original_triangle_count,
             preview_triangle_count: mesh.preview_triangle_count,
             vertex_count: mesh.vertex_count,

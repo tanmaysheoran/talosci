@@ -35,9 +35,9 @@ planning_references:
     static_demo: {asset: ../web/public/demo-data.json, verification: ../tests/test_demo_geometry.py}
     surface_preview: {owner: architecture/mesh.yaml, implementation: ../crates/talos-core/src/mesh/preview.rs}
     archive_qualification: ../research/benchmarks/adaptive_history/README.md
-    scope: Adaptive layout selection, engineering inspection and progressive model previews.
-    dependencies: [storage, mesh, polymesh, repository, workspace, bindings, cli, server, workers, workbench]
-    status: Design and release criteria. Check the owning subsystems for supported readers and writers.
+    scope: Adaptive layout selection, engineering inspection, progressive previews and revision-bound engineering scenes.
+    dependencies: [storage, mesh, polymesh, formats, repository, workspace, bindings, cli, server, workers, workbench, research]
+    status: Adaptive writes are opt-in. See reference/formats in the handbook for supported views and limits.
   engineering_formats:
     status: See format_inspection for implemented readers. Catalog entries describe intended coverage.
     common_plan: future enhancement plans/codec/README.md
@@ -174,6 +174,8 @@ subsystems:
     inventory: architecture/server.symbols.yaml
     dependencies:
     - bindings
+    - formats
+    - mesh
     - remotes
     - pipelines
     - workers
@@ -244,6 +246,14 @@ flows:
   - bindings
   - storage
   - mesh
+  engineering_scene:
+  - workbench
+  - server
+  - bindings
+  - formats
+  - mesh
+  - repository
+  - storage
   progressive_preview:
   - workbench
   - server

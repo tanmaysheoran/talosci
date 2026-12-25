@@ -74,14 +74,14 @@ jobs:
           assert talos_ci.TalosRepository
           for module in (
               "talos_motorsport", "talos_openfoam", "talos_lapsim_plugin", "talos_lapsim",
-              "neuralfoil", "numpy", "pyarrow", "fastapi",
+              "neuralfoil", "numpy", "pyarrow", "fastapi", "h5py",
           ):
               assert importlib.util.find_spec(module) is None, module
           PY
           .venv/bin/talos init "$RUNNER_TEMP/bare-vcs" --offline
           (cd "$RUNNER_TEMP/bare-vcs" && "$GITHUB_WORKSPACE/.venv/bin/talos" status)
       - name: Sync host extras and dev tools
-        run: uv sync --locked --extra mcp --extra cad --extra sso --python 3.13
+        run: uv sync --locked --extra mcp --extra cad --extra fluent --extra sso --python 3.13
       - name: Lint Python
         run: uv run --no-sync ruff check python tests
       - name: Run Python tests without plugins

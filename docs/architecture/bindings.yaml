@@ -3,7 +3,7 @@ subsystem: bindings
 purpose: Expose the Rust repository through NativeRepo and TalosRepository.
 invariants:
 - A MeshPreview owns decoded arrays. Release the repository guard before serializing them. The binary
-  response carries a little-endian u32 metadata length, UTF-8 JSON padded to four-byte alignment, then
+  response carries a little-endian u32 metadata length, UTF-8 talos.mesh-preview.v1 JSON padded to four-byte alignment, then
   float32 positions and normals, u32 indices and optional float32 sRGB colors. Bound counts against the
   request and require finite coordinates before transferring the arrays.
 - Map a native storage failure to talos_ci.StorageDurabilityError, a RuntimeError with phase, path, os_code,
@@ -55,6 +55,12 @@ modules:
   - name: inspect_format
     visibility: public
     purpose: Return the decoded talos.inspection.v1 report for a stored path at a revision.
+- path: crates/talos-py/src/design_scene.rs
+  responsibility: Expose static Blender, Maya ASCII and ANSYS CDB scene providers to authenticated server code.
+  functions:
+  - name: _design_scene
+    visibility: private
+    purpose: Dispatch an explicit scene kind on immutable bytes and return bounded JSON without a repository guard.
 - path: python/talos_ci/vcs.py
   responsibility: Provide the typed TalosRepository Python facade composing workspace, reference, change, and replay mixins.
   types:
@@ -149,6 +155,7 @@ tests:
 - path: tests/test_acquisition.py
 - path: tests/test_optional_components.py
 sources:
+  crates/talos-py/src/design_scene.rs: Dispatch inert scene readers off the GIL and bound serialized JSON before returning it.
   crates/talos-py/src/mesh_preview.rs: Validate preview budgets and serialize stored and standalone surfaces to JSON or packed arrays.
   crates/talos-py/src/outgoing.rs: Validate provided layout bytes through the native selector and return deduplicated chunk identities to the sender.
   crates/talos-py/src/acquisition.rs: Own a single-consumer native acquisition, convert typed keys, pages and probe results and release state on failure, cancellation and finish.
@@ -172,7 +179,8 @@ sources:
   crates/talos-py/src/workspace_history.rs: Bind linked checkout, historical queries, sparse rules, graph
     rebase, and resumable bisect; the owned probe lease releases its operating-system lock when dropped.
   python/talos_ci/__init__.py: TalosCI version control and optional simulation tooling for engineering models.
-  python/talos_ci/_optional.py: Check optional modules lazily and distinguish local plugin setup from host-only installs.
+  python/talos_ci/_optional.py: Check optional modules lazily, including h5py and NumPy for Fluent scenes, and distinguish
+    local plugin setup from host-only installs.
   python/talos_ci/changes.py: Wrap workspace diff, patch staging, reset, restore, rm, mv, and stash native bindings.
   python/talos_ci/mesh_merge.py: Wrap grouped OpenFOAM mesh merge review, preview, region resolution, and export bindings.
   python/talos_ci/references.py: Wrap branch, release, recovery and remote operations, exposing the length lookup only when the native wheel provides it.
@@ -186,6 +194,10 @@ length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
 design_notes:
+  crates/talos-py/src/design_scene.rs:
+  - Dispatch only blend, ma and cdb from immutable caller-owned bytes. Do not acquire a repository
+    guard or resolve references. Reject serialized payloads above 16 MiB before converting them to
+    a Python string, and surface unsupported or malformed scenes as ValueError.
   crates/talos-py/src/storage.rs:
   - NativeRepo::inspect_format_json releases the GIL and holds the repository guard only while the pinned
     bytes and tree paths load. Parsing runs on the detached SnapshotSource, so a slow file blocks no other caller.

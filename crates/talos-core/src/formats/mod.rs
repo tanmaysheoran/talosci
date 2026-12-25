@@ -9,6 +9,7 @@ mod cad;
 mod cfd;
 mod container;
 mod input;
+pub mod maya_scene;
 mod metadata;
 mod native;
 mod probe;

@@ -25,7 +25,26 @@ invariants:
   identifier with binary and JSON responses so later tiers can use the same source. JSON stays the default
   format with at most 200,000 requested triangles. Binary accepts 2,000,000. Report an exceeded limit as 413 and
   never truncate a payload.
+- Format reads use the authorized project and its resolved snapshot tree. Validate the source mode and
+  snapshot-relative path, artifact and layout sizes, and content identity before parsing or returning a companion.
+- Format scenes use a bounded JSON contract. Only validated embedded image bytes or fingerprint-bound GLB
+  exports are exposed. Fluent field associations are explicit and missing values remain null.
 modules:
+- path: python/talos_ci/server/formats.py
+  responsibility: Authorize and pin inspection and scene reads from immutable stored artifacts.
+  functions:
+  - name: inspect
+    visibility: public
+    purpose: Return the Rust inspection report only when its identity matches the requested snapshot file.
+  - name: scene
+    visibility: public
+    purpose: Dispatch validated content to a bounded scene reader or resolve an explicit companion.
+- path: python/talos_ci/server/format_fluent.py
+  responsibility: Map verified Fluent scalar results to triangles carrying their original entity identifiers.
+  functions:
+  - name: fluent_scene
+    visibility: public
+    purpose: Return boundary or planar cell geometry, and optionally bounded result frames with units and missing-value masks.
 - path: python/talos_ci/server/mesh_previews.py
   responsibility: Validate preview options, admit large requests and encode JSON or binary responses.
   functions:
@@ -109,7 +128,26 @@ tests:
 - path: tests/integration/test_server_api.py
 - path: tests/integration/test_storage_failure_responses.py
 - path: tests/integration/test_mesh_previews.py
+- path: tests/integration/test_format_scenes.py
+- path: tests/integration/test_fluent_scenes.py
 sources:
+  python/talos_ci/server/formats.py: Pin authorized format requests to artifact IDs from the verified
+    snapshot tree, dispatch inspection or scene readers and bound the response.
+  python/talos_ci/server/format_companions.py: Validate explicit same-snapshot companion links and self-contained GLB containers.
+  python/talos_ci/server/format_scene.py: Enforce scene geometry, object ranges, field associations and output limits.
+  python/talos_ci/server/format_hdf5.py: Lazily load the optional Fluent dependency, disable HDF5 plugins and guard
+    links, storage, filters, primitive types, attribute and dataset sizes.
+  python/talos_ci/server/format_fluent_mesh.py: Validate CFF zone intervals, face and node IDs and ownership,
+    then triangulate boundary faces or planar cells with stable source IDs.
+  python/talos_ci/server/format_fluent.py: Attach known Fluent scalar units and samples to display triangles
+    using matching IDs from the explicitly associated case.
+  python/talos_ci/server/format_fusion.py: Validate bounded Fusion archives, extract evidenced archive and
+    component identities, and decode-check the single embedded PNG thumbnail.
+  tests/integration/test_format_scenes.py: Check snapshot pinning, hosted permissions, input and path limits,
+    source-bound GLB validation, native inspection and the image-only Fusion scene.
+  tests/integration/test_fluent_scenes.py: Check synthetic Fluent case and data files including zone/field ID
+    alignment, stale links, missing values, distinct result frames, phases, scalars and associations, field
+    budget priority, bounded sample retention, and rejection of bad topology, HDF5 links, external storage and unsupported filters.
   python/talos_ci/server/mesh_previews.py: Serve snapshot, CAD and run output previews through one validated
     JSON or binary response path.
   tests/integration/test_mesh_previews.py: Check both formats against each other, request limits, admission,
@@ -214,6 +252,56 @@ length_exceptions:
   tests/integration/test_rules_tracks_gc_sso.py: Hosted policy and retention regression cases share the same
     authenticated server and project fixtures.
 design_notes:
+  python/talos_ci/server/formats.py:
+  - GET /api/repos/{repo}/formats/inspect delegates to talos_ci.formats.inspect_format. The inspection
+    reader owns its input budget and may return unavailable or partial reports. The server checks the
+    requested path, file mode, snapshot ID and artifact identity. A missing native binding is explicit.
+  - GET /api/repos/{repo}/formats/scene selects readers by suffix and requires independent structural
+    validation of their inputs. Native scenes for Blend, Maya ASCII and MAPDL CDB do not depend on inspection.
+    Both calls use the existing repository role dependency and propagate typed durability failures.
+  - Resolve the requested revision once and load its tree by content address. Read scene inputs by artifact ID
+    after checking metadata and layout sizes and verify their decoded hashes. Do not materialize workspace files
+    or fetch lazy content. Bound input to 64 MiB, active scenes to two per process, and the scene output to
+    200,000 triangles, 600,000 vertices and 16 MiB JSON. Unsupported and damaged representations return 422;
+    request or output byte limits return 413 and exhausted scene admission returns 503.
+  python/talos_ci/server/format_companions.py:
+  - A proprietary source can name a GLB preview through a regular <source>.talos-preview.json file at the
+    same snapshot. Require schema talos.preview-link.v1 and exact source_hash, glb_path and glb_hash values.
+    Apply the same path and mode checks to the sidecar and target. Validate the GLB container and reject
+    external buffer or image URIs; the browser applies its own geometry and texture budgets.
+  - Fluent result data requires a regular <data>.talos-case.json with schema talos.case-link.v1 and exact
+    source_hash, case_path and case_hash values. A nearby file or a basename in solver settings never binds it.
+  python/talos_ci/server/format_hdf5.py:
+  - The optional fluent extra provides h5py and NumPy. Disable dynamic HDF5 plugin loading for the process
+    before opening untrusted bytes, and fail closed if the linked HDF5 build cannot do so. Open only an
+    in-memory stream. Walk hard-linked metadata within object and depth limits, rejecting soft and external
+    links, virtual and external storage, and filters other than deflate, shuffle and Fletcher32. Read only
+    allowed fixed primitives and bound dimensions, uncompressed chunks, and total selected dataset bytes.
+  python/talos_ci/server/format_fluent.py:
+  - Support one CFF mesh (mesh ID 1) and up to 64 numeric result frame groups. Render real 3D boundary
+    polygons, excluding interior faces and refinement parents, and reconstruct 2D cell interiors from their edges.
+    Face loops keep their source order in 3D. Orient planar cells toward positive Z regardless of edge
+    traversal direction. Retain the mesh's declared length unit with unchanged coordinates and leave it
+    unspecified if absent. Field units are independent of geometry units.
+    Display boundary zone names and IDs when stored, with IDs alone when the case has no names. Explicitly
+    distinguish 2D boundary-edge metadata from rendered cell zones.
+  - Expose temperature (K) and static pressure (Pa) for every phase and source association with usable values.
+    Verify linked solver version, supplied frame mesh ID, phase IDs and source entity ranges. Reject
+    embedded topology overrides and invalid present ownership, including in frames beyond the output budget.
+  - In 3D, copy boundary-face samples by face ID and owner-cell samples through validated c0, as separate
+    channels. In 2D map cell values to triangles of that cell; do not apply boundary-edge values to cell
+    interiors. The output association is face because every value belongs to a rendered triangle. Each
+    channel records its frame, phase and source association; uncovered and non-finite values remain null.
+  - Select one channel for each renderable frame, then each frame's other association, then remaining phases and
+    scalars. Within an association, order by phase with temperature before pressure. Return no more than 16
+    fields or 600,000 field values, drop lower-priority channels that would exceed the JSON response limit, and
+    report omissions in the scene warnings.
+  - Scan and validate every channel, but retain display samples only up to the field capacity for the current
+    frame and again for the selection, so memory does not grow with the number of phases or frames.
+  python/talos_ci/server/format_fusion.py:
+  - Validate ZIP directory limits, member paths and modes, Fusion manifest and paired Design streams. Report
+    archive counts and source component record IDs where recognized. Only the single validated embedded
+    small.png is displayable. The reader does not evaluate scripts or decode proprietary geometry.
   python/talos_ci/server/mesh_previews.py:
   - A binary preview is a little-endian u32 metadata length, UTF-8 JSON metadata, zero padding to four bytes,
     then float32 positions and normals, uint32 indices and, when has_vertex_colors is true, float32 colors.

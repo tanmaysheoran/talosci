@@ -68,6 +68,7 @@ fn inspect(input: &Input, budget: &mut Budget) -> Parse<Verdict> {
         },
         file,
         version: None,
+        length_unit: None,
         meshing: false,
         incomplete: root.incomplete,
     };
@@ -107,6 +108,7 @@ fn inspect(input: &Input, budget: &mut Budget) -> Parse<Verdict> {
     );
     let finding = Finding::new(format_id, scan.metadata)
         .version(scan.version)
+        .length_unit(scan.length_unit)
         .status(Status::Partial);
     Ok(if proven {
         Verdict::Confirmed(finding)
@@ -124,6 +126,7 @@ struct Scan<'a> {
     file: File<'a>,
     metadata: FluentHdf5Metadata,
     version: Option<String>,
+    length_unit: Option<String>,
     meshing: bool,
     incomplete: bool,
 }
@@ -160,6 +163,12 @@ impl<'a> Scan<'a> {
             u64::try_from(*value).ok()
         };
         self.metadata.dimension = count("dimension");
+        self.length_unit = mesh
+            .attribute("units")
+            .and_then(|value| value.first_text())
+            .map(str::trim)
+            .filter(|unit| !unit.is_empty() && unit.len() <= 32 && unit.is_ascii())
+            .map(sanitize);
         self.metadata.node_count = count("nodeCount");
         self.metadata.cell_count = count("cellCount");
         self.metadata.face_count = count("faceCount");

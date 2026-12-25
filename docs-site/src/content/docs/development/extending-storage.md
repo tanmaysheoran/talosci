@@ -23,19 +23,21 @@ Because of this split, a file can be re-encoded without changing history. Keep i
 | Encoding names (`raw-cdc`, `mesh-cells-v1`, `ugrid-v1`, `polymesh-delta-v1`) | `ENCODING_*` constants and the `LayoutBody` enum in `cas/layout.rs` |
 | Metadata validation before trusting a layout | `Layout::validate` in `cas/layout.rs` |
 | Chunks reachable from a layout (GC and sync) | `Layout::referenced_chunks` in `cas/layout.rs` |
-| Per-file encoder selection and raw fallback | `mesh::encode_file` and `FallbackReason` in `mesh/mod.rs` |
+| Per-file storage selection and raw fallback | `CodecPolicy::encode` in `repo/storage/planner.rs`, `mesh::encode_file` in `mesh/encode.rs` and `FallbackReason` in `mesh/mod.rs` |
 | Decoding to memory and to a workspace file | `mesh::decode_layout` and `decode_layout_to_file_with_cache` in `mesh/mod.rs` |
 | `talos mesh inspect` output | `mesh::inspect_layout` in `mesh/mod.rs` |
 | STL codec | `mesh/` (`canon.rs`, `segment.rs`, `cell.rs`, `normals.rs`, `aux.rs`, `ord.rs`, `head.rs`) |
 | UGRID codec | `mesh/ugrid.rs`, with an optional GPU plugin in `mesh/ugrid/cuda.rs` |
 | OpenFOAM polyMesh delta | `polymesh/` (matching, topology, points, views, validation, composition), `cas/polymesh_delta.rs` (decoder), `repo/polymesh_delta/` (consecutive anchor selection and directory prepass during `add`) |
 | File classification | `ArtifactKind::classify` in `objects/mod.rs` |
-| Codec settings and `talos config` keys | `CodecSection`, `MeshCodecSection` and `get_key`/`set_key`/`unset_key` in `repo/config.rs` |
-| Ingest entry point | `TalosRepo::add` and `ingest_bytes_with_config` in `repo/mod.rs` |
+| Codec settings and `talos config` keys | `repo/config/codec.rs` and `repo/config.rs` |
+| Ingest entry points | `TalosRepo::add` in `repo/workspace/staging.rs` and `TalosRepo::ingest_bytes_with_policy` in `repo/storage/ingest.rs` |
 
 All paths are relative to `crates/talos-core/src/`.
 
-Single-file codecs are chosen inside `encode_file`. `ugrid-v1` runs only when `[codec] ugrid = true` and the path is a UGRID file. STL encoding requires the STL extension or kind. Everything else is stored as `raw-cdc`. polyMesh deltas are different: they need several files and a base in `HEAD`, so `TalosRepo::add` prepares those layouts in a prepass before normal per-file ingest.
+The repository reuses a compatible stored layout before pricing a new one. With `codec.adaptive` enabled, `CodecPolicy::encode` can compare an eligible binary STL or structured byte ranges against ordinary chunking. For other inputs it calls `mesh::encode_file`. `ugrid-v1` requires a UGRID path and `[codec] ugrid = true`. STL encoding requires the STL extension or kind. Other single files use `raw-cdc`.
+
+polyMesh deltas need several files and a base in `HEAD`, so `TalosRepo::add` prepares those layouts before normal per-file ingest.
 
 ## Adding a codec
 
@@ -49,7 +51,9 @@ Single-file codecs are chosen inside `encode_file`. `ugrid-v1` runs only when `[
 
 ### Fallback is expected
 
-Choosing `raw-cdc` is a normal outcome, not an error. `FallbackReason` records why, for example `not_binary_stl`, `not_ugrid`, `too_small`, `too_large`, `roundtrip_mismatch`, `no_size_gain`, `codec_disabled` or `encoder_error`. The reason is stored in the index and shown by `talos add` and `talos mesh inspect`. If your codec needs a new reason, add a variant with a stable snake_case string. An encoder error should log and fall back, not fail the commit.
+`FallbackReason` explains why the encoder chose `raw-cdc`. For example, `too_large` means the source exceeded the configured size limit. `candidate_limit` means the adaptive planner ran out of room to hold a trial encoding. Other reasons include `not_binary_stl`, `not_ugrid`, `too_small`, `roundtrip_mismatch`, `no_size_gain`, `codec_disabled` and `encoder_error`.
+
+`talos add` and `talos mesh inspect` display the reason from the index. Give each new variant a stable snake_case string. A codec can decline an input and fall back to raw storage. Propagate errors from writing, syncing or verifying persisted data.
 
 ## Making a write durable
 

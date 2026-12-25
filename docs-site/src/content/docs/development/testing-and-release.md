@@ -15,7 +15,7 @@ This page covers what CI checks, where each kind of test belongs, and how change
 | --- | --- | --- |
 | `quality` | Ubuntu, Node 24 | Architecture registry and source policy with `scripts/quality/check.py`, its unit tests, and the `docs-site/` build |
 | `rust` | `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` | `cargo fmt` and Clippy with `-D warnings` (Ubuntu x86 only), then `cargo test` for the workspace without the PyO3 crate, including cross-platform mesh golden vectors |
-| `python` | Ubuntu | A bare `--no-dev` install must not contain optional modules and must run `talos init` and `talos status`. Then a sync with the `mcp`, `cad` and `sso` extras, Ruff, and `pytest -v` |
+| `python` | Ubuntu | A bare `--no-dev` install must not contain optional modules and must run `talos init` and `talos status`. Then a sync with the `mcp`, `cad`, `fluent` and `sso` extras, Ruff, and `pytest -v` |
 | `web` | Ubuntu, Node 22.22 | `npm ci`, `npm run build`, Vitest, and Playwright on the static demo and plugin-loading specs |
 | `site` | Ubuntu | `scripts/check-site.py`, ShellCheck on `site/install.sh` and `scripts/build-plugins.sh`, and `docker compose config` for the root, production and Docker-worker Compose files |
 | `installer` | Ubuntu, macOS | Runs `site/install.sh` with `server cad` at the commit under test, checks that asking for a plugin without its packages fails and keeps that install, runs the installed commands, and checks that `.talos-install` records the commit |

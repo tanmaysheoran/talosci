@@ -59,12 +59,13 @@ Every extra includes the base VCS. Pass `--extra` once for each component you wa
 | `server` | `ci` | Local or hosted Workbench and API |
 | `mcp` | `ci` | MCP tools for engineering agents |
 | `cad` | VCS | STEP/IGES tessellation |
+| `fluent` | VCS | Fluent HDF5 boundary and field decoding. Install alongside `server` on the Workbench host. |
 | `sso` | `server` | OIDC token verification for single sign-on |
 | `aero` | `ci` | Motorsport plugin: wing geometry, NeuralFoil, aero maps, examples and design reports |
 | `lapsim` | `ci` | Lap simulation plugin and its solver |
 | `openfoam` | `ci` | OpenFOAM plugin: CFD workers and studies |
 | `motorsport` | `aero`, `lapsim`, `openfoam` | Full rear-wing workflow |
-| `all` | `motorsport`, `server`, `sso`, `cad`, `mcp` | All optional components |
+| `all` | `motorsport`, `server`, `sso`, `cad`, `fluent`, `mcp` | All optional components |
 
 For example, to build the Workbench and CAD inspection support from a checkout:
 

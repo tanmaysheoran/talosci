@@ -11,6 +11,7 @@ def read_preview(payload: bytes) -> dict[str, Any]:
     (length,) = struct.unpack_from("<I", payload)
     end = 4 + length
     preview = json.loads(payload[4:end].decode("utf-8"))
+    assert preview["schema"] == "talos.mesh-preview.v1"
     start = (end + 3) // 4 * 4
     assert payload[end:start] == bytes(start - end)
     vectors = 3 * preview["vertex_count"]

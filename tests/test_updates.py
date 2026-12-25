@@ -128,12 +128,15 @@ def test_installer_gets_the_same_choices(installed, monkeypatch):
 
 
 def test_install_lists_components(installed, monkeypatch):
-    monkeypatch.setattr(_optional, "find_spec", lambda name: None if name == "cascadio" else name)
+    monkeypatch.setattr(
+        _optional, "find_spec", lambda name: None if name in {"cascadio", "h5py"} else name
+    )
     output = CliRunner().invoke(cli.app, ["install"]).output
     rows = {row[1]: row for row in map(str.split, output.splitlines()) if len(row) > 2}
     assert set(_optional.COMPONENTS) <= set(rows)
     assert "yes" in rows["server"]
     assert "yes" not in rows["cad"]
+    assert "yes" not in rows["fluent"]
     assert "yes" not in rows["all"]
 
 
@@ -142,11 +145,12 @@ def test_install_lists_components(installed, monkeypatch):
     [
         (["lapsim"], ("server", "cad", "lapsim")),
         (["cad", "mcp", "mcp"], ("server", "cad", "mcp")),
+        (["fluent"], ("server", "cad", "fluent")),
         (["all"], ("all",)),
     ],
 )
 def test_install_adds_to_the_current_components(args, components, installed, monkeypatch):
-    missing = {"talos_lapsim", "mcp"}
+    missing = {"talos_lapsim", "mcp", "h5py"}
     monkeypatch.setattr(_optional, "find_spec", lambda name: None if name in missing else name)
     ran = []
     monkeypatch.setattr(updates, "run_installer", lambda install: ran.append(install.components))

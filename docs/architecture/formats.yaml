@@ -14,6 +14,12 @@ invariants:
 - Bound record size, nesting, number of nodes, references, archive depth and cumulative expansion. Use
   limits and explicit warnings for unsupported data. Keep evidence separate from presentation.
 modules:
+- path: crates/talos-core/src/formats/maya_scene/mod.rs
+  responsibility: Emit a static scene from validated Maya ASCII mesh records and material assignments.
+  functions:
+  - name: scene
+    visibility: public
+    purpose: Produce bounded JSON geometry with DAG identities, transforms, source units and shading evidence.
 - path: crates/talos-core/src/formats/snapshot.rs
   responsibility: Pin a snapshot file and its local references without fetching missing content.
   functions:
@@ -44,6 +50,17 @@ tests:
 - path: crates/talos-core/tests/format_inspection/main.rs
 - path: tests/test_format_inspection.py
 sources:
+  crates/talos-core/src/formats/maya_scene/lexer.rs: Tokenize bounded Maya ASCII statements without evaluating commands.
+  crates/talos-core/src/formats/maya_scene/mesh.rs: Validate polygon arrays, edge references and winding before triangulation.
+  crates/talos-core/src/formats/maya_scene/mod.rs: Build static surface buffers and named material ranges within the scene budget.
+  crates/talos-core/src/formats/maya_scene/shading.rs: Resolve shading sets, per-face membership, shader properties and colors.
+  crates/talos-core/src/formats/maya_scene/syntax.rs: Index node identities, declared attributes and connections in the source DAG.
+  crates/talos-core/src/formats/maya_scene/plane_tests.rs: Verify default plane subdivisions and mixed explicit and omitted distances in multiple units.
+  crates/talos-core/src/formats/maya_scene/tests.rs: Verify inert script handling, units, geometry, transforms, default group assignments and per-face materials.
+  crates/talos-core/src/formats/maya_scene/transform.rs: Compose supported transforms along the parent path.
+  crates/talos-core/src/formats/maya_scene/triangulate.rs: Project polygon rings to a plane and triangulate bounded simple faces.
+  crates/talos-core/src/formats/maya_scene/visibility.rs: Resolve stored visibility, display layers and local overrides through DAG ancestors.
+  crates/talos-core/src/formats/maya_scene/visibility/tests.rs: Check hidden and visible layers, enabled overrides, ancestors and unresolved controls.
   crates/talos-core/src/formats/mod.rs: Expose public inspection types and read-only reader entry points.
   crates/talos-core/src/formats/input.rs: Check stream offsets and charge expansion, record, count and time budgets.
   crates/talos-core/src/formats/metadata.rs: Model typed facts reported by each family of readers.
@@ -88,12 +105,38 @@ sources:
   crates/talos-core/tests/format_inspection/cad.rs: Check geometry, headers, ambiguous MSH names and inspection budgets.
   crates/talos-core/tests/format_inspection/compound.rs: Exercise SOLIDWORKS properties and malformed compound chains.
   crates/talos-core/tests/format_inspection/fluent.rs: Distinguish legacy mesh, case and data records under truncation.
-  crates/talos-core/tests/format_inspection/hdf5.rs: Check hierarchy evidence, unread external targets and invalid file addresses.
+  crates/talos-core/tests/format_inspection/hdf5.rs: Check hierarchy evidence, length units, unread external targets and invalid file addresses.
   crates/talos-core/tests/format_inspection/native.rs: Check Maya and Blender metadata without a vendor runtime.
   crates/talos-core/tests/format_inspection/snapshot.rs: Verify immutable identity, local content rules and symbolic link handling.
   crates/talos-core/tests/format_inspection/support.rs: Construct in-memory fixtures and compare reader outcomes and warnings.
   crates/talos-core/tests/format_inspection/workbench.rs: Check Workbench companion evidence and archived project roots.
 design_notes:
+  crates/talos-core/src/formats/maya_scene/mesh.rs:
+  - Convert the default polyPlane width and height of one centimeter to the document's linear unit.
+    Explicit distances already use the selected unit. Both default subdivision counts are ten.
+    See https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Tech-Docs/Nodes/polyPlane.html.
+  crates/talos-core/src/formats/maya_scene/mod.rs:
+  - Preserve source object names and UUID evidence for selection. Transform saved geometry into world
+    coordinates. Bound both input and generated geometry; use an output byte counter before allocating
+    JSON. Reserve computed history, external resources and texture networks for an explicit export.
+  crates/talos-core/src/formats/maya_scene/syntax.rs:
+  - Maya addresses initialShadingGroup without a createNode record. Register it only when a connection
+    targets it and the file declares no node of that name. Keep its surface shader input, but leave
+    memberships on the mesh side so large default groups do not consume the per-node connection budget.
+  crates/talos-core/src/formats/maya_scene/shading.rs:
+  - Built-in shaders absent from the file have no recorded color. Display them neutral with a warning.
+    Subtract groupParts removal lists before comparing face memberships. Conflicts stay ambiguous.
+    Keep ciog component-only default links separate from explicit iog surface assignments. Report
+    the omitted component links without discarding the saved per-face palette.
+  crates/talos-core/src/formats/maya_scene/visibility.rs:
+  - Parents precede children in the node index, so one forward pass combines each node with its parent.
+    A hidden ancestor cannot be revealed by a child. A connected display layer supplies the override
+    state in place of stored local values. A disabled layer or override has no effect.
+  - Never evaluate connected or animated controls. Warn, then use the stored value or Maya default.
+    Connections that make a transform unsupported still omit its geometry.
+  crates/talos-core/src/formats/native/maya_binary.rs:
+  - Count SCRP groups as inert script nodes. Inspection reads envelope metadata and never executes the
+    script or other scene commands.
   crates/talos-core/src/formats/container/hdf5/dense.rs:
   - Support 64-bit addresses, seven-byte managed heap IDs and direct or first-row indirect roots. Verify
     the leaf type, number and width of records, owning heap, block offset and range before decoding each
@@ -102,7 +145,7 @@ design_notes:
   - A Fluent Meshing solver marker qualifies mesh topology even when settings are present. A result
     file needs phase and field evidence. Keep results unpaired until the scene provider verifies a case.
     Retain declared zone counts even when no names are supplied. Do not invent labels or allocate
-    storage based on a reported count.
+    storage based on a reported count. Read the mesh units attribute independently of solver field units.
   crates/talos-core/src/formats/container/inflate.rs:
   - Use the pure Rust flate2 backend for bounded output and consumed byte counts. Require stream completion
     and check the zlib checksum before treating decompressed HDF5 values as evidence.

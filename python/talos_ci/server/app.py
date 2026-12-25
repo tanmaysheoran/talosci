@@ -19,6 +19,7 @@ from talos_ci.server import (
     admin,
     auth,
     files,
+    formats,
     mesh_merge_routes,
     mesh_merges,
     models,
@@ -165,6 +166,7 @@ def create_app(
     app.include_router(projects.router)
     app.include_router(repos.router)
     app.include_router(files.router)
+    app.include_router(formats.router)
     app.include_router(runs.router)
     app.include_router(writes.router)
     app.include_router(mesh_merge_routes.router)
