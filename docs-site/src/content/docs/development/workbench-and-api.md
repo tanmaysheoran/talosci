@@ -78,7 +78,7 @@ The Workbench uses Vite, React 19, `react-router` 8, three.js and CodeMirror.
 
 | Path | Contents |
 | --- | --- |
-| `src/main.tsx` | Bootstraps the client and router. Uses a hash router for the static demo |
+| `src/main.tsx` | Bootstraps the HTTP client and browser router |
 | `src/core/api.ts` | `ApiClient` interface, `HttpApiClient`, `StaticBundleClient`, `connectClient()` |
 | `src/core/registry.ts` | Viewer registry and `canWrite` |
 | `src/core/plugins.ts` | Reads `/api/plugins`, checks each asset URL and imports the bundles |
@@ -97,7 +97,7 @@ Where to add UI features:
 - A **file viewer** is registered in `src/plugins/index.ts` with `registerViewer({ id, title, match, component })`. A viewer receives `{ client, repo, resource, theme }` and touches no global state.
 - A **solver-specific view**, such as lap replay or CFD charts, belongs in that plugin's bundle. Render it with `usePlugin(id)` inside a `PluginBoundary`, and handle the plugin being absent.
 - **Shared widgets** go in `src/components/`. Adding one to `workbenchHost.ts` makes it part of the plugin API, so keep it compatible.
-- **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works against both a server and the static demo.
+- **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works cleanly with mocked clients in tests.
 
 `connectClient()` checks `/api/health` and throws `"Could not connect to TalosCI."` if no server answers. There is no built-in static demo project fallback, and the New Project form defaults its template selector to `"Empty project"`.
 

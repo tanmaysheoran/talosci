@@ -22,7 +22,7 @@ Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender
 
 ## Review a saved engineering scene
 
-Open a committed file in Workbench. **File inspection** shows what the reader recognized at that snapshot. For a viewable file, choose a part or select its surface to see its source properties. **Surface display** switches between the available colors, neutral shading and result channels. A missing value stays blank or reads “no data”. Changing a display mode leaves the committed file alone.
+Open a committed file in Workbench. **File inspection** shows what the reader recognized at that snapshot. For a viewable file, choose a part or select its surface to see its source properties, toggle **Wireframe**, **Isolate part**, or **Focus part**, and read live triangle, vertex, part and dimension stats in the inspector. **Surface display** switches between the available colors, neutral shading and result channels. A missing value stays blank or reads “no data”. Changing a display mode leaves the committed file alone.
 
 | Input | What the view uses |
 | --- | --- |
