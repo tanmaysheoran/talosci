@@ -23,7 +23,7 @@ On this run, the **7.60 GB** revision added **1.345 GB** of framed chunks, plus 
 
 ## What happens when you share a revision?
 
-Even if the mesh stays the same, a push needs to find out which files and history the server already has. Talos now groups these checks by default on compatible HTTPS servers. In a separate test with generated files, batching cut a one-file push from 274 HTTPS requests to 10. [Compare push, clone and fetch times](/handbook/transfer-performance/) and see why small fetches still need work.
+Even if the mesh stays the same, a push needs to find out which files and history the server already has. Talos now groups these checks by default on compatible HTTPS servers. In a separate test with generated files, batching cut a one-file push from 274 HTTPS requests to 10. [Compare push, clone and fetch times](/handbook/transfer-performance/) and see how [pushes to a long history](/handbook/transfer-performance/#small-pushes-to-a-long-history) got faster.
 
 ## Where the work happens
 

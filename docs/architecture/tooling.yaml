@@ -99,6 +99,10 @@ invariants:
   owning subsystem and its entry points. Review responsibilities, invariants, tests and documentation links
   against the final diff. scripts/quality/check.py validates structure and inventories; reviewers verify
   that the descriptions still match the implementation.
+- AGENTS.md defines the Talos wrap-up procedure. Record pre-existing outputs and free space before large
+  builds. After checks, remove only reproducible, task-owned artifacts with no active consumers. Keep
+  shared targets, installed tools, published artifacts, input datasets and verification or recovery evidence.
+  Check the working tree and available space before handoff.
 - The registry's planning_references are relative to docs/. Keep the concise backlog in FUTURE_ENHANCEMENTS.md.
   Link numbered handoffs in the repository's enhancement plans/ directory from future enhancement plans/README.md.
   Area and family guides under future enhancement plans/ each have a README.md. Check that

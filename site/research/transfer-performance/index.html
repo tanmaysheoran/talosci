@@ -71,6 +71,7 @@
         <section id="results" aria-labelledby="results-title">
           <h2 id="results-title">The same edit took longer to fetch</h2>
           <p>Fetching the change took six requests either way. The batch fetch took longer in three of the four pairs. Its median rose from 98 to 222 ms. If your team mostly fetches small edits, compare both modes on your own server.</p>
+          <p><strong>Update, 25 December 2026.</strong> <a href="https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/hosted_pairs/README.md#small-fetches">Longer runs</a> did not repeat that gap. Over 100 pairs without disk waits, batching added about 5 ms. Over 60 pairs on an SSD, the difference was smaller than the normal variation of disk writes.</p>
           <table>
             <caption>Wave 3 · Four paired runs over loopback HTTPS</caption>
             <thead>
@@ -105,7 +106,8 @@
         <small><a href="local.csv" download>Download the local samples (CSV)</a> · Five runs per build on Linux, comparing 3fc54dd with e592605. Sampling can miss short peaks. Disk savings depend on the filesystem and the file contents.</small>
 
         <h2>Which checks can we skip?</h2>
-        <p>In Waves 4 and 5, I tried grouping disk writes and reusing checks within a push. One repeat push went from 260 historical path checks to 65. But with both experiments enabled, the median push for three edits rose from 375 to 484 ms. Neither experiment showed a reliable overall time saving in the <a href="https://github.com/tanmaysheoran/talosci/blob/83003d7/enhancement%20plans/3-transfer-performance/PROGRESS.MD#https-timing-with-identical-history">separate five-block test</a>. Both stay off.</p>
+        <p>In Waves 4 and 5, I tried grouping disk writes and reusing checks within a push. One repeat push went from 260 historical path checks to 65. But with both experiments enabled, the median push for three edits rose from 375 to 484 ms. Neither experiment showed a reliable overall time saving in the <a href="https://github.com/tanmaysheoran/talosci/blob/83003d7/enhancement%20plans/3-transfer-performance/PROGRESS.MD#https-timing-with-identical-history">separate five-block test</a>, so both stayed off.</p>
+        <p><strong>Update, 25 December 2026.</strong> Reusing checks is now on by default. TalosCI also stopped visiting the same files again for every snapshot. On a generated history of 151 snapshots, the median time for a small push <a href="https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/hosted_pairs/README.md#small-pushes-to-a-long-history">fell from 3.03 s to 0.37 s</a>. Grouped disk writes still showed no gain and stay off.</p>
         <p>Wave 6 tested a shortcut. Could the server trust a list of previously verified files if the branch hadn’t moved? I deleted or replaced stored data in six test repositories. The saved list still matched in all six. <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/transfer_limits#results">Live checks caught every case</a>. TalosCI still verifies the required history before publishing a branch or tag.</p>
         <h2>What changes on your next push?</h2>
         <p>With an updated client and account server, run your usual <code>talos push origin main</code>. The client defaults to <code>auto</code>. It checks what the server supports for each operation and uses the legacy requests if support is missing. The server still verifies the history before updating the branch.</p>

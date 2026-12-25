@@ -54,6 +54,7 @@ Every `/api` and `/v1` request except `/api/health` passes through the `authoriz
 
 - **Authentication.** `auth.authenticate` accepts a session cookie (`talos_session`) or `Authorization: Bearer <token>`. Personal access tokens start with `talos_`. Workers may instead send `X-Talos-Worker-Secret` on `/api/workers` routes.
 - **Write protection.** Non-GET requests must send `X-Talos-Request: 1` unless they authenticate with a bearer token in accounts mode. If an `Origin` header is present, it must match `Host`.
+- **Author time zone.** Requests that commit, upload or merge can send `X-Talos-UTC-Offset` with the author's offset in minutes east of UTC, such as `330` or `-480`. It becomes a permanent part of the snapshot. Without it, the snapshot is stored in UTC. Values beyond 840 minutes either way return 400. See [what the offset reveals](/reference/configuration/#record-your-utc-offset).
 - **Rate limits.** Per IP, login and `/api/auth/` requests are limited to 30 per minute. `POST` requests to `.../uploads` and `.../studies` are limited to 120 per minute.
 - **Headers.** API responses get `Cache-Control: no-store`. All responses get `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, and HSTS over HTTPS.
 

@@ -622,6 +622,8 @@ Use `talos diff` for unstaged edits, `talos add -p PATH` to choose text hunks, a
 
 Fetch with `talos fetch origin` before merging or rebasing. Ordinary pushes require a fast-forward. Use `talos push --force-with-lease origin experiment` only after checking the last observed tip. Release tags travel separately with `talos push origin --tags` and `talos fetch origin --tags`.
 
+`talos log` puts the newest commit first by the actual moment it was made, so teammates in different time zones see the same order. Use `--time local`, `utc` or `author` to choose the clock. A date such as `--since 2026-12-24` starts at midnight UTC. Your commits record your UTC offset, which stays in the history and is visible to anyone who can read it. To store plain UTC instead, run `talos config --global history.record_offset false`. See [dates and time zones](docs-site/src/content/docs/reference/cli.md#dates-and-time-zones).
+
 On Unix, Talos syncs new and newly adopted content and its directories before publishing a dependent branch, tag or index record. This needs storage that honors sync requests, so keep backups. See [when a write is saved](docs-site/src/content/docs/handbook/store.md#when-is-a-write-saved), [what to do if one fails](docs-site/src/content/docs/handbook/restore.md#if-a-storage-write-fails) and the [qualification report](reports/cas-power-loss-durability.html).
 
 ### Hosted transfers
@@ -647,15 +649,22 @@ A hosted clone with `--depth` or `--filter blob:none` selects one branch and req
 `subset-v1`, which remains off by default. If the server lacks support, the clone stops before initialization.
 See [how to deepen a clone and hydrate files](docs-site/src/content/docs/handbook/interchange.md#hosted-transfers).
 
-Leave `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset outside
-[isolated server tests](docs/DEPLOYMENT.md#server-experiments).
+Small pushes to a long history are faster because Talos visits each unchanged file
+once instead of once per snapshot. In a [local test](research/benchmarks/hosted_pairs/README.md#small-pushes-to-a-long-history)
+with 151 snapshots of 64 files, the median push fell from 3.03 s to 0.37 s, and from
+8.02 s to 0.87 s with three people pushing at once. Short histories gain less.
+
+Leave `TALOS_GROUP_INSTALL` and `TALOS_PUBLICATION_PREFLIGHT` unset for normal use.
+Set the second to `0` only to restore the older, slower check. See the
+[server settings](docs/DEPLOYMENT.md#server-experiments).
 The server checks path locks even for mode-only changes and confirms the entire
 required history before publishing a branch or tag. If a push reports pending
 audit recovery, fetch and inspect the remote state before retrying.
 
 [How a one-file push went from 274 requests to 10](https://talosci.com/research/transfer-performance/)
 walks through the [loopback HTTPS measurements](research/benchmarks/transfer_study/README.md#hosted-transfer-diagnostics),
-including the slower one-file fetch. The [handbook](docs-site/src/content/docs/handbook/transfer-performance.md)
+including a one-file fetch that looked slower. [Longer runs](research/benchmarks/hosted_pairs/README.md#small-fetches)
+found little difference. The [handbook](docs-site/src/content/docs/handbook/transfer-performance.md)
 shows how to compare modes on a test server. Results on real networks remain open. The [verification lab](research/benchmarks/transfer_limits/README.md)
 shows why the server checks stored bytes again on a repeat push.
 
@@ -663,4 +672,4 @@ Before opening existing projects, read the [upgrade and recovery guide](docs-sit
 
 ## Future enhancements
 
-The [backlog](docs/FUTURE_ENHANCEMENTS.md) lists open work, outstanding release checks and acceptance criteria.
+The [backlog](docs/FUTURE_ENHANCEMENTS.md) lists open work, outstanding release checks, acceptance criteria and recently completed items.

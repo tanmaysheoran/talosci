@@ -1,11 +1,11 @@
 ---
 title: Transfer performance
-description: Compare HTTPS request counts and timings for push, clone and fetch, and see when checkout and integrity checks use less disk space.
+description: Compare HTTPS request counts and timings for push, clone and fetch, see how pushes scale with history, and when checkout and integrity checks use less disk space.
 sidebar:
   order: 10.5
 ---
 
-Pushing one changed file took **274 HTTPS requests in legacy mode and 10 with batching**. The median time fell from 1,409 ms to 346 ms. Fetching the same edit took six requests in either mode and took longer with batching.
+Pushing one changed file took **274 HTTPS requests in legacy mode and 10 with batching**. The median time fell from 1,409 ms to 346 ms. Fetching the same edit took six requests in either mode, and longer runs found little difference in time. In a separate local test, a recent change made small pushes to a long history [8 to 13 times faster](#small-pushes-to-a-long-history).
 
 Talos now batches transfers by default on compatible HTTPS servers. The client checks support for each operation and falls back to legacy requests when the server lacks support. The measurements below come from one machine. The [local disk savings](#local-disk-use) apply offline with the default settings.
 
@@ -37,6 +37,23 @@ Fetching the edit took longer with batching in three of these four pairs. A [lon
 We used a release build at [66a7ab1](https://github.com/tanmaysheoran/talosci/commit/66a7ab1) with 64 generated 16 KiB files and the ignore file. The edit replaced one file with a nine-byte line. We ran four pairs over loopback HTTPS, alternating which mode went first. The transfer reports matched. We checked the fetched bytes and audit history outside the timers.
 
 These times exclude CLI startup. The client and server shared a host, so the results cannot predict timings across a team’s network or on a large mesh history. See the [six-wave study](https://talosci.com/research/transfer-performance/) and [paired HTTPS samples (CSV)](https://talosci.com/research/transfer-performance/https.csv).
+
+### Small pushes to a long history
+
+Before a branch moves, the server verifies everything the new revision depends on, including files that haven’t changed. Talos used to visit the same files again for every snapshot in the history. Now it visits each one once. The server also reads each stored file once per push instead of twice.
+
+We compared the versions before and after this change on a generated history of 151 snapshots with 64 files each. Every writer committed one 4 KiB edit and pushed to their own branch, all at the same moment. The repeat push had nothing new to send. Times are medians until the last writer finished.
+
+| Writers | Operation | Before (ms) | After (ms) |
+| --- | --- | ---: | ---: |
+| 1 | Push | 3,027 | 369 |
+| 1 | Repeat push | 2,918 | 262 |
+| 3 | Push | 8,022 | 872 |
+| 3 | Repeat push | 7,846 | 591 |
+
+These are 14 pairs with one writer and 10 with three, over loopback HTTPS on an ext4 SSD. The time saved grows with the number of files and snapshots, so expect less on a short history. Both versions sent the same data. See the [method and intervals](https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/hosted_pairs/README.md#small-pushes-to-a-long-history).
+
+Update the client and the server to get the full gain. There is nothing to configure. Server operators can [restore the extra read](https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md#server-experiments) if they need to.
 
 ### Compare modes on a test server
 

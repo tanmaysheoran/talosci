@@ -29,7 +29,7 @@ docker compose -f deploy/compose.prod.yaml exec talos talos server user add lead
 
 The built-in HTTPS client negotiates batching by default. Account servers advertise batch checks, reads and writes when the native bindings support them. Older clients can still use the original endpoints. After upgrading, check `capabilities` and `batch_v1` in the authenticated `GET /v1/repos/{repo}` response.
 
-Use the [handbook comparison](https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server) to test full clones on a disposable project. Measure the operations your team uses separately. In the [loopback HTTPS tests](https://talosci.com/research/transfer-performance/), the one-file push needed fewer requests, while fetching that edit took longer.
+Use the [handbook comparison](https://docs.talosci.com/handbook/transfer-performance/#compare-modes-on-a-test-server) to test full clones on a disposable project. Measure the operations your team uses separately. In the [loopback HTTPS tests](https://talosci.com/research/transfer-performance/), the one-file push needed fewer requests. Fetching that edit took longer in four pairs, but [longer runs](../research/benchmarks/hosted_pairs/README.md#small-fetches) found little difference.
 
 Set `TALOS_TRANSFER_CAPABILITIES` in the **server** environment to replace the default list. Restart the server after changing the value. Both Compose files pass through this variable. Recreate the service to apply a new environment.
 

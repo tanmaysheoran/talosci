@@ -71,10 +71,11 @@ hosted_transfers:
   verification: A tip comparison observes a reference only. Publication confirms all required stored content
     under the native write lock, including reused and lazy data. There is no persistent verification cache.
   experiments: TALOS_GROUP_INSTALL and TALOS_PUBLICATION_PREFLIGHT are independent server settings.
-    Neither changes the advertised protocol or bypasses the final confirmation.
+    The first defaults off. The second defaults on, and 0 restores an extra read before confirmation. Neither changes the advertised protocol or bypasses the final confirmation.
   study: ../research/benchmarks/transfer_study/README.md
   published_results: ../site/research/transfer-performance/index.html
   verification_lab: ../research/benchmarks/transfer_limits/README.md
+  long_history_results: ../research/benchmarks/hosted_pairs/README.md
   owners: [architecture/remotes.yaml, architecture/server.yaml, architecture/research.yaml, architecture/tooling.yaml]
 external_plugins:
   discovery: python/talos_ci/plugins.py

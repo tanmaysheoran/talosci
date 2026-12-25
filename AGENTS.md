@@ -22,3 +22,10 @@
 From the root, install the development requirements from `scripts/quality/requirements.txt` in a separate Python 3.13 environment and use `npm ci --prefix web`. Run `python scripts/quality/check.py`. After reviewing changed source entries use `--refresh` to update the derived symbol and route inventories. Rebuild the published homepage with `python scripts/quality/assemble.py` after changing fragments.
 
 Run the applicable commands from [CI](.github/workflows/ci.yml), including Rust formatting, Clippy, Rust tests, Python tests with rebuilt bindings, Workbench build and tests, and the docs build. Check historical codec fixtures whenever storage or mesh behavior changes.
+
+## Wrap up
+
+- Before large builds or tests, check free space with `df -h .` and record which output directories already exist. Prefer a private `CARGO_TARGET_DIR` and separate scratch directories for one-off runs.
+- After verification, stop temporary processes you started. Remove disposable outputs you created, including Rust debug and incremental builds, test environments, package staging directories and scratch copies. Remove `target/debug` as a whole only if this task created it and no other build, process or installed tool depends on it.
+- Verify ownership and resolved paths before removal. Skip shared, linked, mounted, locked or uncertain paths. Preserve source, user files, installed tools, release deliverables, datasets, benchmark results, durability evidence and recovery data. Never run a blanket clean or global cache or Docker prune as part of wrap-up.
+- Check `git status --short` and free space again. Report significant space recovered and any large outputs retained, with the reason.
