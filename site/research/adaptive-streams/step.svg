@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="372" viewBox="0 0 760 372" fill="#142035" font-family="Arial, Helvetica, sans-serif" font-size="19">
+  <title>New bytes stored for each edit of the W12 STEP assembly</title>
+  <desc>Ordinary chunks and separated streams.</desc>
+  <rect width="760" height="372" fill="#f5f7fa"/>
+  <rect x="180" y="25" width="15" height="15" rx="3" fill="#7d899d"/>
+  <text x="203" y="38">Ordinary chunks</text>
+  <rect x="410" y="25" width="15" height="15" rx="3" fill="#165bcf"/>
+  <text x="433" y="38">Separated streams</text>
+  <path d="M180 54L180 310" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="180" y="333.75" text-anchor="middle" font-size="17" fill="#43516a">0</text>
+  <path d="M279.2 54L279.2 310" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="279.2" y="333.75" text-anchor="middle" font-size="17" fill="#43516a">2</text>
+  <path d="M378.4 54L378.4 310" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="378.4" y="333.75" text-anchor="middle" font-size="17" fill="#43516a">4</text>
+  <path d="M477.6 54L477.6 310" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="477.6" y="333.75" text-anchor="middle" font-size="17" fill="#43516a">6</text>
+  <path d="M576.8 54L576.8 310" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="576.8" y="333.75" text-anchor="middle" font-size="17" fill="#43516a">8</text>
+  <text x="734" y="333.75" text-anchor="end" font-size="17" fill="#43516a">MB</text>
+  <text x="26" y="91.65">First save</text>
+  <path d="M180 66h453.73q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-453.73z" fill="#7d899d"/>
+  <text x="647.733" y="81.46" font-size="17">9.23</text>
+  <path d="M180 86h313.99q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-313.99z" fill="#165bcf"/>
+  <text x="507.985" y="101.46" font-size="17" font-weight="bold">6.41</text>
+  <text x="26" y="155.65">Point moved</text>
+  <path d="M180 130h26.11q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-26.11z" fill="#7d899d"/>
+  <text x="220.108" y="145.46" font-size="17">0.61</text>
+  <path d="M180 150h0.09q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-0.09z" fill="#165bcf"/>
+  <text x="194.095" y="165.46" font-size="17" font-weight="bold">0.08</text>
+  <text x="26" y="219.65">Halves swapped</text>
+  <path d="M180 194h117.33q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-117.33z" fill="#7d899d"/>
+  <text x="311.331" y="209.46" font-size="17">2.45</text>
+  <path d="M180 214h17.79q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-17.79z" fill="#165bcf"/>
+  <text x="211.793" y="229.46" font-size="17" font-weight="bold">0.44</text>
+  <text x="26" y="283.65">Entity added</text>
+  <path d="M180 258h250.61q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-250.61z" fill="#7d899d"/>
+  <text x="444.606" y="273.46" font-size="17">5.13</text>
+  <path d="M180 278h5.71q4.00 0 4.00 4.00v10.00q0 4.00 -4.00 4.00h-5.71z" fill="#165bcf"/>
+  <text x="199.714" y="293.46" font-size="17" font-weight="bold">0.20</text>
+</svg>

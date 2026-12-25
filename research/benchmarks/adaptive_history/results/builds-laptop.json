@@ -1,0 +1,335 @@
+{
+  "schema": 1,
+  "rounds": 5,
+  "rayon_threads": 2,
+  "limits": {
+    "sync_ms": 10.0,
+    "load": 4.0
+  },
+  "conditions": {
+    "blender": [
+      [
+        {
+          "sync_ms": 1.4,
+          "load": 4.0
+        },
+        {
+          "sync_ms": 1.4,
+          "load": 3.7
+        },
+        {
+          "sync_ms": 1.4,
+          "load": 3.4
+        }
+      ],
+      [
+        {
+          "sync_ms": 1.4,
+          "load": 3.4
+        },
+        {
+          "sync_ms": 1.7,
+          "load": 3.3
+        },
+        {
+          "sync_ms": 1.4,
+          "load": 3.2
+        }
+      ],
+      [
+        {
+          "sync_ms": 1.4,
+          "load": 3.2
+        },
+        {
+          "sync_ms": 4.9,
+          "load": 3.2
+        },
+        {
+          "sync_ms": 1.7,
+          "load": 3.2
+        }
+      ],
+      [
+        {
+          "sync_ms": 1.9,
+          "load": 3.2
+        },
+        {
+          "sync_ms": 1.5,
+          "load": 2.9
+        },
+        {
+          "sync_ms": 4.3,
+          "load": 2.9
+        }
+      ],
+      [
+        {
+          "sync_ms": 1.3,
+          "load": 4.0
+        },
+        {
+          "sync_ms": 1.5,
+          "load": 3.9
+        },
+        {
+          "sync_ms": 1.7,
+          "load": 3.7
+        }
+      ]
+    ],
+    "fbx": [
+      [
+        {
+          "sync_ms": 1.8,
+          "load": 3.7
+        },
+        {
+          "sync_ms": 1.8,
+          "load": 3.4
+        },
+        {
+          "sync_ms": 1.5,
+          "load": 3.2
+        }
+      ],
+      [
+        {
+          "sync_ms": 5.7,
+          "load": 3.6
+        },
+        {
+          "sync_ms": 4.7,
+          "load": 3.4
+        },
+        {
+          "sync_ms": 1.6,
+          "load": 3.4
+        }
+      ],
+      [
+        {
+          "sync_ms": 2.0,
+          "load": 3.4
+        },
+        {
+          "sync_ms": 1.5,
+          "load": 3.4
+        },
+        {
+          "sync_ms": 4.9,
+          "load": 3.3
+        }
+      ],
+      [
+        {
+          "sync_ms": 5.6,
+          "load": 3.3
+        },
+        {
+          "sync_ms": 1.6,
+          "load": 3.9
+        },
+        {
+          "sync_ms": 1.8,
+          "load": 3.7
+        }
+      ],
+      [
+        {
+          "sync_ms": 1.7,
+          "load": 3.7
+        },
+        {
+          "sync_ms": 3.6,
+          "load": 3.5
+        },
+        {
+          "sync_ms": 1.6,
+          "load": 3.5
+        }
+      ]
+    ]
+  },
+  "discarded_pairs": 7,
+  "native_sha256": {
+    "before": "f3bda8776064bffcbaf3a26f41176dde29376b3ccbdc3c8c1010c96d85f06941",
+    "after": "87d4fd22b003170b24815f997d369a2e4c5e20950e0c0d8a3416e31567a3e486"
+  },
+  "script_sha256": "d1cc480e599198909fd9c8a5d722a586c59ac703cf62eef904a5513e7c7f7282",
+  "builds": {
+    "before": {
+      "perrinn-blend": {
+        "raw": {
+          "stored_bytes": 16380475,
+          "add_ms": [
+            {
+              "median": 390.8,
+              "min": 290.8,
+              "max": 559.1
+            },
+            {
+              "median": 467.1,
+              "min": 285.4,
+              "max": 591.9
+            }
+          ],
+          "checkout_ms": {
+            "median": 171.3,
+            "min": 134.1,
+            "max": 330.7
+          }
+        },
+        "adaptive": {
+          "stored_bytes": 7057835,
+          "add_ms": [
+            {
+              "median": 3677.1,
+              "min": 3442.5,
+              "max": 4057.2
+            },
+            {
+              "median": 3639.5,
+              "min": 2039.6,
+              "max": 3890.2
+            }
+          ],
+          "checkout_ms": {
+            "median": 223.5,
+            "min": 134.6,
+            "max": 565.2
+          }
+        }
+      },
+      "perrinn-fbx": {
+        "raw": {
+          "stored_bytes": 20161623,
+          "add_ms": [
+            {
+              "median": 267.7,
+              "min": 180.3,
+              "max": 450.9
+            },
+            {
+              "median": 272.9,
+              "min": 199.3,
+              "max": 502.3
+            }
+          ],
+          "checkout_ms": {
+            "median": 133.9,
+            "min": 66.1,
+            "max": 198.9
+          }
+        },
+        "adaptive": {
+          "stored_bytes": 8912979,
+          "add_ms": [
+            {
+              "median": 4420.9,
+              "min": 2992.2,
+              "max": 5478.1
+            },
+            {
+              "median": 2362.6,
+              "min": 1794.8,
+              "max": 3328.5
+            }
+          ],
+          "checkout_ms": {
+            "median": 385.0,
+            "min": 293.9,
+            "max": 528.4
+          }
+        }
+      }
+    },
+    "after": {
+      "perrinn-blend": {
+        "raw": {
+          "stored_bytes": 16380475,
+          "add_ms": [
+            {
+              "median": 206.6,
+              "min": 163.9,
+              "max": 322.2
+            },
+            {
+              "median": 216.3,
+              "min": 201.3,
+              "max": 265.0
+            }
+          ],
+          "checkout_ms": {
+            "median": 211.4,
+            "min": 147.1,
+            "max": 695.7
+          }
+        },
+        "adaptive": {
+          "stored_bytes": 7066701,
+          "add_ms": [
+            {
+              "median": 928.8,
+              "min": 814.6,
+              "max": 1485.5
+            },
+            {
+              "median": 984.0,
+              "min": 595.1,
+              "max": 1023.7
+            }
+          ],
+          "checkout_ms": {
+            "median": 289.1,
+            "min": 128.1,
+            "max": 639.2
+          }
+        }
+      },
+      "perrinn-fbx": {
+        "raw": {
+          "stored_bytes": 20161623,
+          "add_ms": [
+            {
+              "median": 164.2,
+              "min": 124.4,
+              "max": 218.9
+            },
+            {
+              "median": 211.2,
+              "min": 154.6,
+              "max": 225.7
+            }
+          ],
+          "checkout_ms": {
+            "median": 102.8,
+            "min": 63.9,
+            "max": 145.4
+          }
+        },
+        "adaptive": {
+          "stored_bytes": 10155243,
+          "add_ms": [
+            {
+              "median": 846.0,
+              "min": 723.8,
+              "max": 896.4
+            },
+            {
+              "median": 719.0,
+              "min": 626.2,
+              "max": 823.1
+            }
+          ],
+          "checkout_ms": {
+            "median": 196.6,
+            "min": 140.2,
+            "max": 349.3
+          }
+        }
+      }
+    }
+  }
+}

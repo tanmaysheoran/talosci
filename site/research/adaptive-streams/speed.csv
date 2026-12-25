@@ -1,0 +1,9 @@
+model,build,storage,stored_bytes,first_add_ms,second_add_ms,restore_ms
+perrinn-blend,before,ordinary,16380475,624.4,661.9,223.3
+perrinn-blend,before,separated,7057835,8075.7,5236.8,246.4
+perrinn-blend,after,ordinary,16380475,310.1,360.0,229.0
+perrinn-blend,after,separated,7066701,1314.4,1209.3,238.2
+perrinn-fbx,before,ordinary,20161623,286.8,281.1,111.2
+perrinn-fbx,before,separated,8912979,6637.9,3636.4,557.0
+perrinn-fbx,after,ordinary,20161623,182.2,199.1,118.7
+perrinn-fbx,after,separated,10155243,1366.2,1203.3,278.2

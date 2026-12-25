@@ -40,6 +40,8 @@ planning_references:
     separated_streams: {layout: ../crates/talos-core/src/cas/streams.rs, codec: ../crates/talos-core/src/streams/mod.rs, planner: ../crates/talos-core/src/repo/storage/planner/streams.rs, notes: architecture/storage.yaml}
     archive_qualification: ../research/benchmarks/adaptive_history/README.md
     archive_article: ../site/research/adaptive-chunking/index.html
+    streams_article: ../site/research/adaptive-streams/index.html
+    independent_reader: ../research/benchmarks/adaptive_history/reader.py
     reorder_control: ../research/benchmarks/adaptive_history/results/reorder.json
     supported_views: ../docs-site/src/content/docs/modelling/models-and-formats.md
     optional_components: ../docs-site/src/content/docs/start/installation.md

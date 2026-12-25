@@ -28,12 +28,14 @@ Raw content-defined chunking (`raw-cdc`) works for any file and is the fallback 
 | Binary STL | `mesh-cells-v1` | Canonical triangle geometry, spatial cells, presentation streams |
 | AFLR3 UGRID | `ugrid-v1` | Record structure in coordinates, connectivity and tags |
 | OpenFOAM `polyMesh` | `polymesh-delta-v1` | A compatible previous mesh plus exact correction patches |
+| STEP, and any other file if you turn it on | `adaptive-streams-v1` | Unpacked compressed data, relative STEP references, rearranged arrays of numbers |
 
-STL storage is on by default. UGRID and OpenFOAM deltas are opt-in. Every specialized encoder falls back to raw storage when the transform is not eligible or does not save space. The handbook explains each one:
+STL and STEP storage are on by default. UGRID, OpenFOAM deltas and adaptive storage for other files are opt-in. Every specialized encoder falls back to raw storage when the transform is not eligible or does not save space. The handbook explains each one:
 
 - [STL · Mesh cells](/handbook/stl/)
 - [AFLR3 · UGRID](/handbook/ugrid/)
 - [OpenFOAM · polyMesh](/handbook/foam/)
+- [Adaptive storage](/handbook/raw/#let-file-structure-guide-the-cuts)
 - [CPU & CUDA](/handbook/compute/)
 
 ## Geometry is not the same as bytes

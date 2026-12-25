@@ -27,7 +27,7 @@ Even if the mesh stays the same, a push needs to find out which files and histor
 
 ## Where the work happens
 
-**Rust core** — Owns repository state, the four storage formats, compression, geometry comparisons, integrity checks and local CUDA dispatch. Talos has its own history and object store.
+**Rust core** — Owns repository state, the five storage formats, compression, geometry comparisons, integrity checks and local CUDA dispatch. Talos has its own history and object store.
 
 **Python layer** — The CLI calls the Rust core through PyO3 bindings. Optional packages add the pipeline runner, reports, hosted services and agent tools. Solvers are separate plugins for motorsport aerodynamics, OpenFOAM and lap simulation.
 

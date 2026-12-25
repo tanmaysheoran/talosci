@@ -259,8 +259,9 @@ design_notes:
     one file works on the light hero and the dark comparison section.
   site-src/storage.html:
   - The wheel and helmet rows measure bytes added to .talos/store when a new repository commits the next version
-    of one file. The 3MF row uses the prusa-seam reorder in site/research/adaptive-chunking/history.csv and the
-    OpenFOAM row uses the published DrivAer benchmark.
+    of one file. The STEP row uses the renumbered save of w12 in site/research/adaptive-streams/saves.csv. The 3MF
+    row uses the prusa-seam reorder in site/research/adaptive-chunking/history.csv and the OpenFOAM row uses
+    the published DrivAer benchmark.
   site/scripts/scene.js:
   - Nothing 3D is requested until a pointer enters a stage or the visitor uses it, and data-saver visitors
     download it only on use. A failed WebGL context or file keeps the rendered image and hides the button.

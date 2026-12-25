@@ -11,12 +11,15 @@ modules:
   crates/talos-core/tests/m6_measurements.rs: {"symbols": ["m6_measure_corpus_and_design_choices"]}
   research/benchmarks/adaptive_history/archives.py: {"symbols": ["assemble", "controlled", "read_archive", "rewrite", "wire_records"]}
   research/benchmarks/adaptive_history/benchmark.py: {"symbols": ["isolated_environment", "main", "paired_runs", "run_study", "sha256_file"]}
+  research/benchmarks/adaptive_history/builds.py: {"symbols": ["conditions", "main", "quiet_pair", "quiet_pair.quiet", "run", "summarize", "summarize.spread", "sync_delay"]}
+  research/benchmarks/adaptive_history/contents.py: {"symbols": ["describe", "main", "replay", "study"]}
   research/benchmarks/adaptive_history/corpus.py: {"symbols": ["input_bytes", "original_bytes", "plain_name", "prepare", "regular_bytes", "verify_inputs", "verify_sha"]}
   research/benchmarks/adaptive_history/families.py: {"symbols": ["main", "prepare", "revisions", "summarize", "summarize.ratio"]}
   research/benchmarks/adaptive_history/measurement.py: {"symbols": ["compare", "compare.per_arm", "layout_for", "run_history", "run_history.inspect_layout", "stored_path", "streams", "timed"]}
+  research/benchmarks/adaptive_history/reader.py: {"symbols": ["Reader", "Reader.__init__", "Reader.finish", "Reader.number", "Reader.signed", "Reader.take", "join_planes", "number_references", "number_references.number", "read_chunks", "rebuild", "restore"]}
   research/benchmarks/adaptive_history/reorder.py: {"symbols": ["main", "replay", "sequences", "storage_rows"]}
   research/benchmarks/adaptive_history/step_edits.py: {"symbols": ["history", "insert_entity", "insert_entity.renumber", "move_point", "swap_halves"]}
-  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["FamilyTests", "FamilyTests.test_family_inputs_are_pinned", "FamilyTests.test_family_manifest_names_every_input_once", "FamilyTests.test_step_edits_change_only_what_they_name", "HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "HistoryTests.test_reorder_separates_history_from_target_bytes", "fixture", "pins"]}
+  research/benchmarks/adaptive_history/test_gate.py: {"symbols": ["FamilyTests", "FamilyTests.test_family_inputs_are_pinned", "FamilyTests.test_family_manifest_names_every_input_once", "FamilyTests.test_step_edits_change_only_what_they_name", "HistoryTests", "HistoryTests.test_controlled_history_and_input_pin", "HistoryTests.test_gate_uses_native_storage_and_checks_both_arms", "HistoryTests.test_reorder_separates_history_from_target_bytes", "ReaderTests", "ReaderTests.test_reader_follows_the_published_format", "ReaderTests.test_reader_rebuilds_a_stored_archive_without_talos", "fixture", "pins"]}
   research/benchmarks/baselines.py: {"symbols": ["Codec", "benchmark", "main", "measure", "sha256", "tool_metadata"]}
   research/benchmarks/check_ugrid_cuda.py: {"symbols": ["check"]}
   research/benchmarks/colab_gpu.sh: {"symbols": ["cleanup"]}
@@ -73,6 +76,9 @@ modules:
   site/research/adaptive-chunking/index.html: {"symbols": []}
   site/research/adaptive-chunking/study.css: {"symbols": []}
   site/research/adaptive-chunking/study.js: {"symbols": ["displayHistory"]}
+  site/research/adaptive-streams/index.html: {"symbols": []}
+  site/research/adaptive-streams/study.css: {"symbols": []}
+  site/research/adaptive-streams/study.js: {"symbols": ["show"]}
   site/research/codecs/index.html: {"symbols": []}
   site/research/codecs/study.css: {"symbols": []}
   site/research/codecs/study.js: {"symbols": ["CODECS", "MUTATIONS", "codecGroup", "mutationGroup", "renderCodec", "renderMutation"]}

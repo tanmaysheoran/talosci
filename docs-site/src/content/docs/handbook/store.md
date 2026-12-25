@@ -42,7 +42,7 @@ Talos never skips a failed sync. If the filesystem can’t sync a directory, the
 
 ## Which codec gets the file?
 
-A file kind drives display and merge policy. A codec specifies how to recover bytes. Recognizing SolidWorks, CGNS, Fluent, Gmsh, VTK, STAR-CCM+, Blender, glTF or FBX doesn’t imply a specialized encoder.
+A file kind drives display and merge policy. A codec specifies how to recover bytes. SolidWorks, CGNS, Fluent, Gmsh, VTK, STAR-CCM+, Blender, glTF and FBX have no encoder of their own. Adaptive storage looks at what a file contains, so it can cover all of them.
 
 | Stored layout | Eligible input | Selection |
 | --- | --- | --- |
@@ -50,6 +50,7 @@ A file kind drives display and merge policy. A codec specifies how to recover by
 | [mesh-cells-v1](/handbook/stl/) | Binary STL | On by default |
 | [ugrid-v1](/handbook/ugrid/) | Binary AFLR3 volume mesh | Opt in |
 | [polymesh-delta-v1](/handbook/foam/) | Compatible OpenFOAM revision | Opt in with raw base |
+| [adaptive-streams-v1](/handbook/raw/#let-file-structure-guide-the-cuts) | Any file over 64 KiB | On by default for STEP, opt in for the rest |
 
 For STL and UGRID the normal size window starts above 64 KiB and ends at 2 GiB by default. Adjust `[codec.mesh] max_bytes` to limit memory. The OpenFOAM directory pass has separate eligibility rules. To bypass the specialized encoders use `talos add --encoding raw-cdc PATH`.
 

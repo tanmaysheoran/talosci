@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "label": "colab-step",
+  "pairs": 3,
+  "system": "Linux",
+  "machine": "x86_64",
+  "rayon_threads": 2,
+  "native": {
+    "filename": "_native.cpython-313-x86_64-linux-gnu.so",
+    "sha256": "87d4fd22b003170b24815f997d369a2e4c5e20950e0c0d8a3416e31567a3e486",
+    "core_version": "0.3.0"
+  },
+  "script_sha256": {
+    "archives.py": "45e4ce35a47b301bdb9daba672896f788ea08cfe97a6af511714ef623230b6a8",
+    "corpus.py": "09e2742411d5f53e2e13c23db2eae65a40fcb51b5d0eb7b43bbaf4b4d87485be",
+    "benchmark.py": "4024eabefa0c72167ce63abb008346be79398f4b5b379746efbab2b5afc3f3c3",
+    "measurement.py": "b9f5b1bc2f5be3bfae9ea08b9a51ac58779c6fe9456dd2d96d7052be4c324d21",
+    "families.py": "7821350742773acd1b5922e400db5f062f040defd3d1dd06ab95303e1eda503d",
+    "step_edits.py": "40be4195afdef6369817a7d06e2e094008755c6958164bd9d4757fcf2a6427bc"
+  },
+  "models": [
+    {
+      "family": "step",
+      "model": "as1-tu-203",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 710343,
+      "stored_bytes": {
+        "raw": 101020,
+        "adaptive": 40222
+      },
+      "relative_bytes": 0.3981587804395169,
+      "first_save_relative_bytes": 0.4184120222458881,
+      "median_ms": {
+        "add": {
+          "raw": 73.917617,
+          "adaptive": 82.905627
+        },
+        "checkout": {
+          "raw": 63.400482999999994,
+          "adaptive": 79.8177925
+        }
+      },
+      "checkout_median_ratio": 1.2589461266407072,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-frame",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 40512099,
+      "stored_bytes": {
+        "raw": 5091930,
+        "adaptive": 2648653
+      },
+      "relative_bytes": 0.520166812976612,
+      "first_save_relative_bytes": 0.8943365659498632,
+      "median_ms": {
+        "add": {
+          "raw": 172.459783,
+          "adaptive": 430.344715
+        },
+        "checkout": {
+          "raw": 130.5002925,
+          "adaptive": 152.805228
+        }
+      },
+      "checkout_median_ratio": 1.1709186628834567,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-chassis-top",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 100743835,
+      "stored_bytes": {
+        "raw": 10932844,
+        "adaptive": 6204736
+      },
+      "relative_bytes": 0.5675317419694271,
+      "first_save_relative_bytes": 0.8673462638621579,
+      "median_ms": {
+        "add": {
+          "raw": 282.364088,
+          "adaptive": 824.990989
+        },
+        "checkout": {
+          "raw": 221.4247105,
+          "adaptive": 232.660586
+        }
+      },
+      "checkout_median_ratio": 1.0507435483358123,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-driver",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 14174899,
+      "stored_bytes": {
+        "raw": 2491750,
+        "adaptive": 1328249
+      },
+      "relative_bytes": 0.5330586936891742,
+      "first_save_relative_bytes": 0.9850673961184216,
+      "median_ms": {
+        "add": {
+          "raw": 110.341217,
+          "adaptive": 249.094146
+        },
+        "checkout": {
+          "raw": 98.46038250000001,
+          "adaptive": 101.1418125
+        }
+      },
+      "checkout_median_ratio": 1.0272335931662666,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-spring-damper",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 6726965,
+      "stored_bytes": {
+        "raw": 805644,
+        "adaptive": 555269
+      },
+      "relative_bytes": 0.6892237762584963,
+      "first_save_relative_bytes": 0.8166793557254022,
+      "median_ms": {
+        "add": {
+          "raw": 95.034668,
+          "adaptive": 140.707769
+        },
+        "checkout": {
+          "raw": 83.71598900000001,
+          "adaptive": 82.53905900000001
+        }
+      },
+      "checkout_median_ratio": 0.9859413952572429,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    },
+    {
+      "family": "step",
+      "model": "formula-front-wing",
+      "history": "controlled",
+      "revisions": 5,
+      "input_bytes": 3878533,
+      "stored_bytes": {
+        "raw": 564326,
+        "adaptive": 405527
+      },
+      "relative_bytes": 0.7186041401601202,
+      "first_save_relative_bytes": 0.7872091483067685,
+      "median_ms": {
+        "add": {
+          "raw": 82.488315,
+          "adaptive": 124.791859
+        },
+        "checkout": {
+          "raw": 81.25810150000001,
+          "adaptive": 78.692316
+        }
+      },
+      "checkout_median_ratio": 0.9684242499807849,
+      "encodings": [
+        "adaptive-streams-v1"
+      ]
+    }
+  ]
+}

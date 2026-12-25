@@ -10,16 +10,18 @@
           <tr><th scope="row">Compressor wheel, blades bent <span>STL, on by default</span></th><td>9.42 MB</td><td>1.68 MB</td><td><i style="--share:17.8%"></i></td></tr>
           <tr><th scope="row">Helmet scene, dents added <span>Blender, saved uncompressed</span></th><td>5.57 MB</td><td>1.58 MB</td><td><i style="--share:28.5%"></i></td></tr>
           <tr><th scope="row">Helmet with painted textures <span>GLB, images already compressed</span></th><td>5.83 MB</td><td>3.88 MB</td><td><i style="--share:66.5%"></i></td></tr>
+          <tr><th scope="row"><a href="research/adaptive-streams/">Race car assembly, one entity added</a> <span>STEP, on by default</span></th><td>46.6 MB</td><td>0.20 MB</td><td><i style="--share:.4%"></i></td></tr>
           <tr><th scope="row"><a href="research/adaptive-chunking/">Print file with its contents reordered</a> <span>3MF, optional setting</span></th><td>2.51 MB</td><td>0.007 MB</td><td><i style="--share:.3%"></i></td></tr>
           <tr><th scope="row"><a href="research/mesh-revision/">Car body mesh with new deflectors</a> <span>OpenFOAM, optional setting</span></th><td>7,599 MB</td><td>1,345 MB</td><td><i style="--share:17.7%"></i></td></tr>
         </tbody>
       </table>
-      <p class="note">Each row is one measured case. In the 3MF study, a different model saved nothing on the same kind of edit. That setting stays off by default until it has been tested on more real projects.</p>
+      <p class="note">Each row is one measured case. A script made the STEP and 3MF edits. Storage for archives stays off by default because large ones can take several times longer to restore.</p>
       <div class="reading">
         <h3>More measurements</h3>
         <ul>
           <li><a href="research/transfer-performance/">How a one-file push went from 274 requests to 10</a></li>
-          <li><a href="research/codecs/">How the four storage formats work</a></li>
+          <li><a href="research/adaptive-streams/">Unpacking CAD files without losing a byte</a></li>
+          <li><a href="research/codecs/">How the mesh storage formats work</a></li>
           <li><a href="research/openfoam-cuda/">Where a GPU saves time on OpenFOAM meshes</a></li>
           <li><a href="research/lossless-ugrid/">What cell order costs in a UGRID file</a></li>
         </ul>

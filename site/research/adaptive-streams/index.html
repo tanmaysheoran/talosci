@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Unpacking CAD files without losing a byte · TalosCI</title>
+  <meta name="description" content="TalosCI stores what is inside compressed CAD and simulation files, then recreates the originals exactly. Compare storage and restore times for 29 file histories.">
+  <meta name="author" content="Tanmay Sheoran">
+  <link rel="canonical" href="https://talosci.com/research/adaptive-streams/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Unpacking CAD files without losing a byte">
+  <meta property="og:url" content="https://talosci.com/research/adaptive-streams/">
+  <meta property="og:image" content="https://talosci.com/research/adaptive-streams/saves.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="New bytes for four saves of a 3MF model. The last needed 574,374 bytes with ordinary storage and 2,661 with separated streams.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+  <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main id="top">
+    <article class="article">
+      <header class="wide intro intro--split">
+        <div>
+          <a class="back" href="../">All research</a>
+          <p class="byline">Tanmay Sheoran · <time datetime="2026-12-26">26 December 2026</time></p>
+          <h1>Unpacking CAD files without losing a byte</h1>
+          <p class="lead">I repacked a 3MF model with a different compression level. All 22 files inside stayed the same, but 99.6% of the archive’s bytes changed. TalosCI’s ordinary storage needed <strong>574,374 new bytes</strong> for that save. By unpacking the archive first, it needed <strong>2,661</strong>.</p>
+          <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/adaptive-streams/">Read the full paper</a><a href="paper.pdf" download>Download PDF</a></div>
+        </div>
+        <figure>
+          <img src="saves.svg" width="1040" height="474" fetchpriority="high" alt="New bytes per save. First save: 462,091 ordinary, 406,347 separated. XML edit: 462,264 and 31,614. Reorder: 469,890 and 31,688. Resave: 574,374 and 2,661.">
+          <figcaption>New bytes stored for each save of one 3MF model. Saving the same file twice added nothing, so that step is left out.</figcaption>
+        </figure>
+      </header>
+      <div class="prose">
+        <h2>The compressor hides what stayed the same</h2>
+        <p>Many design and simulation files are compressed before you commit them. 3MF and FreeCAD projects are ZIP archives. SolidWorks, FBX and HDF5 files compress their contents in blocks. A small edit, or just a different compression setting, changes most of the packed bytes. A version control system that looks for repeated bytes then finds almost nothing to reuse.</p>
+        <p>In an <a href="../adaptive-chunking/">earlier study</a>, that resave cost a full copy. TalosCI could find where each packed file started, but it couldn’t look inside.</p>
+        <p>Now it can. The writer unpacks each compressed stream, works out which zlib settings produced it, and stores the contents with those settings. To restore the file, it compresses the contents again and gets the original bytes back.</p>
+        <figure>
+          <img src="streams.svg" width="760" height="400" alt="A 498.0 KB archive becomes 2.15 MB of unpacked content, 1.5 KB of framing and a 192-byte recipe.">
+          <figcaption>The first save of the cube gears file. The recipe says how to put the pieces back together. The blocks aren’t drawn to scale.</figcaption>
+        </figure>
+        <p>The format, <code>adaptive-streams-v1</code>, handles three more patterns:</p>
+        <ul class="points">
+          <li><strong>STEP references.</strong> Entities point to each other by number, such as <code>#120</code>. TalosCI stores the distance to the current entity instead, so adding one entity doesn’t change the rest.</li>
+          <li><strong>Arrays of numbers.</strong> Coordinates and field values compress better when the first byte of every number sits together, then the second, and so on.</li>
+          <li><strong>Base64 text.</strong> VTK and glTF files can hold binary data written as text. TalosCI stores the binary data.</li>
+        </ul>
+
+        <section id="results" aria-labelledby="results-heading">
+          <h2 id="results-heading">What 29 file histories cost</h2>
+          <p>I saved 29 histories twice, once with ordinary storage and once with separated streams. <strong>24 of them needed at least 10% less space.</strong> A PDF and a small VTK file saved almost nothing.</p>
+          <div class="explorer">
+            <div class="switches" role="group" aria-label="Measurement" hidden>
+              <button type="button" data-metric="storage" aria-pressed="true">Storage</button>
+              <button type="button" data-metric="restore" aria-pressed="false">Time to restore</button>
+              <button type="button" data-metric="add" aria-pressed="false">Time to add</button>
+            </div>
+            <p id="results-note" aria-live="polite">Megabytes kept for the whole history. A shorter bar means less storage.</p>
+            <table class="results" aria-describedby="results-note">
+              <thead><tr><th scope="col">Files</th><th scope="col">Ordinary</th><th scope="col">Separated</th><th scope="col">Ratio</th></tr></thead>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">STEP, five controlled saves each</th></tr>
+                <tr data-storage="0.10 0.04 0.3982" data-restore="43 64 1.50" data-add="44 78 1.79"><th scope="row">AS1 bracket assembly</th><td>0.10</td><td>0.04</td><td style="--length:39.82%">39.8%</td></tr>
+                <tr data-storage="17.41 7.13 0.4093" data-restore="708 779 1.10" data-add="320 937 2.93"><th scope="row">W12 race car</th><td>17.41</td><td>7.13</td><td style="--length:40.93%">40.9%</td></tr>
+                <tr data-storage="5.09 2.65 0.5202" data-restore="123 139 1.13" data-add="121 295 2.43"><th scope="row">Formula 1000 frame</th><td>5.09</td><td>2.65</td><td style="--length:52.02%">52.0%</td></tr>
+                <tr data-storage="10.93 6.20 0.5675" data-restore="332 295 0.89" data-add="197 580 2.95"><th scope="row">Formula 1000 chassis top</th><td>10.93</td><td>6.20</td><td style="--length:56.75%">56.8%</td></tr>
+                <tr data-storage="2.49 1.33 0.5331" data-restore="68 86 1.26" data-add="90 136 1.51"><th scope="row">Formula 1000 driver</th><td>2.49</td><td>1.33</td><td style="--length:53.31%">53.3%</td></tr>
+                <tr data-storage="0.81 0.56 0.6892" data-restore="74 64 0.88" data-add="71 125 1.75"><th scope="row">Formula 1000 spring damper</th><td>0.81</td><td>0.56</td><td style="--length:68.92%">68.9%</td></tr>
+                <tr data-storage="0.56 0.41 0.7186" data-restore="54 79 1.45" data-add="71 110 1.55"><th scope="row">Formula 1000 front wing</th><td>0.56</td><td>0.41</td><td style="--length:71.86%">71.9%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">ZIP archives, five saves each</th></tr>
+                <tr data-storage="9.13 5.69 0.6237" data-restore="54 258 4.76" data-add="97 800 8.24"><th scope="row">FreeCAD BIM project</th><td>9.13</td><td>5.69</td><td style="--length:62.37%">62.4%</td></tr>
+                <tr data-storage="1.97 0.47 0.2399" data-restore="62 81 1.30" data-add="42 138 3.27"><th scope="row">3MF cube gears</th><td>1.97</td><td>0.47</td><td style="--length:23.99%">24.0%</td></tr>
+                <tr data-storage="10.61 4.93 0.4645" data-restore="76 72 0.96" data-add="94 351 3.75"><th scope="row">3MF seam test</th><td>10.61</td><td>4.93</td><td style="--length:46.45%">46.4%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">SolidWorks, two saves each</th></tr>
+                <tr data-storage="0.18 0.14 0.7825" data-restore="60 55 0.91" data-add="55 98 1.77"><th scope="row">Pedal bushing part</th><td>0.18</td><td>0.14</td><td style="--length:78.25%">78.2%</td></tr>
+                <tr data-storage="0.60 0.56 0.9342" data-restore="85 72 0.85" data-add="86 119 1.39"><th scope="row">Lower clevis assembly</th><td>0.60</td><td>0.56</td><td style="--length:93.42%">93.4%</td></tr>
+                <tr data-storage="8.02 5.24 0.6529" data-restore="86 91 1.05" data-add="92 180 1.96"><th scope="row">Upright lug part</th><td>8.02</td><td>5.24</td><td style="--length:65.29%">65.3%</td></tr>
+                <tr data-storage="5.15 2.63 0.5112" data-restore="54 78 1.44" data-add="73 200 2.75"><th scope="row">Rod end ball part</th><td>5.15</td><td>2.63</td><td style="--length:51.12%">51.1%</td></tr>
+                <tr data-storage="55.84 47.06 0.8429" data-restore="340 1,976 5.81" data-add="372 3,271 8.78"><th scope="row">Chassis and wheels assembly</th><td>55.84</td><td>47.06</td><td style="--length:84.29%">84.3%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">STAR-CCM+, three and four saves</th></tr>
+                <tr data-storage="12.93 5.44 0.4203" data-restore="354 512 1.45" data-add="248 530 2.13"><th scope="row">STAR-CCM+ grid study</th><td>12.93</td><td>5.44</td><td style="--length:42.03%">42.0%</td></tr>
+                <tr data-storage="23.25 15.32 0.6591" data-restore="326 352 1.08" data-add="287 664 2.31"><th scope="row">STAR-CCM+ depth study</th><td>23.25</td><td>15.32</td><td style="--length:65.91%">65.9%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">VTK, two saves and three single files</th></tr>
+                <tr data-storage="83.83 53.62 0.6396" data-restore="1,339 1,758 1.31" data-add="887 3,813 4.30"><th scope="row">AhmedML surface</th><td>83.83</td><td>53.62</td><td style="--length:63.96%">64.0%</td></tr>
+                <tr data-storage="0.40 0.29 0.7329" data-restore="69 80 1.15" data-add="129 143 1.11"><th scope="row">Can, .vtu</th><td>0.40</td><td>0.29</td><td style="--length:73.29%">73.3%</td></tr>
+                <tr data-storage="0.12 0.10 0.8171" data-restore="64 72 1.12" data-add="54 86 1.60"><th scope="row">Office, .vtk</th><td>0.12</td><td>0.10</td><td style="--length:81.71%">81.7%</td></tr>
+                <tr data-storage="0.52 0.52 1.0000" data-restore="72 81 1.13" data-add="87 120 1.38"><th scope="row">Notch, .vtu</th><td>0.52</td><td>0.52</td><td style="--length:100.00%">100.0%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">FBX and Blender, two saves each</th></tr>
+                <tr data-storage="20.16 10.16 0.5037" data-restore="132 232 1.76" data-add="194 1,046 5.40"><th scope="row">PERRINN 424, FBX</th><td>20.16</td><td>10.16</td><td style="--length:50.37%">50.4%</td></tr>
+                <tr data-storage="16.38 7.07 0.4314" data-restore="385 463 1.20" data-add="278 1,034 3.73"><th scope="row">PERRINN 424, Blender</th><td>16.38</td><td>7.07</td><td style="--length:43.14%">43.1%</td></tr>
+              </tbody>
+              <tbody>
+                <tr class="group"><th colspan="4" scope="rowgroup">Fluent and PDF, single files</th></tr>
+                <tr data-storage="2.58 2.34 0.9074" data-restore="80 133 1.66" data-add="76 318 4.19"><th scope="row">Mixing elbow, HDF5</th><td>2.58</td><td>2.34</td><td style="--length:90.74%">90.7%</td></tr>
+                <tr data-storage="4.81 4.13 0.8585" data-restore="95 192 2.03" data-add="90 614 6.79"><th scope="row">3D mesh, HDF5</th><td>4.81</td><td>4.13</td><td style="--length:85.85%">85.9%</td></tr>
+                <tr data-storage="3.30 2.79 0.8464" data-restore="88 158 1.80" data-add="68 392 5.77"><th scope="row">Static mixer, HDF5</th><td>3.30</td><td>2.79</td><td style="--length:84.64%">84.6%</td></tr>
+                <tr data-storage="3.47 3.14 0.9058" data-restore="94 107 1.14" data-add="100 366 3.68"><th scope="row">Static mixer, legacy binary</th><td>3.47</td><td>3.14</td><td style="--length:90.58%">90.6%</td></tr>
+                <tr data-storage="4.23 3.66 0.8658" data-restore="137 134 0.97" data-add="171 541 3.17"><th scope="row">Static mixer, legacy text</th><td>4.23</td><td>3.66</td><td style="--length:86.58%">86.6%</td></tr>
+                <tr data-storage="10.15 10.15 1.0000" data-restore="110 115 1.05" data-add="184 4,392 23.94"><th scope="row">Meshing slides, PDF</th><td>10.15</td><td>10.15</td><td style="--length:100.00%">100.0%</td></tr>
+              </tbody>
+            </table>
+            <small>Times are medians over three runs on a four-core laptop with other programs open, so ignore small differences. Storage counts chunks and layouts.</small>
+          </div>
+          <small><a href="families.csv" download>All 29 histories (CSV)</a> · <a href="saves.csv" download>All 82 saves (CSV)</a></small>
+        </section>
+
+        <section>
+          <h2>One new entity, 46 MB of STEP</h2>
+          <p>I added a single point to a 46.6 MB race car assembly and moved every later entity number up by one, as a CAD exporter would. Ordinary storage kept <strong>5.13 MB</strong> of new data. With relative references, TalosCI kept <strong>0.20 MB</strong>.</p>
+          <figure>
+            <img src="step.svg" width="760" height="372" alt="New megabytes per save, ordinary then separated. First save 9.23 and 6.41. Point moved 0.61 and 0.08. Halves swapped 2.45 and 0.44. Entity added 5.13 and 0.20.">
+            <figcaption>The W12 assembly. A script made each edit from the save before it.</figcaption>
+          </figure>
+          <p>All seven STEP models kept 28% to 60% less data, and none took more than 1.5 times as long to restore. <strong>STEP files now use this storage by default.</strong> The edits came from a script, because I had no real STEP histories to test. Real exports may save more or less.</p>
+        </section>
+
+        <section>
+          <h2>Why isn’t every file on by default?</h2>
+          <p>A format becomes the default only if every model saves at least 10% and takes at most twice as long to restore. Compressing data again takes time, and one large file inside an archive can’t be split across processor cores.</p>
+          <figure>
+            <img src="tradeoff.svg" width="760" height="452" alt="Storage saved against restore time. Most files sit between 0.9 and 2 times the ordinary restore time. A FreeCAD project took 4.76 times and a SolidWorks assembly 5.81 times as long.">
+            <figcaption>Each dot is one history. Dots to the right of 10% and below 2× meet both limits.</figcaption>
+          </figure>
+          <p>The FreeCAD project saved 37.6% but took 4.76 times as long to restore: 258 ms instead of 54. A 26 to 32 MB SolidWorks assembly went from 0.34 to 1.98 seconds. STAR-CCM+ and Blender did well but had too few real saves to qualify. FBX met the time limit on my laptop, but missed it on a slower machine.</p>
+          <p>Adding files is slower too, by 1.1 to 8.8 times for 28 of the histories. The PDF took 24 times as long to add and saved nothing.</p>
+        </section>
+
+        <section>
+          <h2>Making Blender and FBX faster</h2>
+          <p>My first working version was slow. The first save of a Blender file took 8.08 seconds, and FBX took 6.64. They now take <strong>1.31 and 1.37 seconds</strong>. FBX restores went from 557 to 278 ms.</p>
+          <figure>
+            <img src="speed.svg" width="760" height="392" alt="Before and after, in seconds. Blender first save 8.08 and 1.31, second save 5.24 and 1.21. FBX first save 6.64 and 1.37, second save 3.64 and 1.20. Restore: Blender 0.25 and 0.24, FBX 0.56 and 0.28.">
+            <figcaption>Two saves of the PERRINN 424 car. Medians of five runs of each build on a Google Colab machine, alternating between them.</figcaption>
+          </figure>
+          <p>My laptop showed the same pattern. The first saves went from 3.68 to 0.93 seconds for Blender, and from 4.42 to 0.85 for FBX.</p>
+          <p>Three changes made the difference:</p>
+          <ul class="points">
+            <li><strong>Fewer waits for the disk.</strong> TalosCI writes chunks in parallel and syncs each folder once per batch.</li>
+            <li><strong>A faster compressor.</strong> I wrote an encoder that produces the same bytes as zlib. It is quicker at level 1, which this FBX file uses for almost all of its data.</li>
+            <li><strong>Less repeated work.</strong> The writer picks an arrangement from small samples and keeps the compressed chunks it has already made.</li>
+          </ul>
+          <p>FBX also gave up some space for speed. TalosCI now leaves a long array packed unless unpacking it saves at least 30%. The two saves now use 49.6% less storage than ordinary chunks. Unpacking everything saved 55.8%.</p>
+          <small><a href="speed.csv" download>Timings of both builds (CSV)</a></small>
+        </section>
+
+        <section>
+          <h2>Does it really restore every byte?</h2>
+          <p>TalosCI rebuilds each file and checks its hash before saving it this way. I also wrote a separate reader from the published format, using Python and its own copy of zlib. It shares no code with TalosCI’s storage engine. <strong>It rebuilt all 82 saves exactly.</strong></p>
+          <p>To try this storage on every file type, turn it on before you add files:</p>
+          <pre><code>talos config codec.adaptive true</code></pre>
+          <small><a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/adaptive-streams-v1.md">Read the format</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/main/research/benchmarks/adaptive_history">Repeat the measurements</a> · <a href="https://docs.talosci.com/handbook/raw/#let-file-structure-guide-the-cuts">How to use it</a></small>
+        </section>
+        <footer class="paper-links">
+          <a href="https://lackofabetter.work/technical-papers/adaptive-streams/">Full paper and references</a>
+          <a href="paper.pdf" download>Download PDF</a>
+          <a href="../">All research</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+      </nav>
+      <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
+</body>
+</html>

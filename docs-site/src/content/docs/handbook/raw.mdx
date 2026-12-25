@@ -42,11 +42,14 @@ Talos compares the exact stored size with ordinary chunks and keeps the cheaper 
 | FreeCAD, five upstream revisions | 38% |
 | 3MF, two models with controlled package edits | 54% and 76% |
 | VTK `.vtp` surfaces, two AhmedML cases | 36% |
+| SolidWorks, five models with two revisions each | 7–49% |
 | Fluent HDF5 and legacy case files, single files | 9–15% |
 | PDF, one large slide deck | None |
 
 Unpacking has a cost. Talos has to compress the data again to restore the file, and one large archive member can't be split across processor cores. In our tests, a FreeCAD project and a large SolidWorks assembly took about five to six times longer to restore, and most other files took at most twice as long. Adding a file also takes longer, usually by up to nine times. That is why only STEP is on by default. Try the option on a copy of your own history first, and see [every measurement](https://github.com/tanmaysheoran/talosci/blob/main/research/benchmarks/adaptive_history/README.md#results-by-file-family).
 
 FBX and similar files hold many compressed arrays. Talos leaves a long array packed unless unpacking it saves at least 30%, which keeps restores fast.
+
+A separate reader, written in Python from the [published format](https://github.com/tanmaysheoran/talosci/blob/main/docs/spec/adaptive-streams-v1.md), rebuilt all 82 saves in this test exactly. You can read [the study](https://talosci.com/research/adaptive-streams/) or [the full paper](https://lackofabetter.work/technical-papers/adaptive-streams/).
 
 Use `talos config codec.adaptive false` to switch it off, or `talos config --unset codec.adaptive` to return to the default. Changing the setting leaves stored revisions alone.

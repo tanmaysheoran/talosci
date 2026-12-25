@@ -13,7 +13,7 @@ Most version control tools treat a CAD export or a volume mesh as an opaque bina
 
 - **Exact restores.** Every committed file is restored byte for byte, whatever codec stored it.
 - **Shape-aware diffs.** For binary STL, Talos separates file identity from canonical geometry. It reports whether a revision is only a re-export, and when the shape did change it estimates surface deviation in millimetres.
-- **Mesh-aware storage.** Spatial storage for binary STL is on by default. Opt-in codecs can store AFLR3 UGRID volume meshes and successive OpenFOAM `polyMesh` revisions more compactly, and fall back to ordinary chunks when they would not help.
+- **Storage that understands the file.** Spatial storage for binary STL and renumbering-proof storage for STEP are on by default. You can also have Talos [unpack compressed CAD and simulation files](/handbook/raw/#let-file-structure-guide-the-cuts). Other opt-in codecs can store AFLR3 UGRID volume meshes and successive OpenFOAM `polyMesh` revisions more compactly, and fall back to ordinary chunks when they would not help.
 - **Traceable results.** A `talos.yaml` pipeline records each geometry, aero, aero-map and lap-sim result as a derivation keyed on its exact inputs, parameters and solver. Unchanged stages are reused, and any output can be traced back to its source.
 - **One place to review.** The Workbench shows two revisions side by side with deviation overlays, and pull requests with comments pinned to 3D coordinates. The simulation plugins add live CFD residuals and synchronized lap replays.
 

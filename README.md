@@ -434,7 +434,7 @@ but no supported interactive surface. You can [link a GLB export](docs-site/src/
 | STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is on by default. With `cad`, view tessellated 3D geometry and parts. |
 | IGES | `.iges`, `.igs` | View tessellated geometry and parts with `cad`. |
 | Autodesk Fusion | `.f3d`, `.f3z` | Inspection, native 3D preview from OGS display meshes with saved body colors, supported ShapeManager BRep and embedded mesh blobs (including Zstd-compressed archives), embedded PNG fallback, and linked 3D override. |
-| SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspection, native 3D preview from cached display tessellations or Parasolid XT partitions, snapshot-pinned `.sldasm` sibling resolution, PNG/DIB fallback, and linked 3D override. |
+| SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Adaptive storage, inspection, native 3D preview from cached display tessellations or Parasolid XT partitions, snapshot-pinned `.sldasm` sibling resolution, PNG/DIB fallback, and linked 3D override. |
 | SOLIDWORKS blocks | `.sldblk` | Recognized. |
 | FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection, native Z-up 3D preview from cached BRep triangulations and BMS meshes, tessellation of supported analytic BReps with `cad`, and linked 3D override. |
 | Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including saved Blender 5.x component transforms, `CustomData` and Principled BSDF colors), adaptive storage, and linked 3D override. |
@@ -443,7 +443,7 @@ but no supported interactive surface. You can [link a GLB export](docs-site/src/
 | Maya binary | `.mb` | Adaptive storage, inspection, native Y-up 3D preview of supported `FOR4` and `FOR8` static meshes and primitives, and linked 3D override for rigs and unsupported history. |
 | Wavefront OBJ and Stanford PLY | `.obj`, `.ply` | Preview polygon meshes. |
 | Binary glTF | `.glb` | View static glTF 2 geometry, materials and embedded textures. |
-| glTF and FBX | `.gltf`, `.fbx` | Recognized. |
+| glTF and FBX | `.gltf`, `.fbx` | Recognized. Adaptive storage unpacks compressed arrays in FBX and Base64 buffers in glTF. |
 | 3D Manufacturing Format | `.3mf` | Adaptive ZIP storage is available. No built-in 3D preview. |
 
 ### CFD, FEA and simulation
@@ -458,8 +458,8 @@ but no supported interactive surface. You can [link a GLB export](docs-site/src/
 | Gmsh | `.msh` | Inspect mesh metadata. TalosCI distinguishes Gmsh from Fluent by file contents. |
 | AFLR3 UGRID | `.b8.ugrid`, `.lb8.ugrid`, `.b4.ugrid`, `.lb4.ugrid`, unambiguous `.ugrid` | Preview the boundary of supported binary volume meshes with 32-bit labels. Optional `ugrid-v1` storage. |
 | OpenFOAM `polyMesh` | `points`, `faces`, `owner`, `neighbour`, `boundary` | Stage these five files together for mesh history and merge review. Optional delta storage for compatible binary meshes. |
-| CGNS and STAR-CCM+ | `.cgns`, `.ccm`, `.sim` | Recognized. |
-| VTK | `.vtk`, `.vtu`, `.vtp`, `.vti`, `.vtr`, `.vts`, `.vtm`, `.pvtu`, `.pvtp`, `.pvti`, `.pvtr`, `.pvts`, `.pvd` | Recognized. |
+| CGNS and STAR-CCM+ | `.cgns`, `.ccm`, `.sim` | Recognized. Adaptive storage rearranges arrays of numbers so they compress better. |
+| VTK | `.vtk`, `.vtu`, `.vtp`, `.vti`, `.vtr`, `.vts`, `.vtm`, `.pvtu`, `.pvtp`, `.pvti`, `.pvtr`, `.pvts`, `.pvd` | Recognized. Adaptive storage decodes Base64 and rearranges arrays of numbers. |
 | HDF5 | `.h5`, `.hdf5` | Adaptive storage unpacks compressed datasets. Field visualization requires a supported Fluent file. |
 
 The Fluent viewer shows **temperature, static pressure and stored velocity
@@ -502,6 +502,10 @@ and restore, which is why they stay optional. See the
 [measurements by file family](research/benchmarks/adaptive_history/README.md#results-by-file-family),
 [formats and codecs](docs-site/src/content/docs/reference/formats.md) and
 [how adaptive storage works](docs-site/src/content/docs/handbook/raw.mdx).
+
+The study [Unpacking CAD files without losing a byte](https://talosci.com/research/adaptive-streams/)
+compares 29 file histories. Read the
+[full paper](https://lackofabetter.work/technical-papers/adaptive-streams/) for the method and its limits.
 
 ### OpenFOAM mesh storage
 

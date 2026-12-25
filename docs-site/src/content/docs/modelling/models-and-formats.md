@@ -14,11 +14,11 @@ Talos commits files, not interpretations of them. Every committed file has an id
 | Binary STL | `mesh-cells-v1` when eligible (on by default), otherwise `raw-cdc` | Geometry diffs, deviation heatmaps, watertightness, volume and frontal area, Workbench 3D view |
 | ASCII STL | `raw-cdc` (the mesh codec needs binary STL) | Workbench can convert it to binary as a new commit |
 | STEP / IGES | `adaptive-streams-v1` for STEP when it saves space, otherwise `raw-cdc` | Workbench tessellation and part tree with the `cad` extra; pipeline and CFD input |
-| OBJ / PLY | `raw-cdc` | Workbench preview of polygonal meshes |
+| OBJ / PLY | `raw-cdc`, or `adaptive-streams-v1` when enabled | Workbench preview of polygonal meshes |
 | OpenFOAM `polyMesh` | `raw-cdc`, or `polymesh-delta-v1` when enabled | Compact storage of successive revisions; Workbench case summary and runs with the `openfoam` plugin |
 | AFLR3 UGRID | `raw-cdc`, or `ugrid-v1` when enabled | `talos mesh inspect`, boundary preview |
 
-Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender, FBX, glTF/GLB, CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy `.msh`), Gmsh and VTK files. They get typed artifacts and explicit conflict resolution on merge. Recognition alone does not mean Talos parses the CAD content.
+Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender, FBX, glTF/GLB, CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy `.msh`), Gmsh and VTK files. They get typed artifacts and explicit conflict resolution on merge. With `codec.adaptive true`, Talos can also unpack or rearrange their data to save space. Recognition alone does not mean Talos parses the CAD content.
 
 ## Review a saved engineering scene
 
@@ -99,7 +99,7 @@ When an STL falls back to `raw-cdc`, `too_large` means the input exceeded `codec
 
 To compare `mesh-cells-v1` with `raw-cdc` on your own file, run `talos mesh bench cad/rear_wing.stl`.
 
-## Enable the mesh codecs
+## Turn codecs on or off
 
 Codec settings are per repository and live in `.talos/config.toml`.
 
@@ -128,7 +128,15 @@ talos add case/constant/polyMesh     # stage points, faces, owner, neighbour and
 
 The version in `HEAD` at the same paths must itself be stored as `raw-cdc`, so a delta is never built on another delta and a restore never follows a chain. The first revision of a case is therefore stored raw. The parser expects binary `points`, `faces`, `owner` and `neighbour` files with little-endian 32-bit labels and 64-bit scalars. Talos keeps a delta only when it verifies byte for byte and saves storage. Otherwise, it falls back to `raw-cdc`.
 
-`talos add --encoding raw-cdc <paths>` bypasses every codec for one command. Collaborators need clients that support `ugrid-v1` or `polymesh-delta-v1` to restore or sync those layouts. The [STL](/handbook/stl/), [UGRID](/handbook/ugrid/) and [polyMesh](/handbook/foam/) handbook pages describe each format.
+**`adaptive-streams-v1`** is on by default for STEP. To use it for every file, including archives, SolidWorks, FBX, Blender, VTK and solver files, turn it on before you add them:
+
+```bash
+talos config codec.adaptive true
+```
+
+Large archives can take several times longer to restore. Check [what it saves and costs](/handbook/raw/#what-it-saves) for your file type first.
+
+`talos add --encoding raw-cdc <paths>` bypasses every codec for one command. Collaborators need clients that support `ugrid-v1`, `polymesh-delta-v1` or `adaptive-streams-v1` to restore or sync those layouts. The [STL](/handbook/stl/), [UGRID](/handbook/ugrid/), [polyMesh](/handbook/foam/) and [adaptive storage](/handbook/raw/#let-file-structure-guide-the-cuts) handbook pages describe each format.
 
 ## GPU for storage work
 

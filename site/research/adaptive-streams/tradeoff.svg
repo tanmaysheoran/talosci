@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="452" viewBox="0 0 760 452" fill="#142035" font-family="Arial, Helvetica, sans-serif" font-size="19">
+  <title>Storage saved against restore time for 29 histories</title>
+  <desc>Each dot is one model. STEP files are on by default. The preferred region is right of 10 percent and below twice the ordinary restore time.</desc>
+  <rect width="760" height="452" fill="#f5f7fa"/>
+  <path d="M66 62L66 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="66" y="401" text-anchor="middle" font-size="17" fill="#43516a">0%</text>
+  <path d="M233 62L233 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="233" y="401" text-anchor="middle" font-size="17" fill="#43516a">20%</text>
+  <path d="M400 62L400 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="400" y="401" text-anchor="middle" font-size="17" fill="#43516a">40%</text>
+  <path d="M567 62L567 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="567" y="401" text-anchor="middle" font-size="17" fill="#43516a">60%</text>
+  <path d="M734 62L734 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="734" y="401" text-anchor="middle" font-size="17" fill="#43516a">80%</text>
+  <path d="M66 376L734 376" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="382" text-anchor="end" font-size="17" fill="#43516a">0×</text>
+  <path d="M66 327.692L734 327.692" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="333.692" text-anchor="end" font-size="17" fill="#43516a">1×</text>
+  <path d="M66 279.385L734 279.385" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="285.385" text-anchor="end" font-size="17" fill="#43516a">2×</text>
+  <path d="M66 231.077L734 231.077" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="237.077" text-anchor="end" font-size="17" fill="#43516a">3×</text>
+  <path d="M66 182.769L734 182.769" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="188.769" text-anchor="end" font-size="17" fill="#43516a">4×</text>
+  <path d="M66 134.462L734 134.462" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="140.462" text-anchor="end" font-size="17" fill="#43516a">5×</text>
+  <path d="M66 86.1538L734 86.1538" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="56" y="92.1538" text-anchor="end" font-size="17" fill="#43516a">6×</text>
+  <text x="400" y="432" text-anchor="middle" font-size="18">Storage saved over the whole history</text>
+  <rect x="66" y="21" width="15" height="15" rx="3" fill="#165bcf"/>
+  <text x="89" y="34" font-size="18">STEP, on by default</text>
+  <rect x="281" y="21" width="15" height="15" rx="3" fill="#7d899d"/>
+  <text x="304" y="34" font-size="18">Other files, optional</text>
+  <path d="M66 279.385L734 279.385" stroke="#43516a" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>
+  <text x="734" y="271.385" text-anchor="end" font-size="16" fill="#43516a">Limit: 2× ordinary restore time</text>
+  <path d="M149.5 62L149.5 376" stroke="#43516a" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>
+  <text x="157.5" y="78" font-size="16" fill="#43516a">Minimum: 10%</text>
+  <circle cx="380.2" cy="146.1" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="700.7" cy="313.2" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="513.1" cy="329.6" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="247.6" cy="332.0" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="120.9" cy="334.9" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="355.8" cy="325.3" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="474.1" cy="306.4" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="197.2" cy="95.3" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="550.0" cy="306.0" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="350.7" cy="323.8" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="366.9" cy="312.7" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="289.0" cy="320.4" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="218.7" cy="321.9" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="66.0" cy="321.4" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="480.4" cy="291.0" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="540.8" cy="318.0" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="143.3" cy="295.8" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="184.2" cy="277.9" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="194.3" cy="289.0" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="144.7" cy="320.9" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="178.1" cy="329.1" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="66.0" cy="325.3" r="6.5" fill="#7d899d" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="568.5" cy="303.5" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="559.2" cy="322.9" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="466.6" cy="321.4" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="427.1" cy="333.0" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="455.9" cy="315.1" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="325.5" cy="333.5" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <circle cx="301.0" cy="306.0" r="6.5" fill="#165bcf" stroke="#f5f7fa" stroke-width="2"/>
+  <text x="210.179" y="101.332" font-size="17">SolidWorks assembly</text>
+  <text x="393.21" y="152.055" font-size="17">FreeCAD project</text>
+  <text x="700.684" y="299.2" text-anchor="middle" font-size="17">3MF gears</text>
+  <text x="468.41" y="295.978" text-anchor="end" font-size="17">FBX</text>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="392" viewBox="0 0 760 392" fill="#142035" font-family="Arial, Helvetica, sans-serif" font-size="19">
+  <title>Save and restore times before and after the speed work</title>
+  <desc>Medians for the FBX and Blender histories, with separated streams in both builds.</desc>
+  <rect width="760" height="392" fill="#f5f7fa"/>
+  <rect x="26" y="23" width="15" height="15" rx="3" fill="#7d899d"/>
+  <text x="49" y="36" font-size="19">Before</text>
+  <rect x="140" y="23" width="15" height="15" rx="3" fill="#165bcf"/>
+  <text x="163" y="36" font-size="19">After</text>
+  <text x="26" y="78" font-weight="bold">Save, seconds</text>
+  <text x="26" y="112">Blender, first save</text>
+  <path d="M236 92h396.00q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-396.00z" fill="#7d899d"/>
+  <text x="645" y="105" font-size="16">8.08 s</text>
+  <path d="M236 108h61.10q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-61.10z" fill="#165bcf"/>
+  <text x="310.104" y="121" font-size="16" font-weight="bold">1.31 s</text>
+  <text x="26" y="154">Blender, second save</text>
+  <path d="M236 134h255.39q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-255.39z" fill="#7d899d"/>
+  <text x="504.386" y="147" font-size="16">5.24 s</text>
+  <path d="M236 150h55.90q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-55.90z" fill="#165bcf"/>
+  <text x="304.898" y="163" font-size="16" font-weight="bold">1.21 s</text>
+  <text x="26" y="196">FBX, first save</text>
+  <path d="M236 176h324.78q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-324.78z" fill="#7d899d"/>
+  <text x="573.784" y="189" font-size="16">6.64 s</text>
+  <path d="M236 192h63.67q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-63.67z" fill="#165bcf"/>
+  <text x="312.67" y="205" font-size="16" font-weight="bold">1.37 s</text>
+  <text x="26" y="238">FBX, second save</text>
+  <path d="M236 218h176.12q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-176.12z" fill="#7d899d"/>
+  <text x="425.116" y="231" font-size="16">3.64 s</text>
+  <path d="M236 234h55.60q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-55.60z" fill="#165bcf"/>
+  <text x="304.601" y="247" font-size="16" font-weight="bold">1.20 s</text>
+  <text x="26" y="290" font-weight="bold">Restore, seconds</text>
+  <text x="26" y="324">Blender</text>
+  <path d="M236 304h172.95q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-172.95z" fill="#7d899d"/>
+  <text x="421.948" y="317" font-size="16">0.25 s</text>
+  <path d="M236 320h167.06q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-167.06z" fill="#165bcf"/>
+  <text x="416.059" y="333" font-size="16" font-weight="bold">0.24 s</text>
+  <text x="26" y="366">FBX</text>
+  <path d="M236 346h396.00q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-396.00z" fill="#7d899d"/>
+  <text x="645" y="359" font-size="16">0.56 s</text>
+  <path d="M236 362h195.78q4.00 0 4.00 4.00v6.00q0 4.00 -4.00 4.00h-195.78z" fill="#165bcf"/>
+  <text x="444.785" y="375" font-size="16" font-weight="bold">0.28 s</text>
+</svg>

@@ -45,16 +45,18 @@ There are two studies:
 
 Talos measured every history with ordinary storage and with `codec.adaptive true`, three times each in alternating order, on a four-core i5-8250U laptop with a SATA SSD and two worker threads. Times are medians over all revisions. Other programs were running, so treat small differences in time as noise.
 
-- **STEP qualified** and is on by default. Seven models from three sources kept 28–60% less data, every first save was smaller, and the slowest restore took 1.50 times as long.
-- **FBX and Blender** kept 50% and 57% less data and restored within twice the ordinary time. Each has only two revisions here, so they stay optional. An FBX array stays compressed unless unpacking it saves at least 30%. That gives up about 6 points of saving to restore faster.
+- **STEP qualified** and is on by default. Seven models from three sources kept 28–60% less data, every first save was smaller, and the slowest restore took 1.50 times as long. Six of them were [repeated on Google Colab](results/families-colab-step.json), all but the project's own W12 model. They stored the same bytes, and the slowest restore took 1.26 times as long.
+- **FBX and Blender** kept 50% and 57% less data and restored within twice the ordinary time. Each has only two revisions here, so they stay optional. FBX also took 2.3 times as long to restore in the Colab comparison below. An FBX array stays compressed unless unpacking it saves at least 30%. That gives up about 6 points of saving to restore faster.
 - **Archives vary.** A compressed member has to be recreated on one core. FreeCAD took 4.8 times as long to restore and the large SolidWorks assembly 5.8 times. The Prusa median hides a slower case: the last save unpacks an 18 MB model and took about six times as long in a separate test, while the other saves need no unpacking.
 - **Adding a file is slower**, usually by up to 9 times. Talos tries several chunk sizes and arrangements, then restores the result once as a check.
-- **Some files gain nothing**, such as the PDF and `vtk-notch-disp`. Talos keeps ordinary chunks for them but still spends the time looking. The PDF took 24 times as long to add.
+- **Some files gain nothing**, such as the PDF and `vtk-notch-disp`. Talos still spends the time looking. The PDF took 24 times as long to add.
 
 [`results/families.json`](results/families.json) holds the exact byte counts, timings, build digest and script digests. [`families.json`](families.json) pins every input by size and SHA-256 and says where it came from. No source files are published.
 
 - **Recorded** histories are successive files from the source. **Controlled** STEP histories apply the edits in [`step_edits.py`](step_edits.py) to one file: an unchanged save, one moved point, a different entity order, then an inserted entity that renumbers the rest. **Package edits** come from the archive study below.
 - **Saved** compares all chunk frames and layouts kept for the whole history. **First save** compares the first revision alone.
+
+[Read the study](https://talosci.com/research/adaptive-streams/) or the [full paper](https://lackofabetter.work/technical-papers/adaptive-streams/).
 
 To repeat the study, place the pinned files in one directory under the names in the manifest:
 
@@ -64,6 +66,29 @@ To repeat the study, place the pinned files in one directory under the names in 
 ```
 
 Repeat `--family` to add families, or leave it out to run them all. A full run needs about 5 GB of scratch space.
+
+## Restore without Talos
+
+[`reader.py`](reader.py) follows the [format specification](../../../docs/spec/adaptive-streams-v1.md) and shares no code with the storage engine. It uses Python's own zlib and the `zstd` command. [`contents.py`](contents.py) stores every pinned save with Talos, rebuilds each one with this reader and checks its SHA-256. It also counts how many bytes each kind of segment restored.
+
+```sh
+/path/to/rebuilt/python -B -m research.benchmarks.adaptive_history.contents \
+  --inputs "$INPUTS" --scratch "$SCRATCH" > contents.json
+```
+
+The [recorded run](results/contents.json) rebuilt all 82 saves.
+
+## Compare two builds
+
+[`builds.py`](builds.py) alternates two Talos builds on the same histories, each run in its own process and fresh repositories. Each folder must hold a `talos_ci` package with its native extension. The older build syncs every chunk on its own, so a busy disk would slow it down most. The script therefore checks the sync delay and the load average before, between and after each pair of runs. If either exceeds its limit, it runs the pair again and counts it under `discarded_pairs`.
+
+```sh
+/path/to/python -B -m research.benchmarks.adaptive_history.builds \
+  --before "$BEFORE" --after "$AFTER" --inputs "$INPUTS" --scratch "$SCRATCH" \
+  --family fbx --family blender > builds.json
+```
+
+The [recorded comparison](results/builds.json) covers commits `16a10af` and `a13857f`, before and after the work on save and restore speed. It ran on a Google Colab CPU machine with two virtual Xeon processors at 2.2 GHz and Ubuntu 24.04. The [same comparison on the laptop](results/builds-laptop.json) used the same two builds and stored the same bytes.
 
 ## Inputs
 

@@ -1,0 +1,1295 @@
+{
+  "schema": 1,
+  "native_sha256": "87d4fd22b003170b24815f997d369a2e4c5e20950e0c0d8a3416e31567a3e486",
+  "zlib": "1.3.1",
+  "script_sha256": {
+    "contents.py": "66cb3f6fa38eb9a81e52968f0744b8cf3b622406abda8bc0df1461e9e2a84513",
+    "reader.py": "d25289b54206d96199fa7d9bbd7513693c1e3a9fec3225eaa924413364218582"
+  },
+  "restored": 82,
+  "models": {
+    "freecad-bim": [
+      {
+        "label": "upstream-1",
+        "bytes": 2084171,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4100,
+        "framing_bytes": 34051,
+        "produced_by": {
+          "framing": 34051,
+          "deflate": 1908467,
+          "content": 141653
+        },
+        "content_bytes_by_form": {
+          "unchanged": 25960028
+        }
+      },
+      {
+        "label": "upstream-2",
+        "bytes": 2091188,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4083,
+        "framing_bytes": 33957,
+        "produced_by": {
+          "content": 502793,
+          "deflate": 1554438,
+          "framing": 33957
+        },
+        "content_bytes_by_form": {
+          "unchanged": 20692643
+        }
+      },
+      {
+        "label": "upstream-3",
+        "bytes": 2102550,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4081,
+        "framing_bytes": 34786,
+        "produced_by": {
+          "framing": 34786,
+          "deflate": 1923816,
+          "content": 143948
+        },
+        "content_bytes_by_form": {
+          "unchanged": 24997519
+        }
+      },
+      {
+        "label": "upstream-4",
+        "bytes": 2072786,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4084,
+        "framing_bytes": 34930,
+        "produced_by": {
+          "framing": 34930,
+          "deflate": 1894052,
+          "content": 143804
+        },
+        "content_bytes_by_form": {
+          "unchanged": 24965652
+        }
+      },
+      {
+        "label": "upstream-5",
+        "bytes": 2111562,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4391,
+        "framing_bytes": 36751,
+        "produced_by": {
+          "framing": 36751,
+          "deflate": 1926428,
+          "content": 148383
+        },
+        "content_bytes_by_form": {
+          "unchanged": 25219781
+        }
+      }
+    ],
+    "3mf-cube-gears": [
+      {
+        "label": "public-original",
+        "bytes": 498014,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 192,
+        "framing_bytes": 1456,
+        "produced_by": {
+          "framing": 1456,
+          "deflate": 495048,
+          "content": 1510
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2152726
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 498014,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 192,
+        "framing_bytes": 1456,
+        "produced_by": {
+          "framing": 1456,
+          "deflate": 495048,
+          "content": 1510
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2152726
+        }
+      },
+      {
+        "label": "local-metadata-edit",
+        "bytes": 498033,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 192,
+        "framing_bytes": 1440,
+        "produced_by": {
+          "framing": 1440,
+          "deflate": 495083,
+          "content": 1510
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2152776
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 498033,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 192,
+        "framing_bytes": 1440,
+        "produced_by": {
+          "framing": 1440,
+          "deflate": 495083,
+          "content": 1510
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2152776
+        }
+      },
+      {
+        "label": "archive-resave",
+        "bytes": 573996,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 192,
+        "framing_bytes": 1120,
+        "produced_by": {
+          "framing": 1120,
+          "deflate": 571382,
+          "content": 1494
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2152760
+        }
+      }
+    ],
+    "3mf-prusa-seam": [
+      {
+        "label": "public-original",
+        "bytes": 2514963,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2514963
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 2514963,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2514963
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "local-metadata-edit",
+        "bytes": 2514979,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2514979
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "reordered",
+        "bytes": 2514979,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2514979
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "archive-resave",
+        "bytes": 3512331,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 124,
+        "framing_bytes": 726,
+        "produced_by": {
+          "framing": 726,
+          "deflate": 3511605
+        },
+        "content_bytes_by_form": {
+          "unchanged": 18174592
+        }
+      }
+    ],
+    "as1-tu-203": [
+      {
+        "label": "baseline",
+        "bytes": 142057,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 12,
+        "framing_bytes": 7903,
+        "produced_by": {
+          "references": 142057
+        },
+        "content_bytes_by_form": {
+          "unchanged": 117026
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 142057,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 12,
+        "framing_bytes": 7903,
+        "produced_by": {
+          "references": 142057
+        },
+        "content_bytes_by_form": {
+          "unchanged": 117026
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 142057,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 12,
+        "framing_bytes": 7903,
+        "produced_by": {
+          "references": 142057
+        },
+        "content_bytes_by_form": {
+          "unchanged": 117026
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 142057,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 12,
+        "framing_bytes": 7905,
+        "produced_by": {
+          "references": 142057
+        },
+        "content_bytes_by_form": {
+          "unchanged": 117026
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 142115,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 12,
+        "framing_bytes": 7906,
+        "produced_by": {
+          "references": 142115
+        },
+        "content_bytes_by_form": {
+          "unchanged": 117080
+        }
+      }
+    ],
+    "w12": [
+      {
+        "label": "baseline",
+        "bytes": 46621539,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 274,
+        "framing_bytes": 1606221,
+        "produced_by": {
+          "references": 46621539
+        },
+        "content_bytes_by_form": {
+          "unchanged": 39919774
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 46621539,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 274,
+        "framing_bytes": 1606221,
+        "produced_by": {
+          "references": 46621539
+        },
+        "content_bytes_by_form": {
+          "unchanged": 39919774
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 46621539,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 274,
+        "framing_bytes": 1606221,
+        "produced_by": {
+          "references": 46621539
+        },
+        "content_bytes_by_form": {
+          "unchanged": 39919774
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 46621539,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 273,
+        "framing_bytes": 1606225,
+        "produced_by": {
+          "references": 46621539
+        },
+        "content_bytes_by_form": {
+          "unchanged": 39919774
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 46621599,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 273,
+        "framing_bytes": 1606226,
+        "produced_by": {
+          "references": 46621599
+        },
+        "content_bytes_by_form": {
+          "unchanged": 39919828
+        }
+      }
+    ],
+    "formula-frame": [
+      {
+        "label": "baseline",
+        "bytes": 8102408,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 53,
+        "framing_bytes": 359824,
+        "produced_by": {
+          "references": 8102408
+        },
+        "content_bytes_by_form": {
+          "unchanged": 7204344
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 8102408,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 53,
+        "framing_bytes": 359824,
+        "produced_by": {
+          "references": 8102408
+        },
+        "content_bytes_by_form": {
+          "unchanged": 7204344
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 8102408,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 53,
+        "framing_bytes": 359824,
+        "produced_by": {
+          "references": 8102408
+        },
+        "content_bytes_by_form": {
+          "unchanged": 7204344
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 8102408,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 53,
+        "framing_bytes": 359828,
+        "produced_by": {
+          "references": 8102408
+        },
+        "content_bytes_by_form": {
+          "unchanged": 7204344
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 8102467,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 53,
+        "framing_bytes": 359829,
+        "produced_by": {
+          "references": 8102467
+        },
+        "content_bytes_by_form": {
+          "unchanged": 7204398
+        }
+      }
+    ],
+    "formula-chassis-top": [
+      {
+        "label": "baseline",
+        "bytes": 20148755,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 115,
+        "framing_bytes": 969327,
+        "produced_by": {
+          "references": 20148755
+        },
+        "content_bytes_by_form": {
+          "unchanged": 17518196
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 20148755,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 115,
+        "framing_bytes": 969327,
+        "produced_by": {
+          "references": 20148755
+        },
+        "content_bytes_by_form": {
+          "unchanged": 17518196
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 20148755,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 115,
+        "framing_bytes": 969327,
+        "produced_by": {
+          "references": 20148755
+        },
+        "content_bytes_by_form": {
+          "unchanged": 17518196
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 20148755,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 115,
+        "framing_bytes": 969331,
+        "produced_by": {
+          "references": 20148755
+        },
+        "content_bytes_by_form": {
+          "unchanged": 17518196
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 20148815,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 115,
+        "framing_bytes": 969332,
+        "produced_by": {
+          "references": 20148815
+        },
+        "content_bytes_by_form": {
+          "unchanged": 17518250
+        }
+      }
+    ],
+    "formula-driver": [
+      {
+        "label": "baseline",
+        "bytes": 2834968,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 21,
+        "framing_bytes": 90456,
+        "produced_by": {
+          "references": 2834968
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2599564
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 2834968,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 21,
+        "framing_bytes": 90456,
+        "produced_by": {
+          "references": 2834968
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2599564
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 2834968,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 21,
+        "framing_bytes": 90456,
+        "produced_by": {
+          "references": 2834968
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2599564
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 2834968,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 20,
+        "framing_bytes": 90460,
+        "produced_by": {
+          "references": 2834968
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2599564
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 2835027,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 20,
+        "framing_bytes": 90463,
+        "produced_by": {
+          "references": 2835027
+        },
+        "content_bytes_by_form": {
+          "unchanged": 2599618
+        }
+      }
+    ],
+    "formula-spring-damper": [
+      {
+        "label": "baseline",
+        "bytes": 1345381,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 14,
+        "framing_bytes": 38156,
+        "produced_by": {
+          "references": 1345381
+        },
+        "content_bytes_by_form": {
+          "unchanged": 1243794
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 1345381,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 14,
+        "framing_bytes": 38156,
+        "produced_by": {
+          "references": 1345381
+        },
+        "content_bytes_by_form": {
+          "unchanged": 1243794
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 1345381,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 14,
+        "framing_bytes": 38156,
+        "produced_by": {
+          "references": 1345381
+        },
+        "content_bytes_by_form": {
+          "unchanged": 1243794
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 1345381,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 14,
+        "framing_bytes": 38159,
+        "produced_by": {
+          "references": 1345381
+        },
+        "content_bytes_by_form": {
+          "unchanged": 1243794
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 1345441,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 14,
+        "framing_bytes": 38160,
+        "produced_by": {
+          "references": 1345441
+        },
+        "content_bytes_by_form": {
+          "unchanged": 1243848
+        }
+      }
+    ],
+    "formula-front-wing": [
+      {
+        "label": "baseline",
+        "bytes": 775695,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 13,
+        "framing_bytes": 26568,
+        "produced_by": {
+          "references": 775695
+        },
+        "content_bytes_by_form": {
+          "unchanged": 707784
+        }
+      },
+      {
+        "label": "byte-identical-no-op",
+        "bytes": 775695,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 13,
+        "framing_bytes": 26568,
+        "produced_by": {
+          "references": 775695
+        },
+        "content_bytes_by_form": {
+          "unchanged": 707784
+        }
+      },
+      {
+        "label": "local-edit",
+        "bytes": 775695,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 13,
+        "framing_bytes": 26568,
+        "produced_by": {
+          "references": 775695
+        },
+        "content_bytes_by_form": {
+          "unchanged": 707784
+        }
+      },
+      {
+        "label": "reordered",
+        "bytes": 775695,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 13,
+        "framing_bytes": 26571,
+        "produced_by": {
+          "references": 775695
+        },
+        "content_bytes_by_form": {
+          "unchanged": 707784
+        }
+      },
+      {
+        "label": "renumbered",
+        "bytes": 775753,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 13,
+        "framing_bytes": 26572,
+        "produced_by": {
+          "references": 775753
+        },
+        "content_bytes_by_form": {
+          "unchanged": 707838
+        }
+      }
+    ],
+    "solidworks-pedal-bushing": [
+      {
+        "label": "older",
+        "bytes": 93920,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 93920
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "newer",
+        "bytes": 94417,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 94417
+        },
+        "content_bytes_by_form": {}
+      }
+    ],
+    "solidworks-lower-clevis": [
+      {
+        "label": "older",
+        "bytes": 292890,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 232,
+        "framing_bytes": 2403,
+        "produced_by": {
+          "content": 56224,
+          "deflate": 234263,
+          "framing": 2403
+        },
+        "content_bytes_by_form": {
+          "unchanged": 787129
+        }
+      },
+      {
+        "label": "newer",
+        "bytes": 309481,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 220,
+        "framing_bytes": 827,
+        "produced_by": {
+          "content": 127052,
+          "deflate": 181602,
+          "framing": 827
+        },
+        "content_bytes_by_form": {
+          "unchanged": 725594
+        }
+      }
+    ],
+    "solidworks-upright-lug": [
+      {
+        "label": "older",
+        "bytes": 4276156,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 287,
+        "framing_bytes": 2403,
+        "produced_by": {
+          "content": 3656514,
+          "deflate": 617239,
+          "framing": 2403
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 670523,
+          "16-byte planes": 90998,
+          "unchanged": 5955102
+        }
+      },
+      {
+        "label": "newer",
+        "bytes": 4276045,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 269,
+        "framing_bytes": 1794,
+        "produced_by": {
+          "content": 3847361,
+          "deflate": 426890,
+          "framing": 1794
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 670545,
+          "16-byte planes": 90998,
+          "4-byte planes": 6446,
+          "unchanged": 4763321
+        }
+      }
+    ],
+    "solidworks-rod-end-ball": [
+      {
+        "label": "older",
+        "bytes": 2572401,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2572401
+        },
+        "content_bytes_by_form": {}
+      },
+      {
+        "label": "newer",
+        "bytes": 2573269,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 2573269
+        },
+        "content_bytes_by_form": {}
+      }
+    ],
+    "solidworks-four-wheels": [
+      {
+        "label": "older",
+        "bytes": 32486280,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 548,
+        "framing_bytes": 1999,
+        "produced_by": {
+          "content": 316718,
+          "deflate": 32167563,
+          "framing": 1999
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 796074,
+          "16-byte planes": 573659,
+          "24-byte planes": 1673069,
+          "24-byte planes with differences": 2646242,
+          "4-byte planes": 251746,
+          "8-byte planes with differences": 2201955,
+          "unchanged": 91216474
+        }
+      },
+      {
+        "label": "newer",
+        "bytes": 25890826,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 487,
+        "framing_bytes": 2006,
+        "produced_by": {
+          "content": 316133,
+          "deflate": 25572687,
+          "framing": 2006
+        },
+        "content_bytes_by_form": {
+          "24-byte planes": 1437700,
+          "24-byte planes with differences": 1574869,
+          "8-byte planes with differences": 319193,
+          "unchanged": 76812528
+        }
+      }
+    ],
+    "starccm-grid": [
+      {
+        "label": "r01",
+        "bytes": 32259252,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 329,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 32259252
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 3536018,
+          "24-byte planes": 417431,
+          "24-byte planes with differences": 6235026,
+          "4-byte planes": 3546765,
+          "4-byte planes with differences": 6356367,
+          "8-byte planes": 238714,
+          "8-byte planes with differences": 584001,
+          "unchanged": 11344930
+        }
+      },
+      {
+        "label": "r02",
+        "bytes": 32259768,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 329,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 32259768
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 3536018,
+          "24-byte planes": 417431,
+          "24-byte planes with differences": 6235026,
+          "4-byte planes": 3546765,
+          "4-byte planes with differences": 6356367,
+          "8-byte planes": 238708,
+          "8-byte planes with differences": 584001,
+          "unchanged": 11345452
+        }
+      },
+      {
+        "label": "r03",
+        "bytes": 32260228,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 329,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 32260228
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 3536018,
+          "24-byte planes": 417431,
+          "24-byte planes with differences": 6235026,
+          "4-byte planes": 3546765,
+          "4-byte planes with differences": 6356367,
+          "8-byte planes": 238706,
+          "8-byte planes with differences": 584001,
+          "unchanged": 11345914
+        }
+      }
+    ],
+    "starccm-depth": [
+      {
+        "label": "r01",
+        "bytes": 21170271,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 221,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 21170271
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 1518498,
+          "24-byte planes": 543159,
+          "24-byte planes with differences": 3217454,
+          "4-byte planes": 1790833,
+          "4-byte planes with differences": 3243367,
+          "8-byte planes": 809903,
+          "8-byte planes with differences": 146536,
+          "unchanged": 9900521
+        }
+      },
+      {
+        "label": "r02",
+        "bytes": 22251754,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 221,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 22251754
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 262144,
+          "24-byte planes": 654151,
+          "24-byte planes with differences": 3463245,
+          "4-byte planes": 4184121,
+          "4-byte planes with differences": 4228915,
+          "8-byte planes": 347395,
+          "8-byte planes with differences": 1251017,
+          "unchanged": 7860766
+        }
+      },
+      {
+        "label": "r03",
+        "bytes": 22349160,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 214,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 22349160
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 262144,
+          "24-byte planes": 550954,
+          "24-byte planes with differences": 3439500,
+          "4-byte planes": 4478320,
+          "4-byte planes with differences": 4228915,
+          "8-byte planes": 347395,
+          "8-byte planes with differences": 1251017,
+          "unchanged": 7790915
+        }
+      },
+      {
+        "label": "r04",
+        "bytes": 24822433,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 238,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 24822433
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 262144,
+          "24-byte planes": 602425,
+          "24-byte planes with differences": 3374560,
+          "4-byte planes": 6949722,
+          "4-byte planes with differences": 4293713,
+          "8-byte planes": 328002,
+          "8-byte planes with differences": 1196930,
+          "unchanged": 7814937
+        }
+      }
+    ],
+    "ahmedml-boundary": [
+      {
+        "label": "r01",
+        "bytes": 82725933,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 252,
+        "framing_bytes": 1209,
+        "produced_by": {
+          "framing": 1209,
+          "base64": 82724724
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 706080,
+          "12-byte planes with differences": 21554592,
+          "16-byte planes with differences": 408617,
+          "24-byte planes with differences": 75329,
+          "4-byte planes": 306536,
+          "4-byte planes with differences": 33706351,
+          "8-byte planes with differences": 1137080,
+          "unchanged": 4148955
+        }
+      },
+      {
+        "label": "r02",
+        "bytes": 94599041,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 269,
+        "framing_bytes": 1209,
+        "produced_by": {
+          "framing": 1209,
+          "base64": 94597832
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 26650353,
+          "16-byte planes with differences": 563532,
+          "24-byte planes with differences": 295086,
+          "4-byte planes with differences": 36875019,
+          "8-byte planes with differences": 2062801,
+          "unchanged": 4501581
+        }
+      }
+    ],
+    "vtk-can": [
+      {
+        "label": "only",
+        "bytes": 1072878,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 9,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 1072878
+        },
+        "content_bytes_by_form": {
+          "24-byte planes with differences": 536916,
+          "8-byte planes with differences": 535962
+        }
+      }
+    ],
+    "vtk-office": [
+      {
+        "label": "only",
+        "bytes": 235391,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 6,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 235391
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 235391
+        }
+      }
+    ],
+    "vtk-notch-disp": [
+      {
+        "label": "only",
+        "bytes": 697400,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 37,
+        "framing_bytes": 2012,
+        "produced_by": {
+          "framing": 2012,
+          "base64": 695388
+        },
+        "content_bytes_by_form": {
+          "unchanged": 521536
+        }
+      }
+    ],
+    "perrinn-fbx": [
+      {
+        "label": "older",
+        "bytes": 10884140,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4640,
+        "framing_bytes": 120690,
+        "produced_by": {
+          "content": 6935987,
+          "framing": 120690,
+          "deflate": 3827463
+        },
+        "content_bytes_by_form": {
+          "12-byte planes with differences": 131040,
+          "16-byte planes": 524528,
+          "16-byte planes with differences": 2671420,
+          "24-byte planes": 168600,
+          "24-byte planes with differences": 2863776,
+          "4-byte planes with differences": 1516052,
+          "8-byte planes": 362844,
+          "8-byte planes with differences": 12000,
+          "unchanged": 8755103
+        }
+      },
+      {
+        "label": "newer",
+        "bytes": 10929708,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 4740,
+        "framing_bytes": 123516,
+        "produced_by": {
+          "content": 6949655,
+          "framing": 123516,
+          "deflate": 3856537
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 20640,
+          "12-byte planes with differences": 110400,
+          "16-byte planes": 1469296,
+          "16-byte planes with differences": 1760900,
+          "24-byte planes": 306696,
+          "24-byte planes with differences": 2762184,
+          "4-byte planes with differences": 1507492,
+          "8-byte planes": 414184,
+          "8-byte planes with differences": 12000,
+          "unchanged": 8706439
+        }
+      }
+    ],
+    "perrinn-blend": [
+      {
+        "label": "older",
+        "bytes": 28396052,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 589,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 28396052
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 533353,
+          "12-byte planes with differences": 8410270,
+          "16-byte planes": 714312,
+          "16-byte planes with differences": 1176934,
+          "24-byte planes": 120216,
+          "24-byte planes with differences": 952220,
+          "4-byte planes": 80704,
+          "4-byte planes with differences": 34320,
+          "8-byte planes": 57200,
+          "8-byte planes with differences": 4001878,
+          "unchanged": 12314645
+        }
+      },
+      {
+        "label": "newer",
+        "bytes": 27992708,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 581,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 27992708
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 299504,
+          "12-byte planes with differences": 8391390,
+          "16-byte planes": 1056828,
+          "16-byte planes with differences": 2967442,
+          "24-byte planes with differences": 952220,
+          "4-byte planes": 146056,
+          "4-byte planes with differences": 34320,
+          "8-byte planes with differences": 4001366,
+          "unchanged": 10143582
+        }
+      }
+    ],
+    "fluent-mixing-elbow": [
+      {
+        "label": "only",
+        "bytes": 3062081,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 122,
+        "framing_bytes": 221,
+        "produced_by": {
+          "content": 587383,
+          "deflate": 2474477,
+          "framing": 221
+        },
+        "content_bytes_by_form": {
+          "24-byte planes": 946569,
+          "24-byte planes with differences": 382493,
+          "4-byte planes": 1100367,
+          "4-byte planes with differences": 1523571,
+          "unchanged": 959350
+        }
+      }
+    ],
+    "fluent-mesh-3ddp": [
+      {
+        "label": "only",
+        "bytes": 5429150,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 397,
+        "framing_bytes": 94,
+        "produced_by": {
+          "content": 651361,
+          "deflate": 4777695,
+          "framing": 94
+        },
+        "content_bytes_by_form": {
+          "12-byte planes": 238685,
+          "16-byte planes with differences": 195744,
+          "24-byte planes": 1421715,
+          "24-byte planes with differences": 370201,
+          "4-byte planes": 1339197,
+          "4-byte planes with differences": 4434464,
+          "8-byte planes": 265039,
+          "8-byte planes with differences": 358502,
+          "unchanged": 2138498
+        }
+      }
+    ],
+    "fluent-static-mixer": [
+      {
+        "label": "only",
+        "bytes": 3646168,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 107,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 552185,
+          "deflate": 3093983
+        },
+        "content_bytes_by_form": {
+          "24-byte planes with differences": 1446165,
+          "4-byte planes": 329364,
+          "4-byte planes with differences": 3219044,
+          "8-byte planes": 527763,
+          "unchanged": 552185
+        }
+      }
+    ],
+    "fluent-legacy-binary": [
+      {
+        "label": "only",
+        "bytes": 6504224,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 24,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 6504224
+        },
+        "content_bytes_by_form": {
+          "24-byte planes": 150142,
+          "24-byte planes with differences": 1328277,
+          "4-byte planes": 3392109,
+          "8-byte planes": 1048576,
+          "unchanged": 585120
+        }
+      }
+    ],
+    "fluent-legacy-text": [
+      {
+        "label": "only",
+        "bytes": 11215089,
+        "encoding": "adaptive-streams-v1",
+        "recipe_bytes": 143,
+        "framing_bytes": 0,
+        "produced_by": {
+          "content": 11215089
+        },
+        "content_bytes_by_form": {
+          "24-byte planes": 5846428,
+          "unchanged": 5368661
+        }
+      }
+    ],
+    "autocfd5-meshes": [
+      {
+        "label": "only",
+        "bytes": 10450202,
+        "encoding": "raw-cdc",
+        "recipe_bytes": 0,
+        "framing_bytes": 0,
+        "produced_by": {
+          "ordinary": 10450202
+        },
+        "content_bytes_by_form": {}
+      }
+    ]
+  }
+}

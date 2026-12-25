@@ -28,6 +28,22 @@ adaptive_history:
   control: ../../research/benchmarks/adaptive_history/results/reorder.json
   families: ../../research/benchmarks/adaptive_history/results/families.json
   family_pins: ../../research/benchmarks/adaptive_history/families.json
+  independent_restore: ../../research/benchmarks/adaptive_history/results/contents.json
+  step_repeat: ../../research/benchmarks/adaptive_history/results/families-colab-step.json
+  build_comparison: ../../research/benchmarks/adaptive_history/results/builds.json
+  build_comparison_laptop: ../../research/benchmarks/adaptive_history/results/builds-laptop.json
+  streams_publication:
+    article: ../../site/research/adaptive-streams/index.html
+    paper: ../../site/research/adaptive-streams/paper.pdf
+    author_edition: https://lackofabetter.work/technical-papers/adaptive-streams/
+    histories: ../../site/research/adaptive-streams/families.csv
+    saves: ../../site/research/adaptive-streams/saves.csv
+    build_timings: ../../site/research/adaptive-streams/speed.csv
+    verification: Match families.csv to results/families.json and the sums of saves.csv to the stored bytes of
+      each history. Match speed.csv to results/builds.json and the breakdown table to results/contents.json.
+      Check the three measurement views, the script-free storage table and both PDF copies.
+    scope: Covers adaptive-streams-v1 as committed in a13857f. State the restore ratios of FreeCAD and the large
+      SolidWorks assembly beside their savings, and say that a script made the STEP edits.
   publication:
     article: ../../site/research/adaptive-chunking/index.html
     paper: ../../site/research/adaptive-chunking/paper.pdf
@@ -54,6 +70,11 @@ adaptive_history:
   - results/report.json and its article predate adaptive-streams-v1 and describe chosen cuts only. The families
     study measures the current planner on the same runner. The ordinary arm must stay raw-cdc and the adaptive
     arm may also use adaptive-streams-v1, whose chunk offsets restart in each stream.
+  - reader.py implements docs/spec/adaptive-streams-v1.md with Python's zlib and the zstd command. Keep it free of
+    talos_ci imports, so that agreement with a stored digest is evidence from a second implementation.
+  - builds.py runs each build in its own process and alternates the order. Digests must differ between builds and
+    agree within one. Compare builds only within one run, because absolute times depend on the load. A pair is
+    repeated when the disk is slow to sync or the load is high. The decision never looks at the measured times.
   - A family history is recorded, single or controlled. A controlled STEP history applies a moved point, a
     different entity order and renumbering to one pinned file, and pins every result. Recorded histories with
     fewer than five revisions, and single files, describe savings but cannot qualify a default.
@@ -306,8 +327,12 @@ sources:
   research/benchmarks/adaptive_history/benchmark.py: Alternate paired histories in isolated repositories and evaluate the promotion criteria.
   research/benchmarks/adaptive_history/measurement.py: Measure distinct frame and layout bytes, checkout time, reuse and byte identity.
   research/benchmarks/adaptive_history/reorder.py: Replay reversals with and without a separate XML edit and check matching targets.
+  research/benchmarks/adaptive_history/reader.py: Restore stored files from the published format without Talos.
+  research/benchmarks/adaptive_history/contents.py: Store every pinned save, rebuild it with the independent reader
+    and count the bytes that each kind of segment restored.
+  research/benchmarks/adaptive_history/builds.py: Alternate two native builds on the same histories and report medians.
   research/benchmarks/adaptive_history/test_gate.py: Verify damage rejection, package and STEP controls, pinned
-    family inputs, matching targets and native checkout with synthetic histories.
+    family inputs, the independent reader, matching targets and native checkout with synthetic histories.
   crates/talos-core/benches/mesh_codec.rs: Run Criterion microbenchmarks for mesh-cells-v1 STL encoding, decoding, and cell diffing.
   crates/talos-core/examples/polymesh_connectivity.rs: Compare OpenFOAM face cycles and cell incidence under
     a supplied injective vertex map.
@@ -389,6 +414,10 @@ sources:
   research/ugrid_figures.py: Build the v5 cover, cell-order figure and chart values from the pinned files.
   scripts/benchmark_polymesh_delta.py: Benchmark an experimental lossless delta for binary OpenFOAM points
     files.
+  site/research/adaptive-streams/index.html: Publish the study of separated streams with every history, the restore
+    costs, the build comparison and the full paper.
+  site/research/adaptive-streams/study.css: Lay out the measurement table, its bars and the print view.
+  site/research/adaptive-streams/study.js: Switch the table between storage, restore time and add time.
   site/research/adaptive-chunking/index.html: Publish the archive study, per-write data, full paper and reproducible controls.
   site/research/adaptive-chunking/study.css: Lay out the responsive storage explorer, table bars and print views.
   site/research/adaptive-chunking/study.js: Select a model and compare added bytes or cumulative storage on one scale.

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="474" viewBox="0 0 1040 474" fill="#142035" font-family="Arial, Helvetica, sans-serif" font-size="24">
+  <title>New bytes stored for each save of the cube gears 3MF file</title>
+  <desc>Ordinary chunks and separated streams on the same five saves. The repeated save added nothing and is left out.</desc>
+  <rect width="1040" height="474" fill="#f5f7fa"/>
+  <rect x="190" y="25" width="15" height="15" rx="3" fill="#7d899d"/>
+  <text x="213" y="38">Ordinary chunks</text>
+  <rect x="450" y="25" width="15" height="15" rx="3" fill="#165bcf"/>
+  <text x="473" y="38">Separated streams</text>
+  <path d="M190 60L190 400" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="190" y="430" text-anchor="middle" font-size="21" fill="#43516a">0</text>
+  <path d="M426.667 60L426.667 400" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="426.667" y="430" text-anchor="middle" font-size="21" fill="#43516a">200,000</text>
+  <path d="M663.333 60L663.333 400" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="663.333" y="430" text-anchor="middle" font-size="21" fill="#43516a">400,000</text>
+  <path d="M900 60L900 400" stroke="#d3dae5" stroke-width="1" fill="none"/>
+  <text x="900" y="430" text-anchor="middle" font-size="21" fill="#43516a">600,000</text>
+  <text x="1014" y="430" text-anchor="end" font-size="21" fill="#43516a">bytes</text>
+  <text x="26" y="105.4">First save</text>
+  <path d="M190 72h542.81q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-542.81z" fill="#7d899d"/>
+  <text x="746.808" y="92.16" font-size="22">462,091</text>
+  <path d="M190 98h476.84q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-476.84z" fill="#165bcf"/>
+  <text x="680.844" y="118.16" font-size="22" font-weight="bold">406,347</text>
+  <text x="26" y="193.4">XML edit</text>
+  <path d="M190 160h543.01q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-543.01z" fill="#7d899d"/>
+  <text x="747.012" y="180.16" font-size="22">462,264</text>
+  <path d="M190 186h33.41q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-33.41z" fill="#165bcf"/>
+  <text x="237.41" y="206.16" font-size="22" font-weight="bold">31,614</text>
+  <text x="26" y="281.4">Reorder</text>
+  <path d="M190 248h552.04q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-552.04z" fill="#7d899d"/>
+  <text x="756.037" y="268.16" font-size="22">469,890</text>
+  <path d="M190 274h33.50q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-33.50z" fill="#165bcf"/>
+  <text x="237.497" y="294.16" font-size="22" font-weight="bold">31,688</text>
+  <text x="26" y="369.4">Resave</text>
+  <path d="M190 336h675.68q4.00 0 4.00 4.00v16.00q0 4.00 -4.00 4.00h-675.68z" fill="#7d899d"/>
+  <text x="879.676" y="356.16" font-size="22">574,374</text>
+  <path d="M190 362h0.00q3.15 0 3.15 3.15v17.70q0 3.15 -3.15 3.15h-0.00z" fill="#165bcf"/>
+  <text x="203.149" y="382.16" font-size="22" font-weight="bold">2,661</text>
+</svg>

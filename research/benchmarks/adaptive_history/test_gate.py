@@ -1,4 +1,5 @@
 import json
+import shutil
 import unittest
 from hashlib import sha1, sha256
 from io import BytesIO
@@ -6,12 +7,15 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zlib import compress
 
 from .archives import read_archive, wire_records
 from .benchmark import run_study
+from .contents import study
 from .corpus import NO_OP, prepare
 from .families import MANIFEST
 from .families import prepare as prepare_families
+from .reader import Reader, join_planes, number_references, rebuild
 from .reorder import replay
 from .step_edits import DEFINITION, history
 
@@ -128,6 +132,42 @@ class FamilyTests(unittest.TestCase):
             for pin in model["revisions"]:
                 self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
                 self.assertGreater(pin["bytes"], 0)
+
+
+class ReaderTests(unittest.TestCase):
+    def test_reader_follows_the_published_format(self):
+        numbers = b"\x01\0\0\0\x03\0\0\0\xff"
+        self.assertEqual(join_planes(b"\x01\x03" + bytes(6) + b"\xff", 4), numbers)
+        self.assertEqual(join_planes(b"\x01\x02" + bytes(6) + b"\xff", 5), numbers)
+        self.assertEqual(join_planes(numbers, 0), numbers)
+        steps = Reader(b"\xf0\x01" + bytes([40, 2, 2]))
+        text = number_references(b"\x01=A(\x01);\x01 =B(\x01);", steps, 0)
+        self.assertEqual(text, b"#120=A(#100);#121 =B(#120);")
+        with self.assertRaises(AssertionError):
+            join_planes(numbers, 6)
+        packed = compress(b"abc" * 9, wbits=-15)
+        recipe = bytes([4, 0, 2, 4, 5, 1, 1, 2, 6, 27, len(packed), 0])
+        output, produced, _ = rebuild(recipe, b"<>", [b"hello!" + b"abc" * 9])
+        self.assertEqual(output, b"<>aGVsbG8=!" + packed)
+        self.assertEqual(
+            produced, {"framing": 2, "base64": 8, "content": 1, "deflate": len(packed)}
+        )
+
+    @unittest.skipUnless(shutil.which("zstd"), "Needs the zstd command")
+    def test_reader_rebuilds_a_stored_archive_without_talos(self):
+        with TemporaryDirectory() as tmp:
+            scratch = Path(tmp)
+            originals = scratch / "originals"
+            originals.mkdir()
+            _, content = fixture(originals)
+            pin = {"label": "only", "file": "synthetic.3mf", "bytes": len(content)}
+            pin["sha256"] = sha256(content).hexdigest()
+            model = {"model": "synthetic", "path": "model.3mf", "history": "single"}
+            result = study([{**model, "revisions": [pin]}], originals, scratch)
+            (row,) = result["models"]["synthetic"]
+            self.assertEqual(row["encoding"], "adaptive-streams-v1")
+            self.assertEqual(sum(row["produced_by"].values()), len(content))
+            self.assertGreater(row["produced_by"]["deflate"], len(content) // 2)
 
 
 class HistoryTests(unittest.TestCase):
