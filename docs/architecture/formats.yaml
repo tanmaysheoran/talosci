@@ -52,7 +52,7 @@ tests:
 sources:
   crates/talos-core/src/formats/maya_scene/lexer.rs: Tokenize bounded Maya ASCII statements without evaluating commands.
   crates/talos-core/src/formats/maya_scene/mesh.rs: Validate polygon arrays, edge references and winding before triangulation.
-  crates/talos-core/src/formats/maya_scene/mod.rs: Build static surface buffers and named material ranges within the scene budget.
+  crates/talos-core/src/formats/maya_scene/mod.rs: Validate Maya ASCII version tokens including release suffixes and build bounded surface buffers with named material ranges.
   crates/talos-core/src/formats/maya_scene/shading.rs: Resolve shading sets, per-face membership, shader properties and colors.
   crates/talos-core/src/formats/maya_scene/syntax.rs: Index node identities, declared attributes and connections in the source DAG.
   crates/talos-core/src/formats/maya_scene/plane_tests.rs: Verify default plane subdivisions and mixed explicit and omitted distances in multiple units.
@@ -99,7 +99,7 @@ sources:
   crates/talos-core/src/formats/native/maya_ascii.rs: Inspect static Maya commands, units, nodes and references as inert text.
   crates/talos-core/src/formats/native/maya_binary.rs: Inspect bounded Maya binary group records and version information.
   crates/talos-core/src/formats/native/solidworks.rs: Report SOLIDWORKS stream evidence and properties while retaining candidate status for suffix-derived roles.
-  crates/talos-core/src/formats/native/solidworks_blocks.rs: Validate supported block containers and embedded document streams.
+  crates/talos-core/src/formats/native/solidworks_blocks.rs: Share bounded SOLIDWORKS block header decoding between inspection and display streams, charging candidate checks before inflation.
   crates/talos-core/tests/format_inspection/main.rs: Register format family and snapshot integration checks.
   crates/talos-core/tests/format_inspection/archives.rs: Verify Fusion and FreeCAD structures and archive admission limits.
   crates/talos-core/tests/format_inspection/cad.rs: Check geometry, headers, ambiguous MSH names and inspection budgets.

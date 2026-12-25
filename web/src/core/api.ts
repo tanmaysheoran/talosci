@@ -47,6 +47,7 @@ export interface Project {
   id: string;
   name: string;
   path?: string;
+  delete_token?: string;
   role?: "read" | "write" | "admin";
   description?: string;
   regulation_profile?: string | null;
@@ -114,6 +115,15 @@ export interface ProjectList {
   mode: Session["mode"] | "demo";
 }
 
+export type ProjectAction =
+  | { action: "remove" }
+  | { action: "delete"; confirm_name: string; delete_token: string };
+
+export interface ProjectActionResult {
+  id: string;
+  action: ProjectAction["action"];
+}
+
 export type ProjectTemplate = string;
 
 export interface RunEvent {
@@ -156,6 +166,7 @@ export interface ApiClient {
   projects(summary?: boolean): Promise<ProjectList>;
   createProject?(name: string, template?: ProjectTemplate, options?: CreateProjectOptions): Promise<Project>;
   openProject(path: string): Promise<Project>;
+  projectAction?(projectId: string, action: ProjectAction): Promise<ProjectActionResult>;
   status(repo: string): Promise<RepoStatusPayload>;
   snapshots(repo: string): Promise<SnapshotsPayload>;
   diff(repo: string, base: string, head: string): Promise<EnrichedDiffPayload>;
@@ -287,6 +298,8 @@ export class HttpApiClient implements ApiClient {
   updateProfile = (profile: { display_name?: string | null; email?: string | null }) =>
     this.write<{ user: Session["user"] }>("api/account/profile", profile, "PATCH");
   openProject = (path: string) => this.write<Project>("api/projects", { path });
+  projectAction = (projectId: string, action: ProjectAction) =>
+    this.write<ProjectActionResult>(`api/projects/${encodeURIComponent(projectId)}`, action, "DELETE");
   createProject = (name: string, template?: ProjectTemplate, options?: CreateProjectOptions) =>
     this.write<Project>("api/projects", {
       name,

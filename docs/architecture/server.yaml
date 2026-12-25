@@ -18,6 +18,9 @@ invariants:
   write permissions, branch protection and run quotas for mutations.
 - GET /api/plugins lists packaged assets and template slugs. Only the registered index.js and optional
   style.css can be served per plugin. Resolve assets within the declared directory, never from a workspace.
+- Local project removal is independent of repository availability. Keep stale entries removable without
+  recreating a missing folder during startup or summary reads. Permanent deletion requires separate
+  confirmation and a matching directory identity. Data-directory servers expose neither local action.
 - Authorize access to the selected project and enforce branch policy before writes. Scratch workspaces use
   separate operation state. Reviews and runs are evaluated for the current head snapshot. Persist jobs before
   streaming events so reconnections can recover history.
@@ -97,6 +100,15 @@ modules:
   - name: merge_pull
     visibility: public
     purpose: Verify branch policy, approvals, passing gates, and rewrite validation before merging a pull request.
+- path: python/talos_ci/server/projects.py
+  responsibility: Authorize repository access and implement project listing, registration and local removal.
+  functions:
+  - name: remove_project
+    visibility: public
+    purpose: Remove a local registry record, optionally deleting a confirmed eligible project directory first.
+  - name: open_repo
+    visibility: public
+    purpose: Hold a reference to an authorized local repository until the request finishes.
 - path: python/talos_ci/server/workspaces.py
   responsibility: Provision isolated scratch workspaces sharing project CAS objects while pinning GC roots and enforcing locks.
   functions:
@@ -130,6 +142,9 @@ tests:
 - path: tests/integration/test_mesh_previews.py
 - path: tests/integration/test_format_scenes.py
 - path: tests/integration/test_native_3d_scenes.py
+- path: tests/integration/test_local_project_actions.py
+- path: tests/integration/test_freecad_analytic_scene.py
+- path: tests/integration/test_solidworks_assembly_limits.py
 - path: tests/integration/test_fluent_scenes.py
 sources:
   python/talos_ci/server/formats.py: Pin authorized format requests to artifact IDs from the verified
@@ -143,10 +158,15 @@ sources:
   python/talos_ci/server/format_fluent.py: Attach known Fluent scalar units and samples to display triangles
     using matching IDs from the explicitly associated case.
   python/talos_ci/server/format_native.py: Dispatch native 3D design scenes, Blender backups, SOLIDWORKS assembly resolution, embedded PNG fallbacks, and STEP Part 21 tessellation.
+  python/talos_ci/server/format_freecad.py: Admit one short-lived analytic FreeCAD tessellator and map timeout, failure and unavailable component states.
+  python/talos_ci/server/format_freecad_worker.py: Read BRep members with optional OpenCascade, applying face orientation and placements under resource limits.
   python/talos_ci/server/format_fusion.py: Validate bounded Fusion archives, extract evidenced archive and
     component identities, and expose strict PNG validation for embedded previews.
   tests/integration/test_format_scenes.py: Check snapshot pinning, hosted permissions, input and path limits,
     source-bound GLB validation, native inspection and the image-only Fusion scene.
+  tests/integration/test_local_project_actions.py: Verify stale registration removal, reopening, folder identity, busy and unsafe paths and permanent deletion.
+  tests/integration/test_freecad_analytic_scene.py: Exercise cached and analytic FreeCAD scenes, kernel availability and worker limits.
+  tests/integration/test_solidworks_assembly_limits.py: Check the aggregate UTF-8 JSON limit before decoding additional SOLIDWORKS assembly parts.
   tests/integration/test_native_3d_scenes.py: Verify native 3D scenes, fallbacks, assembly resolution, STEP Part 21, and companion overrides across upgraded formats.
   tests/integration/test_fluent_scenes.py: Check synthetic Fluent case and data files including zone/field ID
     alignment, stale links, missing values, distinct result frames, phases, scalars and associations, signed
@@ -195,7 +215,10 @@ sources:
   python/talos_ci/server/mesh_merge_routes.py: Expose hosted HTTP endpoints for mesh regions, 3D previews, candidate approval, regeneration, and zip uploads.
   python/talos_ci/server/mesh_merges.py: Coordinate durable hosted branch and PR scratch merges, atomic state persistence, and receipt recovery.
   python/talos_ci/server/models.py: Analyze shared geometry and optionally obtain plugin legality margins.
-  python/talos_ci/server/projects.py: Project discovery and repo-scoped dependencies.
+  python/talos_ci/server/project_registry.py: Register and forget local paths atomically, select the default and discover projects in server mode.
+  python/talos_ci/server/project_files.py: Verify local repository identity, protected paths, lock ownership and pending work before removing the directory tree.
+  python/talos_ci/server/project_mounts.py: Inspect Linux mount IDs or macOS filesystem identities and reject mounted paths.
+  python/talos_ci/server/projects.py: Expose the project API and track active local repository requests until completion.
   python/talos_ci/server/pulls.py: Evaluate reviews, validation runs and merge readiness against the current
     branch tip.
   python/talos_ci/server/references.py: Gate tag mutation, branch rename and recovery history access by project
@@ -256,6 +279,28 @@ length_exceptions:
   tests/integration/test_rules_tracks_gc_sso.py: Hosted policy and retention regression cases share the same
     authenticated server and project fixtures.
 design_notes:
+  python/talos_ci/server/project_registry.py:
+  - Preserve the list of local records in projects.json. Record removed path IDs separately so launching
+    from a forgotten repository does not add it again. Explicit opens and --repo can register it again.
+    Validate the exact root before discovery, run recovery or merge reconciliation to avoid opening an
+    ancestor or creating control directories at missing paths.
+  python/talos_ci/server/projects.py:
+  - Only local loopback callers may remove registrations or delete folders. Resolve the registered ID under
+    the registry lock. Require the exact name and current directory token before permanent deletion. Block
+    active requests and queued or running jobs. Remove the registration only after deletion succeeds.
+  python/talos_ci/server/project_files.py:
+  - Bind confirmation to the path, root change time and both directory device and inode pairs. Walk
+    directories relative to open descriptors without following symlinks. Check protected locations, mount
+    boundaries, nested repositories, shared storage, native locks, outstanding operations and pending jobs.
+    An ordinary symlink inside the worktree can be unlinked without touching its target.
+  - Move the validated folder into a private sibling directory and verify identity again. Use renameat2
+    with RENAME_NOREPLACE on Linux and renameatx_np with RENAME_EXCL on macOS. Remove ordinary files
+    before control metadata. Restore the remaining tree after an error without overwriting a replacement.
+    If restoration fails, report the location of the remaining files. Deleted files cannot be restored.
+  python/talos_ci/server/project_mounts.py:
+  - Compare descriptor mount IDs with the parent on Linux and inspect mountinfo for mounts beneath the root.
+    On macOS use fstatfs for filesystem identity and getmntinfo with MNT_NOWAIT for mount paths. Fail closed on unavailable
+    mount data. Other platforms can forget a registration but cannot erase a directory.
   python/talos_ci/server/formats.py:
   - GET /api/repos/{repo}/formats/inspect delegates to talos_ci.formats.inspect_format. The inspection
     reader owns its input budget and may return unavailable or partial reports. The server checks the
@@ -270,6 +315,15 @@ design_notes:
     or fetch lazy content. Bound input to 64 MiB, active scenes to two per process, and the scene output to
     200,000 triangles, 600,000 vertices and 16 MiB JSON. Unsupported and damaged representations return 422;
     request or output byte limits return 413 and exhausted scene admission returns 503.
+  python/talos_ci/server/format_native.py:
+  - Use verified display caches before considering a same-snapshot SOLIDWORKS part lookup. Charge raw bytes
+    and aggregate part JSON before building the combined scene. Identify identity placement in the warning
+    when no assembly transform is available. A fallback embedded image contains no interactive surfaces.
+  python/talos_ci/server/format_freecad.py:
+  - Request analytic tessellation only when the Rust reader reports a supported BRep without a usable mesh.
+    A separate interpreter loads the optional cad component, passes the original FCStd bytes back to the
+    native reader and returns bounded JSON. The worker requires CPU and address-space limits; cap CPU at
+    ten seconds, address space at 1 GiB and wall time at 25 seconds. A worker failure leaves the server available.
   python/talos_ci/server/format_companions.py:
   - A proprietary source can name a GLB preview through a regular <source>.talos-preview.json file at the
     same snapshot. Require schema talos.preview-link.v1 and exact source_hash, glb_path and glb_hash values.

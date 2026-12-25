@@ -72,6 +72,7 @@ class ServerSettings:
     publication_preflight: bool = field(
         default_factory=lambda: os.environ.get("TALOS_PUBLICATION_PREFLIGHT") != "0"
     )
+    initial_project_explicit: bool = False
 
     @property
     def mode(self) -> str:

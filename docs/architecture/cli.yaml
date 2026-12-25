@@ -199,7 +199,7 @@ sources:
   python/talos_ci/cli/remotes.py: Register remote management, clone, fetch, push, and pull commands. Tag
     summaries read branch and snapshot_id from each transfer report and preserve the JSON response.
   python/talos_ci/cli/replay.py: Collect interactive instructions and drive persistent replay commands.
-  python/talos_ci/cli/server.py: Register login, logout, ui workbench, hosted server, and MCP server commands.
+  python/talos_ci/cli/server.py: Register login, logout, local Workbench, hosted server and MCP commands. Explain the local project removal and deletion choices in ui help.
   python/talos_ci/cli/simulation.py: Register pipeline run, report, worker daemon, and standalone lap simulation commands.
   python/talos_ci/cli/simulation_bisect.py: Render durable bisect progress and run bounded, shell-free
     simulation or command probes in private offline checkouts.
@@ -224,6 +224,8 @@ design_notes:
   - Unknown, candidate and unavailable formats exit 0. A missing path, unknown revision or damaged stored
     content exits 1 through TalosGroup. The command offers no --view option because no reader provides views.
   python/talos_ci/cli/server.py:
+  - Pass the working directory as an implicit initial project. An explicit --repo can reopen a removed
+    path, and takes precedence over implicit discovery.
   - serve describes the default hosted batch capabilities, optional subsets and two experimental
     server settings. ServerSettings reads overrides at startup. They never change the client mode.
   python/talos_ci/cli/remotes.py:

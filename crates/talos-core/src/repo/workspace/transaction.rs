@@ -157,13 +157,7 @@ impl TalosRepo {
     }
 
     pub(in crate::repo) fn write_lock(&self) -> Result<File> {
-        let file = File::options()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(self.common_dir.join("write.lock"))?;
-        fs2::FileExt::lock_exclusive(&file)?;
+        let file = Self::lock_repository(&self.common_dir)?;
         if self.index.workspace_id() != 0
             && !self
                 .index
@@ -179,7 +173,7 @@ impl TalosRepo {
         Ok(file)
     }
 
-    fn recover_workspace(&self) -> Result<()> {
+    pub(in crate::repo) fn recover_workspace(&self) -> Result<()> {
         let dir = self.talos_dir.join("transition");
         if !dir.try_exists()? {
             return Ok(());

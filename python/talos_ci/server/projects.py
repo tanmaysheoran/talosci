@@ -3,154 +3,34 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from collections.abc import Iterator
+from contextlib import nullcontext
+from dataclasses import asdict
 from datetime import UTC, datetime
-from hashlib import sha256
+from ipaddress import IPv6Address, ip_address
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryDirectory
-from threading import RLock
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from talos_ci._native import StorageDurabilityError
 from talos_ci.pipeline.schema import load_pipeline_config
-from talos_ci.server.accounts import NAME
 from talos_ci.server.auth import CurrentUser, require_repo_role
-from talos_ci.server.settings import ServerSettings
-from talos_ci.templates import Template, copy_template, template_path
+from talos_ci.server.project_files import delete_token, erase_project
+from talos_ci.server.project_registry import (
+    Project,
+    ProjectRegistry,
+    active_requests,
+    open_project,
+    registry_lock,
+)
+from talos_ci.server.settings import config_dir
+from talos_ci.templates import Template
 from talos_ci.vcs import TalosRepository
 
 router = APIRouter(prefix="/api", tags=["projects"])
-_registry_lock = RLock()
-
-RESERVED_PROJECT_NAMES: frozenset[str] = frozenset({
-    "api",
-    "ws",
-    "v1",
-    "assets",
-    "new",
-    "settings",
-    "login",
-    "logout",
-    "admin",
-    "account",
-    "health",
-    "static",
-    "favicon.svg",
-    "demo-data.json",
-    "index.html",
-    "robots.txt",
-    "projects",
-    "repos",
-    "session",
-})
-
-
-@dataclass(frozen=True, slots=True)
-class Project:
-    id: str
-    name: str
-    path: Path
-
-
-class ProjectRegistry:
-    def __init__(self, settings: ServerSettings) -> None:
-        self.settings = settings
-        self.default: str | None = None
-        if settings.initial_project is not None and settings.mode == "local":
-            self.default = self.register(settings.initial_project).id
-
-    def list(self) -> list[Project]:
-        if self.settings.data_dir is not None:
-            root = self.settings.data_dir.resolve() / "repos"
-            return [
-                Project(path.name, path.name, path) for path in sorted(root.iterdir())
-                if NAME.fullmatch(path.name) and not path.is_symlink() and (path / ".talos").is_dir()
-            ] if root.is_dir() else []
-        with _registry_lock:
-            try:
-                records = json.loads(self.settings.projects_file.read_text())
-            except FileNotFoundError:
-                return []
-            return [Project(row["id"], row["name"], Path(row["path"])) for row in records]
-
-    def register(self, path: str | Path) -> Project:
-        if self.settings.mode != "local":
-            raise HTTPException(403, "Opening projects by path is only available in local mode.")
-        root = TalosRepository.open(Path(path).expanduser()).root.resolve()
-        project = Project(sha256(str(root).encode()).hexdigest()[:24], root.name, root)
-        with _registry_lock:
-            records = [project, *(p for p in self.list() if p.id != project.id)]
-            dest = self.settings.projects_file
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            tmp = None
-            try:
-                with NamedTemporaryFile(mode="w", dir=dest.parent, delete=False) as handle:
-                    tmp = Path(handle.name)
-                    json.dump([asdict(p) for p in records], handle, default=str, indent=2)
-                tmp.replace(dest)
-            finally:
-                if tmp is not None:
-                    tmp.unlink(missing_ok=True)
-        return project
-
-    def create(
-        self,
-        name: str,
-        template: Template | None = None,
-        *,
-        author: str,
-        description: str | None = None,
-        regulation_profile: str | None = None,
-    ) -> Project:
-        if self.settings.data_dir is None:
-            raise HTTPException(400, "Local projects are opened by path.")
-        if NAME.fullmatch(name) is None:
-            raise HTTPException(400, "Use letters, digits, dots, underscores, or hyphens.")
-        if name.lower() in RESERVED_PROJECT_NAMES:
-            raise HTTPException(400, f"Project name {name!r} is reserved.")
-        parent = self.settings.data_dir.resolve() / "repos"
-        path = parent / name
-        try:
-            source = template_path(template) if template else None
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        with _registry_lock:
-            if path.exists() or path.is_symlink():
-                raise HTTPException(409, "Project already exists.")
-            parent.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(dir=parent, prefix=".new-project-") as temporary:
-                repo = TalosRepository.init(Path(temporary))
-                if source is not None:
-                    repo.set_author_offset(0)
-                    repo.add(copy_template(source, repo.root))
-                    repo.commit(f"Initialize {template} project", author=author)
-                meta: dict = {}
-                if description and description.strip():
-                    meta["description"] = description.strip()
-                if regulation_profile and regulation_profile.strip():
-                    meta["regulation_profile"] = regulation_profile.strip()
-                if meta:
-                    write_project_meta(repo.root, meta)
-                Path(temporary).rename(path)
-        return Project(name, name, path)
-
-    def open(self, project_id: str) -> TalosRepository:
-        for project in self.list():
-            if project.id == project_id:
-                try:
-                    repo = TalosRepository.open(project.path)
-                except StorageDurabilityError:
-                    raise
-                except RuntimeError as exc:
-                    raise HTTPException(404, "Project is no longer available.") from exc
-                if repo.root.resolve() == project.path:
-                    return repo
-                break
-        raise HTTPException(404, "Project not found.")
 
 
 def registry(request: Request) -> ProjectRegistry:
@@ -160,13 +40,27 @@ def registry(request: Request) -> ProjectRegistry:
 def open_repo(
     repo: str, request: Request, user: CurrentUser,
     projects: Annotated[ProjectRegistry, Depends(registry)],
-) -> TalosRepository:
+) -> Iterator[TalosRepository]:
     require_repo_role(request, user, repo, "read")
     started = perf_counter()
-    repository = projects.open(repo)
+    local = projects.settings.mode == "local"
+    with registry_lock if local else nullcontext():
+        repository = projects.open(repo)
+        root = repository.root
+        if local:
+            active_requests[root] = active_requests.get(root, 0) + 1
     if hasattr(request.state, "authentication_seconds"):
         request.state.repository_seconds = perf_counter() - started
-    return repository
+    try:
+        yield repository
+    finally:
+        if local:
+            with registry_lock:
+                remaining = active_requests[root] - 1
+                if remaining:
+                    active_requests[root] = remaining
+                else:
+                    del active_requests[root]
 
 
 Repository = Annotated[TalosRepository, Depends(open_repo)]
@@ -191,24 +85,20 @@ def read_project_meta(root: Path) -> dict:
         return {}
 
 
-def write_project_meta(root: Path, meta: dict) -> None:
-    meta_path = root / ".talos" / "workbench" / "project.json"
-    meta_path.parent.mkdir(parents=True, exist_ok=True)
-    meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-
-
 def _summarize_project(item: Project, request: Request) -> dict:
-    meta = read_project_meta(item.path)
     summary: dict = {
-        "description": meta.get("description") or "",
-        "regulation_profile": meta.get("regulation_profile"),
+        "description": "",
+        "regulation_profile": None,
         "branch_count": 0,
         "latest_snapshot": None,
         "updated_at": None,
         "last_run": None,
     }
     try:
-        repo = TalosRepository.open(item.path)
+        repo = open_project(item)
+        meta = read_project_meta(item.path)
+        summary["description"] = meta.get("description") or ""
+        summary["regulation_profile"] = meta.get("regulation_profile")
         branches = repo.branches()
         summary["branch_count"] = len(branches)
         entries = repo.log(limit=1)
@@ -237,8 +127,12 @@ def _summarize_project(item: Project, request: Request) -> dict:
                 summary["regulation_profile"] = summary.get("regulation_profile")
         if summary["updated_at"] is None and item.path.exists():
             summary["updated_at"] = datetime.fromtimestamp(item.path.stat().st_mtime, UTC).isoformat()
+    except StorageDurabilityError:
+        raise
+    except HTTPException as exc:
+        return {**summary, "error": exc.detail}
     except (RuntimeError, ValueError, OSError) as exc:
-        summary["error"] = str(exc)
+        return {**summary, "error": str(exc)}
 
     try:
         jobs = getattr(request.app.state, "jobs", None)
@@ -253,6 +147,8 @@ def _summarize_project(item: Project, request: Request) -> dict:
     except (RuntimeError, ValueError, OSError):
         summary["last_run"] = None
 
+    if request.app.state.projects.settings.mode == "local" and (token := delete_token(item.path)):
+        summary["delete_token"] = token
     return summary
 
 
@@ -265,21 +161,23 @@ def list_projects(
 ) -> dict:
     accounts = request.app.state.accounts
     user_roles = None if (accounts is None or user.admin) else accounts.roles_for_user(user)
-    records = []
-    for item in projects.list():
-        role = "admin" if user_roles is None else user_roles.get(item.id)
-        if role:
-            record: dict = {"id": item.id, "name": item.name, "role": role}
-            if projects.settings.mode == "local":
-                record["path"] = str(item.path)
-            if summary:
-                record.update(_summarize_project(item, request))
-            records.append(record)
-    return {
-        "projects": records,
-        "default": projects.default or (records[0]["id"] if records else None),
-        "mode": projects.settings.mode,
-    }
+    with registry_lock if projects.settings.mode == "local" else nullcontext():
+        records = []
+        for item in projects.list():
+            role = "admin" if user_roles is None else user_roles.get(item.id)
+            if role:
+                record: dict = {"id": item.id, "name": item.name, "role": role}
+                if projects.settings.mode == "local":
+                    record["path"] = str(item.path)
+                if summary:
+                    record.update(_summarize_project(item, request))
+                records.append(record)
+        default = records[0]["id"] if records else None
+        return {
+            "projects": records,
+            "default": next((row["id"] for row in records if row["id"] == projects.default), default),
+            "mode": projects.settings.mode,
+        }
 
 
 @router.post("/projects", status_code=201)
@@ -318,3 +216,58 @@ def register_project(
         raise
     except (RuntimeError, OSError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+class RemoveProject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["remove", "delete"]
+    confirm_name: str | None = None
+    delete_token: str | None = None
+
+
+def _is_loopback(request: Request) -> bool:
+    try:
+        address = ip_address(request.client.host) if request.client is not None else None
+    except ValueError:
+        return False
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return address is not None and address.is_loopback
+
+
+@router.delete("/projects/{project_id}")
+def remove_project(
+    project_id: str,
+    body: RemoveProject,
+    request: Request,
+    user: CurrentUser,
+    projects: Annotated[ProjectRegistry, Depends(registry)],
+) -> dict:
+    settings = projects.settings
+    if settings.mode != "local":
+        raise HTTPException(403, "Removing local projects is only available in local mode.")
+    if not _is_loopback(request):
+        raise HTTPException(403, "Removing local projects requires a loopback connection.")
+    require_repo_role(request, user, project_id, "admin")
+    with registry_lock:
+        item = next((entry for entry in projects.list() if entry.id == project_id), None)
+        if item is None:
+            raise HTTPException(404, "Project not found.")
+        if body.action == "delete":
+            if item.name != body.confirm_name or not body.delete_token:
+                raise HTTPException(422, "Confirm the exact project name and current folder identity.")
+            if active_requests.get(item.path) or request.app.state.jobs.project_busy(item.id, item.path):
+                raise HTTPException(423, "The project is busy. Try again when its operations finish.")
+            registry_file = settings.projects_file.resolve()
+            protected = [
+                config_dir().resolve(), registry_file, registry_file.with_name("workers.sqlite"),
+            ]
+            if settings.effective_work_dir is not None:
+                protected.append(settings.effective_work_dir)
+            erase_project(item.path, body.delete_token, tuple(protected))
+        try:
+            projects.remove(item.id)
+        except OSError as exc:
+            raise HTTPException(500, "Could not update the local Workbench registry.") from exc
+    return {"id": item.id, "action": body.action}

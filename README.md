@@ -205,7 +205,7 @@ want, or select `all`. Include any extras you want to keep each time you sync.
 | `ci` | VCS | Pipeline runner, gates and generic reports. No solvers |
 | `server` | `ci` | Local or hosted Workbench and API |
 | `mcp` | `ci` | MCP tools for engineering agents |
-| `cad` | VCS | STEP/IGES tessellation |
+| `cad` | VCS | STEP, IGES and uncached FreeCAD BRep tessellation |
 | `fluent` | VCS | Fluent HDF5 mesh and field previews. Install alongside `server` on the Workbench host. |
 | `sso` | `server` | OIDC token verification for single sign-on |
 | `aero` | `ci` | Motorsport plugin: wing geometry, NeuralFoil, examples, design reports |
@@ -296,6 +296,12 @@ npm --prefix web ci
 npm --prefix web run build
 uv run --no-sync talos ui --open
 ```
+
+In local mode, open **Projects** and use the actions on a project card.
+**Remove from Workbench** forgets the folder, even if you already moved or deleted it.
+**Delete project and files** permanently deletes the local folder, including untracked
+files and its Talos history. Check the path and type the project name to confirm.
+Both actions require a loopback connection. File deletion is available on Linux and macOS.
 
 To host projects with the same extra:
 
@@ -415,8 +421,11 @@ capabilities. Format matching ignores the case of the extension.
 
 ### CAD and 3D models
 
-Install `cad` alongside `server` for STEP and IGES previews. Workbench can
-load large binary STL and tessellated CAD models progressively.
+Install `cad` alongside `server` for STEP, IGES and FreeCAD shapes that need
+tessellation. Workbench loads large binary STL and tessellated CAD models
+progressively. Native design previews use the saved geometry in the selected
+snapshot. If only **Embedded image** appears, the file has a usable thumbnail
+but no supported interactive surface. You can [link a GLB export](docs-site/src/content/docs/modelling/models-and-formats.md#link-an-export-or-result).
 
 | Format | Extensions | What you can do |
 | --- | --- | --- |
@@ -424,14 +433,14 @@ load large binary STL and tessellated CAD models progressively.
 | STEP | `.step`, `.stp` | Inspection and adaptive storage. With `cad`, view tessellated geometry, parts and supported face colors. |
 | STEP Part 21 | `.p21` | Inspect schemas, products, units and references. Adaptive storage is available. With `cad`, view tessellated 3D geometry and parts. |
 | IGES | `.iges`, `.igs` | View tessellated geometry and parts with `cad`. |
-| Autodesk Fusion | `.f3d`, `.f3z` | Inspection, native 3D preview from ShapeManager BRep and embedded mesh blobs (including Zstd-compressed archives), embedded PNG fallback, and linked 3D override. |
+| Autodesk Fusion | `.f3d`, `.f3z` | Inspection, native 3D preview from OGS display meshes with saved body colors, supported ShapeManager BRep and embedded mesh blobs (including Zstd-compressed archives), embedded PNG fallback, and linked 3D override. |
 | SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Inspection, native 3D preview from cached display tessellations or Parasolid XT partitions, snapshot-pinned `.sldasm` sibling resolution, PNG/DIB fallback, and linked 3D override. |
 | SOLIDWORKS blocks | `.sldblk` | Recognized. |
-| FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection, native Z-up 3D preview from cached BRep triangulations and BMS meshes, and linked 3D override. |
-| Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including `CustomData` and Principled BSDF colors), adaptive storage for uncompressed blocks, and linked 3D override. |
+| FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection, native Z-up 3D preview from cached BRep triangulations and BMS meshes, tessellation of supported analytic BReps with `cad`, and linked 3D override. |
+| Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including saved Blender 5.x component transforms, `CustomData` and Principled BSDF colors), adaptive storage for uncompressed blocks, and linked 3D override. |
 | Blender backups | `.blend1`, `.blend2`, … | Inspect and view numbered backup files with the Blender reader. |
 | Maya ASCII | `.ma` | Adaptive storage, inspection and direct Y-up display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
-| Maya binary | `.mb` | Adaptive storage, inspection, native Y-up 3D preview for `FOR4` and `FOR8` IFF meshes and primitives, and linked 3D override. |
+| Maya binary | `.mb` | Adaptive storage, inspection, native Y-up 3D preview of supported `FOR4` and `FOR8` static meshes and primitives, and linked 3D override for rigs and unsupported history. |
 | Wavefront OBJ and Stanford PLY | `.obj`, `.ply` | Preview polygon meshes. |
 | Binary glTF | `.glb` | View static glTF 2 geometry, materials and embedded textures. |
 | glTF and FBX | `.gltf`, `.fbx` | Recognized. |

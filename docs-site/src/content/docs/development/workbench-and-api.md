@@ -14,7 +14,7 @@ The server in `python/talos_ci/server/` provides the HTTP and WebSocket API. The
 | `app.py` | `create_app(ServerSettings)`: state, auth middleware, rate limiting, router registration, single-page app hosting |
 | `settings.py` | Frozen `ServerSettings` dataclass, including OIDC and GitHub settings read from `TALOS_*` variables |
 | `auth.py`, `accounts.py`, `sso.py`, `admin.py` | Sessions, personal tokens, repository roles, OIDC and GitHub login, admin users and quotas |
-| `projects.py`, `repos.py`, `files.py`, `writes.py`, `uploads.py` | Project registry, read endpoints, commits, branches, locks, uploads |
+| `projects.py`, `project_registry.py`, `project_files.py`, `project_mounts.py`, `repos.py`, `files.py`, `writes.py`, `uploads.py` | Project registry, read endpoints, commits, branches, locks, uploads |
 | `runs.py`, `run_store.py` | `JobManager`, persistent run history and events, WebSocket streaming |
 | `workers_api.py` | Remote worker pool and leases |
 | `pulls.py`, `collab_store.py`, `webhooks.py` | Pull requests, reviews, comments, webhook delivery |
@@ -43,6 +43,10 @@ Rulebook limits in model analysis and the `fsae_design` report come from the `mo
 - With a `data_dir` and accounts (`talos serve --data DIR --accounts`), the mode is `server`. The app loads an auth provider from the `talos_ci.auth_providers` entry-point group (`password` by default, backed by `DIR/server.sqlite`) and adds the account, admin and sync routers.
 
 Check `settings.mode != "local"` when behavior must differ for hosted projects. For example, hosted writes run in scratch workspaces rather than the user's working tree.
+
+### Local project removal
+
+`DELETE /api/projects/{project_id}` accepts a JSON body over a loopback connection in local mode. Send `{"action":"remove"}` to forget a registration, including a missing folder. Permanent deletion requires `action: "delete"`, the exact project name in `confirm_name` and the `delete_token` from the current `GET /api/projects?summary=1` record. The server resolves the folder from the registry. A changed folder returns `409`; active work can return `423`. Refresh the project list after either action. Permanent deletion requires Linux or macOS.
 
 ## Request handling
 

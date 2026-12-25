@@ -51,6 +51,7 @@ mcp = [
 ]
 fluent = ["h5py>=3.11", "numpy>=2.0.0"]
 cad = [
+    "cadquery-ocp-novtk>=8.0.1.1.0,<9",
     "cascadio>=0.0.16",
     "numpy>=2.0.0",
     "trimesh>=4.4.0",

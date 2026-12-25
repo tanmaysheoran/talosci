@@ -24,10 +24,13 @@ transfer_documentation:
     shell timings that include command startup separate from the hosted measurements.
 invariants:
 - The installer offers fluent separately from server and cad. Base VCS must not require h5py. Python CI
-  tests the optional reader and Web CI exercises the engineering viewer with bounded scene fixtures.
+  tests the optional reader and Web CI exercises the engineering viewer with bounded scene fixtures,
+  checks failure and retry behavior and covers local project actions on the dashboard.
 - Keep the component tables in README.md, docs-site/src/content/docs/start/installation.md and
   docs-site/src/content/docs/development/local-setup.md aligned with pyproject.toml. The fluent
-  extra supplies h5py and NumPy; serving its fields in Workbench also requires server.
+  extra supplies h5py and NumPy; serving its fields in Workbench also requires server. Keep the
+  OpenCascade Python module for analytic FreeCAD tessellation in the optional cad extra alongside
+  the STEP and IGES tools. Cached FreeCAD geometry still works with server alone.
 - The Python CI job runs research.benchmarks.adaptive_history.test_gate with rebuilt bindings on synthetic
   local ZIP histories and validates engineering fixture provenance. The real-file checkout test requires
   TALOS_ADAPTIVE_FIXTURES and runs separately from the synthetic promotion checks.

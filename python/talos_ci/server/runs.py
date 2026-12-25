@@ -14,7 +14,8 @@ from fastapi import HTTPException
 from talos_ci._native import StorageDurabilityError
 from talos_ci.pipeline.runner import run_pipeline
 from talos_ci.pipeline.schema import PipelineConfig
-from talos_ci.server.projects import ProjectRegistry
+from talos_ci.server.project_files import repository_present, run_database
+from talos_ci.server.project_registry import ProjectRegistry, registry_lock
 from talos_ci.server.run_store import TERMINAL_STATES, RunStore
 from talos_ci.server.storage_errors import describe_storage_failure
 from talos_ci.server.webhooks import schedule_repo_webhooks
@@ -80,17 +81,21 @@ class JobManager:
                 self._loop.call_soon_threadsafe(active.changed.set)
 
     def store(self, root: Path) -> RunStore:
-        resolved = Path(root).resolve()
-        with self._stores_lock:
-            existing = self._stores.get(resolved)
-            if existing is None:
-                existing = RunStore(resolved)
-                self._stores[resolved] = existing
+        with registry_lock, self._stores_lock:
+            db_path = run_database(root)
+            if not repository_present(root) or db_path.parent.is_symlink() or db_path.is_symlink():
+                raise FileNotFoundError("Project run storage is unavailable.")
+            existing = self._stores.get(root)
+            if existing is None or not existing.db_path.is_file():
+                existing = RunStore(root)
+                self._stores[root] = existing
             return existing
 
     def recover(self, registry: ProjectRegistry) -> int:
         recovered = 0
         for proj in registry.list():
+            if not repository_present(proj.path) or not run_database(proj.path).is_file():
+                continue
             try:
                 recovered += self.store(proj.path).recover_interrupted()
             except Exception:
@@ -98,10 +103,17 @@ class JobManager:
         return recovered
 
     def latest_for_repo(self, repo_id: str, root: Path) -> dict[str, Any] | None:
+        if not repository_present(root) or not run_database(root).is_file():
+            return None
         try:
             return self.store(root).latest_run()
         except (RuntimeError, ValueError, OSError):
             return None
+
+    def project_busy(self, repo: str, root: Path) -> bool:
+        return any(job.root == root for job in self.active_jobs.copy().values()) or (
+            self.worker_pool is not None and self.worker_pool.has_active_jobs(repo)
+        )
 
     def start(
         self,

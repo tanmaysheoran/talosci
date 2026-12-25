@@ -60,7 +60,7 @@ modules:
   functions:
   - name: _design_scene
     visibility: private
-    purpose: Dispatch blend, ma, mb, cdb, fcstd, sldprt, sldasm, slddrw, f3d, and f3z on immutable bytes and return bounded JSON.
+    purpose: Dispatch immutable design bytes and return bounded JSON. The FreeCAD worker can pass a tessellation callback for analytic BReps.
   - name: _design_preview_png
     visibility: private
     purpose: Extract validated embedded PNG preview bytes from SOLIDWORKS or Fusion inputs off the GIL.
@@ -161,7 +161,7 @@ tests:
 - path: tests/test_acquisition.py
 - path: tests/test_optional_components.py
 sources:
-  crates/talos-py/src/design_scene.rs: Dispatch inert scene readers off the GIL and bound serialized JSON before returning it.
+  crates/talos-py/src/design_scene.rs: Run native readers off the GIL, reacquire it for optional FreeCAD face tessellation and bound JSON output.
   crates/talos-py/src/mesh_preview.rs: Validate preview budgets and serialize stored and standalone surfaces to JSON or packed arrays.
   crates/talos-py/src/outgoing.rs: Validate provided layout bytes through the native selector and return deduplicated chunk identities to the sender.
   crates/talos-py/src/acquisition.rs: Own a single-consumer native acquisition, convert typed keys, pages and probe results and release state on failure, cancellation and finish.
@@ -185,7 +185,7 @@ sources:
   crates/talos-py/src/workspace_history.rs: Bind linked checkout, historical queries, sparse rules, graph
     rebase, and resumable bisect; the owned probe lease releases its operating-system lock when dropped.
   python/talos_ci/__init__.py: TalosCI version control and optional simulation tooling for engineering models.
-  python/talos_ci/_optional.py: Check optional modules lazily, including h5py and NumPy for Fluent scenes, and distinguish
+  python/talos_ci/_optional.py: Check optional modules lazily, including OCP for analytic FreeCAD shapes and h5py for Fluent, and distinguish
     local plugin setup from host-only installs.
   python/talos_ci/changes.py: Wrap workspace diff, patch staging, reset, restore, rm, mv, and stash native bindings.
   python/talos_ci/mesh_merge.py: Wrap grouped OpenFOAM mesh merge review, preview, region resolution, and export bindings.

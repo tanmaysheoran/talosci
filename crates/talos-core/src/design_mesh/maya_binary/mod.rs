@@ -1,32 +1,38 @@
+mod connections;
 mod iff;
 mod mesh;
 mod nodes;
 
 #[cfg(test)]
+#[path = "iff_tests.rs"]
+mod iff_tests;
+#[cfg(test)]
 mod tests;
 
 use super::geom::{
-    apply, box_mesh, cone_mesh, cross3, cylinder_mesh, det3, dot3, from_trs, linear_to_srgb, mul,
-    normalize3, plane_mesh, sphere_mesh, torus_mesh, triangulate_ring, Mat4, IDENTITY,
+    box_mesh, cone_mesh, cross3, cylinder_mesh, dot3, from_trs, linear_to_srgb, mul, normalize3,
+    plane_mesh, sphere_mesh, torus_mesh, Mat4, IDENTITY,
 };
 use super::{Result, Scene, MAX_INPUT, MAX_TRIANGLES, MAX_VERTICES};
 use iff::cm_in_unit;
-use mesh::{decode_mesh, MeshData};
+use mesh::{emit_mesh, MeshData};
 use nodes::{Document, Node, NodeKind, NEUTRAL_COLOR};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 const PROVENANCE: &str = "Maya Binary IFF: static meshes, transforms and shader properties";
 const INERT_WARNING: &str =
     "Maya scripts and external references are inert and were not evaluated.";
 const MAX_SUBDIV: usize = 512;
+const MAX_DAG_DEPTH: usize = 256;
+const MAX_DAG_PATH_BYTES: usize = 32 * 1024 * 1024;
 
 /// Extract a bounded static engineering scene from a Maya binary scene file.
 pub fn scene(bytes: &[u8]) -> Result<Value> {
     let (root_body, wide) = iff::parse_root(bytes)?;
     let mut doc = nodes::parse_document(root_body, wide)?;
     resolve_parents(&mut doc.nodes)?;
-    nodes::resolve_connections(&mut doc);
+    connections::resolve(&mut doc);
     if !doc.has_header {
         return Err("the Maya binary header group is missing".into());
     }
@@ -48,79 +54,15 @@ pub fn scene(bytes: &[u8]) -> Result<Value> {
     }
     if !scene.has_geometry() {
         return Err(if omitted {
-            "Maya shapes without stored or supported static topology were omitted".into()
+            "visible Maya shapes without supported final stored topology were omitted; holes and unevaluated history are unsupported".into()
         } else {
             "no supported visible Maya mesh was found".into()
         });
     }
+    if omitted {
+        scene.warn("Visible Maya shapes without supported final stored topology were skipped; unevaluated history and polygon holes are not emitted.");
+    }
     scene.finish()
-}
-
-fn emit_mesh(
-    doc: &Document<'_>,
-    node_idx: usize,
-    world: Mat4,
-    unique_id: String,
-    scene: &mut Scene,
-) -> Result<bool> {
-    let Some(data) = decode_mesh(doc, node_idx)? else {
-        return Ok(false);
-    };
-    let node = &doc.nodes[node_idx];
-    let (color, material, shader_name, group_name) = resolve_shading(doc, node_idx);
-    let (src_v, src_f) = (data.positions.len(), data.faces.len());
-    let world_pts: Vec<[f64; 3]> = data.positions.iter().map(|&p| apply(world, p)).collect();
-    if world_pts.iter().flatten().any(|&v| !(v as f32).is_finite()) {
-        return Err("non-finite Maya world vertex coordinate".into());
-    }
-    let flip = det3(&world) < 0.0;
-    let first_tri = scene.triangle_count();
-    let mut mapped: HashMap<usize, u32> = HashMap::new();
-    for face in &data.faces {
-        let ring: Vec<[f64; 3]> = face.iter().map(|&i| world_pts[i]).collect();
-        for [a, b, c] in triangulate_ring(&ring)? {
-            let tri = if flip {
-                [face[a], face[c], face[b]]
-            } else {
-                [face[a], face[b], face[c]]
-            };
-            let mut out = [0u32; 3];
-            for k in 0..3 {
-                out[k] = match mapped.get(&tri[k]) {
-                    Some(&id) => id,
-                    None => {
-                        let id = scene.vertex(world_pts[tri[k]], Some(color))?;
-                        mapped.insert(tri[k], id);
-                        id
-                    }
-                };
-            }
-            scene.triangle(out)?;
-        }
-    }
-    if scene.triangle_count() == first_tri {
-        return Ok(false);
-    }
-    let mut props = Map::new();
-    if let Some(version) = doc.header.version.as_deref() {
-        props.insert("maya_version".into(), json!(version));
-    }
-    props.insert("dag_path".into(), json!(node.dag_path));
-    props.insert("node_type".into(), json!("mesh"));
-    props.insert("source_vertices".into(), json!(src_v));
-    props.insert("source_faces".into(), json!(src_f));
-    if let Some(n) = shader_name {
-        props.insert("shader".into(), json!(n));
-    }
-    if let Some(n) = group_name {
-        props.insert("shading_group".into(), json!(n));
-    }
-    if let Some(n) = data.generator {
-        props.insert("generator".into(), json!(n));
-    }
-    let name = non_empty(&node.name).unwrap_or_else(|| "mesh".into());
-    scene.object(unique_id, name, first_tri, material, props)?;
-    Ok(true)
 }
 
 fn non_empty(raw: &str) -> Option<String> {
@@ -174,17 +116,40 @@ fn resolve_parents(nodes: &mut [Node<'_>]) -> Result<()> {
             .or_else(|| by_name.get(leaf))
             .copied();
     }
+    let mut total_path_bytes = 0usize;
     for i in 0..nodes.len() {
-        let (mut parts, mut cur) = (vec![nodes[i].name.clone()], nodes[i].parent_idx);
-        while let Some(p) = cur {
-            if parts.len() > nodes.len() {
+        let mut chain = Vec::new();
+        let mut visited = HashSet::new();
+        let mut current = Some(i);
+        let mut path_bytes = 1usize;
+        while let Some(index) = current {
+            if !visited.insert(index) {
                 return Err("Maya DAG contains a cyclic parent hierarchy".into());
             }
-            parts.push(nodes[p].name.clone());
-            cur = nodes[p].parent_idx;
+            if chain.len() >= MAX_DAG_DEPTH {
+                return Err("Maya DAG parent depth exceeded".into());
+            }
+            let node = &nodes[index];
+            path_bytes = path_bytes
+                .checked_add(node.name.len())
+                .and_then(|bytes| bytes.checked_add(usize::from(!chain.is_empty())))
+                .ok_or("Maya DAG path storage overflow")?;
+            chain.push(index);
+            current = node.parent_idx;
         }
-        parts.reverse();
-        nodes[i].dag_path = format!("|{}", parts.join("|"));
+        total_path_bytes = total_path_bytes
+            .checked_add(path_bytes)
+            .filter(|&bytes| bytes <= MAX_DAG_PATH_BYTES)
+            .ok_or("Maya DAG path storage budget exceeded")?;
+        let mut path = String::with_capacity(path_bytes);
+        path.push('|');
+        for &index in chain.iter().rev() {
+            if path.len() > 1 {
+                path.push('|');
+            }
+            path.push_str(&nodes[index].name);
+        }
+        nodes[i].dag_path = path;
     }
     Ok(())
 }

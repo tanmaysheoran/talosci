@@ -106,7 +106,7 @@ sources:
   crates/talos-core/src/repo/integrity/metadata.rs: Enumerate index and workspace roots, validate HEAD and ref targets, and read legacy tracking and local publication evidence.
   crates/talos-core/src/repo/linked_trees.rs: Register workspaces, route shared metadata and check branch
     occupancy under the writer lock.
-  crates/talos-core/src/repo/locks.rs: Acquire and release explicit editing locks with owner checks.
+  crates/talos-core/src/repo/locks.rs: Serialize path lock acquisition and release with repository writes and verify lock ownership.
   crates/talos-core/src/repo/mod.rs: Own the stores, index, audit handle and configuration behind TalosRepo.
   crates/talos-core/src/repo/settings.rs: Resolve user identity, lock ownership and project configuration overrides.
   crates/talos-core/src/repo/tests.rs: Verify end-to-end Rust VCS workflows including branches, diffs, locks, merges, and GC.
@@ -126,6 +126,10 @@ safety:
 length_exceptions:
   crates/talos-core/src/repo/integrity.rs: Graph traversal, access classification and layout verification share the read-only check state and one error report.
 design_notes:
+  crates/talos-core/src/repo/lifecycle.rs:
+  - Resolve the common directory and acquire its writer lock before opening writable stores. Recheck the
+    locator while locked. On Unix compare the held descriptor with the named lock after waiting so that
+    deletion or replacement cannot strand a writer on the old inode.
   crates/talos-core/src/repo/config.rs:
   - Treat legacy locks owned by the repo's default_author as the current user's own when the user has since
     configured `[user]` name/email.

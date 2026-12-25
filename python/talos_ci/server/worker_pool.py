@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from fastapi import HTTPException
+
 from talos_ci.server.sqlite_store import SqliteStore
 from talos_ci.server.sqlite_store import now_iso as _now_iso
 
@@ -312,6 +314,13 @@ class WorkerPoolStore(SqliteStore):
                     (worker_id, run_id),
                 )
 
+    def has_active_jobs(self, repo: str) -> bool:
+        with self._lock, self._connect() as db:
+            return db.execute(
+                "SELECT 1 FROM remote_jobs WHERE repo = ? AND state IN ('queued', 'running') LIMIT 1",
+                (repo,),
+            ).fetchone() is not None
+
     def reap_expired_leases(self, jobs_manager: Any, projects: Any) -> int:
         now_ts = _now_ts()
         now_iso = _now_iso()
@@ -353,7 +362,7 @@ class WorkerPoolStore(SqliteStore):
                     },
                 )
                 jobs_manager.notify_run(item["run_id"], terminal=True)
-            except (RuntimeError, OSError, KeyError):
+            except (HTTPException, RuntimeError, OSError, KeyError):
                 pass
         return len(expired)
 

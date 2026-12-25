@@ -103,6 +103,12 @@ fn malformed_or_unsupported_topology_does_not_become_geometry() {
 }
 
 #[test]
+fn maya_build_version_header_is_accepted() {
+    let source = PLANE.replacen("Maya ASCII 2024", "Maya ASCII 2018ff08", 1);
+    assert!(scene(source.as_bytes()).is_ok());
+}
+
+#[test]
 fn concave_faces_are_triangulated_instead_of_filling_the_notch() {
     let points = [
         [0., 0., 0.],

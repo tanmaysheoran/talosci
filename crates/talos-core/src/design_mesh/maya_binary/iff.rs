@@ -251,9 +251,6 @@ pub(super) fn parse_chunks<'a>(
             .ok_or("truncated Maya binary chunk header")?;
         let tag = [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]];
         let size = if wide {
-            if bytes[at + 4..at + 8] != [0, 0, 0, 0] {
-                return Err("non-zero reserved bytes in Maya FOR8 chunk header".into());
-            }
             usize::try_from(read_u64_be(&bytes[at + 8..at + 16]))
                 .map_err(|_| "Maya FOR8 chunk length overflows platform size")?
         } else {

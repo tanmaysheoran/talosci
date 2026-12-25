@@ -43,7 +43,7 @@ fn idx(s: &serde_json::Value) -> Vec<u64> {
         .map(|v| v.as_u64().unwrap())
         .collect()
 }
-fn build_cfb(files: &[(&str, &[u8])]) -> Vec<u8> {
+pub(super) fn build_cfb(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut nodes: Vec<(String, u8, [u32; 5])> =
         vec![("Root Entry".into(), 5, [NONE, NONE, NONE, END, 0])];
     let mut dirs = BTreeMap::<(usize, String), usize>::new();
@@ -129,7 +129,7 @@ fn build_cfb(files: &[(&str, &[u8])]) -> Vec<u8> {
     }
     [hdr.as_slice(), sectors.as_slice()].concat()
 }
-fn build_blocks(streams: &[(&str, &[u8])], rot: u32) -> Vec<u8> {
+pub(super) fn build_blocks(streams: &[(&str, &[u8])], rot: u32) -> Vec<u8> {
     let mut out = Vec::new();
     for &(name, raw) in streams {
         let mut e = DeflateEncoder::new(Vec::new(), Compression::fast());
@@ -266,7 +266,7 @@ fn parasolid_xt_cube_faces_fallback() {
 }
 #[test]
 fn slddrw_no_3d_and_preview_png_and_dib_conversion() {
-    let idat = zlib_pack(&[0, 255, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 255, 0]);
+    let idat = zlib_pack(&[0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 255, 0, 0]);
     let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
     for (k, d) in [
         (b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0][..]),

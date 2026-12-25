@@ -48,8 +48,8 @@ def create_app(
 ) -> FastAPI:
     if not isinstance(settings, ServerSettings):
         settings = (
-            ServerSettings(initial_project=settings, static_dir=static_dir)
-            if static_dir is not None else ServerSettings(initial_project=settings)
+            ServerSettings(initial_project=settings, initial_project_explicit=True, static_dir=static_dir)
+            if static_dir is not None else ServerSettings(initial_project=settings, initial_project_explicit=True)
         )
 
     @asynccontextmanager

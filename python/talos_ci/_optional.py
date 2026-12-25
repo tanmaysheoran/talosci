@@ -16,7 +16,7 @@ _MODULES = {
     "server": (*_CI, "fastapi", "uvicorn", "argon2", "multipart", "websockets"),
     "mcp": (*_CI, "mcp", "fastapi", "websockets"),
     "sso": (*_CI, "fastapi", "uvicorn", "argon2", "multipart", "websockets", "jwt", "cryptography"),
-    "cad": ("cascadio", "numpy", "trimesh"),
+    "cad": ("cascadio", "numpy", "trimesh", "OCP"),
     "fluent": ("h5py", "numpy"),
 }
 _MODULES["motorsport"] = tuple(
@@ -26,7 +26,7 @@ _MODULES["all"] = tuple(dict.fromkeys(name for names in _MODULES.values() for na
 PLUGIN_EXTRAS = frozenset({"aero", "lapsim", "openfoam", "motorsport", "all"})
 
 COMPONENTS = {
-    "cad": "STEP and IGES tools",
+    "cad": "STEP and IGES tools; FreeCAD BRep previews",
     "fluent": "Fluent HDF5 mesh and result previews in Workbench",
     "ci": "Simulation pipelines and reports",
     "server": "Workbench server and browser UI (needs Node.js 22+ and npm)",

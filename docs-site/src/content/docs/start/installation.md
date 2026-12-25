@@ -58,7 +58,7 @@ Every extra includes the base VCS. Pass `--extra` once for each component you wa
 | `ci` | VCS | Pipeline runner, gates and generic reports. No solvers |
 | `server` | `ci` | Local or hosted Workbench and API |
 | `mcp` | `ci` | MCP tools for engineering agents |
-| `cad` | VCS | STEP/IGES tessellation |
+| `cad` | VCS | STEP, IGES and uncached FreeCAD BRep tessellation |
 | `fluent` | VCS | Fluent HDF5 boundary and field decoding. Install alongside `server` on the Workbench host. |
 | `sso` | `server` | OIDC token verification for single sign-on |
 | `aero` | `ci` | Motorsport plugin: wing geometry, NeuralFoil, aero maps, examples and design reports |

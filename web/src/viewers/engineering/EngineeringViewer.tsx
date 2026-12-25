@@ -11,6 +11,7 @@ type Preview = { scene?: FormatScene; glb?: ArrayBuffer };
 const SAMPLE_FORMAT = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 7 });
 const SCIENTIFIC_FORMAT = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 7 });
 const DIMENSION_FORMAT = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
+const LINKED_GLB_PATH = /\.(?:blend\d*|ma|mb|cdb|fcstd|sld(?:prt|asm|drw)|f3[dz]|p21)$/i;
 
 function Inspection({ report }: { report: FormatReport }) {
   const {
@@ -176,6 +177,7 @@ function EngineeringPreview({ preview: { scene, glb }, theme }: { preview: Previ
 export default function EngineeringViewer({ client, repo, resource: { report }, theme }: ViewerProps<FileDescriptorResource>) {
   const [result, setResult] = useState<{ preview?: Preview; error?: string }>({});
   const [attempt, setAttempt] = useState(0);
+  const canLinkNativeGlb = LINKED_GLB_PATH.test(report.path);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -203,6 +205,16 @@ export default function EngineeringViewer({ client, repo, resource: { report }, 
     {result.preview ? <EngineeringPreview key={`${report.snapshot}:${report.path}:${attempt}`} preview={result.preview} theme={theme} />
       : <div className="file-content">
         <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading engineering scene…"}</p>
+        {result.error && canLinkNativeGlb && <div className="engineering-preview-help">
+          <p>For eligible formats, commit a separate JSON descriptor named <code>{report.path}.talos-preview.json</code>
+            beside the source. It points to a GLB in the same snapshot and pins both files by content hash.
+            A linked GLB is interactive geometry; an embedded image remains a static preview.</p>
+          <p>Descriptor example</p>
+          <pre>{'{"schema":"talos.preview-link.v1","source_hash":"…","glb_path":"…","glb_hash":"…"}'}</pre>
+          <a href="https://docs.talosci.com/modelling/models-and-formats/#link-an-export-or-result" target="_blank" rel="noreferrer">
+            Read the linked GLB guide
+          </a>
+        </div>}
         {result.error && <button type="button" className="btn btn-sm" onClick={() => setAttempt((value) => value + 1)}>Retry preview</button>}
       </div>}
     <Inspection report={report} />
