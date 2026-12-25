@@ -139,6 +139,7 @@ See [Moving and verifying releases](/handbook/interchange/) for examples, compat
 
 | Command | Purpose |
 | --- | --- |
+| `talos inspect <path> [--rev REV] [--json]` | Read format evidence, units, references and warnings from a committed file. Defaults to `HEAD`. |
 | `talos mesh inspect <path>` | Show the stored layout for a mesh artifact |
 | `talos mesh verify <path>` | Verify recovery of the stored artifact |
 | `talos mesh canonicalize <in_stl> <out_stl>` | Write a canonicalized STL representation |

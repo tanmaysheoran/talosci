@@ -401,6 +401,10 @@ stay the same. For `talos fsck`, set `TMPDIR` outside the repository if needed;
 verifying OpenFOAM topology deltas still requires space for the base files,
 patch and sibling outputs.
 
+Run `talos inspect PATH --rev HEAD` to check the format, units and dependencies of a
+committed engineering file. Use `--json` for the full report, including warnings
+and partial results. See [formats and codecs](docs-site/src/content/docs/reference/formats.md).
+
 To try **adaptive storage** for design archives, run `talos config codec.adaptive true`
 before adding files. Talos compares the cost of new chunks and their layout
 against ordinary chunking. The archive stays byte-exact and readable through

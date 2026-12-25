@@ -34,6 +34,15 @@ impl NativeRepo {
         self.call_json(|r| r.mesh_preview(path_or_hash, max_triangles))
     }
 
+    #[pyo3(signature = (path, rev="HEAD"))]
+    fn inspect_format_json(&self, py: Python<'_>, path: &str, rev: &str) -> PyResult<String> {
+        py.allow_threads(|| {
+            let limits = talos_core::formats::Limits::default();
+            let source = self.call(|r| r.load_inspection_source(rev, path, &limits))?;
+            json(&source.inspect())
+        })
+    }
+
     fn audit_verify_json(&self) -> PyResult<String> {
         self.call_json(|r| r.audit_verify())
     }

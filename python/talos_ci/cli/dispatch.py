@@ -27,6 +27,7 @@ COMMANDS = {
     "simulation": ("run", "circuits", "report"),
     "simulation_bisect": (),
     "workspace": ("init", "status", "add", "checkout", "hydrate", "lock", "unlock"),
+    "formats": ("inspect",),
     "workspace_history": ("blame", "parameter-history", "grep"),
 }
 GROUPS = {

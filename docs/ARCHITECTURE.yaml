@@ -39,7 +39,7 @@ planning_references:
     dependencies: [storage, mesh, polymesh, repository, workspace, bindings, cli, server, workers, workbench]
     status: Design and release criteria. Check the owning subsystems for supported readers and writers.
   engineering_formats:
-    status: Proposed. For current support follow artifact_ingest, mesh_preview and step_iges_preview below.
+    status: See format_inspection for implemented readers. Catalog entries describe intended coverage.
     common_plan: future enhancement plans/codec/README.md
     lookup: future enhancement plans/codec/extensions.md
     inspection: future enhancement plans/codec/inspection.md
@@ -148,10 +148,15 @@ subsystems:
     document: architecture/cuda.yaml
     inventory: architecture/cuda.symbols.yaml
     dependencies: []
+  formats:
+    document: architecture/formats.yaml
+    inventory: architecture/formats.symbols.yaml
+    dependencies: [repository, storage, mesh]
   bindings:
     document: architecture/bindings.yaml
     inventory: architecture/bindings.symbols.yaml
     dependencies:
+    - formats
     - repository
     - workspace
     - merge
@@ -211,6 +216,12 @@ subsystems:
     task_wrap_up: ../AGENTS.md#wrap-up
     dependencies: []
 flows:
+  format_inspection:
+  - cli
+  - bindings
+  - formats
+  - repository
+  - storage
   adaptive_storage:
   - cli
   - bindings

@@ -38,6 +38,17 @@ talos commit -m "Revised mesh"
 
 Clients that read or restore a repository need support for every layout it references. A client that does not understand `ugrid-v1` or `polymesh-delta-v1` cannot restore those artifacts even though it may read the rest of the repository.
 
+## Inspect a revision
+
+```bash
+talos inspect assembly.step
+talos inspect results/room.dat.h5 --rev main --json
+```
+
+`talos inspect` reads a committed file. The `talos.inspection.v1` report includes the resolved snapshot, format evidence, units when known, references and warnings. A **candidate** needs more evidence. A **partial** report can identify the format while omitting unsupported records. A missing local object, a link or an input over the 256 MiB inspection limit can leave only name hints. The command never opens a vendor application or follows a dependency outside the snapshot.
+
+Built-in readers cover binary and ASCII STL, STEP Part 21, Gmsh, FreeCAD, Fusion design archives, Blender, Maya ASCII and binary, Ansys Workbench projects and supported legacy or HDF5 Fluent layouts. SOLIDWORKS part, assembly and drawing reports describe container evidence; the file suffix supplies the proposed document role. `talos mesh inspect` reports storage details separately.
+
 ## Recognized and previewed formats
 
 The Workbench can tessellate STEP and IGES files for inspection with OpenCASCADE, show assembly parts, and preview polygonal OBJ and PLY files. Tessellation and previews are display surfaces; the original CAD file stays unchanged in the store.
@@ -45,7 +56,7 @@ The Workbench can tessellate STEP and IGES files for inspection with OpenCASCADE
 The VCS also recognizes SolidWorks parts, assemblies, blocks and drawings, IGES, Blender, FBX, glTF/GLB, CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy `.msh`), Gmsh and VTK XML families. They receive typed artifacts and explicit conflict resolution.
 
 :::caution
-Recognition alone does not mean Talos has a native parser or specialized codec for that format. Unsupported files are preserved losslessly through raw storage, not decoded and rebuild from their vendor model.
+An artifact can have a recognized type even when no reader can display it. Talos can store and restore the original bytes in either case.
 :::
 
 ## Compatibility checklist

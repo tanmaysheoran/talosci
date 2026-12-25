@@ -33,6 +33,12 @@ modules:
   - name: NativeRepo::_stored_lengths
     visibility: private
     purpose: Take a blob kind and a list of lowercase hexadecimal hashes and return optional stored byte lengths.
+- path: python/talos_ci/formats.py
+  responsibility: Expose snapshot-pinned format inspection to Python callers of an open repository.
+  functions:
+  - name: inspect_format
+    visibility: public
+    purpose: Return the decoded talos.inspection.v1 report for a stored path at a revision.
 - path: python/talos_ci/vcs.py
   responsibility: Provide the typed TalosRepository Python facade composing workspace, reference, change, and replay mixins.
   types:
@@ -137,7 +143,9 @@ sources:
   crates/talos-py/src/lib.rs: Define NativeRepo guard and error mapping, global configuration, and native module registration including blob sizes.
   crates/talos-py/src/mesh_merge.rs: Bind grouped OpenFOAM mesh merge, preview, region resolution, and approval methods to PyO3.
   crates/talos-py/src/recovery.rs: Bind revision resolution, tags, reflog, branch tracking, and strategy merges to PyO3.
-  crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, and audit ledger methods to PyO3.
+  crates/talos-py/src/storage.rs: Bind config, GPU preferences, GC, mesh inspection, format inspection and audit
+    ledger methods to PyO3.
+  python/talos_ci/formats.py: Decode native format inspection reports and explain when the native module is too old.
   crates/talos-py/src/installation.rs: Bound and borrow the immutable chunk page and return ordered outcomes or the first rejected member.
   crates/talos-py/src/publication.rs: Collect the repository's own hosted inventory through the guarded native handle.
   crates/talos-py/src/sync.rs: Bind remotes, raw blob transfer, inventory collection, and CAS branch updates to PyO3.
@@ -160,6 +168,9 @@ length_exceptions:
   python/talos_ci/vcs.py: The public repository facade keeps existing method signatures and native handle ownership
     together.
 design_notes:
+  crates/talos-py/src/storage.rs:
+  - NativeRepo::inspect_format_json releases the GIL and holds the repository guard only while the pinned
+    bytes and tree paths load. Parsing runs on the detached SnapshotSource, so a slow file blocks no other caller.
   crates/talos-py/src/installation.rs:
   - Check the Python list length before allocating. Hold each immutable bytes object separately
     through allow_threads so replacing list members cannot invalidate the borrowed frame slices.

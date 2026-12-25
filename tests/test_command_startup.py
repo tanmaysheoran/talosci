@@ -15,7 +15,7 @@ INVENTORY = [
     *("archive", "branch", "switch", "reflog", "tag", "push", "pull"),
     *("clone", "fetch", "rebase", "revert", "cherry-pick", "ui", "serve"),
     *("export-demo", "run", "circuits", "report", "init", "status", "add"),
-    *("checkout", "hydrate", "lock", "unlock", "blame", "parameter-history"),
+    *("checkout", "hydrate", "lock", "unlock", "inspect", "blame", "parameter-history"),
     *("grep", "mesh", "mcp", "audit", "remote", "server", "worker", "git"),
     *("bundle", "patch", "extension", "signature", "submodule", "bisect"),
     *("worktree", "sparse-checkout"),
@@ -87,7 +87,7 @@ def test_inventory_and_order():
         assert list(root.commands[name].commands) == children.split()
     assert list(root.commands["server"].commands["user"].commands) == ["add"]
     assert root.commands["remote"].commands["ssh-serve"].hidden
-    assert sum(1 for _ in walk(root)) == 109
+    assert sum(1 for _ in walk(root)) == 110
 
 
 def test_deferred_help_matches_eager_registration(script):
@@ -117,7 +117,7 @@ def walk(command, path):
     return 1 + sum(walk(c, [*path, n]) for n, c in getattr(command, "commands", {}).items())
 print(walk(root, []))
 """)
-    assert output.strip() == "109"
+    assert output.strip() == "110"
 
 
 @pytest.mark.parametrize(

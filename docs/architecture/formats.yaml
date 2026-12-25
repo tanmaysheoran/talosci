@@ -1,0 +1,109 @@
+schema_version: 1
+subsystem: formats
+purpose: Identify engineering formats from structural evidence and report bounded metadata for inspection.
+invariants:
+- Format identifiers belong to talos.inspection.v1. They never replace stored artifact kinds, affect merge
+  policy or change which codec a reader needs. A suffix is a candidate signal. Confirmation requires
+  evidence from the input or from the pinned project structure.
+- Resolve a revision once. Read only ordinary local content within the size budget. A withheld link,
+  lazy input or oversized file yields an unavailable report. Recompute content identity before parsing.
+  Treat a mismatch as an integrity error. Detach inspection from the repository guard.
+- Parse data without executing embedded code, resolving network paths, extracting archives to disk or
+  traversing the working tree. References describe paths within the inspected snapshot. A material,
+  reference or preview listed by a reader need not have usable display geometry.
+- Bound record size, nesting, number of nodes, references, archive depth and cumulative expansion. Use
+  limits and explicit warnings for unsupported data. Keep evidence separate from presentation.
+modules:
+- path: crates/talos-core/src/formats/snapshot.rs
+  responsibility: Pin a snapshot file and its local references without fetching missing content.
+  functions:
+  - name: TalosRepo::load_inspection_source
+    visibility: public
+    purpose: Resolve and verify one stored file at a revision.
+  - name: TalosRepo::inspect_format_at_rev
+    visibility: public
+    purpose: Inspect one snapshot path with the default resource limits.
+  types:
+  - name: SnapshotSource
+    kind: struct
+    purpose: Own verified input or a reason it was withheld after the repository guard is released.
+    methods:
+    - name: inspect
+      visibility: public
+      purpose: Attach immutable source identity to the independent inspection result.
+- path: crates/talos-core/src/formats/registry.rs
+  responsibility: Dispatch bounded probes and disambiguate competing structural findings.
+  functions:
+  - name: inspect_bytes
+    visibility: public
+    purpose: Inspect a complete byte slice with caller-selected resource limits.
+  - name: inspect_name
+    visibility: public
+    purpose: Report name hints when the file cannot be inspected.
+tests:
+- path: crates/talos-core/tests/format_inspection/main.rs
+- path: tests/test_format_inspection.py
+sources:
+  crates/talos-core/src/formats/mod.rs: Expose public inspection types and read-only reader entry points.
+  crates/talos-core/src/formats/input.rs: Check stream offsets and charge expansion, record, count and time budgets.
+  crates/talos-core/src/formats/metadata.rs: Model typed facts reported by each family of readers.
+  crates/talos-core/src/formats/probe.rs: Match case-insensitive suffixes and bounded file prefixes.
+  crates/talos-core/src/formats/references.rs: Resolve project paths against the snapshot index without following filesystem links.
+  crates/talos-core/src/formats/registry.rs: Select readers and distinguish unsupported, ambiguous, partial and confirmed inputs.
+  crates/talos-core/src/formats/report.rs: Serialize inspection evidence, warnings, provenance and confidence with bounded text.
+  crates/talos-core/src/formats/snapshot.rs: Read verified snapshot bytes within the inspection budget and track withheld files.
+  crates/talos-core/src/formats/ansys/mod.rs: Register Fluent and Workbench inspection modules.
+  crates/talos-core/src/formats/ansys/fluent.rs: Distinguish legacy case, data and mesh sections and catalog result identifiers.
+  crates/talos-core/src/formats/ansys/fluent_sections.rs: Scan nested legacy text sections and bounded binary records.
+  crates/talos-core/src/formats/ansys/fluent_hdf5.rs: Require corroborating Fluent topology, settings or result data in HDF5.
+  crates/talos-core/src/formats/ansys/workbench.rs: Inspect project manifests, companion directories and packaged Workbench projects.
+  crates/talos-core/src/formats/cad/mod.rs: Organize CAD exchange and triangulated surface readers.
+  crates/talos-core/src/formats/cad/part21.rs: Tokenize structural STEP records and quoted values.
+  crates/talos-core/src/formats/cad/step.rs: Extract Part 21 schema, products, length units and references.
+  crates/talos-core/src/formats/cad/stl.rs: Check ASCII or binary facets and compute finite surface bounds.
+  crates/talos-core/src/formats/cfd/mod.rs: Expose the Gmsh mesh reader to the registry.
+  crates/talos-core/src/formats/cfd/gmsh.rs: Separate Gmsh mesh headers from other MSH dialects.
+  crates/talos-core/src/formats/container/mod.rs: Organize shared container readers for format inspection.
+  crates/talos-core/src/formats/container/cfb.rs: Follow bounded compound storage directories and checked sector chains.
+  crates/talos-core/src/formats/container/compression.rs: Account for expansion of wrapped data and verify stream checksums.
+  crates/talos-core/src/formats/container/hdf5/mod.rs: Locate the HDF5 superblock and resolve checked file addresses.
+  crates/talos-core/src/formats/container/hdf5/dense.rs: Read bounded single-leaf HDF5 group name indexes and managed direct-block link records.
+  crates/talos-core/src/formats/container/hdf5/links.rs: List supported group links without loading external targets.
+  crates/talos-core/src/formats/container/hdf5/object.rs: Inspect supported HDF5 object headers, attributes and messages.
+  crates/talos-core/src/formats/container/hdf5/values.rs: Decode a bounded subset of HDF5 types, shapes and data layouts.
+  crates/talos-core/src/formats/container/inflate.rs: Expand bounded DEFLATE payloads and return the consumed input length.
+  crates/talos-core/src/formats/container/xml.rs: Parse restricted XML metadata without resolving external entities.
+  crates/talos-core/src/formats/container/zip.rs: Read checked member directories and bounded archive payloads in memory.
+  crates/talos-core/src/formats/native/mod.rs: Group native design and digital content readers.
+  crates/talos-core/src/formats/native/blender.rs: Inventory Blender data blocks and supported archive wrappers.
+  crates/talos-core/src/formats/native/blender_dna.rs: Resolve Blender structure and member descriptions from the stored catalog.
+  crates/talos-core/src/formats/native/freecad.rs: Join document objects, shape members and recorded links in FreeCAD archives.
+  crates/talos-core/src/formats/native/fusion.rs: Check Fusion manifests and paired data streams in designs and distributed packages.
+  crates/talos-core/src/formats/native/maya_ascii.rs: Inspect static Maya commands, units, nodes and references as inert text.
+  crates/talos-core/src/formats/native/maya_binary.rs: Inspect bounded Maya binary group records and version information.
+  crates/talos-core/src/formats/native/solidworks.rs: Report SOLIDWORKS stream evidence and properties while retaining candidate status for suffix-derived roles.
+  crates/talos-core/src/formats/native/solidworks_blocks.rs: Validate supported block containers and embedded document streams.
+  crates/talos-core/tests/format_inspection/main.rs: Register format family and snapshot integration checks.
+  crates/talos-core/tests/format_inspection/archives.rs: Verify Fusion and FreeCAD structures and archive admission limits.
+  crates/talos-core/tests/format_inspection/cad.rs: Check geometry, headers, ambiguous MSH names and inspection budgets.
+  crates/talos-core/tests/format_inspection/compound.rs: Exercise SOLIDWORKS properties and malformed compound chains.
+  crates/talos-core/tests/format_inspection/fluent.rs: Distinguish legacy mesh, case and data records under truncation.
+  crates/talos-core/tests/format_inspection/hdf5.rs: Check hierarchy evidence, unread external targets and invalid file addresses.
+  crates/talos-core/tests/format_inspection/native.rs: Check Maya and Blender metadata without a vendor runtime.
+  crates/talos-core/tests/format_inspection/snapshot.rs: Verify immutable identity, local content rules and symbolic link handling.
+  crates/talos-core/tests/format_inspection/support.rs: Construct in-memory fixtures and compare reader outcomes and warnings.
+  crates/talos-core/tests/format_inspection/workbench.rs: Check Workbench companion evidence and archived project roots.
+design_notes:
+  crates/talos-core/src/formats/container/hdf5/dense.rs:
+  - Support 64-bit addresses, seven-byte managed heap IDs and direct or first-row indirect roots. Verify
+    the leaf type, number and width of records, owning heap, block offset and range before decoding each
+    group link. Larger index trees remain partial. Inspection does not certify HDF5 metadata checksums.
+  crates/talos-core/src/formats/ansys/fluent_hdf5.rs:
+  - A Fluent Meshing solver marker qualifies mesh topology even when settings are present. A result
+    file needs phase and field evidence. Keep results unpaired until the scene provider verifies a case.
+    Retain declared zone counts even when no names are supplied. Do not invent labels or allocate
+    storage based on a reported count.
+  crates/talos-core/src/formats/container/inflate.rs:
+  - Use the pure Rust flate2 backend for bounded output and consumed byte counts. Require stream completion
+    and check the zlib checksum before treating decompressed HDF5 values as evidence.
+length_exceptions: {}

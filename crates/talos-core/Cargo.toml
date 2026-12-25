@@ -37,6 +37,7 @@ toml.workspace = true
 tracing.workspace = true
 walkdir.workspace = true
 zstd.workspace = true
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [dev-dependencies]
 criterion.workspace = true

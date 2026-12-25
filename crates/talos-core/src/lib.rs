@@ -12,6 +12,7 @@ pub mod cas;
 pub mod cuda;
 pub mod diff;
 pub mod error;
+pub mod formats;
 pub mod geom;
 pub mod index;
 pub mod mesh;
