@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>What survives a mesh revision? · Research v4 · TalosCI</title>
+  <meta name="description" content="How TalosCI stored the DrivAer mesh revision in 68.55% fewer new chunk bytes than FastCDC and restored all seven OpenFOAM files exactly.">
+  <link rel="canonical" href="https://talosci.com/research/mesh-revision/">
+  <meta property="og:image" content="https://talosci.com/research/drivaer.webp">
+  <meta property="og:image:alt" content="DrivAer point density with unpaired vertices highlighted in orange">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+  <link rel="stylesheet" href="../compare.css">
+  <script defer src="../measurements.js"></script>
+  <script defer src="../compare.js"></script>
+  <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main id="top">
+    <article class="article">
+    <header class="intro">
+      <a class="back" href="../">All research</a>
+      <p class="byline">Tanmay Sheoran · 16 December 2026 · Technical paper v4</p>
+      <h1>What survives a mesh revision?</h1>
+      <p class="lead">After adding front wheel deflectors to the DrivAer, only 4.42% of points matched the original coordinates exactly. Yet 97.85% of faces still matched. TalosCI uses those matches to store a smaller revision.</p>
+      <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper</a></div>
+      <figure>
+        <img src="../drivaer.webp" srcset="../drivaer-1020.webp 1020w, ../drivaer.webp 2040w" sizes="min(90vw, 1160px)"
+          width="2040" height="720" alt="Side view of DrivAer. Unpaired points cluster around the front wheel and underbody.">
+        <figcaption>DrivAer 2b, side projection. <span>Blue</span> shows points with a reciprocal nearest neighbour in 2a. <em>Orange</em> marks unpaired points.</figcaption>
+      </figure>
+    </header>
+    <section class="band">
+      <div class="wide columns">
+        <div>
+          <h2>How much space did it save?</h2>
+          <p>FastCDC reused just 2 of the 5,922 unique chunks in the new mesh. Geometry-aware delta predicted coordinates and connectivity from the original mesh, then stored the exact corrections.</p>
+          <p>After garbage collection, a clean checkout matched all seven files, down to the last of 7,598,894,369 bytes.</p>
+        </div>
+        <div class="bench-chart">
+          <div class="bench-head"><span>DrivAer · 2a to 2b</span><label><input type="checkbox" id="include-base"> Include base</label></div>
+          <div aria-live="polite" aria-atomic="true">
+            <div class="measure"><div>FastCDC <span>4.276 GB</span></div><div class="bar" style="--size:100%"></div></div>
+            <div class="measure"><div>Geometry-aware delta <span>1.345 GB</span></div><div class="bar" style="--size:31.45%"></div></div>
+            <p class="bench-result"><strong>68.55% fewer new chunk bytes</strong> with the base available.</p>
+          </div>
+          <small>Decimal GB of stored chunk frames. Excludes layouts, database metadata and filesystem allocation.</small>
+        </div>
+      </div>
+    </section>
+    <section class="wide compare-study" id="comparison">
+      <h2>Compare storage across nine targets</h2>
+      <p>Each bar shows stored bytes as a share of that row’s input. Shorter is better. Zstd-3 compresses each file independently. FastCDC reuses matching chunks and compresses new ones when that saves space.</p>
+      <p>Four tests also measured Geometry-aware delta. The coarse DrivAer test includes coordinates and connectivity. The medium DrivAer prefix, NASA coordinates and Windsor sample cover points only.</p>
+      <div class="study-plot" data-comparison>
+        <img src="../comparison.svg" width="1000" height="372" alt="Geometry-aware delta used less storage than Zstd-3 or FastCDC on all four mesh and point inputs.">
+        <img src="../file-storage.svg" width="1000" height="439" alt="FastCDC used less space on the two Formula 1000 targets. Zstd-3 used less on NASA UGRID and both PERRINN targets.">
+      </div>
+      <small>FastCDC excludes layout metadata except for Windsor. Medium DrivAer covers the first 3.08% of points. The PERRINN STL is a single snapshot without a base.</small>
+      <div class="model-credit"><a href="https://www.ludemannengineering.com/"><img src="../ludemann.webp" width="570" height="96" alt="Ludemann Engineering" loading="lazy"></a>
+        <small>Formula 1000 by <a href="https://www.ludemannengineering.com/">LudemannEngineering.com</a>. Cropped assembly preview and STEP render under the <a href="https://github.com/LudemannEngineering/Formula-1000-Race-Car/blob/a5422d3245f94f233e1818a9e88a6414ee5547ee/LICENSE.txt">original design license</a>.</small></div>
+    </section>
+    <div class="prose">
+      <h2>Write and restore speeds</h2>
+      <p>Compare the two operations within each row. VCS timings cover adding and checking out files. The points and chunk store timings cover encoding and decoding directly, including command startup.</p>
+      <div class="study-plot" data-workflows>
+        <img src="../workflows.svg" width="1000" height="707" alt="Write and restore speeds for all nine targets. Coarse DrivAer checkout took 401.99 seconds after a 980.77 second add.">
+      </div>
+      <p>On Formula 1000, adding the 441 SolidWorks files took a median 8.18 seconds. A clean checkout took 11.14 seconds. Even when the store can reuse chunks, checkout still has to write every file.</p>
+      <small>¹ Coarse DrivAer: a single eight-thread run. ² Windsor: three one-worker trials on memory-backed storage. The other seven targets used three two-thread trials on disk. Rates use original MB and median seconds for repeated trials.</small>
+      <h2>Windsor speed and memory</h2>
+      <p>The same 131,072 points can produce very different results depending on their order. Compare all 68 measured combinations below. Speed uses the median of three trials. Peak memory covers both encoding and decoding.</p>
+      <div class="study-plot" data-windsor>
+        <img src="../throughput.svg" width="1000" height="908" alt="LZ4-1 encoded the reordered Windsor file fastest at 204.30 MB/s. Geometry-aware delta produced the smallest patch at 348,608 bytes.">
+      </div>
+      <h2>When to use Geometry-aware delta</h2>
+      <p>Use it for closely related binary OpenFOAM meshes when storage matters more than ingest time. Adding this revision took 981 seconds, including a trial decode. A clean checkout took 402 seconds. Those times describe one machine and one mesh pair.</p>
+      <p>Set <code>polymesh_delta = true</code> under <code>[codec]</code> in <code>.talos/config.toml</code> and stage the complete <code>polyMesh</code> directory. TalosCI needs a compatible raw parent and falls back to ordinary chunk storage if the delta fails verification or costs more.</p>
+      <section aria-labelledby="more-models">
+        <h2 id="more-models">What changed on other models?</h2>
+        <p>On the medium DrivAer prefix, Geometry-aware delta used 22.98% fewer bytes than Shuffle + Zstd-3. The test covered 4.19 million rows, just 3.08% of the 136.13 million-point target. On NASA’s 3D Bump-in-channel refinement pair, the same comparison saved 3.15% across all 243,729 target coordinates, repacked from UGRID.</p>
+        <p>FastCDC added 329.09 MB of frames for Ludemann Engineering’s Formula 1000 SolidWorks revision, versus 556.23 MB for the same target alone. The PERRINN 424 tests covered a Unity model pair and a separate 860.25 MB STL snapshot. For that STL, Zstd-3 used fewer bytes than FastCDC.</p>
+      </section>
+      <section id="future-work">
+        <h2>Future work</h2>
+        <p><a href="../codecs/">Read the codecs architecture overview</a> covering <code>raw-cdc</code>, <code>mesh-cells-v1</code>, <code>ugrid-v1</code> and <code>polymesh-delta-v1</code>. <a href="../lossless-ugrid/">Version 5 tests complete NASA UGRID files</a>, including connectivity, without a base. <a href="../openfoam-cuda/">Version 6 measures CUDA acceleration</a> on the coarse DrivAer revision with exact CPU verification.</p>
+        <p><a href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/#future-work">Read the planned experiments</a></p>
+      </section>
+      <h2>The paper</h2>
+      <p>Tanmay Sheoran, <cite>Lossless Geometry-Aware Delta Compression for Version Control of Computational Meshes</cite>. The experiments compare Geometry-aware delta with binary patches and general compressors, including cases where a simpler method wins.</p>
+      <div class="paper-links">
+        <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/geometry-aware-delta-compression/">Read the full paper</a>
+        <a href="https://github.com/tanmaysheoran/talosci/tree/main/research">Reproduce the benchmarks</a>
+      </div>
+    </div>
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+      </nav>
+      <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
+</body>
+</html>

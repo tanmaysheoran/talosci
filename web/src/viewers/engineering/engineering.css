@@ -86,6 +86,31 @@
   margin: 0;
 }
 
+.engineering-stats dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.engineering-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block: 0.85rem;
+}
+
+.engineering-actions .btn[aria-pressed="true"] {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  border-color: var(--ink-primary);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .engineering-actions .btn[aria-pressed="true"]:hover:not(:disabled) {
+    opacity: 0.9;
+    background: var(--ink-primary);
+  }
+}
+
 .engineering-legend {
   margin-top: 1rem;
   padding-top: 0.75rem;

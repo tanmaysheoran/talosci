@@ -20,7 +20,11 @@ LANGS = {
     ".html": "html",
     ".astro": "html",
 }
-GENERATED = {"site/index.html", "site/research/measurements.js"}
+GENERATED = {
+    "site/index.html",
+    "site/research/measurements.js",
+    "site/vendor/three.min.js",
+}
 
 
 def sources():

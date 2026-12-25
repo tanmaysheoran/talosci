@@ -195,7 +195,7 @@ def create_app(
         def serve_spa(path: str, request: Request) -> Response:
             if path.split("/", 1)[0] in {"api", "ws", "v1"}:
                 raise HTTPException(404, "Route not found.")
-            if path in {"demo-data.json", "favicon.svg", "robots.txt"} and (dist / path).is_file():
+            if path in {"favicon.svg", "robots.txt"} and (dist / path).is_file():
                 return FileResponse(dist / path)
             root_path = request.scope.get("root_path", "").rstrip("/")
             base_href = html.escape(f"{root_path}/", quote=True)

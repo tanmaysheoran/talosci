@@ -54,6 +54,7 @@ export interface FormatScene {
   format_id: string;
   provenance: string;
   units: string | null;
+  up_axis?: "y" | "z";
   objects: ScenePart[];
   warnings: string[];
   geometry?: SceneGeometry;
@@ -203,6 +204,7 @@ export function decodeFormatScene(value: unknown, report: FormatReport): FormatS
     || !text(value.content_hash) || (report.content_hash && value.content_hash !== report.content_hash)
     || !text(value.format_id) || (report.format_id && value.format_id !== report.format_id)
     || !text(value.provenance) || !nullableText(value.units) || !strings(value.warnings)
+    || (value.up_axis !== undefined && value.up_axis !== "y" && value.up_axis !== "z")
     || (!value.geometry && !value.image_png && !value.glb_path)
     || (value.image_png !== undefined && (typeof value.image_png !== "string" || value.image_png.length > FORMAT_JSON_LIMIT))
     || (value.glb_path !== undefined && !companionPath(value.glb_path))) {

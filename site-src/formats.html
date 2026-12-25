@@ -1,0 +1,44 @@
+  <section class="sec" id="formats" aria-labelledby="formats-h">
+    <div class="wrap">
+      <div class="sec__head">
+        <h2 id="formats-h">Which 3D files work</h2>
+        <p class="sec__lead">You can commit any file and get the same bytes back, even without the app that made it. This table shows what you can view and compare.</p>
+      </div>
+      <div class="finder">
+        <label for="format-search">Find an app or extension</label>
+        <input id="format-search" type="search" autocomplete="off" spellcheck="false" placeholder=".blend">
+        <p id="format-status" role="status"></p>
+      </div>
+      <div class="formats">
+        <table>
+          <thead><tr><th scope="col">Format</th><th scope="col">Extensions</th><th scope="col">Support</th><th scope="col">In the Workbench</th></tr></thead>
+          <tbody>
+            <tr class="formats__group"><th colspan="4" scope="colgroup">Modelling and CAD</th></tr>
+            <tr data-keys="blender .blend .blend1 .blend2"><th scope="row">Blender</th><td class="mono">.blend .blend1</td><td><span class="tag tag--3d">3D view</span></td><td>Shows saved meshes, transforms and diffuse or Principled BSDF colors from Blender 2.48–5.x files, including Zstd-compressed files and numbered backups.</td></tr>
+            <tr data-keys="autodesk fusion .f3d .f3z"><th scope="row">Autodesk Fusion</th><td class="mono">.f3d .f3z</td><td><span class="tag tag--3d">3D view</span></td><td>Shows ShapeManager BRep and embedded mesh bodies from .f3d and .f3z archives (including Zstd entries), falling back to the saved preview image.</td></tr>
+            <tr data-keys="autodesk maya .ma .mb"><th scope="row">Autodesk Maya</th><td class="mono">.ma .mb</td><td><span class="tag tag--3d">3D view</span></td><td>Shows saved meshes, transforms, primitives and shader colors from both .ma and .mb (FOR4/FOR8) files without running scripts.</td></tr>
+            <tr data-keys="solidworks .sldprt .sldasm .slddrw"><th scope="row">SOLIDWORKS</th><td class="mono">.sldprt .sldasm .slddrw</td><td><span class="tag tag--3d">3D view</span></td><td>Shows cached display tessellations and Parasolid bodies, resolves snapshot-pinned .sldasm sibling parts, and falls back to embedded PNG/DIB previews.</td></tr>
+            <tr data-keys="freecad .fcstd"><th scope="row">FreeCAD</th><td class="mono">.FCStd</td><td><span class="tag tag--3d">3D view</span></td><td>Shows cached BRep triangulations, BMS meshes, placements, styles and fallback primitives directly from the archive.</td></tr>
+            <tr data-keys="step and iges .step .stp .p21 .iges .igs"><th scope="row">STEP and IGES</th><td class="mono">.step .stp .p21 .iges .igs</td><td><span class="tag tag--3d">3D view</span></td><td>Shows tessellated geometry and parts with the STEP and IGES component.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="formats__group"><th colspan="4" scope="colgroup">Meshes and 3D printing</th></tr>
+            <tr data-keys="stl .stl stl ascii"><th scope="row">STL</th><td class="mono">.stl</td><td><span class="tag tag--3d">3D view</span></td><td>Compares surfaces, checks for open edges and shows face colors.</td></tr>
+            <tr data-keys="glb .glb"><th scope="row">GLB</th><td class="mono">.glb</td><td><span class="tag tag--3d">3D view</span></td><td>Shows geometry, materials and embedded textures.</td></tr>
+            <tr data-keys="obj and ply .obj .ply"><th scope="row">OBJ and PLY</th><td class="mono">.obj .ply</td><td><span class="tag tag--3d">3D view</span></td><td>Shows polygon meshes.</td></tr>
+            <tr data-keys="3mf .3mf"><th scope="row">3MF</th><td class="mono">.3mf</td><td><span class="tag tag--stored">Stored only</span></td><td>Can reuse unchanged parts of the archive between versions.</td></tr>
+            <tr data-keys="fbx and gltf .fbx .gltf"><th scope="row">FBX and glTF</th><td class="mono">.fbx .gltf</td><td><span class="tag tag--stored">Stored only</span></td><td>Recognized by type.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="formats__group"><th colspan="4" scope="colgroup">Simulation</th></tr>
+            <tr data-keys="ansys fluent .cas.h5 .msh.h5 .dat.h5"><th scope="row">Ansys Fluent</th><td class="mono">.cas.h5 .msh.h5 .dat.h5</td><td><span class="tag tag--3d">3D view</span></td><td>Shows temperature, pressure and velocity on supported HDF5 files with the Fluent component.</td></tr>
+            <tr data-keys="ansys mechanical .cdb"><th scope="row">Ansys Mechanical</th><td class="mono">.cdb</td><td><span class="tag tag--3d">3D view</span></td><td>Shows exterior faces and material records across 19 solid, shell and plane element families, grouping automatically above 2,000 elements.</td></tr>
+            <tr data-keys="openfoam polymesh"><th scope="row">OpenFOAM</th><td class="mono">polyMesh</td><td><span class="tag tag--history">Mesh history</span></td><td>Tracks a mesh’s five files together and merges it region by region.</td></tr>
+            <tr data-keys="ugrid .ugrid .b8.ugrid .lb8.ugrid"><th scope="row">UGRID</th><td class="mono">.ugrid .b8.ugrid .lb8.ugrid</td><td><span class="tag tag--3d">3D view</span></td><td>Shows the boundary of supported binary volume meshes.</td></tr>
+            <tr data-keys="cgns, star-ccm+ and vtk .cgns .ccm .sim .vtk .vtu .vtp"><th scope="row">CGNS, STAR-CCM+ and VTK</th><td class="mono">.cgns .ccm .sim .vtk .vtu .vtp</td><td><span class="tag tag--stored">Stored only</span></td><td>Recognized by type.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Any native CAD or 3D file also supports an optional <strong>linked GLB export</strong> (<code>.talos-preview.json</code>) pinned by content hash when you want full PBR textures or evaluated assemblies. <a href="https://docs.talosci.com/modelling/models-and-formats/">Read the full format guide</a></p>
+    </div>
+  </section>

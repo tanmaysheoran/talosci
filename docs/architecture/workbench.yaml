@@ -10,8 +10,6 @@ invariants:
   Fetch the manifest on authenticated startup. Disable absent views and isolate module and render failures.
 - Live servers discover package assets after installation and restart. Static demos use an explicit local
   plugins/index.json and packaged files staged by the demo publisher.
-- Both static rear-wing previews in web/public/demo-data.json use every source triangle. Match the recorded
-  artifact IDs before replacing the arrays, then verify each oriented edge and the embedded analysis counts.
 - Session and repository contexts select access and revision. Route components fetch through the API client
   and refresh after mutations. Static demo controls remain read only. Viewport effects own camera listeners,
   buffers and disposal. Preserve CSS import order and responsive overrides.
@@ -36,6 +34,8 @@ invariants:
   source download and any explicitly opened file viewers. Failed or unsupported previews retain the inspection and download
   when available. The toolbar uses repository locks independently of scene downloads, and explicitly opened source viewers
   keep the normal file viewer registry and edit checks.
+- Native engineering scenes declare optional up_axis (y or z), model triangle/vertex/part/dimension metrics,
+  wireframe rendering, single-part isolation, and part focus while preserving raycasting over visible geometry only.
 - Engineering surface scenes use source positions, supplied sRGB vertex colors, object triangle ranges and source properties.
   Field display is separate from source materials. Face samples are constant per triangle and missing vertex samples make the
   affected triangle neutral; vertex values interpolate only inside a fully sampled triangle. The inspector distinguishes field
@@ -161,7 +161,6 @@ modules:
     visibility: public
     purpose: Edit repository collaboration settings and trigger dry-run or immediate storage pruning with confirmation.
 tests:
-- path: tests/test_demo_geometry.py
 - path: web/src/core/meshPreview.test.ts
 - path: web/src/components/cad/three/surface.test.ts
 - path: web/src/components/cad/previewControls.test.ts
@@ -185,9 +184,8 @@ sources:
   web/e2e/plugins.spec.ts: Exercise plugin loading, authentication changes, project forms and run downloads without plugins.
   examples/workbench-plugin/MeshNotesViewer.tsx: Render a sample Workbench plugin tab displaying Markdown mesh notes.
   examples/workbench-plugin/mesh_notes.py: An example worker that writes a Markdown summary from a mesh artifact.
-  tests/test_demo_geometry.py: Check both demo wings against original geometry counts and directed edge incidence.
   tests/test_model_file_kinds.py: Verify Workbench model file kind classification across STL, STEP, OBJ, and VTK assets.
-  web/e2e/demo.spec.ts: Verify static GitHub Pages demo bundle renders read-only views without server errors.
+  web/e2e/reviewFixtures.ts: Provide typed inline status, snapshot, diff, and route mocks for Workbench Playwright suites.
   web/e2e/geometry.spec.ts: Verify viewport controls and progressive previews, cancellation, retries and older servers in Playwright.
   web/e2e/engineering.spec.ts: Check pinned requests, field readouts, desktop and mobile inspector widths,
     image-only previews, GLB orbit axes, unlit and neutral shading, rendered textures and URI rejection.
@@ -253,7 +251,7 @@ sources:
   web/src/components/ui/RunWorkflowDialog.tsx: Collect pipeline stage, solver, and executor parameters to launch a simulation run.
   web/src/components/ui/StatusMessage.tsx: Render consistent loading, empty, error, and success banners across Workbench pages.
   web/src/core/ApiContext.ts: Expose the active ApiClient instance to Workbench components via React context.
-  web/src/core/api.ts: Implement typed HTTP and static demo bundle clients for repository queries and mutations.
+  web/src/core/api.ts: Implement typed HTTP client and connection check without static demo fallback, plus exported static bundle helper for tests.
   web/src/core/author.test.ts: Verify display name, initials, and email formatting for snapshot author strings.
   web/src/core/author.ts: Parse and format Git-style author identities into clean labels and badges.
   web/src/core/binaryPreview.ts: Decode and validate binary mesh previews.
@@ -290,7 +288,7 @@ sources:
   web/src/pages/DashboardPage.tsx: List accessible repositories, recent runs, and project creation entry points.
   web/src/pages/DiffReviewPage.tsx: Review geometry heatmaps, unified text patches, parameter tables, lap traces, and gates.
   web/src/pages/ModelComparePage.tsx: Compare two 3D model revisions side by side with deviation heatmaps and section cuts.
-  web/src/pages/NewProjectPage.tsx: Create new hosted projects from engineering starter templates or empty repositories.
+  web/src/pages/NewProjectPage.tsx: Create new hosted projects defaulting to an empty repository while keeping installed starter templates selectable.
   web/src/pages/PullDetailPage.tsx: Display pull request reviews, anchored comments, rewrite warnings, gates, and merges.
   web/src/pages/PullsPage.tsx: List open and closed pull requests with status filters and creation controls.
   web/src/pages/ReleaseHistory.tsx: Manage release tags and display recent recovery records for the selected
@@ -341,7 +339,7 @@ sources:
   web/src/viewers/account/Account.tsx: Render the user menu popover with profile links, role badges, and sign-out action.
   web/src/viewers/files/FileTab.tsx: Preflight engineering descriptors or dispatch source files to registered viewers and expose edit and lock actions.
   web/src/viewers/engineering/EngineeringViewer.tsx: Present inspection, source part properties, embedded images, materials and scalar field legends.
-  web/src/viewers/engineering/SceneViewport.tsx: Own framing, drawing and picking for native geometry and textured GLB scenes.
+  web/src/viewers/engineering/SceneViewport.tsx: Own framing, drawing, wireframe, isolation, focus, and visible-only picking for native geometry and textured GLB scenes.
   web/src/viewers/engineering/engineering.css: Fit part and field selectors to the inspector, stack narrow layouts
     and style the preview, field legend and keyboard focus.
   web/src/viewers/engineering/engineering.test.ts: Check scene identity, streaming limits, field color continuity and GLB payload validation.
@@ -411,9 +409,10 @@ design_notes:
   - Source colors arrive as sRGB and are converted once to linear values through a lookup table. The solid, wire and ghost
     surfaces share one geometry, and applySurfaceColor swaps its color attribute without discarding the others.
   web/src/viewers/engineering/SceneViewport.tsx:
-  - Set Y-up for GLB and Z-up for the native view before constructing OrbitControls, which caches
-    the rotation axis. Preserve authored unlit colors without tone mapping and use flat neutral
-    shading on meshes without a normal attribute.
+  - Respect scene.up_axis (defaulting to Y-up for GLB and Z-up for native scenes) before constructing OrbitControls,
+    which caches the rotation axis. Track GLB base wireframe state so toggling wireframe restores original materials.
+    Filter raycasts to visible meshes during isolation. Preserve authored unlit colors without tone mapping and use
+    flat neutral shading on meshes without a normal attribute.
   - Derived non-indexed field geometry shares triangle ordering with the original indexed geometry. This keeps face probing
     and part ranges consistent while preventing interpolation across object boundaries or across missing source samples.
     Native payloads carry sampled sRGB surface colors and material names; full PBR textures are defined only by embedded GLB.

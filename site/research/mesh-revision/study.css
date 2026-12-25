@@ -1,0 +1,14 @@
+.bench-chart { padding: clamp(20px, 2.4vw, 28px); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.bench-head, .measure div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bench-head label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.measure { margin-top: 20px; color: var(--ink); }
+.measure span { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 14px; margin-top: 8px; overflow: hidden; background: var(--stage); border-radius: 3px; }
+.bar::before { display: block; width: var(--size); height: 100%; content: ''; background: #7d899d; transition: width .2s ease-out; }
+.measure + .measure .bar::before { background: var(--accent); }
+.bench-result { margin-top: 24px; }
+.compare-study { margin-bottom: clamp(48px, 6vw, 80px); }
+.compare-study > p { max-width: 68ch; margin-top: 14px; }
+.model-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 22px; }
+.model-credit img { width: 150px; border-radius: 4px; }
+.model-credit small { flex: 1 1 330px; margin: 0; }

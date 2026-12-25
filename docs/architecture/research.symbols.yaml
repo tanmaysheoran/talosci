@@ -79,10 +79,14 @@ modules:
   site/research/compare.css: {"symbols": []}
   site/research/compare.js: {"symbols": ["bytes", "labelCosts", "meter", "plot", "plotRates", "size", "storageRow"]}
   site/research/index.html: {"symbols": []}
+  site/research/listing.css: {"symbols": []}
   site/research/lossless-ugrid/index.html: {"symbols": []}
   site/research/lossless-ugrid/measurements.js: {"symbols": ["gridStudy"]}
   site/research/lossless-ugrid/study.css: {"symbols": []}
   site/research/lossless-ugrid/study.js: {"symbols": ["bytes", "meter", "paint", "times"]}
+  site/research/mesh-revision/index.html: {"symbols": []}
+  site/research/mesh-revision/study.css: {"symbols": []}
+  site/research/mesh-revision/study.js: {"symbols": ["compare"]}
   site/research/openfoam-cuda/index.html: {"symbols": []}
   site/research/openfoam-cuda/study.css: {"symbols": []}
   site/research/openfoam-cuda/study.js: {"symbols": ["buttons", "show", "switches", "views"]}

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
-import type { StaticDemoBundle } from "../src/types";
+import { expect, test, type Page } from "@playwright/test";
+import { encodePreview, sheetMesh } from "../src/core/previewFixture";
+import { BASE_SHA, HEAD_SHA, mockRepoRoutes, PRIMARY_MESH, reviewDiff } from "./reviewFixtures";
 import { selectCompareMode } from "./workspace";
 
 test.use({
@@ -8,12 +8,31 @@ test.use({
   reducedMotion: "reduce",
 });
 
+async function serveModels(page: Page, meshPaths: string[]) {
+  const baseMesh = encodePreview(sheetMesh(16, 16, [0.2, 0.4, 0.9]));
+  const headMesh = encodePreview(sheetMesh(20, 20, [0.9, 0.3, 0.2]));
+  await mockRepoRoutes(page, {
+    diff: reviewDiff(meshPaths),
+    handleOperation: async (route, url, operation) => {
+      if (operation !== "mesh/preview") return false;
+      const rev = url.searchParams.get("rev") ?? HEAD_SHA;
+      const isBase = rev === "main" || rev === BASE_SHA;
+      await route.fulfill({
+        contentType: "application/octet-stream",
+        headers: { "X-Talos-Snapshot": isBase ? BASE_SHA : HEAD_SHA },
+        body: Buffer.from(isBase ? baseMesh : headMesh),
+      });
+      return true;
+    },
+  });
+}
+
 test("Models tab renders 3D diff modes, controls, camera presets, and fits narrow viewport", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await selectCompareMode(page, "Models");
+  await serveModels(page, [PRIMARY_MESH]);
+  await page.goto("/wing/compare/main...topic?view=models");
   await expect(page).toHaveURL(/view=models/);
 
   const viewport = page.locator(".mc-viewport");
@@ -67,16 +86,10 @@ test("Models tab switches multiple meshes and links from Review Compare models b
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const bundle: StaticDemoBundle = JSON.parse(
-    readFileSync(new URL("../public/demo-data.json", import.meta.url), "utf8"),
-  );
-  const original = bundle.diff.mesh_paths[0];
   const alternate = "build/second-wing.stl";
-  bundle.meshes[alternate] = bundle.meshes[original];
-  bundle.diff.mesh_paths.push(alternate);
-  await page.route("**/demo-data.json", (route) => route.fulfill({ json: bundle }));
+  await serveModels(page, [PRIMARY_MESH, alternate]);
 
-  await page.goto("/");
+  await page.goto("/wing/compare/main...topic");
   await selectCompareMode(page, "Review");
 
   await page.getByRole("button", { name: "Compare models", exact: true }).click();

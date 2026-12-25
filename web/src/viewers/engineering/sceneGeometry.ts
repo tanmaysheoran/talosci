@@ -5,6 +5,40 @@ export const MISSING_COLOR = "#828992";
 export const FIELD_LOW = "#2764be";
 export const FIELD_HIGH = "#ec762a";
 
+export interface SceneMetrics {
+  vertices: number;
+  triangles: number;
+  parts: number;
+  size: [number, number, number] | null;
+}
+
+export function sceneMetrics(scene: FormatScene): SceneMetrics {
+  const source = scene.geometry;
+  if (!source) return { vertices: 0, triangles: 0, parts: scene.objects.length, size: null };
+  let [minX, minY, minZ] = [Infinity, Infinity, Infinity];
+  let [maxX, maxY, maxZ] = [-Infinity, -Infinity, -Infinity];
+  for (let at = 0; at < source.positions.length; at += 3) {
+    const x = source.positions[at];
+    const y = source.positions[at + 1];
+    const z = source.positions[at + 2];
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    minZ = Math.min(minZ, z);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+    maxZ = Math.max(maxZ, z);
+  }
+  const size: [number, number, number] | null = minX === Infinity
+    ? null
+    : [maxX - minX, maxY - minY, maxZ - minZ];
+  return {
+    vertices: source.positions.length / 3,
+    triangles: source.indices.length / 3,
+    parts: scene.objects.length,
+    size,
+  };
+}
+
 export function fieldRange(field: SceneField): [number, number] | null {
   let low = Infinity;
   let high = -Infinity;

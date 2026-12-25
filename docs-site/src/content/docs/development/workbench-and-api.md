@@ -60,7 +60,7 @@ Every `/api` and `/v1` request except `/api/health` passes through the `authoriz
 3. Route branch updates through `protection.check_branch_update` or `workspaces.protect_branch`. Only project admins can update `main` or `master`, and agents never can.
 4. For hosted writes, use `workspaces.workspace(...)` and hold `repo_lock(repo)` while publishing results back to the shared store.
 5. Run heavy work in a thread or the job manager, never in the event loop.
-6. Add the method to the `ApiClient` interface in `web/src/core/api.ts` and implement it in both `HttpApiClient` and `StaticBundleClient`. The static client may throw for write operations.
+6. Add the method to the `ApiClient` interface in `web/src/core/api.ts` and implement it in `HttpApiClient` (and `StaticBundleClient` if tests still exercise it).
 
 ## Auth, roles and SSO
 
@@ -78,7 +78,7 @@ The Workbench uses Vite, React 19, `react-router` 8, three.js and CodeMirror.
 
 | Path | Contents |
 | --- | --- |
-| `src/main.tsx` | Bootstraps the client and router. Uses a hash router for the static demo |
+| `src/main.tsx` | Bootstraps the HTTP client and browser router |
 | `src/core/api.ts` | `ApiClient` interface, `HttpApiClient`, `StaticBundleClient`, `connectClient()` |
 | `src/core/registry.ts` | Viewer registry and `canWrite` |
 | `src/core/plugins.ts` | Reads `/api/plugins`, checks each asset URL and imports the bundles |
@@ -97,15 +97,9 @@ Where to add UI features:
 - A **file viewer** is registered in `src/plugins/index.ts` with `registerViewer({ id, title, match, component })`. A viewer receives `{ client, repo, resource, theme }` and touches no global state.
 - A **solver-specific view**, such as lap replay or CFD charts, belongs in that plugin's bundle. Render it with `usePlugin(id)` inside a `PluginBoundary`, and handle the plugin being absent.
 - **Shared widgets** go in `src/components/`. Adding one to `workbenchHost.ts` makes it part of the plugin API, so keep it compatible.
-- **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works against both a server and the static demo.
+- **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works cleanly with mocked clients in tests.
 
-`connectClient()` tries `/api/health` first. If no server answers, it loads `demo-data.json` and returns a read-only `StaticBundleClient`. `talos export-demo BASE HEAD` regenerates `web/public/demo-data.json` and needs the `server` extra.
-
-The static demo has no server to list plugins, so it reads `plugins/index.json` beside the page. After building, stage the bundles it should show. Use absolute paths, because npm runs the script from `web/`:
-
-```bash
-npm --prefix web run stage-plugins -- lapsim=/path/to/talos_lapsim_plugin/web
-```
+`connectClient()` checks `/api/health` and throws `"Could not connect to TalosCI."` if no server answers. There is no built-in static demo project fallback, and the New Project form defaults its template selector to `"Empty project"`.
 
 ## Build and serve
 
@@ -122,12 +116,12 @@ Plugin views are not part of this build. They ship prebuilt in each plugin packa
 
 - **Python API tests** build the app with `create_app(ServerSettings(...))` and use FastAPI's `TestClient`. Examples include `tests/integration/test_server_api.py`, `test_plugin_server.py`, `test_workbench_hosted.py`, `test_pulls_and_webhooks.py`, `test_run_history.py` and `test_remote_worker.py`.
 - **Unit tests** are Vitest files (`*.test.ts`) next to the code under `web/src`. Run them with `npm --prefix web test`.
-- **Browser tests** live in `web/e2e/`. `demo.spec.ts`, `geometry.spec.ts`, `models.spec.ts` and `plugins.spec.ts` run against `vite preview` on port 4173, which Playwright starts. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
+- **Browser tests** live in `web/e2e/`. `geometry.spec.ts`, `engineering.spec.ts`, `models.spec.ts` and `plugins.spec.ts` run against `vite preview` on port 4173 using inline mocked `/api/*` responses from `reviewFixtures.ts`. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
 
 ```bash
 cd web
 npx playwright install --with-deps chromium
-npm run test:e2e -- e2e/demo.spec.ts e2e/geometry.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
+npm run test:e2e -- e2e/geometry.spec.ts e2e/engineering.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
 ```
 
 The `workbench-server` CI job shows the full hosted flow without plugins: it builds the container, creates an admin user, pushes and clones a repository, and then runs the hosted and standalone specs. The `workbench` job in `plugins.yml` repeats it with all three plugins.

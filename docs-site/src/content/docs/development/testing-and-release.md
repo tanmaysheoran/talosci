@@ -16,7 +16,7 @@ This page covers what CI checks, where each kind of test belongs, and how change
 | `quality` | Ubuntu, Node 24 | Architecture registry and source policy with `scripts/quality/check.py`, its unit tests, and the `docs-site/` build |
 | `rust` | `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest` | `cargo fmt` and Clippy with `-D warnings` (Ubuntu x86 only), then `cargo test` for the workspace without the PyO3 crate, including cross-platform mesh golden vectors |
 | `python` | Ubuntu | Check `talos init` and `talos status` in a bare install without optional modules. Sync `mcp`, `cad`, `fluent` and `sso`, then run Ruff, pytest, the synthetic archive histories, engineering fixture manifest checks and wheel inspection. |
-| `web` | Ubuntu, Node 22.22 | `npm ci`, `npm run build`, Vitest and Playwright for the static demo, progressive models, engineering scenes and plugin loading |
+| `web` | Ubuntu, Node 22.22 | `npm ci`, `npm run build`, Vitest and Playwright for progressive models, engineering scenes, model comparison and plugin loading |
 | `site` | Ubuntu | `scripts/check-site.py`, ShellCheck on `site/install.sh` and `scripts/build-plugins.sh`, and `docker compose config` for the root, production and Docker-worker Compose files |
 | `installer` | Ubuntu, macOS | Runs `site/install.sh` with `server cad` at the commit under test, checks that asking for a plugin without its packages fails and keeps that install, runs the installed commands, and checks that `.talos-install` records the commit |
 | `workbench-server` | Ubuntu | Builds the container without plugins, creates an admin, pushes and clones a repository with the CLI, and runs `hosted.spec.ts`, then restarts without accounts and runs `standalone.spec.ts` |
@@ -40,7 +40,7 @@ To reuse packages, dispatch the workflow with `artifact_run_id` set to a trusted
 | `packages` | Builds or downloads the packages and checks that `uv.lock` accepts them |
 | `python` | `pytest -v` with `--extra all`, and the lap simulator on its own without `talos_ci` |
 | `installer` | Installs `motorsport` and `lapsim-only` from local packages on Ubuntu and macOS, then runs the rear-wing example |
-| `workbench` | Builds the container with `TALOS_PLUGINS=motorsport`, checks `/api/plugins`, and runs `tests/workbench_smoke.py`, the standalone and hosted specs, and the static demo with lap replay |
+| `workbench` | Builds the container with `TALOS_PLUGINS=motorsport`, checks `/api/plugins`, and runs `tests/workbench_smoke.py` and the standalone and hosted specs |
 
 `.github/workflows/talos-pr-gate.yml` is a reusable `workflow_call` workflow for engineering repositories. It runs `talos run`, `talos audit verify` and `talos report`, then posts the report on the pull request. `repo_dir` points to an initialized Talos repository relative to the caller's checkout. The workflow installs TalosCI from a separate checkout of `host_repository` (default `tanmaysheoran/talosci`) using its own lockfile. Set `host_ref` to a compatible commit or tag. It defaults to the caller's commit when the host calls itself and `main` otherwise.
 

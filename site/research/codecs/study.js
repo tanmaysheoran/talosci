@@ -126,7 +126,7 @@ function renderCodec(key) {
       <h3>${item.title}</h3>
       <div class="codec-badges">${badges}</div>
     </div>
-    <p class="sec-p">${item.summary}</p>
+    <p>${item.summary}</p>
     <div class="pipeline-steps">${steps}</div>
     <div class="metric-bars">
       <small>${item.benchmarkTitle}</small>

@@ -1,15 +1,16 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { GLB_LIMIT, isGlb, type FormatReport, type FormatScene, type SceneField, type ScenePart } from "../../core/formatPreview";
 import type { FileDescriptorResource, ViewerProps } from "../../core/registry";
 import type { ThemeSpec } from "../../themes";
 import { previewImageUrl } from "./images";
-import { faceSamples, fieldRange } from "./sceneGeometry";
+import { faceSamples, fieldRange, sceneMetrics } from "./sceneGeometry";
 import { SceneViewport } from "./SceneViewport";
 import "./engineering.css";
 
 type Preview = { scene?: FormatScene; glb?: ArrayBuffer };
 const SAMPLE_FORMAT = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 7 });
 const SCIENTIFIC_FORMAT = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 7 });
+const DIMENSION_FORMAT = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
 
 function Inspection({ report }: { report: FormatReport }) {
   const {
@@ -88,28 +89,50 @@ function PartProperties({ part }: { part: ScenePart }) {
   </dl>;
 }
 
+function ModelStats({ scene }: { scene: FormatScene }) {
+  const metrics = useMemo(() => sceneMetrics(scene), [scene]);
+  const dimensions = metrics.size
+    ? `${metrics.size.map((extent) => DIMENSION_FORMAT.format(extent)).join(" × ")}${scene.units ? ` ${scene.units}` : ""}`
+    : null;
+  return <dl className="engineering-properties engineering-stats" aria-label="Model stats">
+    <dt>Triangles</dt><dd>{metrics.triangles.toLocaleString()}</dd>
+    <dt>Vertices</dt><dd>{metrics.vertices.toLocaleString()}</dd>
+    {metrics.parts > 0 && <><dt>Parts</dt><dd>{metrics.parts.toLocaleString()}</dd></>}
+    {dimensions && <><dt>Dimensions</dt><dd>{dimensions}</dd></>}
+  </dl>;
+}
+
 function EngineeringPreview({ preview: { scene, glb }, theme }: { preview: Preview; theme: ThemeSpec }) {
   const partLabel = useId();
   const displayLabel = useId();
+  const focusPartRef = useRef<((partIndex: number) => void) | null>(null);
   const [glbParts, setGlbParts] = useState<ScenePart[]>([]);
   const [partIndex, setPartIndex] = useState(-1);
   const [face, setFace] = useState<number | null>(null);
   const [mode, setMode] = useState("original");
+  const [wireframe, setWireframe] = useState(false);
+  const [isolate, setIsolate] = useState(false);
   const parts = glb ? glbParts : scene?.objects ?? [];
   const hasOriginal = Boolean(glb || scene?.geometry?.vertex_colors);
   const fields = glb ? [] : scene?.fields ?? [];
   const field = mode.startsWith("field-") ? fields[Number(mode.slice(6))] : undefined;
   const part = parts[partIndex];
-  const display = useMemo(() => ({ part: partIndex, field, original: mode === "original" }), [partIndex, field, mode]);
+  const canTargetPart = Boolean(part && (glb || part.triangle_count > 0));
+  const display = useMemo(
+    () => ({ part: partIndex, field, original: mode === "original", wireframe, isolate }),
+    [partIndex, field, mode, wireframe, isolate],
+  );
   const select = (index: number, hit: number | null) => {
     setPartIndex(index);
+    if (index < 0) setIsolate(false);
     setFace(hit ?? (!glb && parts[index]?.triangle_count ? parts[index].first_triangle : null));
   };
 
   return <>
     <div className="engineering-layout">
       {scene?.geometry || glb
-        ? <SceneViewport scene={scene} glb={glb} display={display} theme={theme} onSelect={select} onParts={setGlbParts} />
+        ? <SceneViewport scene={scene} glb={glb} display={display} focusPartRef={focusPartRef} theme={theme}
+          onSelect={select} onParts={setGlbParts} />
         : scene?.image_png ? <EmbeddedImage base64={scene.image_png} /> : null}
       <aside className="engineering-inspector" aria-label="Scene inspector">
         <h3>{glb || scene?.geometry ? "Scene inspector" : "Embedded image"}</h3>
@@ -117,6 +140,15 @@ function EngineeringPreview({ preview: { scene, glb }, theme }: { preview: Previ
           <dt>Length unit</dt><dd>{scene?.units ?? (glb ? "m" : "Unspecified")}</dd>
           <dt>Source</dt><dd>{scene?.provenance ?? "GLB snapshot file"}</dd>
         </dl>
+        {scene?.geometry && <ModelStats scene={scene} />}
+        {(glb || scene?.geometry) && <div className="engineering-actions" role="group" aria-label="View controls">
+          <button type="button" className="btn btn-sm" aria-pressed={wireframe}
+            onClick={() => setWireframe((value) => !value)}>Wireframe</button>
+          {canTargetPart && parts.length > 1 && <button type="button" className="btn btn-sm" aria-pressed={isolate}
+            onClick={() => setIsolate((value) => !value)}>Isolate part</button>}
+          {canTargetPart && <button type="button" className="btn btn-sm"
+            onClick={() => focusPartRef.current?.(partIndex)}>Focus part</button>}
+        </div>}
         {parts.length > 0 && <label><span id={partLabel}>Part</span>
           <select aria-labelledby={partLabel} className="ref-select" value={partIndex}
             onChange={(event) => select(Number(event.target.value), null)}>
@@ -168,7 +200,7 @@ export default function EngineeringViewer({ client, repo, resource: { report }, 
   }, [client, repo, report, attempt]);
 
   return <section className="engineering-preview" aria-label="Engineering preview">
-    {result.preview ? <EngineeringPreview preview={result.preview} theme={theme} />
+    {result.preview ? <EngineeringPreview key={`${report.snapshot}:${report.path}:${attempt}`} preview={result.preview} theme={theme} />
       : <div className="file-content">
         <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading engineering scene…"}</p>
         {result.error && <button type="button" className="btn btn-sm" onClick={() => setAttempt((value) => value + 1)}>Retry preview</button>}

@@ -70,7 +70,7 @@ def _read(archive: zipfile.ZipFile, member: zipfile.ZipInfo | None) -> bytes:
     return data
 
 
-def _thumbnail(data: bytes) -> tuple[bytes, int, int]:
+def _thumbnail(data: bytes, *, max_dim: int = 1024) -> tuple[bytes, int, int]:
     if not data.startswith(PNG):
         raise SceneError("Fusion preview is not a PNG.")
     offset = len(PNG)
@@ -93,7 +93,7 @@ def _thumbnail(data: bytes) -> tuple[bytes, int, int]:
                 ">IIBBBBB", payload,
             )
             if (
-                not 0 < width <= 1024 or not 0 < height <= 1024 or depth != 8
+                not 0 < width <= max_dim or not 0 < height <= max_dim or depth != 8
                 or color not in {2, 6} or compression or filtering or interlace
             ):
                 break
@@ -121,6 +121,11 @@ def _thumbnail(data: bytes) -> tuple[bytes, int, int]:
         output.extend(data[offset:end])
         offset = end
     raise SceneError("Fusion preview PNG is invalid or unsupported.")
+
+
+def validate_png(data: bytes, *, max_dim: int = 2048) -> tuple[bytes, int, int]:
+    """Validate an embedded preview PNG against strict size, chunk, and pixel bounds."""
+    return _thumbnail(data, max_dim=max_dim)
 
 
 def _component_ids(meta: bytes) -> list[str]:

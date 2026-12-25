@@ -32,7 +32,6 @@ planning_references:
   adaptive_engineering:
     design: future enhancement plans/4-enhanchment-plans/README.md
     qualification: future enhancement plans/4-enhanchment-plans/verification.md
-    static_demo: {asset: ../web/public/demo-data.json, verification: ../tests/test_demo_geometry.py}
     surface_preview: {owner: architecture/mesh.yaml, implementation: ../crates/talos-core/src/mesh/preview.rs}
     engineering_qualification: ../research/benchmarks/engineering/README.md
     silhouette_check: ../research/benchmarks/engineering/wing_screen_space.py
@@ -222,6 +221,13 @@ subsystems:
     - bindings
     - remotes
     - server
+  samples:
+    document: architecture/samples.yaml
+    inventory: architecture/samples.symbols.yaml
+    dependencies:
+    - cli
+    - mesh
+    - tooling
   tooling:
     document: architecture/tooling.yaml
     inventory: architecture/tooling.symbols.yaml

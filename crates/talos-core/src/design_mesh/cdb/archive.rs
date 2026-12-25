@@ -1,4 +1,5 @@
 use super::super::{Result, MAX_VERTICES};
+use super::elements;
 use super::materials::Materials;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -112,12 +113,20 @@ impl Archive {
             let command = record.next().unwrap_or("").to_ascii_uppercase();
             match command.as_str() {
                 "NBLOCK" | "EBLOCK" => {
-                    let expected_fields = if command == "NBLOCK" { "6" } else { "19" };
-                    if record.next() != Some(expected_fields)
-                        || !record
-                            .next()
-                            .is_some_and(|kind| kind.eq_ignore_ascii_case("SOLID"))
-                    {
+                    let field_spec = record.next().unwrap_or("");
+                    let block_fields = if command == "NBLOCK" {
+                        match field_spec {
+                            "3" => 3,
+                            "6" => 6,
+                            _ => return Err("unsupported non-SOLID CDB block".into()),
+                        }
+                    } else if field_spec == "19" {
+                        19
+                    } else {
+                        return Err("unsupported non-SOLID CDB block".into());
+                    };
+                    let kind = record.next().unwrap_or("");
+                    if !kind.is_empty() && !kind.eq_ignore_ascii_case("SOLID") {
                         return Err("unsupported non-SOLID CDB block".into());
                     }
                     let _max_id = record.next();
@@ -128,7 +137,7 @@ impl Archive {
                         .transpose()
                         .map_err(|_| "invalid CDB block count")?;
                     if command == "NBLOCK" {
-                        archive.read_nodes(&mut lines, count)?;
+                        archive.read_nodes(&mut lines, block_fields, count)?;
                     } else {
                         archive.read_elements(&mut lines, count)?;
                     }
@@ -139,7 +148,7 @@ impl Archive {
                         .next()
                         .ok_or("CDB ET has no element kind")?
                         .to_ascii_uppercase();
-                    let number = id(name.strip_prefix("SOLID").unwrap_or(&name))?;
+                    let number = elements::parse_et_kind(&name)?;
                     if archive.types.len() >= MAX_TYPES
                         || archive
                             .types
@@ -195,6 +204,7 @@ impl Archive {
     fn read_nodes<'a>(
         &mut self,
         lines: &mut impl Iterator<Item = &'a str>,
+        block_fields: usize,
         count: Option<usize>,
     ) -> Result<()> {
         let format = format(lines.next().ok_or("missing NBLOCK FORTRAN format")?)?;
@@ -202,19 +212,26 @@ impl Archive {
             .split_once(',')
             .ok_or("invalid NBLOCK FORTRAN format")?;
         let iw = width(int_format, 'i', 3)?;
-        let rw = width(real_format, 'e', 6)?;
+        let (real_count, rw) = if block_fields == 6 {
+            width(real_format, 'e', 6)
+                .map(|rw| (6, rw))
+                .or_else(|_| width(real_format, 'e', 3).map(|rw| (3, rw)))?
+        } else {
+            (3, width(real_format, 'e', 3)?)
+        };
         let start = self.nodes.len();
         for line in lines.by_ref() {
             if node_end(line) {
                 return check_count(count, self.nodes.len() - start, "NBLOCK");
             }
             if self.nodes.len() >= MAX_VERTICES
-                || line.len() < 3 * iw
-                || line.len() > 3 * iw + 6 * rw
+                || line.len() < iw
+                || line.len() > 3 * iw + real_count * rw
             {
                 return Err("invalid or over-budget NBLOCK row".into());
             }
-            let (integers, reals) = line.split_at(3 * iw);
+            let int_end = line.len().min(3 * iw);
+            let (integers, reals) = line.split_at(int_end);
             let node = id(&integers[..iw])?;
             for attribute in fields(&integers[iw..], iw) {
                 if !attribute.is_empty() {

@@ -132,7 +132,7 @@ CI syncs with `--no-dev` and asserts that `talos_lapsim`, `neuralfoil`, `numpy`,
 
 Routes use three prefixes. `/api/...` holds JSON endpoints, `/ws/repos/{repo}/runs/{run_id}` streams live run events, and `/v1/repos/{repo}/...` is the CAS sync protocol used by `talos push`, `pull` and `clone` against a hosted server. If `web/dist` (or `TALOS_WEB_DIST`) contains a build, the app also serves the single-page Workbench.
 
-The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (`--server-repo`) and the CLI's HTTP remote use the same endpoints. When the browser app starts, `connectClient()` in `web/src/core/api.ts` checks `/api/health`. If no server answers, it falls back to a static `demo-data.json` bundle. Details are in [Workbench and API](/development/workbench-and-api/).
+The Workbench is one consumer of this API. Remote workers, the hosted MCP mode (`--server-repo`) and the CLI's HTTP remote use the same endpoints. When the browser app starts, `connectClient()` in `web/src/core/api.ts` checks `/api/health` and fails cleanly if no server answers. Details are in [Workbench and API](/development/workbench-and-api/).
 
 ## Where new code should live
 

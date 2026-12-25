@@ -3,15 +3,14 @@ subsystem: workbench
 modules:
   examples/workbench-plugin/MeshNotesViewer.tsx: {"symbols": ["MeshNotesViewer", "registerMeshNotes"]}
   examples/workbench-plugin/mesh_notes.py: {"symbols": ["run"]}
-  tests/test_demo_geometry.py: {"symbols": ["demo_bundle", "test_static_demo_wing_has_exact_closed_geometry"]}
   tests/test_model_file_kinds.py: {"symbols": ["test_model_kinds", "test_native_files_stay_out_of_the_text_editor", "test_other_files_are_still_classified_by_content"]}
-  web/e2e/demo.spec.ts: {"symbols": []}
-  web/e2e/engineering.spec.ts: {"symbols": ["HASH", "HEIGHT", "PIN", "WIDTH", "axis", "bundle", "colorDistance", "companion", "originalError", "paintedPixels", "report", "scene", "serveEngineering", "surfacePixels", "surfacePixels.sample"]}
+  web/e2e/engineering.spec.ts: {"symbols": ["HASH", "HEIGHT", "NATIVE_FORMATS", "PIN", "WIDTH", "axis", "colorDistance", "companion", "originalError", "paintedPixels", "report", "scene", "serveEngineering", "surfacePixels", "surfacePixels.sample"]}
   web/e2e/engineeringFixtures.ts: {"symbols": ["Triple", "boxGlbWithoutNormals", "boxMesh", "concat", "packGlb", "padded", "previewPng", "texturedGlb"]}
-  web/e2e/geometry.spec.ts: {"symbols": ["MAIN_PIN", "ORIGINAL", "ROWS", "TOPIC_PIN", "binary", "blueExtents", "demoBundle", "height", "opening", "originalSheet", "release", "serveLive", "tierMesh", "tierOf"]}
+  web/e2e/geometry.spec.ts: {"symbols": ["MAIN_PIN", "ORIGINAL", "ROWS", "TOPIC_PIN", "binary", "blueExtents", "height", "opening", "originalSheet", "release", "serveLive", "tierMesh", "tierOf"]}
   web/e2e/hosted.spec.ts: {"symbols": ["createProject", "password", "requireStarter", "server", "signIn"]}
-  web/e2e/models.spec.ts: {"symbols": []}
+  web/e2e/models.spec.ts: {"symbols": ["serveModels"]}
   web/e2e/plugins.spec.ts: {"symbols": ["lapsim", "replayModule", "serve", "session", "validity"]}
+  web/e2e/reviewFixtures.ts: {"symbols": ["BASE_SHA", "EMPTY_GATES", "HEAD_SHA", "MockRepoOptions", "PRIMARY_MESH", "TIMESTAMP", "branches", "meshDiff", "mockRepoRoutes", "reviewDiff", "reviewSnapshots", "reviewStatus", "snapshotRecord"]}
   web/e2e/standalone.spec.ts: {"symbols": ["createProject", "server"]}
   web/e2e/workspace.ts: {"symbols": ["installedPlugins", "repoTabs", "selectCompareMode", "selectRepoTab"]}
   web/index.html: {"symbols": []}
@@ -161,14 +160,14 @@ modules:
   web/src/themes.ts: {"symbols": ["STORAGE_KEY", "THEMES", "THEME_LIST", "ThemeId", "ThemeSpec", "loadSavedTheme", "saveTheme"]}
   web/src/types.ts: {"symbols": ["AuditEntry", "AuditPayload", "BranchInfo", "CircuitDiffRow", "DagEdge", "DagNode", "DagPayload", "EnrichedDiffPayload", "FileDiff", "ForceSample", "GateEval", "GateSummary", "GeometryCheckReport", "MeshGeomDiff", "MetricDelta", "ParamDiff", "PreviewMeshData", "RepoStatusPayload", "ResidualSample", "SnapshotLogEntry", "SnapshotRecord", "SnapshotsPayload", "StaticDemoBundle", "SurfaceFieldBundle", "SurfaceFieldMesh", "SurfaceFieldScalar", "TraceDiffPoint"]}
   web/src/viewers/account/Account.tsx: {"symbols": ["Account", "Account.change", "Account.fields", "Account.saveProfile", "AccountProps", "Member", "Token", "Usage", "User"]}
-  web/src/viewers/engineering/EngineeringViewer.tsx: {"symbols": ["EmbeddedImage", "EngineeringPreview", "EngineeringPreview.select", "EngineeringViewer", "EngineeringViewer.load", "FieldLegend", "Inspection", "PartProperties", "Preview", "SAMPLE_FORMAT", "SCIENTIFIC_FORMAT", "fieldName", "formatSample"]}
-  web/src/viewers/engineering/SceneViewport.tsx: {"symbols": ["Props", "SceneDisplay", "SceneViewport", "SceneViewport.dispose", "SceneViewport.setup", "SceneViewport.setup.change", "SceneViewport.setup.fit", "SceneViewport.setup.pick", "SceneViewport.setup.render", "SceneViewport.setup.resize", "SceneViewport.setup.start", "buildSurface", "buildSurface.display", "buildSurface.dispose", "frame"]}
+  web/src/viewers/engineering/EngineeringViewer.tsx: {"symbols": ["DIMENSION_FORMAT", "EmbeddedImage", "EngineeringPreview", "EngineeringPreview.select", "EngineeringViewer", "EngineeringViewer.load", "FieldLegend", "Inspection", "ModelStats", "PartProperties", "Preview", "SAMPLE_FORMAT", "SCIENTIFIC_FORMAT", "fieldName", "formatSample"]}
+  web/src/viewers/engineering/SceneViewport.tsx: {"symbols": ["FocusPartHandle", "Props", "SceneDisplay", "SceneViewport", "SceneViewport.dispose", "SceneViewport.setup", "SceneViewport.setup.change", "SceneViewport.setup.fit", "SceneViewport.setup.focusPart", "SceneViewport.setup.pick", "SceneViewport.setup.render", "SceneViewport.setup.resize", "SceneViewport.setup.start", "SceneViewport.setup.targetBox", "WireframeMaterial", "buildSurface", "buildSurface.display", "buildSurface.dispose", "frame", "isWireframeMaterial"]}
   web/src/viewers/engineering/engineering.css: {"symbols": []}
   web/src/viewers/engineering/engineering.test.ts: {"symbols": ["contentHash", "glb", "report", "snapshot", "source"]}
   web/src/viewers/engineering/glbScene.ts: {"symbols": ["GlbPart", "disposeTextures", "parseGlb", "parseGlb.dispose"]}
   web/src/viewers/engineering/glbValidation.ts: {"symbols": ["COMPONENTS", "EXTENSIONS", "Entry", "MAX_TRIANGLES", "MAX_VERTICES", "VECTOR_SIZES", "bufferViews", "entries", "inspectJson", "invalid", "number", "readAccessors", "readMeshes", "readMeshes.accessor", "tuple", "validateGlb", "validateNodes", "validateNodes.children", "validateNodes.visit", "validateTextures"]}
   web/src/viewers/engineering/images.ts: {"symbols": ["PNG_SIGNATURE", "TEXTURE_PIXELS", "imagePixels", "jpegSize", "pngSize", "previewImageUrl"]}
-  web/src/viewers/engineering/sceneGeometry.ts: {"symbols": ["FIELD_HIGH", "FIELD_LOW", "MISSING_COLOR", "faceSamples", "fieldColors", "fieldRange", "partBox", "sourceGeometry"]}
+  web/src/viewers/engineering/sceneGeometry.ts: {"symbols": ["FIELD_HIGH", "FIELD_LOW", "MISSING_COLOR", "SceneMetrics", "faceSamples", "fieldColors", "fieldRange", "partBox", "sceneMetrics", "sourceGeometry"]}
   web/src/viewers/files/FileTab.tsx: {"symbols": ["CompleteFileTab", "CompleteFileTab.changeLock", "CompleteFileTab.prevent", "CompleteFileTab.reset", "CompleteFileTab.save", "DescriptorFileTab", "DescriptorState", "FileTab", "FileTabProps"]}
   web/src/viewers/files/Viewers.tsx: {"symbols": ["BinaryViewer", "BinaryViewer.download", "CodeEditor", "ImageViewer", "MarkdownViewer", "ModelViewer", "ParquetViewer", "Props", "StlViewer", "TextViewer", "YamlDiffViewer"]}
   web/src/viewers/files/modelGeometry.test.ts: {"symbols": ["FACE", "RGB", "SQUARE", "VERTEX", "asciiPly", "binaryPly", "colored", "load", "noPreview", "viewers"]}

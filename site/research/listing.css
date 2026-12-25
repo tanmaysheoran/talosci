@@ -1,0 +1,26 @@
+.research-head { padding: clamp(40px, 5vw, 64px) 0 clamp(32px, 4vw, 48px); }
+.research-head h1 { font-size: clamp(42px, 5.6vw, 72px); }
+.research-head p { max-width: 640px; margin-top: 18px; font-size: clamp(18px, 1.5vw, 20px); text-wrap: pretty; }
+.studies { padding-bottom: var(--section); }
+.studies a {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 5fr) minmax(0, 6fr);
+  gap: 6px clamp(20px, 3vw, 40px);
+  align-items: baseline;
+  padding: 22px 0;
+  color: var(--text);
+  text-decoration: none;
+  border-top: 1px solid var(--line-strong);
+}
+.studies li:last-child a { border-bottom: 1px solid var(--line-strong); }
+.studies time { font-size: 15px; }
+.studies p { text-wrap: pretty; }
+.studies h2 { font-size: 21px; line-height: 1.3; letter-spacing: -.015em; }
+
+@media (hover: hover) {
+  .studies a:hover h2 { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+}
+
+@media (max-width: 860px) {
+  .studies a { grid-template-columns: minmax(0, 1fr); padding: 20px 0; }
+}

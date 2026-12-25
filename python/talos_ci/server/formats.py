@@ -3,7 +3,6 @@
 import json
 import re
 from io import BytesIO
-from pathlib import PurePosixPath
 from threading import BoundedSemaphore
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -11,7 +10,11 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from talos_ci import _native, blake3_hex
 from talos_ci.formats import inspect_format
 from talos_ci.server.format_companions import read_companion, validate_glb
-from talos_ci.server.format_fusion import fusion_scene
+from talos_ci.server.format_native import (
+    normalize_suffix,
+    render_native_scene,
+    render_step_scene,
+)
 from talos_ci.server.format_scene import MAX_JSON, SceneError, validate_scene
 from talos_ci.server.projects import Repository
 
@@ -22,7 +25,14 @@ HASH = re.compile(r"[0-9a-f]{64}")
 NATIVE_SCENES = {
     ".blend": ("blend", "native/blender"),
     ".ma": ("ma", "native/maya-ascii"),
+    ".mb": ("mb", "native/maya-binary"),
     ".cdb": ("cdb", "ansys/mapdl-cdb-archive"),
+    ".fcstd": ("fcstd", "native/freecad"),
+    ".sldprt": ("sldprt", "native/solidworks-part"),
+    ".sldasm": ("sldasm", "native/solidworks-assembly"),
+    ".slddrw": ("slddrw", "native/solidworks-drawing"),
+    ".f3d": ("f3d", "native/fusion-design"),
+    ".f3z": ("f3z", "native/fusion-archive"),
 }
 FLUENT_IDS = {
     ".cas.h5": "ansys/fluent-case-hdf5",
@@ -30,14 +40,8 @@ FLUENT_IDS = {
     ".dat.h5": "ansys/fluent-data-hdf5",
 }
 COMPANION_IDS = {
-    ".sldprt": "native/solidworks-part",
-    ".sldasm": "native/solidworks-assembly",
-    ".slddrw": "native/solidworks-drawing",
-    ".fcstd": "native/freecad",
-    ".f3z": "native/fusion-archive",
-    ".mb": "native/maya-binary",
-    ".f3d": "native/fusion-design",
     **{suffix: format_id for suffix, (_, format_id) in NATIVE_SCENES.items()},
+    ".p21": "cad/step",
 }
 _scene_slots = BoundedSemaphore(2)
 
@@ -118,7 +122,7 @@ def _render(files: SnapshotFiles, path: str, artifact: dict) -> tuple[str, dict]
             case = companion
         return FLUENT_IDS[suffix], fluent_scene(data, suffix, case)
 
-    suffix = PurePosixPath(path).suffix.lower()
+    suffix = normalize_suffix(path)
     companion = (
         read_companion(files, path, artifact, kind="glb") if suffix in COMPANION_IDS else None
     )
@@ -134,27 +138,12 @@ def _render(files: SnapshotFiles, path: str, artifact: dict) -> tuple[str, dict]
             ],
             "glb_path": target,
         }
-    if suffix == ".f3d":
-        return COMPANION_IDS[suffix], fusion_scene(files.read(artifact, MAX_INPUT))
+    if suffix == ".p21":
+        return "cad/step", render_step_scene(files, path, artifact, MAX_INPUT)
     if suffix not in NATIVE_SCENES:
         raise SceneError("No supported scene representation is available for this file.")
-    provider = getattr(_native, "_design_scene", None)
-    if provider is None:
-        raise SceneError("This installation has no native design scene reader.")
     kind, format_id = NATIVE_SCENES[suffix]
-    data = files.read(artifact, MAX_INPUT)
-    try:
-        raw = provider(kind, data)
-        if len(raw.encode("utf-8")) > MAX_JSON:
-            raise HTTPException(413, "Scene exceeds the JSON byte limit.")
-        parsed = json.loads(raw)
-    except _native.StorageDurabilityError:
-        raise
-    except (ValueError, RuntimeError) as exc:
-        raise SceneError(str(exc)[:512]) from exc
-    if not isinstance(parsed, dict) or {"image_png", "glb_path"} & parsed.keys():
-        raise SceneError("Native reader returned an unsupported scene representation.")
-    return format_id, parsed
+    return format_id, render_native_scene(files, path, artifact, kind, MAX_INPUT, MAX_JSON)
 
 
 @router.get("/inspect")

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Color, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { boxGlbWithoutNormals, previewPng, texturedGlb } from "../../../e2e/engineeringFixtures";
-import { boundedBody, decodeFormatScene, type FormatReport, type FormatScene } from "../../core/formatPreview";
+import { boundedBody, decodeFormatScene, usesFormatPreview, type FormatReport, type FormatScene } from "../../core/formatPreview";
 import { parseGlb } from "./glbScene";
 import { validateGlb } from "./glbValidation";
-import { fieldColors, fieldRange, MISSING_COLOR } from "./sceneGeometry";
+import { fieldColors, fieldRange, MISSING_COLOR, sceneMetrics } from "./sceneGeometry";
 
 const snapshot = "a".repeat(64);
 const contentHash = "b".repeat(64);
@@ -37,6 +37,24 @@ describe("engineering scene payload", () => {
   it("limits even streamed responses without a length", async () => {
     const oversized = new Response(new Uint8Array(8));
     await expect(boundedBody(oversized, 7)).rejects.toThrow("download limit");
+  });
+
+  it("validates up_axis and matches native engineering extensions", () => {
+    expect(decodeFormatScene(source, report).up_axis).toBeUndefined();
+    expect(decodeFormatScene({ ...source, up_axis: "y" }, report).up_axis).toBe("y");
+    expect(decodeFormatScene({ ...source, up_axis: "z" }, report).up_axis).toBe("z");
+    expect(() => decodeFormatScene({ ...source, up_axis: "x" }, report)).toThrow();
+    for (const file of [
+      "a.FCStd", "a.SLDPRT", "a.SLDASM", "a.SLDDRW", "a.mb", "a.f3d", "a.f3z", "a.blend1", "a.p21",
+    ]) expect(usesFormatPreview(file)).toBe(true);
+    expect(usesFormatPreview("a.txt")).toBe(false);
+  });
+
+  it("computes exact scene mesh metrics and bounding dimensions", () => {
+    expect(sceneMetrics(source)).toEqual({ vertices: 4, triangles: 2, parts: 1, size: [1, 1, 0] });
+    expect(sceneMetrics({ ...source, geometry: undefined, objects: [] })).toEqual({
+      vertices: 0, triangles: 0, parts: 0, size: null,
+    });
   });
 });
 

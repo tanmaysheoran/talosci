@@ -56,11 +56,17 @@ modules:
     visibility: public
     purpose: Return the decoded talos.inspection.v1 report for a stored path at a revision.
 - path: crates/talos-py/src/design_scene.rs
-  responsibility: Expose static Blender, Maya ASCII and ANSYS CDB scene providers to authenticated server code.
+  responsibility: Expose static native design scene, embedded preview PNG, and SOLIDWORKS assembly reference providers to authenticated server code.
   functions:
   - name: _design_scene
     visibility: private
-    purpose: Dispatch an explicit scene kind on immutable bytes and return bounded JSON without a repository guard.
+    purpose: Dispatch blend, ma, mb, cdb, fcstd, sldprt, sldasm, slddrw, f3d, and f3z on immutable bytes and return bounded JSON.
+  - name: _design_preview_png
+    visibility: private
+    purpose: Extract validated embedded PNG preview bytes from SOLIDWORKS or Fusion inputs off the GIL.
+  - name: _solidworks_assembly_refs
+    visibility: private
+    purpose: Return bounded JSON referencing sanitized part and sub-assembly filenames from a SOLIDWORKS assembly.
 - path: python/talos_ci/vcs.py
   responsibility: Provide the typed TalosRepository Python facade composing workspace, reference, change, and replay mixins.
   types:
@@ -195,9 +201,13 @@ length_exceptions:
     together.
 design_notes:
   crates/talos-py/src/design_scene.rs:
-  - Dispatch only blend, ma and cdb from immutable caller-owned bytes. Do not acquire a repository
-    guard or resolve references. Reject serialized payloads above 16 MiB before converting them to
-    a Python string, and surface unsupported or malformed scenes as ValueError.
+  - Dispatch blend, ma, mb, cdb, fcstd, sldprt, sldasm, slddrw, f3d, and f3z from immutable caller-owned
+    bytes off the GIL. Do not acquire a repository guard or resolve references. Reject serialized payloads
+    above 16 MiB before converting them to a Python string, and surface unsupported or malformed scenes as ValueError.
+  - _design_preview_png extracts embedded PNG or converted DIB bytes for SOLIDWORKS and Fusion only; the
+    server still validates PNG structure, dimensions, CRC, and zlib payload before returning image_png.
+  - _solidworks_assembly_refs returns sanitized relative or leaf filenames so the server resolves parts solely
+    within the pinned snapshot tree.
   crates/talos-py/src/storage.rs:
   - NativeRepo::inspect_format_json releases the GIL and holds the repository guard only while the pinned
     bytes and tree paths load. Parsing runs on the detached SnapshotSource, so a slow file blocks no other caller.

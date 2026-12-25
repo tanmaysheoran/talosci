@@ -1,0 +1,103 @@
+.finder { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 8px 20px; align-items: center; margin-bottom: 24px; }
+.finder label { grid-column: 1 / -1; color: var(--ink); font-weight: 500; }
+.finder input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.finder input::placeholder { color: #66748c; }
+
+.formats table, .costs { width: 100%; border-collapse: collapse; text-align: left; }
+.formats thead th, .costs thead th { padding: 10px 16px 10px 0; color: var(--text); font-size: 15px; font-weight: 500; }
+.formats tbody th, .formats td { padding: 13px 24px 13px 0; vertical-align: baseline; border-top: 1px solid var(--line); }
+.formats tbody th { width: 21%; font-weight: 500; }
+.formats td { font-size: 16px; }
+.formats td:nth-child(2) { width: 22%; font-size: 14px; }
+.formats td:nth-child(3) { width: 14%; }
+.formats .formats__group th { width: auto; padding: 28px 0 10px; font-weight: 600; border-top: 0; }
+.formats tbody:first-of-type .formats__group th { padding-top: 14px; border-top: 1px solid var(--line-strong); }
+.tag {
+  display: inline-block;
+  padding: 2px 9px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--stage);
+  border-radius: 6px;
+}
+.tag--3d, .tag--history { color: var(--good); background: var(--good-soft); }
+.tag--linked { color: var(--accent); background: var(--accent-soft); }
+.formats + .note { max-width: 760px; margin-top: 28px; }
+
+.costs tbody th, .costs td { padding: 18px 24px 18px 0; border-top: 1px solid var(--line-strong); }
+.costs tbody th { width: 42%; font-weight: 500; }
+.costs tbody th span { display: block; color: var(--text); font-size: 15px; font-weight: 400; }
+.costs td { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.costs td:nth-child(3) { font-weight: 600; }
+.costs td:last-child { width: 30%; padding-right: 0; }
+.costs i { display: block; height: 12px; overflow: hidden; background: #dde4ee; border-radius: 3px; }
+.costs i::before { display: block; width: var(--share); min-width: 2px; height: 100%; content: ''; background: var(--accent); }
+.costs + .note { max-width: 760px; margin-top: 20px; }
+.reading { margin-top: 48px; }
+.reading ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; margin-top: 8px; }
+.reading a { display: flex; align-items: center; min-height: 48px; text-wrap: balance; }
+
+.split--install, .split--questions { grid-template-columns: 5fr 8fr; align-items: start; }
+.split--install .note { margin-top: 20px; }
+.installer { padding: clamp(16px, 2vw, 24px); background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); }
+.installer .command { margin-top: 20px; }
+.command--install pre { display: flex; align-items: center; min-height: 3.2em; }
+.installer__next, .installer__info { margin-top: 14px; font-size: 16px; }
+.components { margin-top: 20px; border-top: 1px solid var(--line-strong); }
+.components summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; min-width: 0; border: 0; }
+fieldset + fieldset { margin-top: 20px; }
+legend { padding: 0 0 4px; color: var(--ink); font-size: 15px; font-weight: 600; }
+fieldset label { display: flex; gap: 12px; align-items: start; min-height: 44px; padding: 9px 0; color: var(--ink); font-size: 16px; cursor: pointer; }
+fieldset small { display: block; color: var(--text); font-size: 14px; }
+fieldset input { flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--accent); }
+
+summary { color: var(--ink); font-weight: 500; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { flex: none; width: 9px; height: 9px; margin: -4px 4px 0 16px; content: ''; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
+[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.questions details { border-top: 1px solid var(--line-strong); }
+.questions details:last-child { border-bottom: 1px solid var(--line-strong); }
+.questions summary { display: flex; align-items: center; justify-content: space-between; min-height: 64px; font-size: 18px; }
+.questions p { max-width: 64ch; padding-bottom: 22px; }
+
+@media (hover: hover) {
+  summary:hover { color: var(--accent); }
+}
+
+@media (max-width: 940px) {
+  .split--install, .split--questions { grid-template-columns: minmax(0, 1fr); }
+  .formats table, .formats tbody { display: block; }
+  .formats thead { display: none; }
+  .formats tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .formats tbody th, .formats td, .formats .formats__group th { width: auto; padding: 0; border: 0; }
+  .formats td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; width: auto; }
+  .formats td:nth-child(3) { grid-row: 1; grid-column: 2; width: auto; }
+  .formats td:nth-child(4) { grid-column: 1 / -1; }
+  .formats .formats__group { padding: 26px 0 8px; border-top: 0; }
+  .formats tbody:first-of-type .formats__group th { padding-top: 0; border-top: 0; }
+}
+
+@media (max-width: 700px) {
+  .finder, .reading ul, fieldset { grid-template-columns: minmax(0, 1fr); }
+  .costs, .costs tbody { display: block; }
+  .costs thead { display: none; }
+  .costs tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 18px 0; border-top: 1px solid var(--line-strong); }
+  .costs tbody th, .costs td, .costs td:last-child { width: auto; padding: 0; border: 0; }
+  .costs tbody th, .costs td:last-child { grid-column: 1 / -1; }
+  .costs td:nth-child(2)::before { font-weight: 400; color: var(--text); content: 'New file '; }
+  .costs td:nth-child(3)::before { font-weight: 400; color: var(--text); content: 'Added '; }
+  .installer .segmented { display: flex; }
+  .installer .segmented button { flex: 1 1 auto; padding-inline: 4px; font-size: 14px; }
+  .command--install { flex-direction: column; align-items: stretch; padding: 12px; }
+}

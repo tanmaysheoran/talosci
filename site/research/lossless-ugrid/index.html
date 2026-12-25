@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07080b">
+  <meta name="theme-color" content="#ffffff">
   <title>What does cell order cost? · Research v5 · TalosCI</title>
   <meta name="description" content="Change only the order of 225,280 cells in a NASA UGRID file. Compare exact storage, parallel checkout and the original bytes in TalosCI.">
   <link rel="canonical" href="https://talosci.com/research/lossless-ugrid/">
@@ -11,79 +11,111 @@
   <meta property="og:image:alt" content="Oblique view through the grid above the NASA channel bump">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../styles/base.css">
-  <link rel="stylesheet" href="../../styles/sections.css">
-  <link rel="stylesheet" href="../../styles/responsive.css">
   <link rel="stylesheet" href="../research.css">
   <link rel="stylesheet" href="../compare.css">
   <link rel="stylesheet" href="study.css">
   <script defer src="measurements.js"></script>
   <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#top">Skip to content</a>
   <header class="nav">
-    <nav class="wrap nav__bar" aria-label="Main">
-      <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../favicon.svg">TalosCI</a>
-      <a class="nav__link" href="../">All research</a>
-      <a class="btn btn--primary btn--sm" href="https://lackofabetter.work/technical-papers/lossless-ugrid/">Read the full paper <span aria-hidden="true">↗</span></a>
-    </nav>
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
   </header>
-  <main>
-    <section class="wrap intro">
-      <small>Tanmay Sheoran · 17 December 2026 · Paper v5</small>
+  <main id="top">
+    <article class="article">
+    <header class="intro">
+      <a class="back" href="../">All research</a>
+      <p class="byline">Tanmay Sheoran · 17 December 2026 · Paper v5</p>
       <h1>What does cell order cost?</h1>
-      <p>Keep every vertex in place. Keep the eight corners of every hexahedron in the same order. Shuffle only the list of cells. The cost of storing NASA’s fine grid rises from 754,500 to 1,380,546 bytes.</p>
+      <p class="lead">Keep every vertex in place. Keep the eight corners of every hexahedron in the same order. Shuffle only the list of cells. The cost of storing NASA’s fine grid rises from 754,500 to 1,380,546 bytes.</p>
+      <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/lossless-ugrid/">Read the full paper</a></div>
       <figure>
         <img src="channel.webp" width="2040" height="820" alt="Selected grid lines above the bump, with the lower channel wall traced in orange.">
         <figcaption>NASA 3D Bump-in-channel · A cropped, vertically exaggerated projection of the 17 × 177 × 81 grid. Both orderings give the same view.</figcaption>
       </figure>
-    </section>
-    <section id="comparison" class="sec sec--alt">
-      <div class="wrap bench-grid">
+    </header>
+    <section id="comparison" class="band">
+      <div class="wide columns">
         <div>
-          <h2 class="sec-h2">One grid, two ways to store it</h2>
-          <p class="sec-p">FastCDC splits the original file into chunks. UGRID v1 groups like bytes of the coordinates and records changes between successive rows of labels. Both use the same chunk store and Zstd policy.</p>
-          <p class="sec-p">Each test starts with an empty repository. No previous mesh is needed.</p>
+          <h2>One grid, two ways to store it</h2>
+          <p>FastCDC splits the original file into chunks. UGRID v1 groups like bytes of the coordinates and records changes between successive rows of labels. Both use the same chunk store and Zstd policy.</p>
+          <p>Each test starts with an empty repository. No previous mesh is needed.</p>
         </div>
         <div>
-          <div class="study-plot dark-plot" data-grid-study>
+          <div class="study-plot" data-grid-study>
             <div class="grid-static">Fine grid, published order: 3,701,590 bytes with FastCDC versus 754,500 with UGRID v1. Shuffled: 6,272,982 versus 1,380,546 bytes.</div>
           </div>
           <small>Exact stored bytes. The breakdown belongs to UGRID v1. Include layouts to count the JSON needed to reconstruct the file as well as the chunk frames.</small>
         </div>
       </div>
     </section>
-    <section class="wrap apply">
-      <h2 class="sec-h2">Where the extra 626,046 bytes went</h2>
+    <div class="prose">
+      <h2>Where the extra 626,046 bytes went</h2>
       <p>In 222,464 of 225,279 transitions between cells, all eight vertex labels advance by one. After differencing, long stretches of the file say the same thing. A compressor can describe those stretches very cheaply.</p>
       <figure>
         <img src="cell-order.svg" width="1000" height="380" loading="lazy" alt="The first vertex labels rise steadily in published order but span the grid in each shuffled group.">
         <figcaption>Each mark covers 7,040 cells. The thin line spans the first vertex labels in that group; the thick line covers the middle half.</figcaption>
       </figure>
       <p>The hexahedron frames grew from 1,792 to 627,838 bytes. Coordinate frames stayed at 750,041 bytes. Boundary quads and IDs stayed at 2,667 bytes. The cell records explain the entire increase.</p>
-      <h2 class="sec-h2">Four workers, identical bytes</h2>
+      <h2>Four workers, identical bytes</h2>
       <p>Parallel workers transform and check independent blocks. The writer puts them back in file order. On the fine grid, four workers cut median UGRID add time from 116.43 to 74.23 milliseconds.</p>
-      <div class="study-plot dark-plot" data-workers>
+      <div class="study-plot" data-workers>
         <div class="grid-static">Median UGRID checkout: 29.34 ms with one worker and 26.30 ms with four.</div>
       </div>
       <small>Three trials per setting on memory-backed storage. Each encoding produced identical layout and frame hashes at both worker counts. The CPU was an Intel Core i5-8250U. No GPU was used.</small>
-      <h2 class="sec-h2">How we checked the restore</h2>
+      <h2>How we checked the restore</h2>
       <p>After commit, we removed the working file, ran garbage collection and checked out the revision. We compared every byte through the end of the file. The shuffled copy had to reproduce its own ordering, too.</p>
       <p>All nine earlier targets passed. The full DrivAer revision still needed 1,344,648,290 new framed bytes. Adding it took 859.75 seconds, and checkout took 339.58 seconds in one run. Peak memory was 6.70 GiB. Other targets did not all get faster.</p>
-      <h2 class="sec-h2">Try the native codec</h2>
+      <h2>Try the native codec</h2>
       <p>In <code>.talos/config.toml</code>, set <code>ugrid = true</code> under <code>[codec]</code> before adding a binary AFLR3 grid. Run <code>talos mesh inspect grid.b8.ugrid</code> to see the counts and <code>talos mesh verify grid.b8.ugrid</code> to check the stored file.</p>
       <p>Unsupported layouts and files that would cost more stay in raw storage. The Workbench draws a boundary preview from native UGRID data. Checkout restores the full volume.</p>
       <section id="future-work">
-        <h2 class="sec-h2">Next: less scratch space, then GPU tests</h2>
+        <h2>Next: less scratch space, then GPU tests</h2>
         <p>The DrivAer run needed 21.18 GiB of extra disk space. We’ll measure each phase, test smaller face partitions and limit memory across workers. Then we’ll compare CPU and GPU byte shuffling, counting transfers and verification in the clock. A CPU decoder must always be able to restore the original file.</p>
         <p>Next datasets include mixed-element grids, complete medium DrivAer meshes and paired exports from the same CAD tool. Each experiment must pass the same byte comparison.</p>
-        <a class="text-link" href="https://github.com/tanmaysheoran/talosci/blob/main/research/ROADMAP.md">Read the research roadmap →</a>
+        <p><a href="https://github.com/tanmaysheoran/talosci/blob/main/research/ROADMAP.md">Read the research roadmap</a></p>
       </section>
       <div class="paper-links">
-        <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/lossless-ugrid/">Read the full paper ↗</a>
-        <a class="text-link" href="https://github.com/tanmaysheoran/talosci/releases/tag/research-v5">Download v5</a>
-        <a class="text-link" href="../">Previous study · v4</a>
+        <a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/lossless-ugrid/">Read the full paper</a>
+        <a href="https://github.com/tanmaysheoran/talosci/releases/tag/research-v5">Download v5</a>
+        <a href="../mesh-revision/">Previous study · v4</a>
       </div>
-    </section>
+    </div>
+    </article>
   </main>
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+      </nav>
+      <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
 </body>
 </html>

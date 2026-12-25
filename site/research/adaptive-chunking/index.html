@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07080b">
+  <meta name="theme-color" content="#ffffff">
   <title>The cost of reordering a 3MF file · TalosCI</title>
   <meta name="description" content="How TalosCI stored a reordered 3MF archive in 6,931 new bytes. Explore three histories, the cost of each save and the case for keeping adaptive chunking opt-in.">
   <meta name="author" content="Tanmay Sheoran">
@@ -17,43 +17,58 @@
   <meta property="og:image:alt" content="Six files inside a 3MF archive reverse order. The model and thumbnail keep every byte.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../styles/base.css">
-  <link rel="stylesheet" href="../../styles/sections.css">
-  <link rel="stylesheet" href="../../styles/responsive.css">
   <link rel="stylesheet" href="../research.css">
   <link rel="stylesheet" href="study.css">
   <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#top">Skip to content</a>
   <header class="nav">
-    <nav class="wrap nav__bar" aria-label="Main">
-      <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../favicon.svg">TalosCI</a>
-      <a class="nav__link" href="../">All research</a>
-      <a class="btn btn--primary btn--sm" href="#histories">Compare histories <span aria-hidden="true">↓</span></a>
-    </nav>
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
   </header>
-  <main>
-    <article>
-      <header class="wrap opening">
+  <main id="top">
+    <article class="article">
+      <header class="wide intro intro--split">
         <div>
-          <small>Tanmay Sheoran · <time datetime="2026-12-25">25 December 2026</time></small>
+          <a class="back" href="../">All research</a>
+          <p class="byline">Tanmay Sheoran · <time datetime="2026-12-25">25 December 2026</time></p>
           <h1>The cost of reordering a 3MF file</h1>
-          <p>I reversed the order of six records inside a 3MF archive. Every triangle stayed put. TalosCI’s ordinary chunker needed <strong>2,383,315 new bytes</strong> to keep that revision. The adaptive writer needed <strong>6,931</strong>.</p>
-          <div class="links"><a href="paper.pdf" download>Download paper (PDF)</a><a href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Read full paper ↗</a></div>
+          <p class="lead">I reversed the order of six records inside a 3MF archive. Every triangle stayed put. TalosCI’s ordinary chunker needed <strong>2,383,315 new bytes</strong> to keep that revision. The adaptive writer needed <strong>6,931</strong>.</p>
+          <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Read the full paper</a><a href="paper.pdf" download>Download PDF</a></div>
         </div>
         <figure>
           <img src="order.svg" width="1040" height="474" fetchpriority="high" alt="The model moves from fourth place to third, the thumbnail from second to fifth. All six ZIP records reverse order.">
           <figcaption>PrusaSlicer seam test. Read each column from the top. The two highlighted payloads moved intact. Line width is for emphasis.</figcaption>
         </figure>
       </header>
-      <div class="wrap apply">
-        <h2 class="sec-h2">The model moved 30,639 bytes</h2>
-        <p>A 3MF file is a ZIP archive. The model inside this one starts at byte offset 35,858. Reverse the order of the records and it starts at 5,219. You could unzip both versions and get the same files. For version control, that still leaves a problem: how do you recover the exact archive the engineer saved?</p>
+      <div class="prose">
+        <h2>The model moved 30,639 bytes</h2>
+        <p>A 3MF file is a ZIP archive. The model inside this one starts at byte offset 35,858. Reverse the order of the records and it starts at 5,219. You could unzip both versions and get the same files. For version control, that still leaves a problem: how do you recover the exact archive you saved?</p>
         <p>The ordinary writer stored this archive in one chunk. Moving a single record changed the identity of the entire chunk. The adaptive writer had already split the previous revision into six pieces. It could point to the same <strong>2,473,530-byte model</strong> and <strong>35,161-byte thumbnail</strong> at their new positions.</p>
         <p>That left four small chunks. They cost 6,138 bytes on disk. A 793-byte list of chunks and offsets, called a layout, brings the total to 6,931. An existing reader can put the bytes back together without opening a design application.</p>
         <small><a href="members.csv" download>Check each member’s offsets, length and SHA-256 (CSV)</a></small>
 
         <section id="histories" aria-labelledby="history-heading">
-          <h2 id="history-heading" class="sec-h2">What did the other saves cost?</h2>
+          <h2 id="history-heading">What did the other saves cost?</h2>
           <p>The reorder saved 99.71% on one write. Keeping the original, the XML edit and the resave brings that down to <strong>22.47% across the history</strong>. The cube gears and FreeCAD histories show how much the result depends on the file.</p>
           <div class="explorer">
             <div class="controls" hidden>
@@ -179,7 +194,7 @@
         </section>
 
         <section>
-          <h2 class="sec-h2">How TalosCI chooses a codec</h2>
+          <h2>How TalosCI chooses a codec</h2>
           <p>The artifact identifies the file. A separate layout tells TalosCI how to rebuild it. For binary STL, <code>mesh-cells-v1</code> can group nearby triangles and keep the information needed to undo the rearrangement. For volume meshes, <code>ugrid-v1</code> groups coordinates and connectivity. For OpenFOAM, <code>polymesh-delta-v1</code> can predict a new mesh from an earlier revision and store the exact corrections. <a href="../codecs/">See how the four codecs work</a>.</p>
           <p>For ZIP archives, the new storage options change where the writer splits the file. They keep the existing <code>raw-cdc</code> encoding. The writer validates the directory and finds useful places to cut the original byte stream. Other format adapters can suggest cuts around compound-file streams, HDF5 payloads, Blender blocks, Maya commands, STEP entities or ANSYS CDB records.</p>
           <p>TalosCI prices each distinct chunk missing from the store once, including its frame header, then adds the serialized layout. The alternative has to be cheaper on the current write. After storage, TalosCI reads the result back and verifies the length and content hash.</p>
@@ -194,7 +209,7 @@
         </section>
 
         <section>
-          <h2 class="sec-h2">Why adaptive writes are still opt-in</h2>
+          <h2>Why adaptive writes are still opt-in</h2>
           <figure>
             <img src="savings.svg" width="760" height="292" alt="The 10% savings rule was met by PrusaSlicer at 22.47%. FreeCAD saved 0% and cube gears saved 0.93%.">
             <figcaption>Fewer retained bytes over each history. The 10% requirement applies to every model. Only the PrusaSlicer object cleared it.</figcaption>
@@ -205,19 +220,33 @@
         </section>
 
         <section>
-          <h2 class="sec-h2">What happens when you open the file?</h2>
-          <p>Storage, previews and engineering results each have a separate test. In an offline check on 38 public engineering files, an older client restored every byte from a repository written with adaptive storage. Three layouts changed, and all 38 artifact identities stayed the same.</p>
+          <h2>What happens when you open the file?</h2>
+          <p>Storage, previews and simulation results each have a separate test. In an offline check on 38 public files, an older client restored every byte from a repository written with adaptive storage. Three layouts changed, and all 38 artifact identities stayed the same.</p>
           <p>For review, Workbench can show a reduced surface while preserving the source file. On a separate 996,996-triangle wing, the 50,000-triangle preview changed one silhouette sample in two 1280 × 720 views. At 250,000 triangles, every sampled point matched. Those two views cannot establish the accuracy of hidden surfaces.</p>
-          <p>We also checked what sits on the surface: exact STEP colors on 212 triangles, an embedded GLB texture and 229,584 Fluent field samples against the source HDF5 data. The viewer keeps a stored zero distinct from a missing result. A blank patch should never tell an engineer that the fluid is standing still.</p>
+          <p>We also checked what sits on the surface: exact STEP colors on 212 triangles, an embedded GLB texture and 229,584 Fluent field samples against the source HDF5 data. The viewer keeps a stored zero distinct from a missing result. A blank patch should never suggest that the fluid is standing still.</p>
           <small><a href="https://github.com/tanmaysheoran/talosci/tree/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/research/benchmarks/engineering">See the files, checks and limits</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/7ecc4a86cd216181550bd063d8bbfab90785c2a02173e7e3f5170db0f93cdc25/docs-site/src/content/docs/modelling/models-and-formats.md">Supported formats</a></small>
         </section>
-        <footer class="links">
-          <a href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Full paper and references ↗</a>
+        <footer class="paper-links">
+          <a href="https://lackofabetter.work/technical-papers/adaptive-chunking/">Full paper and references</a>
           <a href="paper.pdf" download>Download PDF</a>
-          <a href="../">All research →</a>
+          <a href="../">All research</a>
         </footer>
       </div>
     </article>
   </main>
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+      </nav>
+      <p>© 2026 TalosCI. Apache 2.0 license. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
 </body>
 </html>
