@@ -33,7 +33,7 @@
       const best = Math.min(...columns.map(key => methods[key]));
       row.innerHTML = `
         <summary class="bench-cols">
-          <span class="bench-model"><img src="${image}.webp" alt="" width="96" height="50" loading="lazy">
+          <span class="bench-model"><img src="../${image}.webp" alt="" width="96" height="50" loading="lazy">
             <span><strong>${name}</strong><span>${scope}</span><span class="bench-raw"></span></span>
           </span>
           ${columns.map((key, index) => `<span class="bench-metric ${methods[key] === best ? 'bench-best' : ''}">
@@ -42,7 +42,7 @@
           </span>`).join('')}
         </summary>
         <div class="bench-detail">
-          <div><img src="${image}.webp" alt="${name}, ${scope}" loading="lazy"><p>${descriptions[image]}</p></div>
+          <div><img src="../${image}.webp" alt="${name}, ${scope}" loading="lazy"><p>${descriptions[image]}</p></div>
           <dl>${entries.map(([method, value]) => `<div><dt>${method}</dt><dd>${bytes(value)}</dd>
             ${meter(value / raw, columns.includes(method) ? columns.indexOf(method) : 3)}</div>`).join('')}</dl>
         </div>`;

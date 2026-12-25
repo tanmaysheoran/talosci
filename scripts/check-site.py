@@ -25,6 +25,8 @@ def check_site_assets() -> None:
 
     html = index.read_text(encoding="utf-8")
     attrs = re.findall(r'(?:href|src)="([^"]+)"', html)
+    for srcset in re.findall(r'srcset="([^"]+)"', html):
+        attrs += [candidate.split()[0] for candidate in srcset.split(",")]
     referenced: set[Path] = set()
 
     for ref in attrs:
@@ -38,7 +40,7 @@ def check_site_assets() -> None:
             fail(f"Broken local reference in site/index.html: {ref}")
         referenced.add(target)
 
-    for folder in ("styles", "scripts", "icons"):
+    for folder in ("styles", "scripts", "models"):
         dir_path = SITE / folder
         if not dir_path.is_dir():
             fail(f"Expected site/{folder}/ directory is missing")

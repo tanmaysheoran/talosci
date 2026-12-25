@@ -1,0 +1,27 @@
+  <section class="sec sec--tint" id="storage" aria-labelledby="storage-h">
+    <div class="wrap">
+      <div class="sec__head">
+        <h2 id="storage-h">What a new version costs to store</h2>
+        <p class="sec__lead">TalosCI looks for data it already has and stores the rest. Savings depend on the file: a mesh can shrink a lot, while a compressed design file may not shrink at all.</p>
+      </div>
+      <table class="costs">
+        <thead><tr><th scope="col">Change</th><th scope="col">New file</th><th scope="col">Data added</th><th scope="col"><span class="visually-hidden">Share of the file</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Controller mesh, logo enlarged <span>STL, on by default</span></th><td>8.34 MB</td><td>1.23 MB</td><td><i style="--share:14.7%"></i></td></tr>
+          <tr><th scope="row">Controller design, same edit <span>Fusion, already compressed</span></th><td>5.12 MB</td><td>5.12 MB</td><td><i style="--share:100%"></i></td></tr>
+          <tr><th scope="row"><a href="research/adaptive-chunking/">Print file with its contents reordered</a> <span>3MF, optional setting</span></th><td>2.51 MB</td><td>0.007 MB</td><td><i style="--share:.3%"></i></td></tr>
+          <tr><th scope="row"><a href="research/mesh-revision/">Car body mesh with new deflectors</a> <span>OpenFOAM, optional setting</span></th><td>7,599 MB</td><td>1,345 MB</td><td><i style="--share:17.7%"></i></td></tr>
+        </tbody>
+      </table>
+      <p class="note">Each row is one measured case. In the 3MF study, a different model saved nothing on the same kind of edit. That setting stays off by default until it has been tested on more real projects.</p>
+      <div class="reading">
+        <h3>More measurements</h3>
+        <ul>
+          <li><a href="research/transfer-performance/">How a one-file push went from 274 requests to 10</a></li>
+          <li><a href="research/codecs/">How the four storage formats work</a></li>
+          <li><a href="research/openfoam-cuda/">Where a GPU saves time on OpenFOAM meshes</a></li>
+          <li><a href="research/lossless-ugrid/">What cell order costs in a UGRID file</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>

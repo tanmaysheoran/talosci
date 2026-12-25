@@ -385,15 +385,19 @@ sources:
   site/research/codecs/study.js: Drive the interactive codec pipeline explorer and re-export mutation comparisons from recorded measurements.
   site/research/compare.css: Style interactive cross-codec benchmark tables, filters, and chart panels.
   site/research/compare.js: Render interactive storage and throughput comparisons from published research datasets.
-  site/research/index.html: Feature adaptive archive storage, transfer performance and the earlier mesh studies.
+  site/research/index.html: List every study, newest first, as links to separate article pages.
+  site/research/listing.css: Lay out the study list on the research index.
   site/research/lossless-ugrid/index.html: Publish the lossless AFLR3 UGRID storage study report and figures.
   site/research/lossless-ugrid/measurements.js: Store recorded NASA UGRID trial measurements consumed by the interactive study charts.
   site/research/lossless-ugrid/study.css: Style the lossless UGRID research article layout, callouts, and interactive charts.
   site/research/lossless-ugrid/study.js: Render interactive UGRID storage breakdowns and scaling plots in the study page.
+  site/research/mesh-revision/index.html: Publish the DrivAer mesh revision study and the storage and speed comparisons.
+  site/research/mesh-revision/study.css: Style the stored size chart and model credit in the mesh revision article.
+  site/research/mesh-revision/study.js: Switch the stored size chart between the new revision and both revisions.
   site/research/openfoam-cuda/index.html: Publish the OpenFOAM polyMesh delta and CUDA acceleration study article.
   site/research/openfoam-cuda/study.css: Style the OpenFOAM CUDA study narrative, phase tables, and interactive figures.
   site/research/openfoam-cuda/study.js: Render interactive CPU versus CUDA polyMesh phase timing charts for the study page.
-  site/research/research.css: Define shared typography, paper grid, and figure styles across published research articles.
+  site/research/research.css: Define the shared article widths, headings, figures, bands and switches.
   site/research/transfer-performance/index.html: Explain the six waves of transfer work with measured results, limitations and downloadable samples.
   site/research/transfer-performance/study.css: Lay out the graph, article and responsive request and timing comparisons.
   tests/test_transfer_limits_lab.py: Exercise membership, failure recovery and real storage invalidation in temporary repositories.

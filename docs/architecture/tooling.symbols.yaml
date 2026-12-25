@@ -50,21 +50,17 @@ modules:
   scripts/quality/test_inventory.py: {"symbols": ["WorkingTreeInventory", "WorkingTreeInventory.test_unstaged_file_move"]}
   scripts/quality/test_plugin_workflows.py: {"symbols": ["PluginWorkflows", "PluginWorkflows.test_builder_recognizes_both_motorsport_checkout_names", "PluginWorkflows.test_builder_rejects_invalid_selections_before_building", "PluginWorkflows.test_dispatch_checks_out_the_registered_repositories", "PluginWorkflows.test_dispatch_reuses_the_uploaded_packages", "PluginWorkflows.test_gate_installs_from_the_host_checkout", "workflow"]}
   site-src/comparison.html: {"symbols": []}
+  site-src/formats.html: {"symbols": []}
   site-src/header.html: {"symbols": []}
   site-src/installation.html: {"symbols": []}
-  site-src/plugins.html: {"symbols": []}
-  site-src/tour.html: {"symbols": []}
+  site-src/storage.html: {"symbols": []}
+  site-src/uses.html: {"symbols": []}
   site-src/workbench.html: {"symbols": []}
   site/install.sh: {"symbols": ["check_link", "cleanup", "die", "fetch", "have", "main", "node_ok", "plugin_packages", "rust_ok", "say", "stage_plugins", "usage"]}
-  site/scripts/motion.js: {"symbols": ["reveal"]}
-  site/scripts/nav.js: {"symbols": ["initCopyButtons", "initInstall", "initInstall.command", "initInstall.pluginHint", "initInstall.select", "initNav", "initNav.close", "initNav.setOpen"]}
-  site/scripts/param-workbench.js: {"symbols": ["initParamWorkbench", "initParamWorkbench.fmt", "initParamWorkbench.fmtSigned", "initParamWorkbench.highlightTableRow", "initParamWorkbench.impactText", "initParamWorkbench.renderImpacts", "initParamWorkbench.renderMatrix", "initParamWorkbench.renderMatrix.inspectCell", "initParamWorkbench.renderMatrix.xR", "initParamWorkbench.renderMatrix.yD", "initParamWorkbench.renderMatrix.yV", "initParamWorkbench.selectMatrix"]}
-  site/scripts/runtime.js: {"symbols": ["onCleanup", "onReady"]}
-  site/scripts/tour.js: {"symbols": ["initTour", "initTour.renderReplay", "initTour.renderReplay.sx", "initTour.renderReplay.syD", "initTour.renderReplay.syS", "initTour.renderStage", "initTour.stepReplay", "initTour.xIt", "initTour.yLog"]}
-  site/scripts/wing-viewport.js: {"symbols": ["initWingViewport", "initWingViewport.buildWingQuads", "initWingViewport.buildWingQuads.addElement", "initWingViewport.buildWingQuads.airfoilY", "initWingViewport.drawLine3D", "initWingViewport.endDrag", "initWingViewport.heatColor", "initWingViewport.onResize", "initWingViewport.onVis", "initWingViewport.project", "initWingViewport.render", "initWingViewport.resize", "initWingViewport.schedule", "initWingViewport.tick"]}
+  site/scripts/formats.js: {"symbols": ["matches"]}
+  site/scripts/install.js: {"symbols": ["render"]}
+  site/scripts/nav.js: {"symbols": ["isOpen", "setOpen"]}
+  site/scripts/viewer.js: {"symbols": []}
   site/styles/base.css: {"symbols": []}
-  site/styles/hero.css: {"symbols": []}
-  site/styles/responsive.css: {"symbols": []}
-  site/styles/sections.css: {"symbols": []}
-  site/styles/tour.css: {"symbols": []}
-  site/styles/workbench.css: {"symbols": []}
+  site/styles/product.css: {"symbols": []}
+  site/styles/reference.css: {"symbols": []}

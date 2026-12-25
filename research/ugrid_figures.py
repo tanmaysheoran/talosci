@@ -49,31 +49,31 @@ def order_figure(labels, dest):
     curves = (first, first[idx])
     svg = [('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" '
            'width="1000" height="380" font-family="Arial, sans-serif">'),
-           '<rect width="1000" height="380" fill="#07090e"/>']
+           '<rect width="1000" height="380" fill="#f5f7fa"/>']
     for i, (values, label, color) in enumerate(zip(
-        curves, ("Published order", "Shuffled cells"), ("#94c5ff", "#ffb56e")
+        curves, ("Published order", "Shuffled cells"), ("#165bcf", "#c25a12")
     )):
         x = 72 + 486 * i
-        svg.append(f'<text x="{x}" y="44" font-size="23" fill="white">{label}</text>')
+        svg.append(f'<text x="{x}" y="44" font-size="23" fill="#142035">{label}</text>')
         for j in range(5):
             y = 76 + j * 56
-            svg.append(f'<path d="M{x} {y}h418" stroke="#28364a"/>')
+            svg.append(f'<path d="M{x} {y}h418" stroke="#d3dae5"/>')
             if not j or j == 4:
                 svg.append(f'<text x="{x-8}" y="{y+5}" text-anchor="end" font-size="15" '
-                           f'fill="#bdc8d8">{"243729" if j == 0 else "1"}</text>')
+                           f'fill="#43516a">{"243729" if j == 0 else "1"}</text>')
         step = 7_040
         for n in range(0, len(values), step):
             group = values[n:n + step]
             cx = x + 418 * (n + len(group)/2) / len(values)
             for low, high, stroke, weight in (
-                (group.min(), group.max(), "#486084", 2),
+                (group.min(), group.max(), "#a9b9d3", 2),
                 (*np.quantile(group, [.25, .75]), color, 6),
             ):
                 svg.append(f'<path d="M{cx:.2f} {300-low*224/243729:.2f} '
                            f'V{300-high*224/243729:.2f}" stroke="{stroke}" '
                            f'stroke-width="{weight}" stroke-linecap="round"/>')
-        svg.append(f'<text x="{x}" y="340" font-size="18" fill="#bdc8d8">First cell</text>'
-                   f'<text x="{x+418}" y="340" text-anchor="end" font-size="18" fill="#bdc8d8">Last cell</text>')
+        svg.append(f'<text x="{x}" y="340" font-size="18" fill="#43516a">First cell</text>'
+                   f'<text x="{x+418}" y="340" text-anchor="end" font-size="18" fill="#43516a">Last cell</text>')
     svg.append('</svg>')
     (dest / "cell-order.svg").write_text("\n".join(svg))
 

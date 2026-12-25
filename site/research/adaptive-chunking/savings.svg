@@ -1,27 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="292" viewBox="0 0 760 292" fill="#edf1f8" font-family="Arial, Helvetica, sans-serif" font-size="21">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="292" viewBox="0 0 760 292" fill="#142035" font-family="Arial, Helvetica, sans-serif" font-size="21">
   <title>Retained storage savings over five observations per model</title>
-  <rect width="760" height="292" fill="#0c1018"/>
-  <path d="M176 61V231" stroke="#2e3543" stroke-width="2"/>
+  <rect width="760" height="292" fill="#f5f7fa"/>
+  <path d="M176 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="176" y="266" text-anchor="middle">0%</text>
-  <path d="M270 61V231" stroke="#2e3543" stroke-width="2"/>
+  <path d="M270 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="270" y="266" text-anchor="middle">5%</text>
-  <path d="M364 61V231" stroke="#2e3543" stroke-width="2"/>
+  <path d="M364 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="364" y="266" text-anchor="middle">10%</text>
-  <path d="M458 61V231" stroke="#2e3543" stroke-width="2"/>
+  <path d="M458 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="458" y="266" text-anchor="middle">15%</text>
-  <path d="M552 61V231" stroke="#2e3543" stroke-width="2"/>
+  <path d="M552 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="552" y="266" text-anchor="middle">20%</text>
-  <path d="M646 61V231" stroke="#2e3543" stroke-width="2"/>
+  <path d="M646 61V231" stroke="#d3dae5" stroke-width="2"/>
   <text x="646" y="266" text-anchor="middle">25%</text>
   <text x="22" y="98">FreeCAD BIM</text>
-  <rect x="176" y="74" width="0.00" height="31" fill="#8cb4ff"/>
+  <rect x="176" y="74" width="0.00" height="31" fill="#165bcf"/>
   <text x="737" y="98" text-anchor="end" font-weight="bold">0.00%</text>
   <text x="22" y="155">Cube gears</text>
-  <rect x="176" y="131" width="17.48" height="31" fill="#8cb4ff"/>
+  <rect x="176" y="131" width="17.48" height="31" fill="#165bcf"/>
   <text x="737" y="155" text-anchor="end" font-weight="bold">0.93%</text>
   <text x="22" y="212">PrusaSlicer</text>
-  <rect x="176" y="188" width="422.44" height="31" fill="#8cb4ff"/>
+  <rect x="176" y="188" width="422.44" height="31" fill="#165bcf"/>
   <text x="737" y="212" text-anchor="end" font-weight="bold">22.47%</text>
-  <path d="M364 49V232" stroke="#ffb56d" stroke-width="2.5" stroke-dasharray="7 5"/>
-  <text x="364" y="35" fill="#ffb56d" font-weight="bold" text-anchor="middle">10% threshold</text>
+  <path d="M364 49V232" stroke="#c25a12" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text x="364" y="35" fill="#c25a12" font-weight="bold" text-anchor="middle">10% threshold</text>
 </svg>

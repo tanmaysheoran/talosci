@@ -1,136 +1,115 @@
 <!doctype html>
-<html lang="en" data-type="software" data-buttons="pill" data-radius="soft">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TalosCI — Version control for engineering models</title>
-<meta name="page-type" content="software">
-<meta name="site-kind" content="software">
-<meta name="description" content="Track CAD files, meshes and simulation inputs with an open-source VCS. Compare geometry across branches and restore the original files byte for byte.">
+<title>TalosCI — Version control for 3D design and engineering</title>
+<meta name="description" content="Open-source version control for 3D models, CAD, meshes and simulation files. See what changed and get any version back exactly as you saved it.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="TalosCI — Version control for engineering models">
-<meta property="og:description" content="Review geometry changes and recover exact revisions of CAD files, meshes and simulation inputs. Install the VCS on its own or add optional simulation plugins.">
-<meta property="og:image:alt" content="TalosCI model viewer with a compressor rotor shown as a mesh and a solid">
+<meta property="og:title" content="TalosCI — Version control for 3D design and engineering">
+<meta property="og:description" content="Keep every version of your models, meshes and simulation files. See what changed and get any version back exactly as you saved it.">
+<meta property="og:image:alt" content="A red and gold game controller beside the words Version control for 3D design and engineering">
 <meta property="og:url" content="https://talosci.com/">
 <meta property="og:image" content="https://talosci.com/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#07080b">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://talosci.com/">
 <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/base.css">
-<link rel="stylesheet" href="styles/hero.css">
-<link rel="stylesheet" href="styles/workbench.css">
-<link rel="stylesheet" href="styles/tour.css">
-<link rel="stylesheet" href="styles/sections.css">
-<link rel="stylesheet" href="styles/responsive.css">
-<script defer src="scripts/runtime.js"></script>
+<link rel="stylesheet" href="styles/product.css">
+<link rel="stylesheet" href="styles/reference.css">
 <script defer src="scripts/nav.js"></script>
-<script defer src="scripts/wing-viewport.js"></script>
-<script defer src="scripts/param-workbench.js"></script>
-<script defer src="scripts/tour.js"></script>
-<script defer src="scripts/motion.js"></script>
+<script defer src="scripts/viewer.js"></script>
+<script defer src="scripts/formats.js"></script>
+<script defer src="scripts/install.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
 
 <header class="nav">
   <div class="wrap nav__bar">
-    <a class="brand" href="#top">
-      <span class="brand__mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <circle cx="6.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
-          <circle cx="17.5" cy="6.5" r="4.5" fill="#8cb4ff"/>
-          <circle cx="6.5" cy="17.5" r="4.5" fill="#8cb4ff"/>
-          <rect x="13" y="13" width="9" height="9" rx="1.5" fill="#f2f4f8"/>
-        </svg>
-      </span>
-      TalosCI
-    </a>
-    <nav class="nav__links" aria-label="Main">
-      <a class="nav__link" href="#compare">Model diff</a>
-      <a class="nav__link" href="#tour">Workbench</a>
-      <a class="nav__link" href="#plugins">Plugins</a>
-      <a class="nav__link" href="#engines">Storage</a>
-      <a class="nav__link" href="research/">Research</a>
-      <a class="nav__link" href="https://docs.talosci.com/">Docs</a>
-      <a class="nav__link" href="#questions">FAQ</a>
+    <a class="brand" href="#top"><img src="favicon.svg" width="28" height="28" alt="">TalosCI</a>
+    <nav class="nav__links" id="nav-links" aria-label="Main">
+      <a href="#compare">Compare</a>
+      <a href="#workbench">Workbench</a>
+      <a href="#formats">File formats</a>
+      <a href="#storage">Storage</a>
+      <a href="research/">Research</a>
+      <a href="https://docs.talosci.com/">Docs</a>
+      <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
     </nav>
-    <div class="nav__actions">
-      <a class="nav__link source-link" href="https://github.com/tanmaysheoran/talosci"><img class="icon-inv" src="icons/github.svg" width="18" height="18" loading="lazy" alt="">GitHub</a>
-      <a class="btn btn--primary btn--sm" href="#install">Install TalosCI</a>
-      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-sheet" aria-label="Open menu">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path class="open-icon" d="M2 5h12M2 11h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          <path class="close-icon" d="M3 3l10 10M3 13 13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </button>
-    </div>
+    <a class="btn btn--primary btn--sm" href="#install">Install TalosCI</a>
+    <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+        <path class="open-icon" d="M2 5h12M2 11h12"/>
+        <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+      </svg>
+    </button>
   </div>
 </header>
 
-<nav class="nav__sheet" id="nav-sheet" aria-label="Mobile navigation">
-  <a href="#compare">Model diff</a>
-  <a href="#workbench">Parameter changes</a>
-  <a href="#tour">Workbench</a>
-  <a href="#plugins">Plugins</a>
-  <a href="#engines">Storage benchmark</a>
-  <a href="research/">Research</a>
-  <a href="#install">Installation</a>
-  <a href="https://docs.talosci.com/">Docs</a>
-  <a href="#questions">Questions</a>
-  <a href="https://github.com/tanmaysheoran/talosci">GitHub repository</a>
-</nav>
-
 <main id="top">
-  <section class="hero" aria-labelledby="hero-h" data-enter>
-    <div class="wrap hero__wrap">
-      <div class="hero__stage">
-        <div class="hero__head">
-          <h1 class="hero__title" id="hero-h">Version control<br> for engineering<br> <span>models.</span></h1>
-          <p class="hero__lead">Track CAD files, meshes and simulation inputs. Compare geometry across branches and restore any revision byte for byte.</p>
-          <div class="hero__cta">
-            <a class="btn btn--primary" href="#install">
-              Install TalosCI
-              <svg class="arrow-r" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M3 8h10m0 0-3.5-3.5M13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </a>
-            <a class="btn btn--secondary" href="#compare">See a model diff</a>
-          </div>
-          <p class="hero__license"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.4" fill="none" aria-hidden="true"><circle cx="5" cy="4" r="2.2"/><circle cx="5" cy="16" r="2.2"/><circle cx="15" cy="5" r="2.2"/><path d="M5 6v8m10-7c0 6-10 3-10 7"/></svg>Open source <span>·</span> Apache 2.0</p>
-        </div>
-        <div class="model" role="group" aria-label="Compressor rotor viewing modes">
-          <div class="model__canvas">
-            <img class="model__solid" src="models/rotor-solid.webp"
-              srcset="models/rotor-solid-720.webp 720w, models/rotor-solid.webp 1472w"
-              sizes="(max-width: 639px) min(85vw, clamp(260px, 38svh, 410px)), (max-width: 960px) clamp(320px, 44svh, 520px), min(50vw, 70svh, 748px)"
-              width="1472" height="1114" fetchpriority="high" alt="Machined compressor rotor with five rows of curved blades">
-            <img class="model__mesh" src="models/rotor-mesh.webp"
-              srcset="models/rotor-mesh-720.webp 720w, models/rotor-mesh.webp 1472w"
-              sizes="(max-width: 639px) min(85vw, clamp(260px, 38svh, 410px)), (max-width: 960px) clamp(320px, 44svh, 520px), min(50vw, 70svh, 748px)"
-              width="1472" height="1114" fetchpriority="high" alt="">
-            <div class="model__cursor" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></div>
-            <input id="model-split" type="range" min="0" max="100" value="47" aria-labelledby="model-modes" aria-valuetext="47% mesh, 53% solid">
-          </div>
-          <div class="model__modes" id="model-modes" role="group" aria-label="Choose rendering">
-            <button type="button" data-split="100" aria-pressed="false"><svg viewBox="0 0 18 18"><path d="M9 1.5 16 5.4v7.2l-7 3.9-7-3.9V5.4zm0 0V9m-7-3.6L9 9l7-3.6M9 9v7.5M2 12.6 9 9l7 3.6"/></svg>Mesh</button>
-            <button type="button" data-split="47" aria-pressed="true"><svg viewBox="0 0 18 18"><rect x="1.8" y="3" width="14.4" height="12" rx="2"/><path d="M9 1v16M5 6v6"/></svg>Split</button>
-            <button type="button" data-split="0" aria-pressed="false"><svg viewBox="0 0 18 18"><path d="M9 1.5 16 5.4v7.2l-7 3.9-7-3.9V5.4zM2 5.4 9 9l7-3.6M9 9v7.5"/></svg>Solid</button>
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero__head">
+        <h1 id="hero-h">Version control for 3D&nbsp;design and engineering</h1>
+        <div>
+          <p class="lead">Keep every version of your models, meshes and simulation files, and get any of them back exactly as you saved it. Commit files straight from Blender, Fusion, Maya, SOLIDWORKS, Ansys or OpenFOAM.</p>
+          <div class="actions">
+            <a class="btn btn--primary" href="#install">Install TalosCI</a>
+            <a class="btn btn--secondary" href="#formats">See supported files</a>
           </div>
         </div>
       </div>
-      <div class="file-rail" aria-label="Supported model inputs">
-        <span>Model inputs</span>
-        <ul>
-          <li><svg viewBox="0 0 24 24"><path d="M12 2 22 19 5 22 2 10ZM2 10l12 4 8 5M14 14 12 2M5 22l9-8"/></svg>STL</li>
-          <li><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5v10l-10 5-10-5Zm0 0 10 5 10-5M12 12v10"/></svg>STEP</li>
-          <li><svg viewBox="0 0 24 24"><path d="M3 19C5 9 19 15 21 5M3 19V7h5m13-2v12h-5"/><circle cx="3" cy="19" r="1.5"/><circle cx="21" cy="5" r="1.5"/></svg>IGES</li>
-          <li><svg viewBox="0 0 24 24"><path d="M2 6h7l4 4h9M2 12h6l5 4h9M2 18h5l4 3M13 3l4 3h5"/></svg>OpenFOAM</li>
-          <li><svg viewBox="0 0 24 24"><path d="M9 3H6v6l-3 3 3 3v6h3m6-18h3v6l3 3-3 3v6h-3"/></svg>JSON</li>
-          <li><svg viewBox="0 0 24 24"><path d="M3 5h9M6 12h15M6 19h11M3 11v2m0 5v2"/></svg>YAML</li>
-        </ul>
+
+      <div class="repo" data-viewer>
+        <div class="repo__side">
+          <h2 class="repo__title">Xbox-Controller <span class="mono">main</span></h2>
+          <div class="commits" role="group" aria-label="Commits, newest first">
+            <button type="button" data-show="logo" aria-pressed="true">
+              <strong>Enlarge logo button</strong>
+              <span class="mono">619d48b1</span>
+            </button>
+            <button type="button" data-show="colors" aria-pressed="false">
+              <strong>Iron Man colors</strong>
+              <span class="mono">d1e82070</span>
+            </button>
+            <button type="button" data-show="baseline" aria-pressed="false">
+              <strong>Baseline Xbox controller</strong>
+              <span class="mono">f87aeccb</span>
+            </button>
+          </div>
+          <div class="commit-files" aria-live="polite">
+            <table data-panel="logo">
+              <caption>Files in 619d48b1</caption>
+              <tbody>
+                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.12 MB</td><td class="is-changed">Modified</td></tr>
+                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.34 MB</td><td class="is-changed">Modified</td></tr>
+              </tbody>
+            </table>
+            <table data-panel="colors" hidden>
+              <caption>Files in d1e82070</caption>
+              <tbody>
+                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.05 MB</td><td class="is-changed">Modified</td></tr>
+                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.28 MB</td><td>Unchanged</td></tr>
+              </tbody>
+            </table>
+            <table data-panel="baseline" hidden>
+              <caption>Files in f87aeccb</caption>
+              <tbody>
+                <tr><th scope="row">Fusion design <span class="mono">.f3d</span></th><td>5.00 MB</td><td class="is-changed">Added</td></tr>
+                <tr><th scope="row">Mesh export <span class="mono">.stl</span></th><td>8.28 MB</td><td class="is-changed">Added</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="repo__command mono">talos checkout <span data-hash>619d48b1</span></p>
+        </div>
+        <div class="stage">
+          <img data-image="logo" src="models/controller-logo-1640.webp" srcset="models/controller-logo-820.webp 820w, models/controller-logo-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" fetchpriority="high" alt="Red controller with gold trim and a larger logo button">
+          <img data-image="colors" src="models/controller-colors-1640.webp" srcset="models/controller-colors-820.webp 820w, models/controller-colors-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" hidden alt="Red controller with gold trim and the original logo button">
+          <img data-image="baseline" src="models/controller-baseline-1640.webp" srcset="models/controller-baseline-820.webp 820w, models/controller-baseline-1640.webp 1640w" sizes="(max-width: 940px) 100vw, 800px" width="1640" height="1000" hidden alt="Black controller with colored letters on its face buttons">
+        </div>
       </div>
     </div>
   </section>
-

@@ -6,7 +6,6 @@
 .grid-components { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--plot-rule); }
 .grid-components span { flex: 1 1 120px; color: var(--plot-muted); font-size: 14px; }
 .grid-components b { display: block; color: var(--plot-ink); font-size: 19px; font-weight: 550; }
-.bench-tools input { width: 18px; height: 18px; accent-color: var(--accent); }
 .bench-tools label { min-height: 44px; cursor: pointer; }
 @container (max-width: 620px) {
   .bench-tools { align-items: stretch; flex-direction: column; gap: 8px; }

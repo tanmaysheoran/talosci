@@ -34,7 +34,7 @@ function show(index) {
     `<tr><td>${name}</td><td>${a.toFixed(2)} s</td><td>${b.toFixed(2)} s</td></tr>`).join('');
   const detail = rows.length
     ? `<table><thead><tr><th>Stage</th><th>CPU</th><th>CPU + T4</th></tr></thead><tbody>${body}</tbody></table>`
-    : '<p class="sec-p">This is only the replay loop within checkout. It excludes setup, block unpacking, ordered writes and final hashing. All other checkout work together took 215.03 s on CPU and 243.96 s with CUDA.</p>';
+    : '<p>This is only the replay loop within checkout. It excludes setup, block unpacking, ordered writes and final hashing. All other checkout work together took 215.03 s on CPU and 243.96 s with CUDA.</p>';
   document.getElementById('timings').innerHTML = heading + bars + detail;
 }
 buttons.forEach((button, index) => button.addEventListener('click', () => show(index)));
