@@ -7,6 +7,9 @@ invariants:
 - Keep canonical geometry separate from original ordering, headers and residuals. Decode must reproduce every
   source byte, including floating point bit patterns. Bound allocations from stream lengths and use raw storage
   if encoding is ineligible.
+- Previews within the triangle budget keep every finite source face and coordinate. Above it, reduction only
+  collapses edges that preserve components, openings and edge incidence. Return more triangles than requested
+  when no further safe collapse exists. Never sample faces or merge points by proximity.
 modules:
 - path: crates/talos-core/src/geom/mod.rs
   responsibility: Measure exact triangle deltas and Cell-BVH sampled symmetric Hausdorff surface deviations between STL layouts.
@@ -39,7 +42,24 @@ modules:
   - name: encode
     visibility: public
     purpose: Price raw versus transformed UGRID blocks and emit a byte-exact ugrid-v1 layout when gainful.
+- path: crates/talos-core/src/mesh/preview.rs
+  responsibility: Build exact or topology-preserving reduced previews from mesh-cells-v1, ugrid-v1 and raw-cdc STL layouts or standalone binary STL bytes.
+  types:
+  - name: PreviewMesh
+    kind: struct
+    purpose: Hold indexed positions, normals, source bounds, counts and optional sRGB vertex colors for display. The color field is omitted from serialized data when absent.
+  functions:
+  - name: decode_preview
+    visibility: public
+    purpose: Build a preview from a stored layout.
+  - name: preview_binary_stl
+    visibility: public
+    purpose: Build the same preview from standalone binary STL bytes.
 tests:
+- path: crates/talos-core/src/mesh/preview/tests.rs
+  scenarios:
+  - Compare components, Euler characteristic, boundary loops and irregular edges before and after reduction across every STL path, UGRID boundaries and generated irregular meshes.
+  - Keep exact faces within budget, sharp corners, thin sheets, openings, separate shells and recognized STL colors, and reject truncated or fully degenerate input.
 - path: crates/talos-core/tests/mesh_golden.rs
 - path: crates/talos-core/tests/verify_streams.rs
   scenarios:
@@ -73,7 +93,16 @@ sources:
   crates/talos-core/src/mesh/normals.rs: Deterministic IEEE-754 scalar normal predictors (MESH_CODEC_PLAN.md
     §8).
   crates/talos-core/src/mesh/ord.rs: ORD section encoder and hardened decoder (MESH_CODEC_PLAN.md §7.3 & §9.3).
-  crates/talos-core/src/mesh/preview.rs: Build decimated indexed triangle previews and bounding metadata for Workbench viewports.
+  crates/talos-core/src/mesh/preview.rs: Dispatch stored layouts and standalone STL bytes to exact or reduced indexed previews with source bounds and optional colors.
+  crates/talos-core/src/mesh/preview/adjacency.rs: Index vertex stars and sorted neighbors, and count the faces on an edge.
+  crates/talos-core/src/mesh/preview/collapse.rs: Choose each vertex's cheapest collapse that keeps topology, orientation and color seams, and build initial error quadrics.
+  crates/talos-core/src/mesh/preview/color.rs: Recognize VisCAM/SolidView and Materialise Magics STL colors and ignore ambiguous attributes.
+  crates/talos-core/src/mesh/preview/quadric.rs: Provide vector helpers and area-weighted plane quadrics.
+  crates/talos-core/src/mesh/preview/simplify.rs: Run bounded passes of independent edge collapses until the triangle target or a safety limit is reached.
+  crates/talos-core/src/mesh/preview/surface.rs: Weld equal coordinates, drop unusable faces and emit render vertices with normals and color splits.
+  crates/talos-core/src/mesh/preview/tests.rs: Generate preview fixtures and measure mesh topology and volume.
+  crates/talos-core/src/mesh/preview/tests/colors.rs: Verify STL color conventions, region boundaries, ambiguous attributes and optional serialization.
+  crates/talos-core/src/mesh/preview/tests/simplification.rs: Verify exact small previews, topology-preserving reduction, malformed input and an ignored timing check.
   crates/talos-core/src/mesh/segment.rs: Content-defined spatial segmentation into cells (MESH_CODEC_PLAN.md
     §6).
   crates/talos-core/src/mesh/stl.rs: 'Binary STL frontend: exact detection, bit-pattern parsing, and verbatim
@@ -91,8 +120,6 @@ length_exceptions:
     search state.
   crates/talos-core/src/mesh/cell.rs: Geometry tables, index bounds and validation mirror the same binary cell
     layout.
-  crates/talos-core/src/mesh/preview.rs: Exact and clustered previews share triangle limits and the same indexed
-    result representation.
   crates/talos-core/src/mesh/tests.rs: Round-trip and geometry properties share binary mesh generators and
     exact byte comparisons.
   crates/talos-core/src/mesh/ugrid.rs: Variant detection and reversible block transforms need a consistent
@@ -112,5 +139,36 @@ design_notes:
   - 'Directed edge counts for watertightness: For a closed manifold oriented mesh, every undirected edge {u,
     v} (u < v) must appear exactly once as (u -> v) and once as (v -> u).'
   crates/talos-core/src/mesh/preview.rs:
-  - Choose initial grid resolution along the longest axis; tighten if output exceeds target_triangles. On a
-    2D manifold surface, occupied voxels scale roughly as O(res^2) and triangles ~ 2 * vertices.
+  - mesh-cells-v1 previews read GEOM cells and the small HEAD chunk, which holds the STL color marker. Read AUX only
+    when it is stored as a stream, because a trivial AUX section means every attribute is zero.
+  - Triangles with a non-finite coordinate are omitted. The decimated flag reports any missing source triangle.
+    Bounds come from the source, not the reduced mesh.
+  crates/talos-core/src/mesh/preview/surface.rs:
+  - Weld by coordinate bits after folding negative zero into zero. Sorting keys avoids hash flooding from untrusted
+    files. Nearby but unequal points stay separate, so cracks already in the source remain.
+  - Repeated and collapsed faces are removed only above the budget. Vertices split only where adjacent face
+    colors differ, and split vertices share one geometric normal.
+  crates/talos-core/src/mesh/preview/collapse.rs:
+  - A vertex can be removed only when its faces form one disc or one boundary fan. It moves onto an existing
+    neighbor, so output coordinates always come from the source. Boundary vertices move only along the boundary.
+  - The link condition rejects a collapse if the target already shares an edge with a non-adjacent ring vertex.
+    Three-sided rings also need the replacement face to be absent. This keeps tetrahedra, triangular openings
+    and non-manifold edges intact.
+  - Each surviving face must keep its normal within about 75 degrees. Near-degenerate faces compare against the
+    summed star normal. These checks are local and do not detect new intersections between distant surfaces.
+  - Boundary and color-seam edges add perpendicular planes to the quadrics. The error limit is a root mean square
+    plane distance of five percent of the mesh diagonal.
+  - Removing a vertex with more than 64 faces is refused, and hub edge queries use sorted neighbors. This bounds
+    work on fans and other high-valence input.
+  crates/talos-core/src/mesh/preview/simplify.rs:
+  - Candidates are validated in parallel against the mesh at the start of a pass. A collapse marks the removed
+    vertex and its neighbors, and later candidates touching them wait for the next pass, so every applied check
+    is still valid. Sorting by cost and vertex keeps output deterministic.
+  - Total work is limited to 48 visits per input face, with a floor of four million visits.
+  - Colored meshes first keep color regions intact. If the target is still exceeded, a second phase relaxes seams
+    but keeps every geometric check and each surviving face's source color.
+  crates/talos-core/src/mesh/preview/color.rs:
+  - A COLOR= header selects the Magics layout, where a clear high bit marks a face color with red in the low bits.
+    If every attribute is zero, use only the header color.
+  - Unmarked files use the VisCAM layout only if every nonzero attribute has the high bit set and at least one is
+    neither 0x8000 nor 0xFFFF. Uncolored faces in such files are light gray.
