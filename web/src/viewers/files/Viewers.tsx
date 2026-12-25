@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -10,11 +10,12 @@ import { DeltaBar } from "../../components/diff/ParameterDiffTable";
 import { formatPct } from "../../components/diff/parameterDiff";
 import { formatScalar, formatSigned, ParameterValue } from "../../components/diff/ParameterValue";
 import { humanizeIdentifier, humanizeKeyPath } from "../../core/formatLabel";
-import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { Viewport3D } from "../../components/cad/Viewport3D";
+import { previewSource } from "../../core/previewSource";
 import type { FileResource, ViewerProps } from "../../core/registry";
+import { parseStlPreview } from "../../core/stlPreview";
+import { useMeshPreview } from "../../core/useMeshPreview";
 import { useResource } from "../../core/useResource";
-import type { PreviewMeshData } from "../../types";
 
 type Props = ViewerProps<FileResource>;
 
@@ -89,33 +90,14 @@ export function BinaryViewer({ resource }: Props) {
 
 export function StlViewer({ client, repo, theme, resource }: Props) {
   const { rev, path, file } = resource;
-  const load = useCallback(async (): Promise<PreviewMeshData> => {
-    const preview = await client.meshPreview(repo, rev, path);
-    if (preview) return preview;
-    const geometry = new STLLoader().parse(await file.data.arrayBuffer());
-    try {
-      const vertices = geometry.getAttribute("position").count;
-      geometry.computeBoundingBox();
-      return {
-        positions: Array.from(geometry.getAttribute("position").array),
-        normals: Array.from(geometry.getAttribute("normal").array),
-        indices: Array.from({ length: vertices }, (_, i) => i),
-        vertex_count: vertices,
-        preview_triangle_count: vertices / 3,
-        original_triangle_count: vertices / 3,
-        decimated: false,
-        bbox_min: geometry.boundingBox!.min.toArray(),
-        bbox_max: geometry.boundingBox!.max.toArray(),
-      };
-    } finally {
-      geometry.dispose();
-    }
-  }, [client, repo, rev, path, file]);
-  const { data, loading, error } = useResource(load);
+  const source = useMemo(() => previewSource(client, repo, JSON.stringify([repo, rev, path]), [
+    { rev, path, fallback: () => parseStlPreview(file.data) },
+  ]), [client, repo, rev, path, file]);
+  const { meshes, loading, error, viewKey, control } = useMeshPreview(source);
   const [expanded, setExpanded] = useState(false);
   if (error) return <p className="file-content" role="alert">{error}</p>;
-  return <div className="file-viewport"><Viewport3D baseMesh={null} headMesh={data} meshDiff={null} geometryCheck={null}
-    meshPath={path} baseLabel="" headLabel={rev.slice(0, 10)} loading={loading} expanded={expanded}
+  return <div className="file-viewport"><Viewport3D baseMesh={null} headMesh={meshes[0] ?? null} meshDiff={null} geometryCheck={null}
+    meshPath={path} baseLabel="" headLabel={rev.slice(0, 10)} loading={loading} expanded={expanded} viewKey={viewKey} preview={control}
     onToggleExpand={() => setExpanded(!expanded)} theme={theme} /></div>;
 }
 
@@ -131,9 +113,8 @@ export function ModelViewer(props: Props) {
   if (error) return <><p className="file-content" role="alert">{error} You can still download the original file.</p><BinaryViewer {...props} /></>;
   return <><div className="file-viewport"><Viewport3D baseMesh={null} headMesh={data?.mesh ?? null} meshDiff={null} geometryCheck={null}
     meshPath={path} baseLabel="" headLabel={rev.slice(0, 10)} loading={loading} expanded={expanded}
-    onToggleExpand={() => setExpanded(!expanded)} theme={theme} /></div>
-    {data && <p className="file-content">Surface preview only. Units are not read from this file: viewport “mm” readouts are file
-      units{data.scale !== 1 && ` × ${data.scale.toLocaleString(undefined, { maximumSignificantDigits: 3 })}`}.</p>}</>;
+    onToggleExpand={() => setExpanded(!expanded)} theme={theme} lengthUnit="file units" coordinateScale={data?.scale} /></div>
+    {data && <p className="file-content">Surface preview only. The length unit is not read from this file, so coordinates are shown in file units.</p>}</>;
 }
 
 export function YamlDiffViewer({ client, repo, resource }: Props) {

@@ -2,7 +2,13 @@ import type {
   AuditPayload, DagPayload, EnrichedDiffPayload, PreviewMeshData, RepoStatusPayload,
   SnapshotsPayload, StaticDemoBundle,
 } from "../types";
+import { decodeBinaryPreview, MAX_PREVIEW_TRIANGLES } from "./binaryPreview";
+import {
+  boundedBody, decodeFormatReport, decodeFormatScene, GLB_LIMIT, previewJson, SNAPSHOT_ID,
+  type FormatReport, type FormatScene,
+} from "./formatPreview";
 import type { PluginRegistry } from "./plugins";
+import { LEGACY_LIMIT, PreviewLimitError, type PreviewLoad, type PreviewRequest } from "./previewTiers";
 import { offsetHeaders } from "./timePreferences";
 
 export interface ProjectSnapshotSummary {
@@ -160,11 +166,20 @@ export interface ApiClient {
     side?: "base" | "head",
     extra?: Record<string, string>,
   ): Promise<PreviewMeshData | null>;
+  meshPreviewDetail?(
+    repo: string,
+    rev: string,
+    path: string,
+    options: PreviewRequest & { extra?: Record<string, string>; signal?: AbortSignal },
+  ): Promise<PreviewLoad | null>;
   dag(repo: string, rev: string): Promise<DagPayload>;
   audit(repo: string, actor?: string): Promise<AuditPayload>;
   report(repo: string, base: string, head: string, format: ReportFormat): Promise<string>;
   tree(repo: string, rev: string): Promise<Tree>;
   file(repo: string, rev: string, path: string): Promise<FileData>;
+  formatReport?(repo: string, rev: string, path: string, signal: AbortSignal): Promise<FormatReport>;
+  formatScene?(repo: string, report: FormatReport, signal: AbortSignal): Promise<FormatScene>;
+  glb?(repo: string, snapshot: string, path: string, signal: AbortSignal): Promise<ArrayBuffer>;
   run(repo: string, profile: string, onEvent: (event: RunEvent) => void, signal: AbortSignal, options?: RunOptions): Promise<void>;
   startRun?(repo: string, profile: string, options?: RunOptions): Promise<RunRecord>;
   listRuns?(repo: string, query?: Record<string, string>): Promise<{ runs: RunRecord[] }>;
@@ -313,6 +328,28 @@ export class HttpApiClient implements ApiClient {
     };
   }
 
+  async formatReport(repo: string, rev: string, path: string, signal: AbortSignal): Promise<FormatReport> {
+    const response = await this.request(this.endpoint(repo, "formats/inspect"), { rev, path }, { signal });
+    return decodeFormatReport(await previewJson(response), rev, path);
+  }
+
+  async formatScene(repo: string, report: FormatReport, signal: AbortSignal): Promise<FormatScene> {
+    const response = await this.request(this.endpoint(repo, "formats/scene"), {
+      rev: report.snapshot, path: report.path,
+    }, { signal });
+    return decodeFormatScene(await previewJson(response), report);
+  }
+
+  async glb(repo: string, snapshot: string, path: string, signal: AbortSignal): Promise<ArrayBuffer> {
+    if (!SNAPSHOT_ID.test(snapshot)) throw new Error("The GLB must belong to a fixed snapshot.");
+    const response = await this.request(this.endpoint(repo, "file"), { rev: snapshot, path }, { signal });
+    if (response.headers.get("X-Talos-Revision") !== snapshot) {
+      await response.body?.cancel();
+      throw new Error("The GLB response changed snapshots.");
+    }
+    return boundedBody(response, GLB_LIMIT);
+  }
+
   async meshPreview(
     repo: string,
     rev: string,
@@ -328,6 +365,33 @@ export class HttpApiClient implements ApiClient {
       });
     } catch (error) {
       if (error instanceof HttpError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async meshPreviewDetail(
+    repo: string,
+    rev: string,
+    path: string,
+    { maxTriangles, original, extra, signal }: PreviewRequest & { extra?: Record<string, string>; signal?: AbortSignal },
+  ): Promise<PreviewLoad | null> {
+    try {
+      const response = await this.request(this.endpoint(repo, "mesh/preview"), {
+        ...(extra ?? {}), rev, path, format: "binary", max_triangles: String(maxTriangles),
+        ...(original ? { original: "true" } : {}),
+      }, { signal });
+      const type = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+      const snapshot = response.headers.get("X-Talos-Snapshot") ?? undefined;
+      if (snapshot !== undefined && (!SNAPSHOT_ID.test(snapshot) || (SNAPSHOT_ID.test(rev) && rev !== snapshot))) {
+        await response.body?.cancel();
+        throw new Error("The preview response does not match the requested snapshot.");
+      }
+      if (type === "application/json") return { mesh: await response.json(), limit: LEGACY_LIMIT, snapshot };
+      if (type !== "application/octet-stream") throw new Error("The server returned an unsupported mesh preview.");
+      return { mesh: decodeBinaryPreview(await response.arrayBuffer()), limit: MAX_PREVIEW_TRIANGLES, snapshot };
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) return null;
+      if (error instanceof HttpError && error.status === 413) throw new PreviewLimitError(error.message);
       throw error;
     }
   }

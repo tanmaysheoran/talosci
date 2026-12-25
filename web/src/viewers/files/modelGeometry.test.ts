@@ -62,10 +62,46 @@ describe("PLY preview", () => {
     expect(mesh.normals[2]).toBeCloseTo(1);
   });
 
-  it("keeps vertex indices when faces are colored", async () => {
+  it("keeps the correct corners when faces are colored", async () => {
     const { mesh } = await load("ply", asciiPly(["3 0 1 3 255 0 0"], `${FACE}property uchar red\nproperty uchar green\nproperty uchar blue\n`));
-    expect(mesh.vertex_count).toBe(5);
-    expect(mesh.indices).toEqual([0, 1, 3]);
+    expect(mesh.vertex_count).toBe(3);
+    expect(Array.from(mesh.positions)).toEqual([0, 0, 0, 200, 0, 0, 200, 200, 0]);
+  });
+
+  const RGB = (type: string, names = ["red", "green", "blue"]) => names.map((name) => `property ${type} ${name}\n`).join("");
+  const colored = (properties: string, colors: string[], faces = ["3 0 1 2"]) =>
+    `ply\nformat ascii 1.0\nelement vertex 3\n${VERTEX}${properties}element face ${faces.length}\n${FACE}end_header\n`
+      + `${["0 0 0", "200 0 0", "0 200 0"].map((point, i) => `${point} ${colors[i]}`).join("\n")}\n${faces.join("\n")}\n`;
+
+  it.each([
+    ["uchar", ["255 0 0", "0 255 0", "0 0 255"]],
+    ["ushort", ["65535 0 0", "0 65535 0", "0 0 65535"]],
+    ["float", ["1 0 0", "0 1 0", "0 0 1"]],
+  ])("reads %s vertex colors as sRGB values from 0 to 1", async (type, colors) => {
+    const { mesh } = await load("ply", colored(RGB(type), colors));
+    expect(Array.from(mesh.vertex_colors!)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect(mesh.vertex_count).toBe(3);
+  });
+
+  it("ignores colors with an ambiguous encoding", async () => {
+    const plain = ["0 0 0", "9 9 9", "255 255 255"];
+    for (const text of [
+      colored(RGB("float"), plain), colored(RGB("int"), plain), colored(RGB("char"), ["0 0 0", "1 1 1", "2 2 2"]),
+      colored(RGB("uchar", ["red", "green", "alpha"]), plain),
+      colored("property uchar red\nproperty uchar green\nproperty float blue\n", plain),
+      colored(RGB("uchar") + RGB("uchar", ["diffuse_red", "diffuse_green", "diffuse_blue"]), plain.map((color) => `${color} ${color}`)),
+    ]) expect((await load("ply", text)).mesh.vertex_colors).toBeUndefined();
+  });
+
+  it("splits vertices so each face keeps its own color", async () => {
+    const { mesh } = await load("ply", asciiPly(
+      ["5 0 1 2 3 4 0 0 255", "4 0 1 3 4 255 0 0", "3 0 1 3 0 255 0"], `${FACE}${RGB("uchar")}`,
+    ));
+    expect(mesh.preview_triangle_count).toBe(6);
+    expect(mesh.vertex_count).toBe(18);
+    expect(mesh.normals).toHaveLength(mesh.positions.length);
+    const triangleColors = Array.from({ length: 6 }, (_, i) => Array.from(mesh.vertex_colors!.slice(i * 9, i * 9 + 3)).join());
+    expect(triangleColors).toEqual(["1,0,0", "1,0,0", "0,1,0", "0,0,1", "0,0,1", "0,0,1"]);
   });
 
   it.each([true, false])("reads binary files (little endian: %s)", async (little) => {

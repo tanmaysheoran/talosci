@@ -1,21 +1,21 @@
 import React,{ useEffect } from "react";
 import * as THREE from "three";
 import type { ThemeSpec } from "../../themes";
-import type { MeshGeomDiff,PreviewMeshData } from "../../types";
-import { buildBufferGeometry } from "./three/meshGeometry";
+import type { PreviewMeshData } from "../../types";
+import { buildBufferGeometry,sourceColorAttribute } from "./three/meshGeometry";
 import {
 createStudioGrid,
 disposeGroup,
-presetPosition,type CameraPreset
+type CameraPreset
 } from "./three/studio";
-import type { CompareSceneCtx } from "./three/comparison";
+import { frameComparison,type CompareSceneCtx } from "./three/comparison";
 
 interface Options {
   ctxRef: React.RefObject<CompareSceneCtx | null>;
   baseMesh: PreviewMeshData | null;
   theme: ThemeSpec;
   headMesh: PreviewMeshData | null;
-  meshDiff: MeshGeomDiff | null;
+  viewKey: string | undefined;
   setActivePreset: React.Dispatch<React.SetStateAction<CameraPreset>>;
 }
 
@@ -24,7 +24,7 @@ export function useComparisonGeometry({
   baseMesh,
   theme,
   headMesh,
-  meshDiff,
+  viewKey,
   setActivePreset,
 }: Options) {
   useEffect(() => {
@@ -41,17 +41,15 @@ export function useComparisonGeometry({
     ctx.baseGhostWire = null;
     ctx.headGrid = null;
     ctx.headVertexDevs = null;
+    ctx.headHeatColors = null;
+    ctx.headSourceColors = null;
+    ctx.baseSourceColors = null;
 
     const unionBox = new THREE.Box3();
 
     if (baseMesh && baseMesh.positions.length > 0) {
-      const { geometry } = buildBufferGeometry(
-        baseMesh,
-        null,
-        null,
-        false,
-        theme.three.unchangedRgb,
-      );
+      const geometry = buildBufferGeometry(baseMesh);
+      ctx.baseSourceColors = sourceColorAttribute(baseMesh);
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
       const baseMat = new THREE.MeshStandardMaterial({
@@ -70,7 +68,7 @@ export function useComparisonGeometry({
         transparent: true,
         opacity: 0.24,
       });
-      const baseWire = new THREE.Mesh(geometry.clone(), baseWireMat);
+      const baseWire = new THREE.Mesh(geometry, baseWireMat);
       ctx.baseGroup.add(baseWire);
       ctx.baseWire = baseWire;
 
@@ -80,20 +78,14 @@ export function useComparisonGeometry({
         transparent: true,
         opacity: theme.three.baseWireOpacity,
       });
-      const baseGhostWire = new THREE.Mesh(geometry.clone(), ghostMat);
+      const baseGhostWire = new THREE.Mesh(geometry, ghostMat);
       ctx.headGroup.add(baseGhostWire);
       ctx.baseGhostWire = baseGhostWire;
     }
 
     if (headMesh && headMesh.positions.length > 0) {
-      const { geometry, vertexDevs } = buildBufferGeometry(
-        headMesh,
-        baseMesh,
-        meshDiff,
-        true,
-        theme.three.unchangedRgb,
-      );
-      ctx.headVertexDevs = vertexDevs;
+      const geometry = buildBufferGeometry(headMesh);
+      ctx.headSourceColors = sourceColorAttribute(headMesh);
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
       const headMat = new THREE.MeshStandardMaterial({
@@ -112,34 +104,18 @@ export function useComparisonGeometry({
         transparent: true,
         opacity: 0.24,
       });
-      const headWire = new THREE.Mesh(geometry.clone(), headWireMat);
+      const headWire = new THREE.Mesh(geometry, headWireMat);
       ctx.headGroup.add(headWire);
       ctx.headWire = headWire;
     }
 
     if (!unionBox.isEmpty()) {
-      const center = new THREE.Vector3();
-      const size = new THREE.Vector3();
-      unionBox.getCenter(center);
-      unionBox.getSize(size);
-      const radius = Math.max(size.length() * 0.5, 100);
-      ctx.center = center;
-      ctx.radius = radius;
-      ctx.minZ = unionBox.min.z;
-
-      const bGrid = createStudioGrid(center, radius, unionBox.min.z, theme);
-      const hGrid = createStudioGrid(center, radius, unionBox.min.z, theme);
-      ctx.baseGroup.add(bGrid);
-      ctx.headGroup.add(hGrid);
-      ctx.baseGrid = bGrid;
-      ctx.headGrid = hGrid;
-
-      const isoPos = presetPosition("iso", center, radius);
-      ctx.camera.position.copy(isoPos);
-      ctx.controls.target.copy(center);
-      ctx.controls.update();
-      setActivePreset("iso");
+      if (frameComparison(ctx, unionBox, ctx.paneAspect(), viewKey)) setActivePreset("iso");
+      ctx.baseGrid = createStudioGrid(ctx.center, ctx.radius, ctx.minZ, theme);
+      ctx.headGrid = createStudioGrid(ctx.center, ctx.radius, ctx.minZ, theme);
+      ctx.baseGroup.add(ctx.baseGrid);
+      ctx.headGroup.add(ctx.headGrid);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseMesh, headMesh, meshDiff]);
+  }, [baseMesh, headMesh]);
 }

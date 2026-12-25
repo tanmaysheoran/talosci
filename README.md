@@ -405,11 +405,19 @@ Run `talos inspect PATH --rev HEAD` to check the format, units and dependencies 
 committed engineering file. Use `--json` for the full report, including warnings
 and partial results. See [formats and codecs](docs-site/src/content/docs/reference/formats.md).
 
-To try **adaptive storage** for design archives, run `talos config codec.adaptive true`
-before adding files. Talos compares the cost of new chunks and their layout
-against ordinary chunking. The archive stays byte-exact and readable through
-`raw-cdc`. The [handbook](docs-site/src/content/docs/handbook/raw.mdx) explains
+To try **adaptive storage**, run `talos config codec.adaptive true` before adding
+files. Talos prices new chunks and their layout against ordinary chunking.
+Eligible binary STLs can use `mesh-cells-v1`. Structured cuts in archives,
+supported HDF5 files and design records keep the `raw-cdc` encoding.
+The [handbook](docs-site/src/content/docs/handbook/raw.mdx) explains
 when a revision can reuse stored data and how to turn the option off.
+
+Workbench loads large STL and tessellated CAD models progressively. It also shows
+supported [engineering scenes](docs-site/src/content/docs/modelling/models-and-formats.md#review-a-saved-engineering-scene),
+including material properties, embedded GLB textures and Fluent result fields.
+Install `cad` for STEP and IGES, or `fluent` for Fluent HDF5 views, alongside `server`.
+Offline checkout needs neither component. See the [archive measurements](research/benchmarks/adaptive_history/results/summary.md)
+before choosing a storage policy.
 
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five

@@ -4,6 +4,8 @@ import { useCadDisplay } from "./useCadDisplay";
 import React,{ useCallback,useMemo,useRef,useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { describePreview } from "../../core/previewTiers";
+import type { PreviewControl } from "../../core/useMeshPreview";
 import type { ThemeSpec } from "../../themes";
 import type {
 GeometryCheckReport,
@@ -11,9 +13,8 @@ MeshGeomDiff,
 PreviewMeshData,
 SurfaceFieldBundle,
 } from "../../types";
-import {
-type FieldPalette
-} from "./three/meshGeometry";
+import { EmptyViewport,PreviewDetailControl,PreviewProgress,SurfaceColorControl,type SurfaceColor } from "./PreviewControls";
+import { mergeLimits,type FieldPalette } from "./three/meshGeometry";
 import {
   animateCameraTo,
   handleViewportKey,
@@ -43,6 +44,19 @@ interface Viewport3DProps {
   pins?: Array<{ id: string | number; label: string; point_mm: [number, number, number] }>;
   onPinPoint?: (point: [number, number, number]) => void;
   theme: ThemeSpec;
+  /** The camera is kept while this identifies the same model. Without it, every geometry change resets the camera. */
+  viewKey?: string;
+  preview?: PreviewControl;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
+  /** Unit shown after coordinates. Defaults to the surface field's unit, then mm. */
+  lengthUnit?: string;
+  /** Display scale already applied to the geometry. Coordinates are divided by it before they are shown. */
+  coordinateScale?: number;
+}
+
+function formatLimit(value: number | null): string {
+  return value === null ? "—" : value.toFixed(2);
 }
 
 export interface ProbeInfo {
@@ -51,6 +65,7 @@ export interface ProbeInfo {
   z: number;
   devMm: number | null;
   fieldVal?: number | null;
+  onField?: boolean;
   fieldLabel?: string;
   fieldUnit?: string;
 }
@@ -75,6 +90,10 @@ export interface CadScene {
     gridHelper: THREE.GridHelper | null;
     probeMarker: THREE.Mesh;
     headVertexDevs: Float32Array | null;
+    headHeatColors: THREE.BufferAttribute | null;
+    headSourceColors: THREE.BufferAttribute | null;
+    baseSourceColors: THREE.BufferAttribute | null;
+    framedKey: string | null;
     center: THREE.Vector3;
     radius: number;
     minZ: number;
@@ -107,10 +126,17 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   pins,
   onPinPoint,
   theme,
+  viewKey,
+  preview,
+  loadError,
+  onRetryLoad,
+  lengthUnit,
+  coordinateScale = 1,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [preferredMode, setMode] = useState<DisplayMode>(initialMode);
   const [activePreset, setActivePreset] = useState<CameraPreset>("iso");
+  const [surfaceColor, setSurfaceColor] = useState<SurfaceColor>("source");
   const [showWire, setShowWire] = useState(false);
   const [showLegalityBox, setShowLegalityBox] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
@@ -121,20 +147,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const availableFields = useMemo(() => {
-    const map = new Map<string, { label: string; unit: string; min: number; max: number }>();
+    const map = new Map<string, { label: string; unit: string; min: number | null; max: number | null }>();
     const sources = [
       ...(surfaceField?.surface ? [surfaceField.surface] : []),
       ...(surfaceField?.slices ?? []),
     ];
     for (const src of sources) {
       for (const [k, f] of Object.entries(src.fields || {})) {
-        const cur = map.get(k);
-        if (!cur) {
-          map.set(k, { label: f.label, unit: f.unit, min: f.min, max: f.max });
-        } else {
-          cur.min = Math.min(cur.min, f.min);
-          cur.max = Math.max(cur.max, f.max);
-        }
+        map.set(k, { label: f.label, unit: f.unit, ...mergeLimits(map.get(k) ?? f, f) });
       }
     }
     return map;
@@ -165,13 +185,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     ? (!meshDiff && preferredMode.startsWith("heatmap") ? "overlay" : preferredMode)
     : headMesh ? "head" : "base";
   const maxDevMm = meshDiff?.max_dev_mm ?? 0;
+  const coordinate = (value: number) => (value / coordinateScale).toFixed(coordinateScale > 1 ? 4 : 1);
+  const offerSourceColors = (mode === "head" && Boolean(headMesh?.vertex_colors?.length))
+    || (mode === "base" && Boolean(baseMesh?.vertex_colors?.length));
   const hasViolations = (geometryCheck?.violations?.length ?? 0) > 0;
 
   const moveCameraToPreset = useCallback((preset: CameraPreset) => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
     setActivePreset(preset);
-    animateCameraTo(ctx, presetPosition(preset, ctx.center, ctx.radius), ctx.center.clone());
+    animateCameraTo(ctx, presetPosition(preset, ctx), ctx.center.clone());
   }, []);
 
   function onViewportKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -209,6 +232,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     geometryCheck,
     hasViolations,
     pins,
+    viewKey,
     setActivePreset,
   });
 
@@ -218,6 +242,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     hasViolations,
     meshDiff,
     mode,
+    showSourceColors: surfaceColor === "source",
     showWire,
     baseOpacity,
     showLegalityBox,
@@ -227,6 +252,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     baseMesh,
     headMesh,
     surfaceField,
+    activeFieldKey,
+    geometryCheck,
+    pins,
     mountRef,
     expanded,
   });
@@ -258,17 +286,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   if (!hasMesh) {
     return <div className="cad-viewport cad-viewport--empty">
       {meshControl && <div className="cad-empty-picker">{meshControl}</div>}
-      <div className="cad-empty" role="status">
-        {loading ? <span className="spinner" aria-hidden="true" /> : (
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden="true">
-            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9" strokeLinejoin="round" />
-          </svg>
-        )}
-        <strong>{loading ? "Loading geometry…" : "No mesh preview"}</strong>
-        {!loading && <span>
-          {meshPath ? "This STL could not be decoded for preview." : "Select a snapshot with an STL file or run the geometry pipeline."}
-        </span>}
-      </div>
+      <EmptyViewport loading={loading} meshPath={meshPath} error={loadError} onRetry={onRetryLoad} />
     </div>;
   }
 
@@ -291,15 +309,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         <div className="cad-hud-top">
           <div className="cad-specimen">
             {meshControl || <div className="cad-specimen-title" title={meshPath}>{meshPath}</div>}
-            <div className="cad-specimen-meta">
+            <div className="cad-specimen-meta" role="status">
               {activeMesh
-                ? `${activeMesh.preview_triangle_count.toLocaleString()} tris${
-                    activeMesh.decimated
-                      ? ` / ${activeMesh.original_triangle_count.toLocaleString()} GEOM`
-                      : ""
-                    }${revisionLabel ? ` · ${revisionLabel}` : ""}`
+                ? `${describePreview(activeMesh)}${revisionLabel ? ` · ${revisionLabel}` : ""}`
                 : "Select snapshots with an STL artifact"}
             </div>
+            {preview && <PreviewProgress control={preview} />}
             {loading && (
               <div style={{ marginTop: 6 }}>
                 <span className="cad-loading-pill">
@@ -347,10 +362,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             <div className="cad-probe-slot">
               {probe ? (
                 <div className="cad-probe">
-                  X {probe.x.toFixed(1)} · Y {probe.y.toFixed(1)} · Z {probe.z.toFixed(1)} mm
-                  {probe.fieldVal !== null && probe.fieldVal !== undefined && (
+                  X {coordinate(probe.x)} · Y {coordinate(probe.y)} · Z {coordinate(probe.z)}{" "}
+                  {lengthUnit || surfaceField?.units || "mm"}
+                  {probe.onField && (
                     <span className="cad-probe-field">
-                      {probe.fieldLabel || activeFieldKey}: {probe.fieldVal.toFixed(3)} {probe.fieldUnit || ""}
+                      {probe.fieldLabel || activeFieldKey}:{" "}
+                      {typeof probe.fieldVal === "number" ? `${probe.fieldVal.toFixed(3)} ${probe.fieldUnit || ""}` : "no data"}
                     </span>
                   )}
                   {probe.devMm !== null && (
@@ -383,9 +400,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 </div>
                 <div className={`cad-legend-bar cad-legend-bar--${fieldPalette}`} />
                 <div className="cad-legend-ticks">
-                  <span>{activeFieldMeta.min.toFixed(2)}</span>
-                  <span>{((activeFieldMeta.min + activeFieldMeta.max) * 0.5).toFixed(2)}</span>
-                  <span>{activeFieldMeta.max.toFixed(2)}</span>
+                  <span>{formatLimit(activeFieldMeta.min)}</span>
+                  {activeFieldMeta.min !== null && activeFieldMeta.max !== null && (
+                    <span>{((activeFieldMeta.min + activeFieldMeta.max) * 0.5).toFixed(2)}</span>
+                  )}
+                  <span>{formatLimit(activeFieldMeta.max)}</span>
                 </div>
               </div>
             )}
@@ -471,6 +490,15 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             )}
 
             {hasBoth && <span className="cad-dock-divider" />}
+
+            {preview && <>
+              <PreviewDetailControl control={preview} />
+              <span className="cad-dock-divider" />
+            </>}
+            {offerSourceColors && <>
+              <SurfaceColorControl value={surfaceColor} onChange={setSurfaceColor} />
+              <span className="cad-dock-divider" />
+            </>}
 
             <div style={{ display: "inline-flex", gap: 2 }}>
               <button

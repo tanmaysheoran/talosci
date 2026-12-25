@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useConfirm } from "../../components/ui/Dialog";
+import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import type { ApiClient, Project, ProjectList, Session } from "../../core/api";
-import { canWrite, type Comparison } from "../../core/registry";
+import { isGlb, type FormatReport } from "../../core/formatPreview";
+import { canWrite, type Comparison, type DescriptorViewer } from "../../core/registry";
 import { useResource } from "../../core/useResource";
 import { registry } from "../../plugins";
 import type { ThemeSpec } from "../../themes";
@@ -27,10 +29,45 @@ export interface FileTabProps {
 }
 
 export function FileTab(props: FileTabProps) {
+  const viewer = props.client.formatReport && registry.matchDescriptorViewer(props.path);
+  if (viewer) return <DescriptorFileTab key={JSON.stringify([props.repo, props.rev, props.path])}
+    {...props} viewer={viewer} />;
+  return <CompleteFileTab {...props} />;
+}
+
+function DescriptorFileTab(props: FileTabProps & { viewer: DescriptorViewer }) {
+  const { client, repo, rev, path, viewer } = props;
+  const [result, setResult] = useState<{ report?: FormatReport; error?: string }>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void client.formatReport!(repo, rev, path, signal).then(
+      (report) => { if (!signal.aborted) setResult({ report }); },
+      (error: unknown) => { if (!signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) }); },
+    );
+    return () => controller.abort();
+  }, [client, repo, rev, path]);
+  return <CompleteFileTab {...props} descriptor={{ viewer, ...result }} />;
+}
+
+interface DescriptorState {
+  viewer: DescriptorViewer;
+  report?: FormatReport;
+  error?: string;
+}
+
+function CompleteFileTab(props: FileTabProps & { descriptor?: DescriptorState }) {
   const { client, repo, theme, rev, path, comparison, status, version, refreshMetadata, openFile, onDirty } = props;
   const confirm = useConfirm();
-  const load = useCallback(() => client.file(repo, rev, path), [client, repo, rev, path, version]);
-  const { data, error } = useResource(load);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const { descriptor } = props;
+  const report = descriptor?.report;
+  const pinned = report?.snapshot ?? rev;
+  const unknownSource = report && !report.format_id && !report.candidates.length
+    && !isGlb(path) && /\.(?:msh|dat)$/i.test(path);
+  const showingDescriptor = descriptor && !showOriginal && !unknownSource;
+  const load = useCallback(() => client.file(repo, pinned, path), [client, repo, pinned, path, version]);
+  const { data, error } = useResource(showingDescriptor ? null : load);
   const [viewer, setViewer] = useState("");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -97,22 +134,30 @@ export function FileTab(props: FileTabProps) {
     }
   }
 
-  if (!data) return <p className="page-container" role={error ? "alert" : "status"}>{error ?? "Loading file…"}</p>;
-  const resource = { type: "file" as const, rev: data.rev, path, file: data };
-  const viewers = registry.matchViewers(resource);
+  const resource = data && { type: "file" as const, rev: data.rev, path, file: data };
+  const viewers = resource ? registry.matchViewers(resource) : [];
   const active = viewers.find((item) => item.id === viewer) ?? viewers[0];
+  const DescriptorViewer = descriptor?.viewer.component;
+  const shownRev = data?.rev ?? pinned;
+  const download = descriptor && (report || descriptor.error) ? client.fileUrl?.(repo, shownRev, path) : undefined;
+  const lockable = data ? ["stl", "ply", "obj", "ugrid", "binary", "image", "parquet"].includes(data.kind) : Boolean(report);
   return (
-    <section className="file-view">
+    <section className={descriptor ? "file-view engineering-file-view" : "file-view"}>
       <div className="file-toolbar section-panel-head">
-        <span className="file-toolbar-path mono" title={`${path} · ${data.rev}`}>{path} <span>{data.rev.slice(0, 10)}</span></span>
+        <span className="file-toolbar-path mono" title={`${path} · ${shownRev}`}>{path} <span>{shownRev.slice(0, 10)}</span></span>
         <div className="file-toolbar-actions">
-          {viewers.length > 1 && !editing && <select aria-label="File viewer" className="ref-select" value={active.id}
+          {download && <a className="btn btn-sm" href={download} download={path.split("/").at(-1)}>Download snapshot file</a>}
+          {descriptor && !unknownSource && (report || descriptor.error) && !editing &&
+            <button type="button" className="btn btn-sm" onClick={() => setShowOriginal(!showOriginal)}>
+              {showOriginal ? descriptor.viewer.title : "File viewers"}
+            </button>}
+          {viewers.length > 1 && active && !editing && <select aria-label="File viewer" className="ref-select" value={active.id}
             onChange={(event) => setViewer(event.target.value)}>
             {viewers.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
           </select>}
-          {writable && !editing && ["text", "yaml", "markdown"].includes(data.kind) &&
+          {writable && !editing && data && ["text", "yaml", "markdown"].includes(data.kind) &&
             <button type="button" className="btn btn-sm" onClick={() => { setEditing(true); setNotice(""); setCommittedRev(""); setSaveError(""); }}>Edit</button>}
-          {writable && !editing && ["stl", "ply", "obj", "ugrid", "binary", "image", "parquet"].includes(data.kind) &&
+          {writable && !editing && lockable &&
             <><button type="button" className="btn btn-sm" disabled={busy || !status || Boolean(lock)} onClick={() => void changeLock(false)}>Lock</button>
              <button type="button" className="btn btn-sm" disabled={busy || !lock || (lock.owner !== props.session?.user.username && props.role !== "admin")}
               onClick={() => void changeLock(true)}>Unlock</button></>}
@@ -122,7 +167,7 @@ export function FileTab(props: FileTabProps) {
       {notice && <div className="file-content"><div role="status">{notice}</div>
         {committedRev && <button type="button" className="btn btn-sm" onClick={() => openFile?.(committedRev, path)}>Open committed file</button>}
       </div>}
-      {editing ? (
+      {editing && data ? (
         <>
           <form className="file-content account-row" onSubmit={(event) => { event.preventDefault(); void save(); }}>
             <label>Target branch <select className="ref-select" aria-label="Commit branch" value={target} onChange={(event) => setBranch(event.target.value)}>
@@ -141,7 +186,16 @@ export function FileTab(props: FileTabProps) {
             setDraft(value); setDirty(changed); onDirty(changed);
           }} />
         </>
-      ) : active && <active.component client={client} repo={repo} resource={resource} theme={theme} />}
+      ) : showingDescriptor ? (
+        report && DescriptorViewer
+          ? <PluginBoundary name="engineering preview">
+              <Suspense fallback={<p className="file-content" role="status">Loading engineering preview…</p>}>
+                <DescriptorViewer client={client} repo={repo} resource={{ type: "file-descriptor", report }} theme={theme} />
+              </Suspense>
+            </PluginBoundary>
+          : <p className="file-content" role={descriptor.error ? "alert" : "status"}>{descriptor.error ?? "Inspecting snapshot file…"}</p>
+      ) : active && resource ? <active.component client={client} repo={repo} resource={resource} theme={theme} />
+        : <p className="file-content" role={error ? "alert" : "status"}>{error ?? "Loading file…"}</p>}
     </section>
   );
 }

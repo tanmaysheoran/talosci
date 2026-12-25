@@ -17,6 +17,34 @@ invariants:
   buffers and disposal. Preserve CSS import order and responsive overrides.
 - Generic views use neutral engineering labels and examples, because they also appear when no plugin is installed.
   Domain terms belong to plugin views, controls shown only with their plugin, and storage settings.
+- STL, STEP and IGES previews start at 50,000 triangles, then replace the mesh at 250,000 and 1,000,000 before loading the
+  original. Standard stops at 250,000 and High at 1,000,000. A view never requests more than 2,000,000 triangles in total, or less
+  on devices with little memory, and a comparison splits that budget between its sides. Mesh.decimated decides whether the
+  status says Preview or Original.
+- A new source, detail choice or unmount aborts the requests in progress. Failed refinements keep the last mesh and offer a retry.
+  Retained geometry and the camera belong to PreviewSource.key. The camera also resets if the bounds change substantially.
+- Once a progressive mesh response identifies a snapshot, every subsequent tier and retry uses that immutable revision
+  for the corresponding model. A conflicting snapshot response is rejected before replacing the displayed mesh.
+- decodeBinaryPreview rejects any payload whose lengths, padding, indices, values or colors disagree with its metadata. A JSON
+  answer means an older server, so refinement stops at 200,000 triangles. Static bundles and files parsed in the browser have
+  one level of detail and show no detail control.
+- Source vertex colors appear only when one model is shown on its own or in the side and swipe comparisons. Heatmap,
+  overlay, onion skin and difference views always use comparison colors.
+- Missing scalar values, limits and deviations stay missing. They are NaN or null in memory, neutral in the viewport and
+  "no data" or a dash in readouts. Coordinates use the field bundle's unit, file units for PLY, OBJ and UGRID, and mm otherwise.
+- Native format tabs preflight the authenticated inspection report and retain its snapshot for the scene, companion GLB,
+  source download and any explicitly opened file viewers. Failed or unsupported previews retain the inspection and download
+  when available. The toolbar uses repository locks independently of scene downloads, and explicitly opened source viewers
+  keep the normal file viewer registry and edit checks.
+- Engineering surface scenes use source positions, supplied sRGB vertex colors, object triangle ranges and source properties.
+  Field display is separate from source materials. Face samples are constant per triangle and missing vertex samples make the
+  affected triangle neutral; vertex values interpolate only inside a fully sampled triangle. The inspector distinguishes field
+  association, frame, component and units, keeps distinct series selectable even when their field names match, and exposes
+  the source samples for the selected surface. The inspector stacks below the canvas and its toolbar wraps at narrow widths.
+- GLB scene input is bounded before Three.js loading by byte, hierarchy, accessor, index, instance and decoded texture limits.
+  The viewer supports static triangle surfaces and embedded PNG/JPEG textures with PBR materials. External URIs, compressed
+  accessors, skinning, and unsupported extensions are rejected. Only locally generated image blob URLs are accepted by the
+  loading manager; parsed scene resources and object URLs are disposed when no longer used.
 - Show stored times through Timestamp or formatTimestamp, always with an offset. The view preference lives in browser
   storage and falls back to local time. Every write carries offsetHeaders until ShareOffset is unticked. When storage is blocked,
   both choices last until the page is reloaded.
@@ -42,9 +70,45 @@ modules:
     - name: request
       visibility: public
       purpose: Send JSON or binary HTTP requests with session credentials and map non-OK responses to HttpError.
+    - name: meshPreviewDetail
+      visibility: public
+      purpose: Request a binary preview at a triangle budget, accept JSON from older servers and return null for a missing preview.
     - name: streamRun
       visibility: public
       purpose: Subscribe to deduplicated WebSocket run events with automatic reconnection support.
+- path: web/src/core/binaryPreview.ts
+  responsibility: Validate the binary mesh preview payload and expose its arrays without copying them.
+  functions:
+  - name: decodeBinaryPreview
+    visibility: public
+    purpose: Decode metadata, positions, normals, indices and optional sRGB vertex colors, rejecting inconsistent payloads.
+- path: web/src/core/previewTiers.ts
+  responsibility: Choose and load successive levels of preview detail within device and server limits.
+  functions:
+  - name: refinePreview
+    visibility: public
+    purpose: Load the first mesh, then request only the further detail each side needs.
+  - name: deviceTriangleBudget
+    visibility: public
+    purpose: Limit triangles on devices that report little memory or on touch devices that report none.
+- path: web/src/core/formatPreview.ts
+  responsibility: Bound and validate inspection and scene responses and their immutable identity.
+  functions:
+  - name: decodeFormatScene
+    visibility: public
+    purpose: Check scene identity, geometry, object ranges and field association before rendering.
+- path: web/src/viewers/engineering/SceneViewport.tsx
+  responsibility: Render native surfaces and GLB scenes with selection, camera framing and a bounded renderer lifecycle.
+  functions:
+  - name: SceneViewport
+    visibility: public
+    purpose: Render source materials or scalar samples and provide fit and part or face selection.
+- path: web/src/core/useMeshPreview.ts
+  responsibility: Own preview requests, displayed geometry and the detail choice for one viewport.
+  functions:
+  - name: useMeshPreview
+    visibility: public
+    purpose: Return the current meshes, view key, load state and the detail control when more than one level exists.
 - path: web/src/core/useAsyncAction.ts
   responsibility: Encapsulate busy, error, and notice state transitions for asynchronous Workbench form and mutation handlers.
   functions:
@@ -60,6 +124,12 @@ modules:
   - name: animateCameraTo
     visibility: public
     purpose: Ease camera position and target smoothly while honoring reduced-motion accessibility preferences.
+  - name: frameModel
+    visibility: public
+    purpose: Record model bounds and reset the camera only for a different model or a substantial change in bounds.
+  - name: createProbeScheduler
+    visibility: public
+    purpose: Delay surface probes on meshes above 250,000 triangles until the pointer pauses.
 - path: web/src/viewers/review/BranchActions.tsx
   responsibility: Drive branch creation, strategy merges, binary/text conflict resolution, and pending merge completion.
   functions:
@@ -92,6 +162,13 @@ modules:
     purpose: Edit repository collaboration settings and trigger dry-run or immediate storage pruning with confirmation.
 tests:
 - path: tests/test_demo_geometry.py
+- path: web/src/core/meshPreview.test.ts
+- path: web/src/components/cad/three/surface.test.ts
+- path: web/src/components/cad/previewControls.test.ts
+- path: web/src/viewers/files/modelGeometry.test.ts
+- path: web/e2e/geometry.spec.ts
+- path: web/e2e/engineering.spec.ts
+- path: web/src/viewers/engineering/engineering.test.ts
 - path: web/src/core/plugins.test.ts
 - path: web/src/app/plugins.test.ts
 - path: web/e2e/plugins.spec.ts
@@ -111,7 +188,10 @@ sources:
   tests/test_demo_geometry.py: Check both demo wings against original geometry counts and directed edge incidence.
   tests/test_model_file_kinds.py: Verify Workbench model file kind classification across STL, STEP, OBJ, and VTK assets.
   web/e2e/demo.spec.ts: Verify static GitHub Pages demo bundle renders read-only views without server errors.
-  web/e2e/geometry.spec.ts: Verify 3D CAD viewport, heatmap overlay, and model inspection interactions in Playwright.
+  web/e2e/geometry.spec.ts: Verify viewport controls and progressive previews, cancellation, retries and older servers in Playwright.
+  web/e2e/engineering.spec.ts: Check pinned requests, field readouts, desktop and mobile inspector widths,
+    image-only previews, GLB orbit axes, unlit and neutral shading, rendered textures and URI rejection.
+  web/e2e/engineeringFixtures.ts: Construct exact GLB triangles with embedded PNG textures and a negative external URI fixture.
   web/e2e/hosted.spec.ts: Verify hosted authentication, pull requests, branch merges, and admin settings in Playwright.
   web/e2e/models.spec.ts: Verify uploaded 3D model inspection, comparison modes, and legality overlays in Playwright.
   web/e2e/standalone.spec.ts: Verify standalone navigation and history, and check the vehicle preview response and track rendering when plugins are present.
@@ -131,14 +211,20 @@ sources:
   web/src/components/cad/ModelCompareViewport.tsx: Render overlay, wipe, and side-by-side 3D model comparison viewports with synced cameras.
   web/src/components/cad/Viewport3D.css: Style the single-model 3D CAD canvas, camera presets, probes, and legality controls.
   web/src/components/cad/Viewport3D.tsx: Render the interactive 3D CAD mesh viewer with heatmaps, clipping planes, and 3D pins.
-  web/src/components/cad/three/comparison.ts: Compute dual-mesh comparison materials, bounding alignment, and clipping uniforms for Three.js.
-  web/src/components/cad/three/meshGeometry.ts: Convert indexed preview arrays, scalar fields, and heatmaps into Three.js BufferGeometries.
-  web/src/components/cad/three/studio.ts: Provide shared Three.js viewport rigs, studio lighting, camera animations, raycasting, and hotkeys.
-  web/src/components/cad/useCadDisplay.ts: Synchronize wireframe, shading, grid, clipping, and heatmap visibility toggles on CAD meshes.
+  web/src/components/cad/three/comparison.ts: Fit each comparison pane and compute comparison materials, bounding alignment and clipping uniforms.
+  web/src/components/cad/three/comparison.test.ts: Project model corners to check split framing, preset changes and camera retention after an orbit.
+  web/src/components/cad/PreviewControls.tsx: Render the detail and surface color choices, refinement status and empty viewport message.
+  web/src/components/cad/previewControls.test.ts: Verify detail and color choices, refinement messages and empty states.
+  web/src/components/cad/three/deviation.ts: Estimate head vertex deviations from comparison samples and paint them.
+  web/src/components/cad/three/meshGeometry.ts: Convert previews, scalar fields and source colors into Three.js geometry and attributes.
+  web/src/components/cad/three/studio.ts: Provide shared Three.js viewport rigs, lighting, camera framing and animation, probes, and hotkeys.
+  web/src/components/cad/three/surface.test.ts: Verify missing field values, surface colors, deviations, camera framing and probe timing.
+  web/src/components/cad/useCadDisplay.ts: Synchronize wireframe, source colors, grid, and heatmap visibility toggles on CAD meshes.
   web/src/components/cad/useCadGeometry.ts: Prepare geometry resources and release them when the selected model
     changes.
   web/src/components/cad/useCadScene.ts: Own Three.js renderer, scene initialization and event teardown for
     a model.
+  web/src/components/cad/useComparisonDisplay.ts: Apply comparison mode, source color, wire, grid and theme changes, computing deviations when first shown.
   web/src/components/cad/useComparisonGeometry.ts: Build, align, and dispose paired base and head meshes for 3D model comparison views.
   web/src/components/cad/useComparisonScene.ts: Keep both comparison cameras and render surfaces synchronized
     through viewport changes.
@@ -170,10 +256,18 @@ sources:
   web/src/core/api.ts: Implement typed HTTP and static demo bundle clients for repository queries and mutations.
   web/src/core/author.test.ts: Verify display name, initials, and email formatting for snapshot author strings.
   web/src/core/author.ts: Parse and format Git-style author identities into clean labels and badges.
+  web/src/core/binaryPreview.ts: Decode and validate binary mesh previews.
+  web/src/core/meshPreview.test.ts: Verify payload validation, preview clients, tier selection, limits and cancellation.
+  web/src/core/previewFixture.ts: Build sample meshes and binary payloads for unit and browser tests.
+  web/src/core/previewSource.ts: Connect live, static and browser-parsed previews to one loading interface.
+  web/src/core/previewTiers.ts: Select and load preview tiers within device and server limits.
+  web/src/core/stlPreview.ts: Parse a complete STL in the browser when the server has no preview.
+  web/src/core/useMeshPreview.ts: Manage progressive loading, cancellation, retained geometry and the detail choice.
   web/src/core/clipboard.ts: Copy clone URLs, revision IDs, and commands to the clipboard with fallback handling.
   web/src/core/dropFiles.test.ts: Verify drag-and-drop directory traversal and relative path extraction for uploads.
   web/src/core/dropFiles.ts: Traverse dropped FileSystem entries recursively into normalized upload file lists.
   web/src/core/formatLabel.test.ts: Verify human-readable engineering metric and stage label formatting conventions.
+  web/src/core/formatPreview.ts: Bound and validate engineering inspection and scene payloads, paths and snapshot identity.
   web/src/core/formatLabel.ts: Format raw engineering metric keys and stage names into consistent display labels.
   web/src/core/registry.ts: Register built-in and plugin file viewers matched by artifact kind and filename.
   web/src/core/runEvents.test.ts: Verify sequence-number deduplication and ordering for streamed WebSocket run events.
@@ -182,7 +276,7 @@ sources:
   web/src/core/upload.test.ts: Verify multipart chunking, path conflict detection, and cancellation for file uploads.
   web/src/core/upload.ts: Execute tracked file and folder uploads with progress reporting and conflict guards.
   web/src/core/useAsyncAction.ts: Manage busy, error, and notice states around asynchronous Workbench UI actions.
-  web/src/core/useMeshPair.ts: Fetch and align base and head 3D mesh previews and geometric diff heatmaps.
+  web/src/core/useMeshPair.ts: Load base and head mesh previews together so both sides gain detail at the same time.
   web/src/core/useResource.ts: Load asynchronous API resources with abort-safe dependency tracking and reload triggers.
   web/src/core/workbench.test.ts: Verify core Workbench client helpers, formatting utilities, and state invariants.
   web/src/inlineStyles.test.ts: Verify Workbench components avoid ad-hoc inline style regressions in favor of stylesheets.
@@ -226,7 +320,7 @@ sources:
   web/src/styles/chrome.css: Style top bars, repository headers, badges, tabs, and breadcrumb navigation.
   web/src/styles/collaboration.css: Style pull request timelines, review cards, conflict editors, and rewrite warnings.
   web/src/styles/controls.css: Style buttons, segmented toggles, dropdown menus, and keyboard focus rings.
-  web/src/styles/forms.css: Style form inputs, validation messages, settings sections, and modal dialogs.
+  web/src/styles/forms.css: Style form inputs, validation, settings, modal dialogs, and the wrapping engineering file toolbar.
   web/src/styles/grid.css: Style 2D aerodynamic map heatmaps, color bars, and multi-column comparison grids.
   web/src/styles/history.css: Style commit lists, search filters, release tags, and reflog recovery tables.
   web/src/styles/navigation.css: Style repository file trees, ref pickers, and sidebar navigation rails.
@@ -245,10 +339,20 @@ sources:
   web/src/themes.ts: Define dark and light Workbench visual themes and matching Three.js studio palettes.
   web/src/types.ts: Declare TypeScript interfaces for Workbench API payloads, diffs, runs, and pull requests.
   web/src/viewers/account/Account.tsx: Render the user menu popover with profile links, role badges, and sign-out action.
-  web/src/viewers/files/FileTab.tsx: Dispatch selected repository files to registered text, Markdown, or 3D viewers.
+  web/src/viewers/files/FileTab.tsx: Preflight engineering descriptors or dispatch source files to registered viewers and expose edit and lock actions.
+  web/src/viewers/engineering/EngineeringViewer.tsx: Present inspection, source part properties, embedded images, materials and scalar field legends.
+  web/src/viewers/engineering/SceneViewport.tsx: Own framing, drawing and picking for native geometry and textured GLB scenes.
+  web/src/viewers/engineering/engineering.css: Fit part and field selectors to the inspector, stack narrow layouts
+    and style the preview, field legend and keyboard focus.
+  web/src/viewers/engineering/engineering.test.ts: Check scene identity, streaming limits, field color continuity and GLB payload validation.
+  web/src/viewers/engineering/glbScene.ts: Load validated GLB scenes and release Three.js materials, geometry, textures and bitmap resources.
+  web/src/viewers/engineering/glbValidation.ts: Check GLB chunk structure, accessor and texture bounds, and static scene hierarchy.
+  web/src/viewers/engineering/images.ts: Verify PNG and JPEG image dimensions before creating object URLs or decoding textures.
+  web/src/viewers/engineering/sceneGeometry.ts: Retain source colors and convert exact vertex or face samples to isolated triangle colors.
   web/src/viewers/files/Viewers.tsx: Implement built-in syntax-highlighted code, YAML, JSON, Markdown, and image viewers.
-  web/src/viewers/files/modelGeometry.test.ts: Verify client-side OBJ surface filtering and Three.js mesh normalization helpers.
-  web/src/viewers/files/modelGeometry.ts: Parse and normalize client-side STL and OBJ surface meshes for interactive previews.
+  web/src/viewers/files/modelGeometry.test.ts: Verify OBJ and PLY parsing, source colors, input limits and viewport scaling.
+  web/src/viewers/files/modelGeometry.ts: Parse PLY and OBJ surfaces in the browser and scale them for the viewport.
+  web/src/viewers/files/plyScan.ts: Check PLY structure and limits before parsing and extract unambiguous vertex and face colors.
   web/src/viewers/review/BranchActions.tsx: Drive branch creation, strategy merges, text/binary conflict resolution, and completion.
   web/src/viewers/review/MeshMergeReview.tsx: Render grouped OpenFOAM mesh merge summaries, actions, regeneration dispatch, and zip upload controls.
   web/src/viewers/review/MeshMergeViewport.tsx: Render bounded Three.js 3D previews of OpenFOAM mesh merge sides with camera persistence and tabular fallback.
@@ -289,6 +393,36 @@ length_exceptions:
     boundaries.
   web/src/viewers/review/MeshMergeReview.tsx: Group summary, region loading, preview refresh, confirmation dialogs, and upload actions share one operation generation lifecycle.
 design_notes:
+  web/src/core/previewTiers.ts:
+  - A retained tier carries the original response's snapshot into later requests even after retry or a detail change.
+  - HTTP 413 becomes PreviewLimitError. If the server cannot reduce a mesh to the first tier, loadFirst tries each larger
+    tier up to the budget. Auto keeps the displayed mesh when a later tier is refused, while an explicit choice reports the reason.
+  - A mesh can stay decimated above its original count because the server omits unusable triangles, so Auto stops there.
+  web/src/core/binaryPreview.ts:
+  - Accept talos.mesh-preview.v1 and the original unversioned encoding. Reject other schemas, inverted
+    bounds, malformed lengths, invalid indices and non-finite arrays before creating scene resources.
+  - The returned arrays are views over the response buffer, and buildBufferGeometry uploads them without copying. Code that
+    changes positions, normals or indices must copy them first.
+  web/src/components/cad/three/deviation.ts:
+  - VertexLookup finds unchanged vertices with an open-addressing table over positions rounded to 0.05 mm. A set of string
+    keys is too slow and large for the vertex counts reached by the higher tiers.
+  - NearestSample caches the samples around each grid cell. Cells with no neighbors use at most a few hundred evenly spaced samples.
+  web/src/components/cad/three/meshGeometry.ts:
+  - Source colors arrive as sRGB and are converted once to linear values through a lookup table. The solid, wire and ghost
+    surfaces share one geometry, and applySurfaceColor swaps its color attribute without discarding the others.
+  web/src/viewers/engineering/SceneViewport.tsx:
+  - Set Y-up for GLB and Z-up for the native view before constructing OrbitControls, which caches
+    the rotation axis. Preserve authored unlit colors without tone mapping and use flat neutral
+    shading on meshes without a normal attribute.
+  - Derived non-indexed field geometry shares triangle ordering with the original indexed geometry. This keeps face probing
+    and part ranges consistent while preventing interpolation across object boundaries or across missing source samples.
+    Native payloads carry sampled sRGB surface colors and material names; full PBR textures are defined only by embedded GLB.
+  - On coarse pointers, the canvas allows vertical page scrolling so the stacked inspector remains reachable.
+  web/src/viewers/files/plyScan.ts:
+  - Accept one complete set of red, green and blue scalars with the same type. 8-bit and 16-bit unsigned values use their full
+    range and floating-point values must lie between 0 and 1. Anything else is shown without colors.
+  - Vertex colors take precedence over face colors. Face colors need separate vertices per triangle, assigned in PLYLoader's
+    triangle order with fans for larger polygons last. The loader never sees the color names, because it would drop the index.
   web/src/viewers/files/modelGeometry.ts:
   - Keep only surface data. Groups and materials would split the mesh, and a line or point element makes OBJLoader
     turn its whole group, faces included, into a non-mesh object.

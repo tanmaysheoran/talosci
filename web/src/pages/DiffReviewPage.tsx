@@ -91,7 +91,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
     : diff?.circuits?.[0]?.circuit ?? "";
   const baseId = diff?.base_snapshot.id ?? baseRef;
   const headId = diff?.head_snapshot.id ?? headRef;
-  const { baseMesh, headMesh, loading: meshLoading } = useMeshPair(
+  const { baseMesh, headMesh, loading: meshLoading, viewKey, control, error, reload } = useMeshPair(
     client,
     repo,
     baseId,
@@ -203,6 +203,10 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
               : undefined
           }
           theme={theme}
+          viewKey={viewKey}
+          preview={control}
+          loadError={error}
+          onRetryLoad={reload}
         />
 
         <ResizeHandle

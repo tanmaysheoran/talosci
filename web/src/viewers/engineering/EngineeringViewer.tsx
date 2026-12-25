@@ -1,0 +1,178 @@
+import { useEffect, useId, useMemo, useState } from "react";
+import { GLB_LIMIT, isGlb, type FormatReport, type FormatScene, type SceneField, type ScenePart } from "../../core/formatPreview";
+import type { FileDescriptorResource, ViewerProps } from "../../core/registry";
+import type { ThemeSpec } from "../../themes";
+import { previewImageUrl } from "./images";
+import { faceSamples, fieldRange } from "./sceneGeometry";
+import { SceneViewport } from "./SceneViewport";
+import "./engineering.css";
+
+type Preview = { scene?: FormatScene; glb?: ArrayBuffer };
+const SAMPLE_FORMAT = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 7 });
+const SCIENTIFIC_FORMAT = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 7 });
+
+function Inspection({ report }: { report: FormatReport }) {
+  const {
+    format_id: format, format_version: version, path, reader, confidence, status, units, size_bytes: size,
+    candidates, warnings, references, metadata,
+  } = report;
+  return <details className="engineering-inspection">
+    <summary>File inspection</summary>
+    <dl className="engineering-properties">
+      <dt>Format</dt><dd>{format ?? (isGlb(path) ? "GLB" : "Unconfirmed")}{version ? ` · ${version}` : ""}</dd>
+      <dt>Inspection</dt><dd>{confidence} · {status}</dd>
+      <dt>File size</dt><dd>{size.toLocaleString()} bytes</dd>
+      {reader && <><dt>Reader</dt><dd>{reader.id} · v{reader.version} · {reader.provider}</dd></>}
+      {units.length && <><dt>Length unit</dt><dd>{units.length}</dd></>}
+      {!format && candidates.length > 0 && <><dt>Candidates</dt><dd>{candidates.join(", ")}</dd></>}
+    </dl>
+    {warnings.length > 0 && <ul>{warnings.map(({ code, message }, index) => <li key={index}>{message} ({code})</li>)}</ul>}
+    {references.length > 0 && <ul aria-label="Source references">{references.map(({ role, name, state, path }, index) =>
+      <li key={index}>{role}: {path ?? name} · {state}</li>)}</ul>}
+    {Object.keys(metadata).length > 0 && <pre className="engineering-metadata">{JSON.stringify(metadata, null, 2)}</pre>}
+  </details>;
+}
+
+function EmbeddedImage({ base64 }: { base64: string }) {
+  const [image, setImage] = useState<{ url?: string; error?: string }>({});
+  useEffect(() => {
+    let url: string;
+    try {
+      url = previewImageUrl(base64);
+      setImage({ url });
+    } catch {
+      setImage({ error: "The embedded PNG is invalid or exceeds the image limit." });
+      return;
+    }
+    return () => URL.revokeObjectURL(url);
+  }, [base64]);
+  if (image.error) return <p role="alert">{image.error}</p>;
+  return image.url ? <img className="snapshot-image engineering-image" src={image.url} alt="Embedded snapshot preview"
+    onError={() => setImage({ error: "The embedded PNG could not be decoded." })} /> : null;
+}
+
+function fieldName(field: SceneField): string {
+  return [field.name, field.component, field.frame, field.association, field.unit].filter(Boolean).join(" · ");
+}
+
+function formatSample(value: number | null): string {
+  if (value === null) return "No data";
+  const magnitude = Math.abs(value);
+  return (magnitude >= 1e7 || (magnitude > 0 && magnitude < 1e-4) ? SCIENTIFIC_FORMAT : SAMPLE_FORMAT).format(value);
+}
+
+function FieldLegend({ field, scene, face }: { field: SceneField; scene: FormatScene; face: number | null }) {
+  const range = useMemo(() => fieldRange(field), [field]);
+  const samples = scene.geometry && face !== null ? faceSamples(scene.geometry, field, face) : [];
+  const sampleUnit = field.unit && samples.some((sample) => sample !== null) ? ` ${field.unit}` : "";
+  return <section className="engineering-legend" aria-label="Field legend">
+    <h4>{fieldName(field)}</h4>
+    {range ? <>
+      <div className={range[0] === range[1] ? "engineering-scale engineering-scale--constant" : "engineering-scale"} aria-hidden="true" />
+      <div className="engineering-scale-range"><span>{formatSample(range[0])}</span><span>{formatSample(range[1])}</span></div>
+    </> : <p>No samples available.</p>}
+    <p><span className="engineering-missing" aria-hidden="true" /> No data</p>
+    <p aria-live="polite">{face === null ? "Select a surface to read its samples."
+      : `Triangle ${face + 1} · ${samples.map(formatSample).join(" / ")}${sampleUnit}`}</p>
+  </section>;
+}
+
+function PartProperties({ part }: { part: ScenePart }) {
+  return <dl className="engineering-properties" aria-label="Selected part properties">
+    <dt>Source ID</dt><dd>{part.id}</dd>
+    <dt>Material</dt><dd>{part.material ?? "Unspecified"}</dd>
+    {part.triangle_count > 0 && <><dt>Triangles</dt><dd>{part.triangle_count.toLocaleString()}</dd></>}
+    {Object.entries(part.properties ?? {}).map(([key, value]) => <div key={key}>
+      <dt>{key}</dt><dd>{value === null ? "Unspecified" : String(value)}</dd>
+    </div>)}
+  </dl>;
+}
+
+function EngineeringPreview({ preview: { scene, glb }, theme }: { preview: Preview; theme: ThemeSpec }) {
+  const partLabel = useId();
+  const displayLabel = useId();
+  const [glbParts, setGlbParts] = useState<ScenePart[]>([]);
+  const [partIndex, setPartIndex] = useState(-1);
+  const [face, setFace] = useState<number | null>(null);
+  const [mode, setMode] = useState("original");
+  const parts = glb ? glbParts : scene?.objects ?? [];
+  const hasOriginal = Boolean(glb || scene?.geometry?.vertex_colors);
+  const fields = glb ? [] : scene?.fields ?? [];
+  const field = mode.startsWith("field-") ? fields[Number(mode.slice(6))] : undefined;
+  const part = parts[partIndex];
+  const display = useMemo(() => ({ part: partIndex, field, original: mode === "original" }), [partIndex, field, mode]);
+  const select = (index: number, hit: number | null) => {
+    setPartIndex(index);
+    setFace(hit ?? (!glb && parts[index]?.triangle_count ? parts[index].first_triangle : null));
+  };
+
+  return <>
+    <div className="engineering-layout">
+      {scene?.geometry || glb
+        ? <SceneViewport scene={scene} glb={glb} display={display} theme={theme} onSelect={select} onParts={setGlbParts} />
+        : scene?.image_png ? <EmbeddedImage base64={scene.image_png} /> : null}
+      <aside className="engineering-inspector" aria-label="Scene inspector">
+        <h3>{glb || scene?.geometry ? "Scene inspector" : "Embedded image"}</h3>
+        <dl className="engineering-properties">
+          <dt>Length unit</dt><dd>{scene?.units ?? (glb ? "m" : "Unspecified")}</dd>
+          <dt>Source</dt><dd>{scene?.provenance ?? "GLB snapshot file"}</dd>
+        </dl>
+        {parts.length > 0 && <label><span id={partLabel}>Part</span>
+          <select aria-labelledby={partLabel} className="ref-select" value={partIndex}
+            onChange={(event) => select(Number(event.target.value), null)}>
+            <option value={-1}>All parts</option>
+            {parts.map((item, index) => <option key={item.id} value={index}>{item.name}</option>)}
+          </select>
+        </label>}
+        {part && <PartProperties part={part} />}
+        {(hasOriginal || fields.length > 0) && <label><span id={displayLabel}>Surface display</span>
+          <select aria-labelledby={displayLabel} className="ref-select" value={mode} onChange={(event) => setMode(event.target.value)}>
+            <option value="original">{glb ? "Original materials" : hasOriginal ? "Original colors" : "Surface"}</option>
+            {hasOriginal && <option value="neutral">Neutral</option>}
+            {fields.map((item, index) => <option key={index} value={`field-${index}`}>{fieldName(item)}</option>)}
+          </select>
+        </label>}
+        {field && scene && <FieldLegend field={field} scene={scene} face={face} />}
+      </aside>
+    </div>
+    {Boolean(scene?.warnings.length) && <ul className="engineering-warnings" aria-label="Scene limitations">
+      {scene!.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+    </ul>}
+  </>;
+}
+
+export default function EngineeringViewer({ client, repo, resource: { report }, theme }: ViewerProps<FileDescriptorResource>) {
+  const [result, setResult] = useState<{ preview?: Preview; error?: string }>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setResult({});
+    const load = async (): Promise<Preview> => {
+      if (isGlb(report.path)) {
+        if (!client.glb) throw new Error("The GLB preview is unavailable.");
+        if (report.size_bytes > GLB_LIMIT) throw new Error("The GLB exceeds the preview download limit.");
+        return { glb: await client.glb(repo, report.snapshot, report.path, signal) };
+      }
+      if (!client.formatScene) throw new Error("This server does not offer engineering scenes.");
+      const scene = await client.formatScene(repo, report, signal);
+      if (!scene.glb_path) return { scene };
+      if (!client.glb) throw new Error("The source-bound GLB preview is unavailable.");
+      return { scene, glb: await client.glb(repo, report.snapshot, scene.glb_path, signal) };
+    };
+    void load().then(
+      (preview) => { if (!signal.aborted) setResult({ preview }); },
+      (error: unknown) => { if (!signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) }); },
+    );
+    return () => controller.abort();
+  }, [client, repo, report, attempt]);
+
+  return <section className="engineering-preview" aria-label="Engineering preview">
+    {result.preview ? <EngineeringPreview preview={result.preview} theme={theme} />
+      : <div className="file-content">
+        <p role={result.error ? "alert" : "status"}>{result.error ?? "Loading engineering scene…"}</p>
+        {result.error && <button type="button" className="btn btn-sm" onClick={() => setAttempt((value) => value + 1)}>Retry preview</button>}
+      </div>}
+    <Inspection report={report} />
+  </section>;
+}

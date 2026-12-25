@@ -33,6 +33,7 @@ export function createViewportRig(
   container: HTMLDivElement,
   theme: ThemeSpec,
   autoClear = true,
+  upAxis: "y" | "z" = "z",
 ): ViewportRig {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -55,7 +56,7 @@ export function createViewportRig(
     1,
     20000,
   );
-  camera.up.set(0, 0, 1);
+  camera.up.set(0, upAxis === "y" ? 1 : 0, upAxis === "z" ? 1 : 0);
   camera.position.set(600, -800, 450);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -123,9 +124,24 @@ export function raycastMesh(
   return hits.length > 0 ? hits[0] : null;
 }
 
+const IMMEDIATE_PROBE_INDICES = 750_000;
+
+/** Probe small meshes on every pointer move. Wait for the pointer to pause on meshes that are slow to raycast. */
+export function createProbeScheduler(probe: (event: PointerEvent) => void, target: () => THREE.Mesh | null) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => clearTimeout(timer);
+  const move = (event: PointerEvent) => {
+    cancel();
+    if ((target()?.geometry.index?.count ?? 0) <= IMMEDIATE_PROBE_INDICES) probe(event);
+    else timer = setTimeout(() => probe(event), 60);
+  };
+  return { move, cancel };
+}
+
 export function faceAverage(values: Float32Array | null, face: THREE.Face | null | undefined): number | null {
   if (!values || !face || values.length <= face.c) return null;
-  return (values[face.a] + values[face.b] + values[face.c]) / 3;
+  const mean = (values[face.a] + values[face.b] + values[face.c]) / 3;
+  return Number.isFinite(mean) ? mean : null;
 }
 
 export function createBoxWireframe(
@@ -210,32 +226,43 @@ export function updateStudioLights(lights: StudioLights, theme: ThemeSpec): void
   lights.fillLight.intensity = theme.three.fillIntensity;
 }
 
+const DIRECTIONS: Record<CameraPreset, [number, number, number]> = {
+  iso: [0.7, -0.84, 0.4],
+  front: [-1.15, 0, 0.06],
+  rear: [1.15, 0, 0.06],
+  side: [0, -1.18, 0.04],
+  top: [0, -0.0001, 1],
+};
+
 export function presetPosition(
   preset: CameraPreset,
-  center: THREE.Vector3,
-  radius: number,
+  ctx: FramedContext,
+  box = ctx.modelBounds,
 ): THREE.Vector3 {
-  const dist = Math.max(radius * 2.25, 180);
-  const endPos = center.clone();
-  switch (preset) {
-    case "iso":
-      endPos.add(new THREE.Vector3(dist * 0.7, -dist * 0.84, dist * 0.4));
-      break;
-    case "front":
-      endPos.add(new THREE.Vector3(-dist * 1.15, 0, dist * 0.06));
-      break;
-    case "rear":
-      endPos.add(new THREE.Vector3(dist * 1.15, 0, dist * 0.06));
-      break;
-    case "side":
-      endPos.add(new THREE.Vector3(0, -dist * 1.18, dist * 0.04));
-      break;
-    case "top":
-      endPos.add(new THREE.Vector3(0.01, -0.01, dist * 1.24));
-      break;
+  const { camera, center, radius } = ctx;
+  const back = new THREE.Vector3(...DIRECTIONS[preset]).normalize();
+  const right = new THREE.Vector3().crossVectors(camera.up, back).normalize();
+  const up = new THREE.Vector3().crossVectors(back, right);
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2);
+  const halfWidth = halfHeight * camera.aspect;
+  if (!box || box.isEmpty()) return center.clone().addScaledVector(back, 4 * radius);
+  const target = box.getCenter(new THREE.Vector3());
+  const offset = new THREE.Vector3();
+  let distance = 2 * camera.near;
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        offset.set(x, y, z).sub(target);
+        const vertical = Math.abs(offset.dot(up)) / halfHeight;
+        const horizontal = Math.abs(offset.dot(right)) / halfWidth;
+        const depth = offset.dot(back);
+        distance = Math.max(distance, depth + Math.max(2 * camera.near, 1.18 * vertical, 1.18 * horizontal));
+      }
+    }
   }
-  return endPos;
+  return target.addScaledVector(back, distance);
 }
+
 
 export function createStudioGrid(
   center: THREE.Vector3,
@@ -253,6 +280,44 @@ export function createStudioGrid(
   grid.rotation.x = Math.PI / 2;
   grid.position.set(center.x, center.y, minZ - 28);
   return grid;
+}
+
+export interface FramedContext extends CameraRigContext {
+  center: THREE.Vector3;
+  radius: number;
+  minZ: number;
+  framedKey: string | null;
+  modelBounds?: THREE.Box3;
+}
+
+/**
+ * Record new model bounds and move the camera to the default view. The current view is kept when `viewKey` matches
+ * the framed model and its size and position are similar. Returns whether the camera moved.
+ */
+export function frameModel(ctx: FramedContext, box: THREE.Box3, viewKey?: string): boolean {
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = box.getSize(new THREE.Vector3()).length() * 0.5 || 1;
+  ctx.modelBounds = box.clone();
+  const keep = viewKey !== undefined
+    && ctx.framedKey === viewKey
+    && radius < ctx.radius * 2
+    && radius > ctx.radius / 2
+    && center.distanceTo(ctx.center) < ctx.radius;
+  ctx.center = center;
+  ctx.radius = radius;
+  ctx.minZ = box.min.z;
+  ctx.framedKey = viewKey ?? null;
+  if (keep) return false;
+  ctx.animTarget = null;
+  ctx.controls.minDistance = radius * 0.01;
+  ctx.controls.maxDistance = radius * 100;
+  ctx.camera.near = radius * 0.001;
+  ctx.camera.far = radius * 120;
+  ctx.camera.updateProjectionMatrix();
+  ctx.camera.position.copy(presetPosition("iso", ctx));
+  ctx.controls.target.copy(center);
+  ctx.controls.update();
+  return true;
 }
 
 export function disposeGroup(group: THREE.Group): void {

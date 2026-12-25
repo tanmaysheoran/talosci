@@ -20,6 +20,54 @@ Talos commits files, not interpretations of them. Every committed file has an id
 
 Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender, FBX, glTF/GLB, CGNS, STAR-CCM+, Fluent (`.cas`, `.cas.h5`, `.msh.h5` and recognized legacy `.msh`), Gmsh and VTK files. They get typed artifacts and explicit conflict resolution on merge. Recognition alone does not mean Talos parses the CAD content.
 
+## Review a saved engineering scene
+
+Open a committed file in Workbench. **File inspection** shows what the reader recognized at that snapshot. For a viewable file, choose a part or select its surface to see its source properties. **Surface display** switches between the available colors, neutral shading and result channels. A missing value stays blank or reads “no data”. Changing a display mode leaves the committed file alone.
+
+| Input | What the view uses |
+| --- | --- |
+| Binary STL, STEP and IGES | [Progressive detail](/handbook/stl/#inspect-a-large-model) and supported face colors. STEP and IGES require `cad` on the server. |
+| GLB | Static glTF 2 geometry, material factors and embedded textures in the supported subset. External resources, animation, skins and morph targets are unavailable. |
+| Maya ASCII (`.ma`) | Saved polygon meshes, supported transforms and shader assignments. The reader never runs scripts, evaluates construction history or loads a texture network. |
+| Blender (`.blend`) | Saved mesh instances, transforms and diffuse colors in supported 2.48–2.79 layouts. Newer formats can still have inspection metadata. |
+| Fusion (`.f3d`) | A saved PNG preview when present. Use a linked GLB for a rotatable model. |
+| Ansys Mechanical APDL (`.cdb`) | Exterior triangles for supported SOLID185, SOLID186 and SOLID187 elements. Quadratic faces are linearized. Source element, node and material records remain identifiable. |
+| Ansys Fluent CFF | Supported `.cas.h5` or `.msh.h5` geometry and explicitly paired `.dat.h5` results. Install `fluent` on the server. |
+
+For a SOLIDWORKS part, assembly or drawing, Maya binary, FreeCAD project, Fusion archive or unsupported native scene, commit a static GLB export with the source. A link pins both files by content. Export a new companion whenever the design changes.
+
+### Link an export or result
+
+Use `talos inspect PATH --json` on both committed files. Copy each `content_hash` into the corresponding field below. Paths are relative to the repository root. Store the descriptor beside the source with the indicated suffix, then commit it. The viewer checks both hashes at the same revision. A matching link records the relationship you chose; check the export against your design before sharing it.
+
+For `parts/shaft.SLDPRT`, create `parts/shaft.SLDPRT.talos-preview.json`:
+
+```json
+{
+  "schema": "talos.preview-link.v1",
+  "source_hash": "<shaft content_hash>",
+  "glb_path": "exports/shaft.glb",
+  "glb_hash": "<GLB content_hash>"
+}
+```
+
+For `flow/room.dat.h5`, create `flow/room.dat.h5.talos-case.json`:
+
+```json
+{
+  "schema": "talos.case-link.v1",
+  "source_hash": "<data content_hash>",
+  "case_path": "flow/room.cas.h5",
+  "case_hash": "<case content_hash>"
+}
+```
+
+Choose the mesh used for the solve. The reader checks available mesh identifiers and entity ranges. Some files omit a mesh fingerprint, so two similarly sized meshes can be indistinguishable from the result records alone.
+
+For supported Fluent results, select a frame and channel to see temperature in K or static pressure in Pa. A 2D case displays cell interiors. On 3D boundaries, a face value and the adjacent owner's cell value are distinct channels. The reader lists supported phases and scalars within a limit of 16 fields, 600,000 samples and 16 MiB per scene. It prioritizes coverage across frames and associations. A warning identifies omitted channels. Fields on a moving mesh with changing topology need separate exports.
+
+Scene readers limit input size and decoded geometry. Native triangle scenes are limited to 200,000 triangles, 600,000 vertices and 16 MiB of JSON. A companion GLB can be up to 32 MiB. If a file has only metadata, download the original or use a smaller supported export.
+
 ## Lossless storage versus display tessellation
 
 A STEP or IGES file is a boundary representation, so the Workbench must tessellate it before it can draw it. With the `cad` extra, OpenCASCADE tessellates at `draft`, `standard` or `fine` quality. Each quality is tessellated once per file content and cached under `.talos/workbench/cad-cache/`. The cache can be regenerated at any time and is never part of a snapshot. The committed STEP file is unchanged.
@@ -37,7 +85,9 @@ talos mesh verify cad/rear_wing.stl  # decode and compare with the stored conten
 talos mesh preview cad/rear_wing.stl --max-triangles 50000 --out preview.json
 ```
 
-`mesh inspect` accepts a workspace path or a content hash. For `mesh-cells-v1` it reports triangle and cell counts and stream sizes. For `ugrid-v1` it reports byte order, precision, surface counts and tetrahedron, pyramid, prism and hexahedron counts. For `polymesh-delta-v1` it reports the patch size. When an STL falls back to `raw-cdc`, the reason is one of `not_binary_stl`, `too_small`, `too_large`, `zero_triangles`, `codec_disabled`, `roundtrip_mismatch` or `no_size_gain`.
+`mesh inspect` accepts a workspace path or a content hash. For `mesh-cells-v1` it reports triangle and cell counts and stream sizes. For `ugrid-v1` it reports byte order, precision, surface counts and tetrahedron, pyramid, prism and hexahedron counts. For `polymesh-delta-v1` it reports the patch size.
+
+When an STL falls back to `raw-cdc`, `too_large` means the input exceeded `codec.mesh.max_bytes`. `candidate_limit` means the adaptive planner reached its temporary memory or chunk limit while evaluating the mesh. Other reasons include `not_binary_stl`, `too_small`, `zero_triangles`, `codec_disabled`, `roundtrip_mismatch` and `no_size_gain`.
 
 To compare `mesh-cells-v1` with `raw-cdc` on your own file, run `talos mesh bench cad/rear_wing.stl`.
 

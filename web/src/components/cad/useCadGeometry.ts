@@ -7,18 +7,21 @@ MeshGeomDiff,
 PreviewMeshData,
 SurfaceFieldBundle,
 } from "../../types";
+import { deviationColors, vertexDeviations } from "./three/deviation";
 import {
 buildBufferGeometry,
-buildScalarFieldGeometry,type FieldPalette
+buildScalarFieldGeometry,sourceColorAttribute,type FieldPalette
 } from "./three/meshGeometry";
 import type { CadScene } from "./Viewport3D";
 import {
   createBoxWireframe,
   createStudioGrid,
   disposeGroup,
-  presetPosition,
+  frameModel,
   type CameraPreset,
 } from "./three/studio";
+
+export const BASE_AMBER = 0xd97706;
 
 interface Options {
   sceneCtxRef: React.RefObject<CadScene | null>;
@@ -34,6 +37,7 @@ interface Options {
   geometryCheck: GeometryCheckReport | null;
   hasViolations: boolean;
   pins: { id: string | number; label: string; point_mm: [number, number, number]; }[] | undefined;
+  viewKey: string | undefined;
   setActivePreset: React.Dispatch<React.SetStateAction<CameraPreset>>;
 }
 
@@ -51,6 +55,7 @@ export function useCadGeometry({
   geometryCheck,
   hasViolations,
   pins,
+  viewKey,
   setActivePreset,
 }: Options) {
   useEffect(() => {
@@ -68,6 +73,9 @@ export function useCadGeometry({
     ctx.legalityLines = [];
     ctx.gridHelper = null;
     ctx.headVertexDevs = null;
+    ctx.headHeatColors = null;
+    ctx.headSourceColors = null;
+    ctx.baseSourceColors = null;
 
     const unionBox = new THREE.Box3();
 
@@ -109,18 +117,16 @@ export function useCadGeometry({
     }
 
     if (headMesh && headMesh.positions.length > 0) {
-      const { geometry, vertexDevs } = buildBufferGeometry(
-        headMesh,
-        baseMesh,
-        meshDiff,
-        true,
-        theme.three.unchangedRgb
-      );
-      ctx.headVertexDevs = vertexDevs;
+      const geometry = buildBufferGeometry(headMesh);
+      if (baseMesh && meshDiff) {
+        ctx.headVertexDevs = vertexDeviations(headMesh, baseMesh, meshDiff);
+        ctx.headHeatColors = deviationColors(ctx.headVertexDevs, meshDiff.max_dev_mm, theme.three.unchangedRgb);
+      }
+      ctx.headSourceColors = sourceColorAttribute(headMesh);
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
       const solidMat = new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
+        color: theme.three.headNeutral,
         roughness: 0.34,
         metalness: 0.14,
         clearcoat: 0.3,
@@ -140,23 +146,18 @@ export function useCadGeometry({
         transparent: true,
         opacity: 0.16,
       });
-      const headWire = new THREE.Mesh(geometry.clone(), wireMat);
+      const headWire = new THREE.Mesh(geometry, wireMat);
       ctx.rootGroup.add(headWire);
       ctx.headWire = headWire;
     }
 
     if (baseMesh && baseMesh.positions.length > 0) {
-      const { geometry } = buildBufferGeometry(
-        baseMesh,
-        null,
-        null,
-        false,
-        theme.three.unchangedRgb
-      );
+      const geometry = buildBufferGeometry(baseMesh);
+      ctx.baseSourceColors = sourceColorAttribute(baseMesh);
       if (geometry.boundingBox) unionBox.union(geometry.boundingBox);
 
       const baseSolidMat = new THREE.MeshPhysicalMaterial({
-        color: 0xd97706,
+        color: BASE_AMBER,
         roughness: 0.42,
         metalness: 0.12,
         transparent: true,
@@ -174,7 +175,7 @@ export function useCadGeometry({
         transparent: true,
         opacity: theme.three.baseWireOpacity,
       });
-      const baseWire = new THREE.Mesh(geometry.clone(), baseWireMat);
+      const baseWire = new THREE.Mesh(geometry, baseWireMat);
       ctx.rootGroup.add(baseWire);
       ctx.baseWire = baseWire;
     }
@@ -204,14 +205,8 @@ export function useCadGeometry({
     }
 
     if (!unionBox.isEmpty()) {
-      const center = new THREE.Vector3();
-      const size = new THREE.Vector3();
-      unionBox.getCenter(center);
-      unionBox.getSize(size);
-      const radius = Math.max(size.length() * 0.5, 100);
-      ctx.center = center;
-      ctx.radius = radius;
-      ctx.minZ = unionBox.min.z;
+      if (frameModel(ctx, unionBox, viewKey)) setActivePreset("iso");
+      const { center, radius } = ctx;
 
       const grid = createStudioGrid(center, radius, unionBox.min.z, theme);
       ctx.rootGroup.add(grid);
@@ -220,11 +215,6 @@ export function useCadGeometry({
       const axes = new THREE.AxesHelper(radius * 0.28);
       axes.position.set(unionBox.min.x - 42, unionBox.min.y - 42, unionBox.min.z - 26);
       ctx.rootGroup.add(axes);
-
-      ctx.camera.position.copy(presetPosition("iso", center, radius));
-      ctx.controls.target.copy(center);
-      ctx.controls.update();
-      setActivePreset("iso");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseMesh, headMesh, meshDiff, geometryCheck, hasViolations, surfaceField, activeFieldKey, fieldPalette, pins]);

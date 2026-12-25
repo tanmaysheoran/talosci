@@ -238,17 +238,18 @@ export interface PreviewMeshData {
   decimated: boolean;
   bbox_min: [number, number, number];
   bbox_max: [number, number, number];
-  positions: number[];
-  indices: number[];
-  normals: number[];
+  positions: number[] | Float32Array;
+  indices: number[] | Uint32Array;
+  normals: number[] | Float32Array;
+  vertex_colors?: number[] | Float32Array | null;
 }
 
 export interface SurfaceFieldScalar {
   label: string;
   unit: string;
-  min: number;
-  max: number;
-  values: number[];
+  min: number | null;
+  max: number | null;
+  values: (number | null)[];
 }
 
 export interface SurfaceFieldMesh {

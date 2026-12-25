@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { ThemeSpec } from "../../themes";
 import {
   addStudioLights,
+  createProbeScheduler,
   createViewportRig,
   disposeGroup,
   faceAverage,
@@ -10,7 +11,7 @@ import {
   stepCameraAnim,
   type CameraPreset,
 } from "./three/studio";
-import type { ProbeInfo, CompareSceneCtx } from "./three/comparison";
+import { applyPaneAspect, comparisonPaneAspect, type ProbeInfo, type CompareSceneCtx } from "./three/comparison";
 import type { ModelCompareMode } from "./ModelCompareViewport";
 
 interface Options {
@@ -65,6 +66,8 @@ export function useComparisonScene({
     baseScene.add(baseGroup);
     headScene.add(headGroup);
     headScene.add(probeMarker);
+    const size = new THREE.Vector2();
+    const isSplit = () => hasBothRef.current && modeRef.current === "side";
 
     const ctx: CompareSceneCtx = {
       renderer,
@@ -85,10 +88,19 @@ export function useComparisonScene({
       headGrid: null,
       probeMarker,
       headVertexDevs: null,
+      headHeatColors: null,
+      headSourceColors: null,
+      baseSourceColors: null,
+      framedKey: null,
       center: new THREE.Vector3(200, 0, 700),
       radius: 600,
       minZ: 500,
       animTarget: null,
+      presetView: null,
+      paneAspect: () => {
+        renderer.getSize(size);
+        return comparisonPaneAspect(size.x, size.y, isSplit());
+      },
     };
     ctxRef.current = ctx;
 
@@ -101,11 +113,12 @@ export function useComparisonScene({
     const onPointerDown = () => { pointerDown = true; };
     const onPointerUp = () => { pointerDown = false; };
     const onPointerLeave = () => {
+      probes.cancel();
       pointerDown = false;
       ctx.probeMarker.visible = false;
       setProbe(null);
     };
-    const onPointerMove = (ev: PointerEvent) => {
+    const probeAt = (ev: PointerEvent) => {
       if (pointerDown || modeRef.current !== "diff" || !ctx.headSolid) {
         if (ctx.probeMarker.visible) {
           ctx.probeMarker.visible = false;
@@ -129,10 +142,12 @@ export function useComparisonScene({
       }
     };
 
+    const probes = createProbeScheduler(probeAt, () => (modeRef.current === "diff" ? ctx.headSolid : null));
+
     const onDblClick = () => moveCameraToPreset("iso");
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointerup", onPointerUp);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointermove", probes.move);
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
     renderer.domElement.addEventListener("dblclick", onDblClick);
 
@@ -146,11 +161,10 @@ export function useComparisonScene({
     let rafId = 0;
     const renderLoop = (now: number) => {
       rafId = requestAnimationFrame(renderLoop);
+      applyPaneAspect(ctx, ctx.paneAspect());
       stepCameraAnim(ctx, now);
       controls.update();
 
-      const size = new THREE.Vector2();
-      renderer.getSize(size);
       const w = Math.max(size.x, 1);
       const h = Math.max(size.y, 1);
 
@@ -159,29 +173,25 @@ export function useComparisonScene({
       renderer.clear(true, true, false);
       renderer.setScissorTest(true);
 
-      const renderView = (scene: THREE.Scene, x: number, vw: number, aspect: number) => {
-        camera.aspect = aspect;
-        camera.updateProjectionMatrix();
+      const renderView = (scene: THREE.Scene, x: number, vw: number) => {
         renderer.setViewport(x, 0, vw, h);
         renderer.setScissor(x, 0, vw, h);
         renderer.render(scene, camera);
       };
 
       if (!hasBothRef.current) {
-        renderView(hasHeadRef.current ? headScene : baseScene, 0, w, w / h);
+        renderView(hasHeadRef.current ? headScene : baseScene, 0, w);
         return;
       }
 
       const curMode = modeRef.current;
-      if (curMode === "side") {
+      if (isSplit()) {
         const half = Math.floor(w / 2);
         const rightW = Math.max(w - half, 1);
-        renderView(baseScene, 0, half, Math.max(half, 1) / h);
-        renderView(headScene, half, rightW, Math.max(half, 1) / h);
+        renderView(baseScene, 0, half);
+        renderView(headScene, half, rightW);
       } else if (curMode === "swipe") {
         const x = Math.round(swipeRef.current * w);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
         renderer.setViewport(0, 0, w, h);
         if (x > 0) {
           renderer.setScissor(0, 0, x, h);
@@ -192,8 +202,6 @@ export function useComparisonScene({
           renderer.render(headScene, camera);
         }
       } else if (curMode === "onion") {
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
         renderer.setViewport(0, 0, w, h);
         renderer.setScissor(0, 0, w, h);
         const t = onionRef.current;
@@ -201,7 +209,7 @@ export function useComparisonScene({
         renderer.clearDepth();
         if (t > 0.01) renderer.render(headScene, camera);
       } else {
-        renderView(headScene, 0, w, w / h);
+        renderView(headScene, 0, w);
       }
     };
 
@@ -212,13 +220,14 @@ export function useComparisonScene({
     visibility.observe(container);
 
     return () => {
+      probes.cancel();
       cancelAnimationFrame(rafId);
       visibility.disconnect();
       ro.disconnect();
       controls.removeEventListener("start", onControlStart);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointermove", probes.move);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
       renderer.domElement.removeEventListener("dblclick", onDblClick);
       disposeGroup(baseGroup);

@@ -124,7 +124,7 @@ export const ModelComparePage: React.FC<ModelComparePageProps> = ({
 
   const baseId = diff?.base_snapshot.id ?? baseRef;
   const headId = diff?.head_snapshot.id ?? headRef;
-  const { baseMesh, headMesh, loading: meshLoading } = useMeshPair(
+  const { baseMesh, headMesh, loading: meshLoading, viewKey, control, error, reload } = useMeshPair(
     client,
     repo,
     baseId,
@@ -238,6 +238,10 @@ export const ModelComparePage: React.FC<ModelComparePageProps> = ({
             headLabel={headRef}
             loading={meshLoading || loading}
             theme={theme}
+            viewKey={viewKey}
+            preview={control}
+            loadError={error}
+            onRetryLoad={reload}
           />
         </div>
       </div>

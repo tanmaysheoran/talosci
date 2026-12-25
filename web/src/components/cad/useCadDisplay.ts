@@ -2,13 +2,14 @@ import React,{ useEffect } from "react";
 import * as THREE from "three";
 import type { ThemeSpec } from "../../themes";
 import type {
+GeometryCheckReport,
 MeshGeomDiff,
 PreviewMeshData,
 SurfaceFieldBundle
 } from "../../types";
-import {
-deviationToRgb
-} from "./three/meshGeometry";
+import { paintDeviations } from "./three/deviation";
+import { applySurfaceColor } from "./three/meshGeometry";
+import { BASE_AMBER } from "./useCadGeometry";
 import type { CadScene,DisplayMode } from "./Viewport3D";
 
 interface Options {
@@ -17,6 +18,7 @@ interface Options {
   hasViolations: boolean;
   meshDiff: MeshGeomDiff | null;
   mode: DisplayMode;
+  showSourceColors: boolean;
   showWire: boolean;
   baseOpacity: number;
   showLegalityBox: boolean;
@@ -26,6 +28,9 @@ interface Options {
   baseMesh: PreviewMeshData | null;
   headMesh: PreviewMeshData | null;
   surfaceField: SurfaceFieldBundle | null;
+  activeFieldKey: string;
+  geometryCheck: GeometryCheckReport | null;
+  pins: { point_mm: [number, number, number] }[] | undefined;
   mountRef: React.RefObject<HTMLDivElement | null>;
   expanded: boolean;
 }
@@ -36,6 +41,7 @@ export function useCadDisplay({
   hasViolations,
   meshDiff,
   mode,
+  showSourceColors,
   showWire,
   baseOpacity,
   showLegalityBox,
@@ -45,6 +51,9 @@ export function useCadDisplay({
   baseMesh,
   headMesh,
   surfaceField,
+  activeFieldKey,
+  geometryCheck,
+  pins,
   mountRef,
   expanded,
 }: Options) {
@@ -93,21 +102,8 @@ export function useCadDisplay({
       ctx.rootGroup.add(grid);
       ctx.gridHelper = grid;
     }
-    if (ctx.headSolid && ctx.headVertexDevs) {
-      const colAttr = ctx.headSolid.geometry.getAttribute("color") as
-        | THREE.BufferAttribute
-        | undefined;
-      if (colAttr) {
-        const maxDev = Math.max(meshDiff?.max_dev_mm ?? 0, 1e-4);
-        for (let v = 0; v < ctx.headVertexDevs.length; v++) {
-          const [r, g, b] = deviationToRgb(
-            ctx.headVertexDevs[v] / maxDev,
-            theme.three.unchangedRgb
-          );
-          colAttr.setXYZ(v, r, g, b);
-        }
-        colAttr.needsUpdate = true;
-      }
+    if (ctx.headHeatColors && ctx.headVertexDevs) {
+      paintDeviations(ctx.headHeatColors, ctx.headVertexDevs, meshDiff?.max_dev_mm ?? 0, theme.three.unchangedRgb);
     }
   }, [theme, hasViolations, meshDiff]);
 
@@ -116,11 +112,9 @@ export function useCadDisplay({
     if (!ctx) return;
 
     if (ctx.headSolid) {
-      const mat = ctx.headSolid.material as THREE.MeshPhysicalMaterial;
       const useHeatmap = mode === "heatmap_overlay" || mode === "heatmap";
-      mat.vertexColors = useHeatmap;
-      mat.color.setHex(useHeatmap ? 0xffffff : theme.three.headNeutral);
-      mat.needsUpdate = true;
+      const source = showSourceColors && mode === "head" ? ctx.headSourceColors : null;
+      applySurfaceColor(ctx.headSolid, useHeatmap ? ctx.headHeatColors : source, theme.three.headNeutral);
       ctx.headSolid.visible = mode !== "base";
     }
     if (ctx.headWire) {
@@ -131,7 +125,7 @@ export function useCadDisplay({
       mat.opacity = mode === "base" ? 0.96 : baseOpacity;
       mat.transparent = mode !== "base";
       mat.depthWrite = mode === "base";
-      mat.needsUpdate = true;
+      applySurfaceColor(ctx.baseSolid, showSourceColors && mode === "base" ? ctx.baseSourceColors : null, BASE_AMBER);
       ctx.baseSolid.visible = mode === "base" || mode === "split";
     }
     if (ctx.baseWire) {
@@ -151,6 +145,8 @@ export function useCadDisplay({
     ctx.controls.autoRotateSpeed = 1.2;
   }, [
     mode,
+    showSourceColors,
+    meshDiff,
     showWire,
     showLegalityBox,
     showSlices,
@@ -160,6 +156,9 @@ export function useCadDisplay({
     baseMesh,
     headMesh,
     surfaceField,
+    activeFieldKey,
+    geometryCheck,
+    pins,
     theme,
   ]);
 

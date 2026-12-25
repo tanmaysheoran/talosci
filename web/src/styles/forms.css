@@ -250,6 +250,11 @@
 .file-toolbar-path span { margin-left: 5px; color: var(--ink-secondary); }
 .file-toolbar-actions { display: flex; align-items: center; flex-shrink: 0; gap: 6px; }
 .file-toolbar-actions .ref-select { max-width: min(125px, 35vw); }
+@media (max-width: 48rem) {
+  .engineering-file-view .file-toolbar.section-panel-head { flex-wrap: wrap; }
+  .engineering-file-view .file-toolbar-path { flex-basis: 100%; }
+  .engineering-file-view .file-toolbar-actions { flex-wrap: wrap; flex-shrink: 1; }
+}
 .code-editor { background: var(--bg-code); }
 .code-editor .cm-gutters { color: var(--ink-muted); background: var(--bg-panel); border-color: var(--hairline); }
 .code-editor .cm-activeLine, .code-editor .cm-activeLineGutter { background: transparent; }

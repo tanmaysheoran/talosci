@@ -7,6 +7,7 @@ import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
 import { Icon } from "../../components/ui/Icon";
 import { PluginBoundary } from "../../components/ui/PluginBoundary";
+import { usesFormatPreview } from "../../core/formatPreview";
 import { pathBreadcrumbs } from "../../core/tree";
 import { FileTab } from "../../viewers/files/FileTab";
 import { ModelPage } from "./ModelPage";
@@ -83,7 +84,7 @@ export const BlobPage: React.FC = () => {
               </button>
             </div>
           )}
-          {!isCadModel && downloadHref && (
+          {!isCadModel && !(client.formatReport && usesFormatPreview(path)) && downloadHref && (
             <a href={downloadHref} download={crumbs[crumbs.length - 1]?.name} className="btn btn-sm">
               <Icon name="download" size={14} />
               <span>Download</span>

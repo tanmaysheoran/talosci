@@ -1,15 +1,16 @@
 import { useComparisonScene } from "./useComparisonScene";
+import { useComparisonDisplay } from "./useComparisonDisplay";
 import { useComparisonGeometry } from "./useComparisonGeometry";
 import React,{ useCallback,useEffect,useRef,useState } from "react";
 import * as THREE from "three";
+import type { PreviewControl } from "../../core/useMeshPreview";
 import type { ThemeSpec } from "../../themes";
 import type { MeshGeomDiff,PreviewMeshData } from "../../types";
+import { EmptyViewport,PreviewDetailControl,PreviewProgress,SurfaceColorControl,type SurfaceColor } from "./PreviewControls";
 import {
   animateCameraTo,
-  createStudioGrid,
   handleViewportKey,
   presetPosition,
-  updateStudioLights,
   type CameraPreset,
 } from "./three/studio";
 import "./ModelCompareViewport.css";
@@ -27,6 +28,10 @@ export interface ModelCompareViewportProps {
   headLabel: string;
   loading: boolean;
   theme: ThemeSpec;
+  viewKey?: string;
+  preview?: PreviewControl;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 import type { ProbeInfo,CompareSceneCtx } from "./three/comparison";
@@ -45,8 +50,6 @@ const MODES: Array<{ id: ModelCompareMode; label: string }> = [
   { id: "diff", label: "Difference" },
 ];
 
-const BASE_AMBER = 0xd97706;
-
 export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
   baseMesh,
   headMesh,
@@ -58,6 +61,10 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
   headLabel,
   loading,
   theme,
+  viewKey,
+  preview,
+  loadError,
+  onRetryLoad,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hudRef = useRef<HTMLDivElement | null>(null);
@@ -66,6 +73,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
   const [activePreset, setActivePreset] = useState<CameraPreset>("iso");
   const [showWire, setShowWire] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
+  const [surfaceColor, setSurfaceColor] = useState<SurfaceColor>("source");
   const [swipe, setSwipe] = useState(0.5);
   const [onion, setOnion] = useState(50);
   const [probe, setProbe] = useState<ProbeInfo | null>(null);
@@ -117,7 +125,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
       const ctx = ctxRef.current;
       if (!ctx) return;
       setActivePreset(preset);
-      animateCamera(presetPosition(preset, ctx.center, ctx.radius), ctx.center.clone());
+      animateCamera(presetPosition(preset, ctx), ctx.center.clone());
     },
     [animateCamera],
   );
@@ -132,10 +140,8 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
       0.5 * (min[1] + max[1]),
       0.5 * (min[2] + max[2]),
     );
-    const halfDiag =
-      Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.5;
-    const radius = Math.max(halfDiag, 60);
-    const endPos = presetPosition(activePreset, changeCenter, radius);
+    const change = new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
+    const endPos = presetPosition(activePreset, ctx, change);
     animateCamera(endPos, changeCenter);
   }, [activePreset, animateCamera, meshDiff]);
 
@@ -167,98 +173,24 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
     baseMesh,
     theme,
     headMesh,
-    meshDiff,
+    viewKey,
     setActivePreset,
   });
 
-  useEffect(() => {
-    const ctx = ctxRef.current;
-    if (!ctx) return;
-
-    ctx.renderer.setClearColor(theme.three.clearHex, 1);
-    updateStudioLights(ctx.baseLights, theme);
-    updateStudioLights(ctx.headLights, theme);
-    (ctx.probeMarker.material as THREE.MeshBasicMaterial).color.setHex(theme.three.probeColor);
-
-    const t = onion / 100;
-
-    if (ctx.baseSolid) {
-      const mat = ctx.baseSolid.material as THREE.MeshStandardMaterial;
-      if (effectiveMode === "onion" && hasBoth) {
-        mat.color.setHex(BASE_AMBER);
-        mat.transparent = true;
-        mat.opacity = Math.max(0, 1 - t);
-        mat.depthWrite = true;
-      } else {
-        mat.color.setHex(theme.three.headNeutral);
-        mat.transparent = false;
-        mat.opacity = 1;
-        mat.depthWrite = true;
-      }
-      mat.needsUpdate = true;
-    }
-
-    if (ctx.headSolid) {
-      const mat = ctx.headSolid.material as THREE.MeshStandardMaterial;
-      if (effectiveMode === "diff" && hasBoth) {
-        mat.color.setHex(0xffffff);
-        mat.vertexColors = true;
-        mat.transparent = false;
-        mat.opacity = 1;
-        mat.depthWrite = true;
-      } else if (effectiveMode === "onion" && hasBoth) {
-        mat.color.setHex(theme.three.headNeutral);
-        mat.vertexColors = false;
-        mat.transparent = true;
-        mat.opacity = Math.max(0, t);
-        mat.depthWrite = true;
-      } else {
-        mat.color.setHex(theme.three.headNeutral);
-        mat.vertexColors = false;
-        mat.transparent = false;
-        mat.opacity = 1;
-        mat.depthWrite = true;
-      }
-      mat.needsUpdate = true;
-    }
-
-    if (ctx.baseWire) {
-      ctx.baseWire.visible = showWire;
-      (ctx.baseWire.material as THREE.MeshBasicMaterial).color.setHex(theme.three.headWire);
-    }
-    if (ctx.headWire) {
-      ctx.headWire.visible = showWire;
-      (ctx.headWire.material as THREE.MeshBasicMaterial).color.setHex(theme.three.headWire);
-    }
-    if (ctx.baseGhostWire) {
-      ctx.baseGhostWire.visible = effectiveMode === "diff" && hasBoth;
-      const m = ctx.baseGhostWire.material as THREE.MeshBasicMaterial;
-      m.color.setHex(theme.three.baseWire);
-      m.opacity = theme.three.baseWireOpacity;
-    }
-
-    if (ctx.baseGrid) {
-      ctx.baseGroup.remove(ctx.baseGrid);
-      ctx.baseGrid.geometry.dispose();
-      const nextGrid = createStudioGrid(ctx.center, ctx.radius, ctx.minZ, theme);
-      nextGrid.visible = showGrid;
-      ctx.baseGroup.add(nextGrid);
-      ctx.baseGrid = nextGrid;
-    }
-    if (ctx.headGrid) {
-      ctx.headGroup.remove(ctx.headGrid);
-      ctx.headGrid.geometry.dispose();
-      const nextGrid = createStudioGrid(ctx.center, ctx.radius, ctx.minZ, theme);
-      nextGrid.visible = showGrid;
-      ctx.headGroup.add(nextGrid);
-      ctx.headGrid = nextGrid;
-    }
-
-    if (effectiveMode !== "diff") {
-      ctx.probeMarker.visible = false;
-      setProbe(null);
-    }
-  }, [effectiveMode, hasBoth, onion, showWire, showGrid, theme, baseMesh, headMesh, meshDiff]);
+  useComparisonDisplay({
+    ctxRef,
+    baseMesh,
+    headMesh,
+    meshDiff,
+    theme,
+    mode: effectiveMode,
+    hasBoth,
+    onion,
+    showWire,
+    showGrid,
+    showSourceColors: surfaceColor === "source",
+    setProbe,
+  });
 
   function updateSwipeFromClientX(clientX: number) {
     const hud = hudRef.current;
@@ -302,40 +234,15 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
   if (!hasAny) {
     return (
       <div className="mc-viewport mc-viewport--empty">
-        <div className="cad-empty" role="status">
-          {loading ? (
-            <span className="spinner" aria-hidden="true" />
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              width="24"
-              height="24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.45"
-              aria-hidden="true"
-            >
-              <path
-                d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"
-                strokeLinejoin="round"
-              />
-            </svg>
-          )}
-          <strong>{loading ? "Loading geometry…" : "No mesh preview"}</strong>
-          {!loading && (
-            <span>
-              {meshPath
-                ? "This STL could not be decoded for preview."
-                : "Select a snapshot with an STL file or run the geometry pipeline."}
-            </span>
-          )}
-        </div>
+        <EmptyViewport loading={loading} meshPath={meshPath} error={loadError} onRetry={onRetryLoad} />
       </div>
     );
   }
 
   const maxDevMm = meshDiff?.max_dev_mm ?? 0;
   const anyDecimated = Boolean(baseMesh?.decimated || headMesh?.decimated);
+  const offerSourceColors = Boolean(baseMesh?.vertex_colors?.length || headMesh?.vertex_colors?.length)
+    && (effectiveMode === "side" || effectiveMode === "swipe");
 
   return (
     <div className="mc-viewport">
@@ -527,8 +434,10 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
                 >
                   Zoom to change
                 </button>
+                {offerSourceColors && <SurfaceColorControl value={surfaceColor} onChange={setSurfaceColor} />}
+                {preview && <><span className="cad-dock-divider" /><PreviewDetailControl control={preview} /></>}
               </div>
-              <div className="mc-footer-meta">
+              <div className="mc-footer-meta" role="status">
                 {baseMesh && (
                   <span>
                     Base {baseMesh.preview_triangle_count.toLocaleString()} /{" "}
@@ -541,7 +450,8 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
                     {headMesh.original_triangle_count.toLocaleString()}
                   </span>
                 )}
-                {anyDecimated && <span>decimated preview</span>}
+                <span>{anyDecimated ? "decimated preview" : "original"}</span>
+                {preview && <PreviewProgress control={preview} />}
               </div>
             </div>
           )}

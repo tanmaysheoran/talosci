@@ -48,6 +48,19 @@
   gap: 2px;
 }
 
+.cad-preview-note {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.cad-preview-note--error {
+  color: var(--status-fail-ink);
+}
+
+.cad-preview-note .btn {
+  pointer-events: auto;
+}
+
 .cad-viewport .cad-dock {
   flex-wrap: wrap;
   justify-content: center;

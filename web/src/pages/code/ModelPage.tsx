@@ -1,6 +1,5 @@
 import React,{ useCallback,useMemo,useState } from "react";
 import { Link,useNavigate } from "react-router";
-import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { blobPath,comparePath } from "../../app/paths";
 import { usePlugin } from "../../app/PluginsContext";
 import { useRepo } from "../../app/RepoContext";
@@ -10,8 +9,11 @@ import { Icon } from "../../components/ui/Icon";
 import { PluginBoundary } from "../../components/ui/PluginBoundary";
 import { ErrorState,LoadingState } from "../../components/ui/StatusMessage";
 import { Viewport3D } from "../../components/cad/Viewport3D";
+import { previewSource } from "../../core/previewSource";
+import { parseStlPreview } from "../../core/stlPreview";
+import { useMeshPreview } from "../../core/useMeshPreview";
 import { useResource } from "../../core/useResource";
-import type { GeometryCheckReport,PreviewMeshData } from "../../types";
+import type { GeometryCheckReport } from "../../types";
 import type { ModelAnalysis } from "./modelAnalysis";
 export type { CadPartSummary, ModelAnalysis } from "./modelAnalysis";
 function fmtBytes(bytes: number): string {
@@ -52,43 +54,17 @@ export const ModelPage: React.FC<{
   const analysisRes = useResource(loadAnalysis, `model:${repo}:${rev}:${path}:${quality}`);
   const analysis = analysisRes.data;
 
-  const loadMesh = useCallback(async (): Promise<PreviewMeshData | null> => {
-    const extra: Record<string, string> = {};
-    if (isStep) {
-      extra.quality = quality;
-      if (selectedPart) extra.part = selectedPart;
-    }
-    const preview = await client.meshPreview(
-      repo,
+  const meshSource = useMemo(
+    () => previewSource(client, repo, JSON.stringify([repo, rev, path, selectedPart]), [{
       rev,
       path,
-      undefined,
-      Object.keys(extra).length > 0 ? extra : undefined,
-    );
-    if (preview) return preview;
-    if (isStep) return null;
-    const file = await client.file(repo, rev, path);
-    const geometry = new STLLoader().parse(await file.data.arrayBuffer());
-    try {
-      const vertices = geometry.getAttribute("position").count;
-      geometry.computeBoundingBox();
-      return {
-        positions: Array.from(geometry.getAttribute("position").array),
-        normals: Array.from(geometry.getAttribute("normal").array),
-        indices: Array.from({ length: vertices }, (_, i) => i),
-        vertex_count: vertices,
-        preview_triangle_count: Math.floor(vertices / 3),
-        original_triangle_count: Math.floor(vertices / 3),
-        decimated: false,
-        bbox_min: geometry.boundingBox!.min.toArray() as [number, number, number],
-        bbox_max: geometry.boundingBox!.max.toArray() as [number, number, number],
-      };
-    } finally {
-      geometry.dispose();
-    }
-  }, [client, repo, rev, path, version, isStep, quality, selectedPart]);
-
-  const meshRes = useResource(loadMesh, `mesh:${repo}:${rev}:${path}:${quality}:${selectedPart}`);
+      extra: isStep ? { quality, ...(selectedPart ? { part: selectedPart } : {}) } : undefined,
+      fallback: isStep ? undefined : async () => parseStlPreview((await client.file(repo, rev, path)).data),
+    }]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, repo, rev, path, version, isStep, quality, selectedPart],
+  );
+  const meshRes = useMeshPreview(meshSource);
 
   const geometryCheck = useMemo<GeometryCheckReport | null>(() => {
     if (!analysis?.legality?.known || !analysis.legality.legality_box_mm) return null;
@@ -337,7 +313,7 @@ export const ModelPage: React.FC<{
             ) : (
               <Viewport3D
                 baseMesh={null}
-                headMesh={meshRes.data}
+                headMesh={meshRes.meshes[0] ?? null}
                 meshDiff={null}
                 geometryCheck={geometryCheck}
                 meshPath={path}
@@ -347,6 +323,8 @@ export const ModelPage: React.FC<{
                 expanded={expanded}
                 onToggleExpand={() => setExpanded((v) => !v)}
                 theme={theme}
+                viewKey={meshRes.viewKey}
+                preview={meshRes.control}
               />
             )}
           </div>

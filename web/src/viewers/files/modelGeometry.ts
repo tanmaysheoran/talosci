@@ -2,112 +2,9 @@ import type { BufferGeometry, Material, Mesh } from "three";
 import type { ApiClient } from "../../core/api";
 import type { FileResource } from "../../core/registry";
 import type { PreviewMeshData } from "../../types";
+import { INVALID, MAX_TRIANGLES, MAX_VERTICES, NO_FACES, scanPly, TOO_COMPLEX, type PlyScan } from "./plyScan";
 
 export const MAX_PREVIEW_BYTES = 50 * 1024 * 1024;
-const MAX_TRIANGLES = 500_000;
-const MAX_VERTICES = 1_500_000;
-const MAX_PLY_HEADER = 64 * 1024;
-
-const NO_FACES = "This file contains no polygon faces to preview.";
-const INVALID = "This file contains non-finite coordinates or invalid vertex references.";
-const TOO_COMPLEX = "This model has too much geometry for an in-browser preview.";
-
-type Reader = (view: DataView, at: number, little: boolean) => number;
-const int8: [number, Reader] = [1, (view, at) => view.getInt8(at)];
-const uint8: [number, Reader] = [1, (view, at) => view.getUint8(at)];
-const int16: [number, Reader] = [2, (view, at, little) => view.getInt16(at, little)];
-const uint16: [number, Reader] = [2, (view, at, little) => view.getUint16(at, little)];
-const int32: [number, Reader] = [4, (view, at, little) => view.getInt32(at, little)];
-const uint32: [number, Reader] = [4, (view, at, little) => view.getUint32(at, little)];
-const float32: [number, Reader] = [4, (view, at, little) => view.getFloat32(at, little)];
-const float64: [number, Reader] = [8, (view, at, little) => view.getFloat64(at, little)];
-const PLY_TYPES: Record<string, [number, Reader]> = {
-  int8, uint8, int16, uint16, int32, uint32, float32, float64,
-  char: int8, uchar: uint8, short: int16, ushort: uint16, int: int32, uint: uint32, float: float32, double: float64,
-};
-
-interface PlyElement {
-  name: string;
-  count: number;
-  properties: { name: string; type: string; countType?: string }[];
-}
-
-function parsePlyHeader(buffer: ArrayBuffer) {
-  const head = new TextDecoder("latin1").decode(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, MAX_PLY_HEADER)));
-  const match = /^ply(?=[\r\n])([\s\S]*?[\r\n])end_header[\r\n]/.exec(head);
-  if (!match) throw new Error("This file does not have a valid PLY header.");
-  let format = "";
-  const elements: PlyElement[] = [];
-  for (const line of match[1].split(/[\r\n]+/)) {
-    const words = line.trim().split(/\s+/);
-    if (words[0] === "format") format = words[1];
-    else if (words[0] === "element") elements.push({ name: words[1], count: Number(words[2]), properties: [] });
-    else if (words[0] === "property") elements.at(-1)?.properties.push(words[1] === "list"
-      ? { countType: words[2], type: words[3], name: words[4] }
-      : { type: words[1], name: words[2] });
-  }
-  const valid = ["ascii", "binary_little_endian", "binary_big_endian"].includes(format)
-    && elements.every(({ count, properties }) => Number.isInteger(count) && count >= 0 && count <= buffer.byteLength
-      && (count === 0 || properties.length > 0)
-      && properties.every(({ type, countType }) => Object.hasOwn(PLY_TYPES, type)
-        && (countType === undefined || Object.hasOwn(PLY_TYPES, countType))));
-  if (!valid) throw new Error("This file does not have a valid PLY header.");
-  return { format, elements, bodyStart: match[0].length + (head.startsWith("ply\r\n") ? 1 : 0) };
-}
-
-/**
- * Bound and check the faces before PLYLoader expands them. The loader silently drops
- * polygons with more than four sides, so those are returned here as triangle fans.
- */
-function scanPlyFaces(buffer: ArrayBuffer): number[] {
-  const { format, elements, bodyStart } = parsePlyHeader(buffer);
-  const vertices = elements.find(({ name }) => name === "vertex")?.count ?? 0;
-  if (vertices > MAX_VERTICES) throw new Error(TOO_COMPLEX);
-  const view = new DataView(buffer, bodyStart);
-  const tokens = format === "ascii"
-    ? new TextDecoder().decode(new Uint8Array(buffer, bodyStart)).matchAll(/\S+/g)
-    : null;
-  let at = 0;
-  const read = (type: string) => {
-    if (tokens) {
-      const token = tokens.next();
-      if (token.done) throw new Error("This PLY file is truncated.");
-      return Number(token.value[0]);
-    }
-    const [size, reader] = PLY_TYPES[type];
-    if (at + size > view.byteLength) throw new Error("This PLY file is truncated.");
-    const value = reader(view, at, format === "binary_little_endian");
-    at += size;
-    return value;
-  };
-  const fans: number[] = [];
-  let triangles = 0;
-  for (const { name, count, properties } of elements) {
-    for (let i = 0; i < count; i++) {
-      for (const property of properties) {
-        if (property.countType === undefined) {
-          read(property.type);
-          continue;
-        }
-        const length = read(property.countType);
-        if (!Number.isInteger(length) || length < 0) throw new Error("This PLY file has an invalid list.");
-        const isFace = name === "face" && ["vertex_indices", "vertex_index"].includes(property.name);
-        if (isFace) triangles += Math.max(0, length - 2);
-        if (triangles > MAX_TRIANGLES) throw new Error(TOO_COMPLEX);
-        const polygon: number[] = [];
-        for (let j = 0; j < length; j++) {
-          const index = read(property.type);
-          if (!isFace) continue;
-          if (!Number.isInteger(index) || index < 0 || index >= vertices) throw new Error(INVALID);
-          if (length > 4) polygon.push(index);
-        }
-        for (let j = 2; j < polygon.length; j++) fans.push(polygon[0], polygon[j - 1], polygon[j]);
-      }
-    }
-  }
-  if (!triangles) throw new Error(NO_FACES);
-  return fans;
-}
 
 function validate(positions: ArrayLike<number>, indices: ArrayLike<number>) {
   const vertices = positions.length / 3;
@@ -142,15 +39,43 @@ function toPreview(geometry: BufferGeometry, indices: number[]): PreviewMeshData
   };
 }
 
+/** Give every triangle its own vertices so neighboring faces can have different colors. */
+function splitByFaceColor(mesh: PreviewMeshData, { values, triangleFaces }: NonNullable<PlyScan["faceColors"]>): PreviewMeshData {
+  const corners = mesh.indices.length;
+  if (triangleFaces.length !== corners / 3) return mesh;
+  const positions = new Float32Array(corners * 3);
+  const normals = new Float32Array(corners * 3);
+  const colors = new Float32Array(corners * 3);
+  for (let corner = 0; corner < corners; corner++) {
+    const vertex = mesh.indices[corner];
+    const face = triangleFaces[Math.floor(corner / 3)];
+    for (let axis = 0; axis < 3; axis++) {
+      positions[corner * 3 + axis] = mesh.positions[vertex * 3 + axis];
+      normals[corner * 3 + axis] = mesh.normals[vertex * 3 + axis];
+      colors[corner * 3 + axis] = values[face * 3 + axis];
+    }
+  }
+  return {
+    ...mesh,
+    positions,
+    normals,
+    vertex_colors: colors,
+    vertex_count: corners,
+    indices: Uint32Array.from({ length: corners }, (_, index) => index),
+  };
+}
+
 async function parsePly(data: Blob): Promise<PreviewMeshData> {
   const buffer = await data.arrayBuffer();
-  const fans = scanPlyFaces(buffer);
+  const { fans, vertexColors, faceColors } = scanPly(buffer);
   const { PLYLoader } = await import("three/examples/jsm/loaders/PLYLoader.js");
   const loader = new PLYLoader();
   loader.setPropertyNameMapping({ red: "_", diffuse_red: "_", r: "_", diffuse_r: "_", texcoord: "_" });
   const geometry = loader.parse(buffer);
   try {
-    return toPreview(geometry, Array.from(geometry.getIndex()?.array ?? []).concat(fans));
+    const mesh = toPreview(geometry, Array.from(geometry.getIndex()?.array ?? []).concat(fans));
+    if (vertexColors?.length === mesh.positions.length) return { ...mesh, vertex_colors: vertexColors };
+    return faceColors ? splitByFaceColor(mesh, faceColors) : mesh;
   } finally {
     geometry.dispose();
   }
@@ -192,7 +117,7 @@ export function fitViewport(mesh: PreviewMeshData): { mesh: PreviewMeshData; sca
     scale,
     mesh: {
       ...mesh,
-      positions: mesh.positions.map(resize),
+      positions: Float32Array.from(mesh.positions, resize),
       bbox_min: mesh.bbox_min.map(resize) as PreviewMeshData["bbox_min"],
       bbox_max: mesh.bbox_max.map(resize) as PreviewMeshData["bbox_max"],
     },

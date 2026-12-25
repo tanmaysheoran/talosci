@@ -1,13 +1,12 @@
-import { useCallback } from "react";
-import type { ApiClient } from "./api";
-import { useResource } from "./useResource";
+import { useMemo } from "react";
 import type { PreviewMeshData } from "../types";
+import type { ApiClient } from "./api";
+import { previewSource } from "./previewSource";
+import { useMeshPreview, type MeshPreviewResult } from "./useMeshPreview";
 
-export interface MeshPairResult {
+export interface MeshPairResult extends Omit<MeshPreviewResult, "meshes"> {
   baseMesh: PreviewMeshData | null;
   headMesh: PreviewMeshData | null;
-  loading: boolean;
-  error: string | null;
 }
 
 export function useMeshPair(
@@ -17,15 +16,15 @@ export function useMeshPair(
   headId: string,
   meshPath: string,
 ): MeshPairResult {
-  const loadMeshes = useCallback(
-    () =>
-      Promise.all([
-        client.meshPreview(repo, baseId, meshPath, "base"),
-        client.meshPreview(repo, headId, meshPath, "head"),
-      ]),
+  const source = useMemo(
+    () => meshPath
+      ? previewSource(client, repo, JSON.stringify([repo, baseId, headId, meshPath]), [
+          { rev: baseId, path: meshPath, side: "base" },
+          { rev: headId, path: meshPath, side: "head" },
+        ])
+      : null,
     [client, repo, baseId, headId, meshPath],
   );
-  const { data, loading, error } = useResource(meshPath ? loadMeshes : null);
-  const [baseMesh, headMesh] = data ?? [null, null];
-  return { baseMesh, headMesh, loading, error: error ?? null };
+  const { meshes, ...result } = useMeshPreview(source);
+  return { ...result, baseMesh: meshes[0] ?? null, headMesh: meshes[1] ?? null };
 }

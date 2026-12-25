@@ -3,6 +3,7 @@ import { useConfirm } from "../../components/ui/Dialog";
 import { Viewport3D } from "../../components/cad/Viewport3D";
 import type { ApiClient, Project, ProjectList } from "../../core/api";
 import type { Comparison } from "../../core/registry";
+import { useMeshPair } from "../../core/useMeshPair";
 import { useResource } from "../../core/useResource";
 import type { ThemeSpec } from "../../themes";
 import type { BranchInfo } from "../../types";
@@ -32,15 +33,13 @@ function ConflictPreview({
   merge,
   path,
 }: Pick<BranchActionsProps, "client" | "repo" | "theme"> & { merge: PendingMerge; path: string }) {
-  const load = useCallback(() => Promise.all([
-    client.meshPreview(repo, merge.parent!, path),
-    client.meshPreview(repo, merge.source!, path),
-  ]), [client, repo, merge.parent, merge.source, path]);
-  const { data, loading } = useResource(load);
+  const { baseMesh, headMesh, loading, viewKey, control, error, reload } =
+    useMeshPair(client, repo, merge.parent!, merge.source!, path);
   const [expanded, setExpanded] = useState(false);
   return <div className="file-viewport">
-    <Viewport3D key={path} baseMesh={data?.[0] ?? null} headMesh={data?.[1] ?? null}
+    <Viewport3D key={path} baseMesh={baseMesh} headMesh={headMesh}
       meshDiff={null} geometryCheck={null} meshPath={path} baseLabel="Ours" headLabel="Theirs"
+      viewKey={viewKey} preview={control} loadError={error} onRetryLoad={reload}
       loading={loading} expanded={expanded} onToggleExpand={() => setExpanded(!expanded)} theme={theme} initialMode="split" />
   </div>;
 }

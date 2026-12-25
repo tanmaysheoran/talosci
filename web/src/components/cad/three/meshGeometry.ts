@@ -1,13 +1,17 @@
 import * as THREE from "three";
-import type { MeshGeomDiff, PreviewMeshData, SurfaceFieldMesh } from "../../../types";
+import type { PreviewMeshData, SurfaceFieldMesh } from "../../../types";
 
 export type FieldPalette = "diverging" | "viridis";
+
+/** Drawn where a field has no value, so gaps are not mistaken for a point on the color scale. */
+export const MISSING_VALUE_RGB: [number, number, number] = [0.34, 0.35, 0.38];
 
 export function scalarFieldToRgb(
   tRaw: number,
   palette: FieldPalette = "diverging",
 ): [number, number, number] {
-  const t = Math.max(0, Math.min(1, Number.isFinite(tRaw) ? tRaw : 0.5));
+  if (!Number.isFinite(tRaw)) return MISSING_VALUE_RGB;
+  const t = Math.max(0, Math.min(1, tRaw));
   const stops: Array<[number, [number, number, number]]> =
     palette === "diverging"
       ? [
@@ -38,215 +42,88 @@ export function scalarFieldToRgb(
   return stops[stops.length - 1][1];
 }
 
+/** Combine field limits, ignoring limits that were not reported. */
+export function mergeLimits(
+  a: { min: number | null; max: number | null },
+  b: { min: number | null; max: number | null },
+): { min: number | null; max: number | null } {
+  const pick = (choose: (...values: number[]) => number, values: (number | null)[]) => {
+    const known = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    return known.length ? choose(...known) : null;
+  };
+  return { min: pick(Math.min, [a.min, b.min]), max: pick(Math.max, [a.max, b.max]) };
+}
+
+/** Color a field surface. Vertices without a value are NaN in `vertexValues`. */
 export function buildScalarFieldGeometry(
   mesh: SurfaceFieldMesh,
   fieldKey: string,
   palette: FieldPalette,
-): {
-  geometry: THREE.BufferGeometry;
-  vertexValues: Float32Array;
-  min: number;
-  max: number;
-} {
-  const geom = new THREE.BufferGeometry();
-  const pos = new Float32Array(mesh.positions);
-  const idx = new Uint32Array(mesh.indices);
-  geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geom.setIndex(new THREE.BufferAttribute(idx, 1));
-  geom.computeVertexNormals();
+): { geometry: THREE.BufferGeometry; vertexValues: Float32Array } {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(mesh.positions);
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(mesh.indices), 1));
+  geometry.computeVertexNormals();
 
-  const vCount = Math.floor(pos.length / 3);
+  const vertices = Math.floor(positions.length / 3);
   const scalar = mesh.fields[fieldKey];
-  const min = scalar ? scalar.min : 0;
-  const max = scalar ? scalar.max : 1;
-  const span = Math.max(max - min, 1e-6);
-  const vertexValues = new Float32Array(vCount);
-  const colors = new Float32Array(vCount * 3);
-
-  for (let v = 0; v < vCount; v++) {
-    const val = scalar && v < scalar.values.length ? scalar.values[v] : 0;
-    vertexValues[v] = val;
-    const t = (val - min) / span;
-    const [r, g, b] = scalarFieldToRgb(t, palette);
-    colors[v * 3] = r;
-    colors[v * 3 + 1] = g;
-    colors[v * 3 + 2] = b;
+  const min = scalar?.min ?? NaN;
+  const span = Math.max((scalar?.max ?? NaN) - min, 1e-6);
+  const vertexValues = new Float32Array(vertices);
+  const colors = new Float32Array(vertices * 3);
+  for (let v = 0; v < vertices; v++) {
+    const value = scalar?.values[v] ?? NaN;
+    vertexValues[v] = value;
+    colors.set(scalarFieldToRgb((value - min) / span, palette), v * 3);
   }
 
-  geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geom.computeBoundingBox();
-  geom.computeBoundingSphere();
-  return { geometry: geom, vertexValues, min, max };
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return { geometry, vertexValues };
 }
 
-export function deviationToRgb(
-  tRaw: number,
-  unchangedRgb: [number, number, number],
-): [number, number, number] {
-  const t = Math.max(0, Math.min(1, tRaw));
-  if (t <= 0.002) {
-    return unchangedRgb;
-  }
-  const stops: Array<[number, [number, number, number]]> = [
-    [0.0, [0.15, 0.39, 0.92]],
-    [0.32, [0.06, 0.72, 0.51]],
-    [0.65, [0.96, 0.62, 0.04]],
-    [1.0, [0.94, 0.27, 0.27]],
-  ];
-  for (let i = 0; i < stops.length - 1; i++) {
-    const [t0, c0] = stops[i];
-    const [t1, c1] = stops[i + 1];
-    if (t >= t0 && t <= t1) {
-      const u = (t - t0) / Math.max(t1 - t0, 1e-6);
-      return [
-        c0[0] + (c1[0] - c0[0]) * u,
-        c0[1] + (c1[1] - c0[1]) * u,
-        c0[2] + (c1[2] - c0[2]) * u,
-      ];
-    }
-  }
-  return [0.94, 0.27, 0.27];
-}
-
-export function buildBufferGeometry(
-  mesh: PreviewMeshData,
-  baseMeshForCompare: PreviewMeshData | null,
-  meshDiff: MeshGeomDiff | null,
-  computeHeatmap: boolean,
-  unchangedRgb: [number, number, number],
-): { geometry: THREE.BufferGeometry; vertexDevs: Float32Array | null } {
-  const geom = new THREE.BufferGeometry();
-  const pos = new Float32Array(mesh.positions);
-  const idx = new Uint32Array(mesh.indices);
-  geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geom.setIndex(new THREE.BufferAttribute(idx, 1));
-
+/** Upload a preview without copying arrays that are already typed. */
+export function buildBufferGeometry(mesh: PreviewMeshData): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  const floats = (values: number[] | Float32Array) => (values instanceof Float32Array ? values : new Float32Array(values));
+  const indices = mesh.indices instanceof Uint32Array ? mesh.indices : new Uint32Array(mesh.indices);
+  geometry.setAttribute("position", new THREE.BufferAttribute(floats(mesh.positions), 3));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   if (mesh.normals && mesh.normals.length === mesh.positions.length) {
-    geom.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(mesh.normals), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(floats(mesh.normals), 3));
   } else {
-    geom.computeVertexNormals();
+    geometry.computeVertexNormals();
   }
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
 
-  let vertexDevs: Float32Array | null = null;
+const SRGB_STEPS = 4095;
+let linearTable: Float32Array | undefined;
 
-  if (computeHeatmap) {
-    const vCount = pos.length / 3;
-    const devs = new Float32Array(vCount);
-    const colors = new Float32Array(vCount * 3);
-    const maxDev = Math.max(meshDiff?.max_dev_mm ?? 0, 1e-4);
-    const samples = meshDiff?.heatmap_samples ?? [];
-
-    const baseVertSet = new Set<string>();
-    if (baseMeshForCompare && baseMeshForCompare.positions.length > 0) {
-      const bp = baseMeshForCompare.positions;
-      for (let i = 0; i < bp.length; i += 3) {
-        baseVertSet.add(
-          `${Math.round(bp[i] * 20)},${Math.round(bp[i + 1] * 20)},${Math.round(bp[i + 2] * 20)}`,
-        );
-      }
-    }
-
-    const cellSize = Math.max(
-      12,
-      Math.max(
-        mesh.bbox_max[0] - mesh.bbox_min[0],
-        mesh.bbox_max[1] - mesh.bbox_min[1],
-        mesh.bbox_max[2] - mesh.bbox_min[2],
-      ) / 28,
-    );
-    const invCell = 1 / cellSize;
-    const grid = new Map<string, number[]>();
-    for (let s = 0; s < samples.length; s++) {
-      const pt = samples[s][0];
-      const key = `${Math.floor(pt[0] * invCell)},${Math.floor(pt[1] * invCell)},${Math.floor(pt[2] * invCell)}`;
-      let arr = grid.get(key);
-      if (!arr) {
-        arr = [];
-        grid.set(key, arr);
-      }
-      arr.push(s);
-    }
-
-    const cMin = meshDiff?.change_bbox_min ?? null;
-    const cMax = meshDiff?.change_bbox_max ?? null;
-    const pad = 2.0;
-
-    for (let v = 0; v < vCount; v++) {
-      const x = pos[v * 3];
-      const y = pos[v * 3 + 1];
-      const z = pos[v * 3 + 2];
-
-      let dev = 0;
-      if (meshDiff && !meshDiff.geometry_identical && samples.length > 0) {
-        const keyBase = `${Math.round(x * 20)},${Math.round(y * 20)},${Math.round(z * 20)}`;
-        const insideChangeBox =
-          !cMin ||
-          !cMax ||
-          (x >= cMin[0] - pad &&
-            x <= cMax[0] + pad &&
-            y >= cMin[1] - pad &&
-            y <= cMax[1] + pad &&
-            z >= cMin[2] - pad &&
-            z <= cMax[2] + pad);
-
-        if (!baseVertSet.has(keyBase) && insideChangeBox) {
-          const gx = Math.floor(x * invCell);
-          const gy = Math.floor(y * invCell);
-          const gz = Math.floor(z * invCell);
-          let bestD2 = Infinity;
-          let bestDev = 0;
-
-          for (let dx = -1; dx <= 1; dx++) {
-            for (let dy = -1; dy <= 1; dy++) {
-              for (let dz = -1; dz <= 1; dz++) {
-                const bucket = grid.get(`${gx + dx},${gy + dy},${gz + dz}`);
-                if (!bucket) continue;
-                for (let bi = 0; bi < bucket.length; bi++) {
-                  const sIdx = bucket[bi];
-                  const sp = samples[sIdx][0];
-                  const d2 =
-                    (x - sp[0]) * (x - sp[0]) +
-                    (y - sp[1]) * (y - sp[1]) +
-                    (z - sp[2]) * (z - sp[2]);
-                  if (d2 < bestD2) {
-                    bestD2 = d2;
-                    bestDev = samples[sIdx][1];
-                  }
-                }
-              }
-            }
-          }
-
-          if (bestD2 === Infinity) {
-            const step = Math.max(1, Math.floor(samples.length / 256));
-            for (let s = 0; s < samples.length; s += step) {
-              const sp = samples[s][0];
-              const d2 =
-                (x - sp[0]) * (x - sp[0]) +
-                (y - sp[1]) * (y - sp[1]) +
-                (z - sp[2]) * (z - sp[2]);
-              if (d2 < bestD2) {
-                bestD2 = d2;
-                bestDev = samples[s][1];
-              }
-            }
-          }
-          dev = bestDev;
-        }
-      }
-
-      devs[v] = dev;
-      const [r, g, b] = deviationToRgb(dev / maxDev, unchangedRgb);
-      colors[v * 3] = r;
-      colors[v * 3 + 1] = g;
-      colors[v * 3 + 2] = b;
-    }
-
-    geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    vertexDevs = devs;
+/** Convert sRGB source colors to the linear values Three.js expects for vertex colors. */
+export function sourceColorAttribute(mesh: PreviewMeshData): THREE.BufferAttribute | null {
+  const source = mesh.vertex_colors;
+  if (!source?.length || source.length !== mesh.positions.length) return null;
+  linearTable ??= Float32Array.from({ length: SRGB_STEPS + 1 }, (_, step) => {
+    const value = step / SRGB_STEPS;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const colors = new Float32Array(source.length);
+  for (let i = 0; i < source.length; i++) {
+    colors[i] = linearTable[Math.round(Math.max(0, Math.min(1, source[i])) * SRGB_STEPS)];
   }
+  return new THREE.BufferAttribute(colors, 3);
+}
 
-  geom.computeBoundingBox();
-  geom.computeBoundingSphere();
-  return { geometry: geom, vertexDevs };
+/** Color a surface per vertex, or with one color when `colors` is null. */
+export function applySurfaceColor(mesh: THREE.Mesh, colors: THREE.BufferAttribute | null, solidHex: number) {
+  const material = mesh.material as THREE.MeshStandardMaterial;
+  if (colors) mesh.geometry.setAttribute("color", colors);
+  material.vertexColors = colors !== null;
+  material.color.setHex(colors ? 0xffffff : solidHex);
+  material.needsUpdate = true;
 }

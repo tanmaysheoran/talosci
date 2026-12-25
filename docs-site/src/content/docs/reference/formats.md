@@ -22,9 +22,12 @@ The normal mesh size window is above 64 KiB and up to 2 GiB by default. `codec.m
 
 ```bash
 # STL is enabled by default; UGRID and OpenFOAM deltas are opt-in.
+talos config codec.adaptive true
 talos config codec.ugrid true
 talos config codec.polymesh_delta true
 ```
+
+`codec.adaptive` is optional. It compares actual new frame and layout costs before writing an eligible file. Structured cuts of original byte ranges keep the standard `raw-cdc` layout. Learn [which inputs qualify](/handbook/raw/#let-file-structure-guide-the-cuts).
 
 For OpenFOAM, commit a raw baseline before adding a delta-encoded revision:
 
@@ -50,6 +53,8 @@ talos inspect results/room.dat.h5 --rev main --json
 Built-in readers cover binary and ASCII STL, STEP Part 21, Gmsh, FreeCAD, Fusion design archives, Blender, Maya ASCII and binary, Ansys Workbench projects and supported legacy or HDF5 Fluent layouts. SOLIDWORKS part, assembly and drawing reports describe container evidence; the file suffix supplies the proposed document role. `talos mesh inspect` reports storage details separately.
 
 ## Recognized and previewed formats
+
+See [engineering scenes](/modelling/models-and-formats/#review-a-saved-engineering-scene) for textures, simulation fields, supported native geometry and the export and case link formats.
 
 The Workbench can tessellate STEP and IGES files for inspection with OpenCASCADE, show assembly parts, and preview polygonal OBJ and PLY files. Tessellation and previews are display surfaces; the original CAD file stays unchanged in the store.
 

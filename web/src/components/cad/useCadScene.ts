@@ -4,7 +4,9 @@ import type { ThemeSpec } from "../../themes";
 import type { ProbeInfo, CadScene } from "./Viewport3D";
 import {
   addStudioLights,
+  createProbeScheduler,
   createViewportRig,
+  disposeGroup,
   faceAverage,
   raycastMesh,
   stepCameraAnim,
@@ -17,7 +19,7 @@ interface Options {
   theme: ThemeSpec;
   sceneCtxRef: React.RefObject<CadScene | null>;
   setProbe: React.Dispatch<React.SetStateAction<ProbeInfo | null>>;
-  activeFieldMetaRef: React.RefObject<{ label: string; unit: string; min: number; max: number } | null>;
+  activeFieldMetaRef: React.RefObject<{ label: string; unit: string } | null>;
   onPinPointRef: React.RefObject<((point: [number, number, number]) => void) | undefined>;
   moveCameraToPreset: (preset: CameraPreset) => void;
   hasMesh: boolean;
@@ -74,6 +76,10 @@ export function useCadScene({
       gridHelper: null,
       probeMarker,
       headVertexDevs: null,
+      headHeatColors: null,
+      headSourceColors: null,
+      baseSourceColors: null,
+      framedKey: null,
       center: new THREE.Vector3(200, 0, 700),
       radius: 600,
       minZ: 500,
@@ -102,11 +108,12 @@ export function useCadScene({
     const onPointerDown = () => { pointerDown = true; };
     const onPointerUp = () => { pointerDown = false; };
     const onPointerLeave = () => {
+      probes.cancel();
       pointerDown = false;
       ctx.probeMarker.visible = false;
       setProbe(null);
     };
-    const onPointerMove = (ev: PointerEvent) => {
+    const probeAt = (ev: PointerEvent) => {
       if (pointerDown) return;
       const targetMesh = activeMesh();
       const hit = targetMesh
@@ -122,7 +129,7 @@ export function useCadScene({
       const fieldVal = targetMesh === ctx.fieldSurfaceMesh
         ? faceAverage(ctx.fieldSurfaceValues, hit.face)
         : null;
-      const devMm = targetMesh === ctx.headSolid && fieldVal === null
+      const devMm = targetMesh === ctx.headSolid
         ? faceAverage(ctx.headVertexDevs, hit.face)
         : null;
       const fMeta = activeFieldMetaRef.current;
@@ -132,10 +139,13 @@ export function useCadScene({
         z: hit.point.z,
         devMm,
         fieldVal,
+        onField: targetMesh === ctx.fieldSurfaceMesh,
         fieldLabel: fMeta?.label,
         fieldUnit: fMeta?.unit,
       });
     };
+
+    const probes = createProbeScheduler(probeAt, activeMesh);
 
     const onClick = (ev: MouseEvent) => {
       if (!ev.shiftKey || !onPinPointRef.current) return;
@@ -155,7 +165,7 @@ export function useCadScene({
     const onDblClick = () => moveCameraToPreset("iso");
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointerup", onPointerUp);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointermove", probes.move);
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
     renderer.domElement.addEventListener("click", onClick);
     renderer.domElement.addEventListener("dblclick", onDblClick);
@@ -184,16 +194,18 @@ export function useCadScene({
     visibility.observe(container);
 
     return () => {
+      probes.cancel();
       cancelAnimationFrame(rafId);
       visibility.disconnect();
       ro.disconnect();
       controls.removeEventListener("start", onControlStart);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointermove", probes.move);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
       renderer.domElement.removeEventListener("click", onClick);
       renderer.domElement.removeEventListener("dblclick", onDblClick);
+      disposeGroup(rootGroup);
       controls.dispose();
       probeGeom.dispose();
       probeMat.dispose();
