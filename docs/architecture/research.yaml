@@ -13,6 +13,7 @@ engineering_corpus:
   field_comparisons: ../../research/benchmarks/engineering/results/scene-oracles.json
   controlled_frame: ../../research/benchmarks/engineering/results/fluent-frames.json
   offline_browser: ../../research/benchmarks/engineering/results/live-workbench.json
+  wing_silhouettes: ../../research/benchmarks/engineering/results/wing-screen-space.json
   boundaries:
   - Treat third-party files as inert local inputs. Validate basename, byte length and SHA-256 before
     staging a copy. Test offline reconstruction, format inspection and tree identity independently of
@@ -267,6 +268,7 @@ tests:
   verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
+  research/benchmarks/engineering/wing_screen_space.py: Compare native preview silhouettes with the original binary STL in two fixed orthographic views.
   research/benchmarks/engineering/test_corpus.py: Validate input provenance and replay both storage policies against pinned engineering files.
   research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
   research/benchmarks/adaptive_history/corpus.py: Verify pinned offline originals and derive a shared byte corpus.
@@ -388,6 +390,16 @@ length_exceptions:
   scripts/benchmark_polymesh_delta.py: The benchmark checks reconstructed output identity and measures time
     in one controlled execution.
 design_notes:
+  research/benchmarks/engineering/wing_screen_space.py:
+  - Verify the local wing digest and record count before decoding the original STL independently. Use
+    the source bounding box to fit each view once and apply exactly the same projection to both tiers.
+    Plan uses Y and X as screen axes. Oblique uses normalized (-1, 2, -1) and (-1, 0, 1).
+  - Evaluate two-sided triangle coverage in batches at quarter and three-quarter pixel offsets on
+    each axis. Ignore zero-area projections. Count a pixel once if any of its four samples changed.
+    Check both orientations of a one-pixel square before processing the wing.
+  - A contour sample has a four-connected neighbor outside the silhouette. Measure distances to the nearest
+    sample on the other contour in both directions and pool them for percentiles. The sample spacing
+    is half a pixel. The measurement excludes depth, occluded features, lighting and browser rasterization.
   research/benchmarks/transfer_limits/generation.py:
   - seal sorts each unique typed key list and includes snapshots, the tip and lazy membership. Layout keys
     name logical content while the SHA-256 member digest covers the actual serialized layout. The digest

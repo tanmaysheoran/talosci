@@ -19,6 +19,7 @@ modules:
   research/benchmarks/colab_gpu.sh: {"symbols": ["cleanup"]}
   research/benchmarks/colab_ugrid.py: {"symbols": ["benchmark", "benchmark.run"]}
   research/benchmarks/engineering/test_corpus.py: {"symbols": ["EngineeringCorpus", "EngineeringCorpus.check_history", "EngineeringCorpus.read_pinned", "EngineeringCorpus.setUp", "EngineeringCorpus.test_pinned_offline_restoration", "EngineeringCorpus.test_provenance"]}
+  research/benchmarks/engineering/wing_screen_space.py: {"symbols": ["main", "metrics", "preview_arrays", "rasterize", "rasterize.cross", "self_check"]}
   research/benchmarks/formats.py: {"symbols": ["main", "roundtrip", "unpack"]}
   research/benchmarks/full.py: {"symbols": ["inspect", "main"]}
   research/benchmarks/geometry.py: {"symbols": ["file_info", "main", "measure", "run", "sha256", "stored_files", "trial"]}

@@ -1,0 +1,83 @@
+{
+  "source_triangles": 996996,
+  "source_sha256": "d449da73f7f48a1fb9e6bbb4633c23c68faef644845a91573ecaae9c7db3ec98",
+  "native_module": "_native.cpython-313-x86_64-linux-gnu.so",
+  "native_sha256": "d9ad3008c8959b5af75f38c1cb26b4431710cc4b643f0662ba5b387099275f1f",
+  "frame_wh": [
+    1280,
+    720
+  ],
+  "samples_per_axis": 2,
+  "results": [
+    {
+      "budget": 50000,
+      "displayed": 50000,
+      "views": {
+        "plan": {
+          "px_per_stl_unit": 0.96,
+          "reference_covered_samples": 1589760,
+          "samples_added": 0,
+          "samples_missing": 0,
+          "parent_pixels_with_changed_samples": 0,
+          "sample_iou": 1,
+          "contour_distance_px": {
+            "p95": 0,
+            "p99": 0,
+            "ref_to_preview_max": 0,
+            "preview_to_ref_max": 0
+          }
+        },
+        "oblique": {
+          "px_per_stl_unit": 0.9784514905290252,
+          "reference_covered_samples": 677681,
+          "samples_added": 1,
+          "samples_missing": 0,
+          "parent_pixels_with_changed_samples": 1,
+          "sample_iou": 0.9999985243816422,
+          "contour_distance_px": {
+            "p95": 0,
+            "p99": 0,
+            "ref_to_preview_max": 0.5,
+            "preview_to_ref_max": 0.5
+          }
+        }
+      }
+    },
+    {
+      "budget": 250000,
+      "displayed": 250000,
+      "views": {
+        "plan": {
+          "px_per_stl_unit": 0.96,
+          "reference_covered_samples": 1589760,
+          "samples_added": 0,
+          "samples_missing": 0,
+          "parent_pixels_with_changed_samples": 0,
+          "sample_iou": 1,
+          "contour_distance_px": {
+            "p95": 0,
+            "p99": 0,
+            "ref_to_preview_max": 0,
+            "preview_to_ref_max": 0
+          }
+        },
+        "oblique": {
+          "px_per_stl_unit": 0.9784514905290252,
+          "reference_covered_samples": 677681,
+          "samples_added": 0,
+          "samples_missing": 0,
+          "parent_pixels_with_changed_samples": 0,
+          "sample_iou": 1,
+          "contour_distance_px": {
+            "p95": 0,
+            "p99": 0,
+            "ref_to_preview_max": 0,
+            "preview_to_ref_max": 0
+          }
+        }
+      }
+    }
+  ],
+  "wall_seconds": 24.99,
+  "peak_rss_kib_linux": 383984
+}

@@ -21,6 +21,16 @@ The Python test stages copies in two fresh offline repositories. It commits a ba
 
 The [paired history benchmark](../adaptive_history/README.md) measures retained frames and layouts over five revisions. A single-file win here cannot qualify a storage default. Two of the three histories missed the 10% threshold. Adaptive writes remain opt-in.
 
+## Check the wing silhouette
+
+The [screen-space check](results/wing-screen-space.json) uses the separate wing identified in [the geometry report](results/progressive-wing.json). With that original, the rebuilt bindings, NumPy and SciPy on Linux, run:
+
+```sh
+python -m research.benchmarks.engineering.wing_screen_space /path/to/08_fsae_rear_wing_1m_48mb.stl
+```
+
+Both projections fit the source bounds into 90% of a 1280 × 720 frame. The check compares four samples per pixel against the full STL. At 50,000 triangles, the plan view matched every sample. The oblique view gained one sample in a single pixel, with a maximum sampled contour distance of 0.5 px. At 250,000 triangles both views matched every sample. These measurements cover the silhouettes at those two scales. They cannot establish a continuous error bound or detect hidden changes.
+
 ## What was measured
 
 These observations come from separate release builds and independent checks. They cover the named files and operations. The [support table](../../../docs-site/src/content/docs/modelling/models-and-formats.md#review-a-saved-engineering-scene) describes current capabilities.
