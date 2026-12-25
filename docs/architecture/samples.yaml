@@ -1,0 +1,75 @@
+schema_version: 1
+subsystem: samples
+purpose: Provide two original 3D projects with real commit histories for the homepage and for trying Talos.
+guide: ../../sample/README.md
+invariants:
+- Both models are original work made by the scripts under sample/. Do not add third-party geometry, textures,
+  logos or product names to them.
+- sample/<project>/history.talosbundle holds the published history. Its commit IDs appear on the homepage, so a
+  new history needs sample/tools/page.py and a rebuilt site/index.html in the same change.
+- helmet.blend, wheel.step and wheel.yaml match the files in the last commit of their bundle.
+- .gitattributes marks /sample and /site/models as export-ignore. The installer downloads a source archive, so
+  it never fetches the samples or their homepage copies. Keep sample/ out of Python packages, wheels and the
+  site output.
+- versions/, web/, renders/ and repo/ are generated beside the scripts and ignored by Git.
+- Generated files must not contain local paths or personal names. sample/diving-helmet/scripts/build.py and
+  sample/compressor-wheel/scripts/export.py clear those fields before saving.
+- Blender and CAD packages belong in separate environments and are never Talos dependencies.
+modules:
+- path: sample/diving-helmet/scripts/build.py
+  responsibility: Build the five Blender steps from code with one option for the lighter web geometry.
+- path: sample/compressor-wheel/scripts/wheel.py
+  responsibility: Build the wheel solid from the values in wheel.yaml.
+- path: sample/tools/page.py
+  responsibility: Generate the homepage cards and comparison from the Talos histories and diffs.
+tests:
+- path: scripts/check-site.py
+  verifies: Every model and image named by the generated homepage exists and no published file is unused.
+- path: sample/compressor-wheel/scripts/export.py
+  verifies: Report whether each exported solid is valid and its STL is closed.
+sources:
+  sample/compressor-wheel/scripts/blades.py: Define blade angle, thickness and the interpolated blade surfaces.
+  sample/compressor-wheel/scripts/build.sh: Run every wheel step from parameters to rendered pictures.
+  sample/compressor-wheel/scripts/camera.py: Fit the shared camera to the finished wheel.
+  sample/compressor-wheel/scripts/export.py: Write STEP and STL files and report solid and mesh validity.
+  sample/compressor-wheel/scripts/glb.py: Write the lighter GLB files for the homepage.
+  sample/compressor-wheel/scripts/params.py: Hold the parameters changed at each step and write wheel.yaml.
+  sample/compressor-wheel/scripts/refine.py: Split long triangle edges evenly without opening the mesh.
+  sample/compressor-wheel/scripts/render.py: Light and render one wheel with a transparent background.
+  sample/compressor-wheel/scripts/shadow.py: Fade the rendered floor shadow into transparency.
+  sample/compressor-wheel/scripts/wheel.py: Combine the hub, blades, drive nose and balance cuts into one solid.
+  sample/diving-helmet/scripts/bake.py: Bake the weathered materials into textures for the GLB.
+  sample/diving-helmet/scripts/body.py: Model the bonnet, neck and corselet.
+  sample/diving-helmet/scripts/bonnet_web.py: Build the lighter bonnet mesh for the homepage.
+  sample/diving-helmet/scripts/build.py: Assemble and save the Blender file for a step.
+  sample/diving-helmet/scripts/build.sh: Run every helmet step from Blender files to rendered pictures.
+  sample/diving-helmet/scripts/dents.py: Push the two dents into the bonnet.
+  sample/diving-helmet/scripts/export.py: Export the STL and GLB files of a step.
+  sample/diving-helmet/scripts/fittings.py: Model the valves, air inlet, phone gland and crest.
+  sample/diving-helmet/scripts/geo.py: Provide the lathe, tube, prism and shell operations used by every part.
+  sample/diving-helmet/scripts/hardware.py: Model rivets, bolts, wing nuts, couplings and knobs.
+  sample/diving-helmet/scripts/materials.py: Define the plain and weathered copper, brass, patina and glass.
+  sample/diving-helmet/scripts/ports.py: Model the windows with their grilles, hinge and latch.
+  sample/diving-helmet/scripts/render.py: Render one step or a GLB and save the shared camera.
+  sample/diving-helmet/scripts/studio.py: Set up the lights, background, camera and render quality.
+  sample/tools/changes.sh: Compare the last edits with Talos and color the changed surfaces.
+  sample/tools/commit.sh: Create a sample repository, commit its five steps and write the bundle.
+  sample/tools/measure.py: Measure the distance from every changed point to the previous surface.
+  sample/tools/pack.sh: Compress the web models into site/models.
+  sample/tools/page.py: Write the homepage cards and comparison from Talos output and page.json.
+  sample/tools/paint_changes.py: Turn surface distances into vertex colors and check them against Talos.
+  sample/tools/pictures.mjs: Save still pictures from the live 3D views.
+safety: {}
+length_exceptions: {}
+design_notes:
+  sample/tools/paint_changes.py:
+  - Talos measures at most 4,096 points in each direction, so the wheel is colored from every changed point
+    measured by sample/tools/measure.py. The script fails if those distances differ from the Talos samples by
+    0.005 mm or more. The helmet edit is small enough for Talos to measure every changed triangle.
+  - The color scale ends at the largest distance reported by Talos.
+  sample/diving-helmet/scripts/bonnet_web.py:
+  - The dents need a dense surface. A coarser dome made them several millimetres too shallow in the web model.
+  sample/diving-helmet/scripts/render.py:
+  - The camera is fitted to the third step and reused, so the pictures line up when a visitor switches commits.
+  sample/compressor-wheel/scripts/params.py:
+  - Each step changes only the listed values, which keeps the talos diff of wheel.yaml short.

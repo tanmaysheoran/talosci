@@ -31,6 +31,10 @@ web/playwright-report/
 
 # Talos workspace state (for dogfooding / test repos)
 .talos/
+/sample/*/repo
+/sample/*/versions/
+/sample/*/web/
+/sample/*/renders/
 demo-mesh-repo/
 
 # Local scratch / session notes / design check caches

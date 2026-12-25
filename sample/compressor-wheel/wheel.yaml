@@ -1,0 +1,16 @@
+part_name: compressor wheel
+units: mm
+outlet_diameter_mm: 76
+inlet_diameter_mm: 52
+bore_diameter_mm: 8
+back_boss_diameter_mm: 17
+back_disc_rim_mm: 2.2
+full_blades: 6
+splitter_blades: 6
+splitter_start_fraction: 0.36
+backsweep_deg: 38
+blade_root_thickness_mm: 1.5
+blade_tip_thickness_mm: 0.85
+drive_nose: 12-point
+drive_across_flats_mm: 12.4
+balance_cuts: yes

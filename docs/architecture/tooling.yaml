@@ -113,8 +113,8 @@ invariants:
 - site/styles/base.css holds the tokens, navigation, buttons and footer for the homepage and every page under
   site/research/. Check the research pages after changing it. The research pages repeat the navigation and
   footer markup of site-src/header.html and site-src/installation.html, so change them together.
-- scripts/check-site.py resolves href, src and srcset references and rejects unused files in site/styles/,
-  site/scripts/ and site/models/. Keep checkbox values in site-src/installation.html equal to the extras
+- scripts/check-site.py resolves href, src, srcset, data-model and script import references and rejects unused
+  files in site/styles/, site/scripts/, site/models/ and site/vendor/. Keep checkbox values in site-src/installation.html equal to the extras
   in pyproject.toml, and the includes map in site/scripts/install.js equal to their dependencies.
 modules:
 - path: scripts/quality/check.py
@@ -211,6 +211,7 @@ sources:
   docs-site/src/styles/handbook/theme.css: Configure Starlight color tokens, typography, and sidebar layout widths for the handbook.
   docs-site/src/styles/handbook/viewer.css: Style embedded 3D hero and mesh viewer containers inside documentation articles.
   scripts/backup-talos.sh: Back up live SQLite databases and archive project files excluding transient caches.
+  scripts/build-site-three.sh: Bundle the three.js classes used by the homepage into site/vendor/three.min.js.
   scripts/check-site.py: Verify showcase website assets, JS syntax, the installer, and README local links.
   scripts/quality/assemble.py: Combine maintained HTML fragments in published page order.
   scripts/quality/check.py: Validate architecture links, ownership rules, length exceptions and derived symbol
@@ -218,9 +219,10 @@ sources:
   scripts/quality/inventory.py: Parse source syntax, collecting declarations, route bindings, comments and
     unsafe sites.
   scripts/quality/symbols.cjs: Use the TypeScript compiler to locate named declarations and comment spans.
-  site-src/comparison.html: Show one STL edit before, after and as a measured surface difference beside the CLI command.
+  site-src/comparison.html: Show one edit from each sample project before, after and as a measured surface
+    difference beside the CLI command.
   site-src/formats.html: List recognized formats by purpose with their extensions and Workbench support.
-  site-src/header.html: Provide the document head, navigation and the hero with its commit viewer.
+  site-src/header.html: Provide the document head, navigation and the hero with both sample project histories.
   site-src/installation.html: Provide the installer, component choices, questions and footer.
   site-src/storage.html: Compare file size with added data for measured changes and link the research articles.
   site-src/workbench.html: Show a Workbench commit comparison and describe previews, comments and locks.
@@ -229,6 +231,8 @@ sources:
   site/scripts/formats.js: Filter the format table by application or extension and report the result.
   site/scripts/install.js: Build the installation command from a preset or individual components.
   site/scripts/nav.js: Open and close the mobile menu and copy commands to the clipboard.
+  site/scripts/scene.js: Turn pointer, touch, pinch and keyboard input into model rotation and open the 3D view on use.
+  site/scripts/view.js: Load three.js and a GLB on demand, light the model and draw it inside its stage.
   site/scripts/viewer.js: Switch the image and details shown for a commit or comparison state.
   site/styles/base.css: Define the shared tokens, typography, navigation, buttons, command boxes and footer.
   site/styles/product.css: Lay out the hero, commit viewer, uses, geometry comparison and Workbench sections.
@@ -240,12 +244,30 @@ length_exceptions:
     animation frame.
 design_notes:
   site-src/header.html:
-  - The hero and comparison images are renders of the three STL revisions in one sample repository. The colors
-    commit changed only its Fusion design, so that image applies the face colors of the next STL to the unchanged
-    mesh. The displayed hashes, file sizes and differences come from Talos commands run on that repository.
+  - sample/tools/page.py writes the two hero cards and all of site-src/comparison.html from sample/tools/page.json
+    and the restored sample repositories. Commit IDs, sizes and measurements come from Talos commands. Change
+    the generator or its data, then rebuild, so both sections keep matching the samples.
+  - The serif italic and the dimension line mark the design and engineering halves of the page. The helmet uses
+    the warm studio stage and the wheel uses the drafting grid. Images and GLBs have transparent backgrounds so
+    one file works on the light hero and the dark comparison section.
   site-src/storage.html:
-  - The controller rows measure new chunk data for the third commit. The 3MF row uses the prusa-seam reorder in
-    site/research/adaptive-chunking/history.csv and the OpenFOAM row uses the published DrivAer benchmark.
+  - The wheel and helmet rows measure bytes added to .talos/store when a new repository commits the next version
+    of one file. The 3MF row uses the prusa-seam reorder in site/research/adaptive-chunking/history.csv and the
+    OpenFOAM row uses the published DrivAer benchmark.
+  site/scripts/scene.js:
+  - Nothing 3D is requested until a pointer enters a stage or the visitor uses it, and data-saver visitors
+    download it only on use. A failed WebGL context or file keeps the rendered image and hides the button.
+  - Vertical touches scroll the page. Wheel zoom needs the control key, which trackpad pinches send.
+  site/scripts/view.js:
+  - The camera in data-view matches the rendered image, so opening the 3D view keeps the same angle. The model
+    turns under fixed lights. Frames are drawn only after input, a resize or a version change.
+  - Images marked data-heat use vertex colors from sample/tools/paint_changes.py without tone mapping, which
+    keeps them equal to the scale beside them.
+  site/scripts/viewer.js:
+  - It works without 3D and announces each switch with a versionchange event that site/scripts/scene.js follows.
+  scripts/build-site-three.sh:
+  - It bundles web/node_modules/three with the esbuild from the Workbench. Run npm ci --prefix web first and
+    rebuild after changing the exported names or the three version. site/vendor/three.LICENSE.txt must stay.
   scripts/build-plugins.sh:
   - The GitHub repository is talosci-motorsports. Keep accepting the original talosci-motorsport checkout
     first so existing local builds select the same source. The distribution remains talosci-motorsport.

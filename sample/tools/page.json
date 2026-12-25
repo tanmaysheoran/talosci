@@ -1,0 +1,160 @@
+[
+ {
+  "slug": "diving-helmet",
+  "short": "helmet",
+  "name": "Diving helmet",
+  "kind": "Blender",
+  "files": [
+   "helmet.blend",
+   "helmet.glb",
+   "helmet.stl"
+  ],
+  "versions": [
+   {
+    "key": "blockout",
+    "message": "Block out the main shapes",
+    "alt": "Simple gray shapes of a diving helmet"
+   },
+   {
+    "key": "windows",
+    "message": "Add windows and grilles",
+    "alt": "Gray diving helmet with round windows and protective grilles"
+   },
+   {
+    "key": "hardware",
+    "message": "Add bolts, valves and crest",
+    "alt": "Gray diving helmet with bolts, wing nuts and valves"
+   },
+   {
+    "key": "dents",
+    "message": "Dent the copper",
+    "alt": "Gray diving helmet with dents pressed into its dome"
+   },
+   {
+    "key": "weathered",
+    "message": "Weather the copper and brass",
+    "alt": "Old copper diving helmet with worn brass rims, dark glass, dents and green patina"
+   }
+  ],
+  "edit": {
+   "before": "hardware",
+   "after": "dents",
+   "title": "Dents in the copper",
+   "alt": {
+    "change": "Gray helmet with only its dents colored, blue at their edges and green in the middle",
+    "before": "The helmet dome before it was dented",
+    "after": "The helmet dome with its dents"
+   }
+  },
+  "views": {
+   "main": {
+    "position": [
+     0.88806,
+     0.40949,
+     1.35801
+    ],
+    "target": [
+     0.00563,
+     0.21055,
+     -0.00081
+    ],
+    "fov": 21.8318
+   },
+   "compare": {
+    "position": [
+     0.78,
+     0.52,
+     0.88
+    ],
+    "target": [
+     0.05,
+     0.33,
+     0.06
+    ],
+    "fov": 20
+   }
+  },
+  "look": "art",
+  "note": "            <p class=\"stage__note swatches\" data-panel=\"weathered\"><span><i style=\"--swatch:#af6e4f\"></i>Copper</span><span><i style=\"--swatch:#8e7345\"></i>Brass</span><span><i style=\"--swatch:#699e8e\"></i>Patina</span><span><i style=\"--swatch:#122223\"></i>Glass</span></p>\n",
+  "exposure": 1.75
+ },
+ {
+  "slug": "compressor-wheel",
+  "short": "wheel",
+  "name": "Compressor wheel",
+  "kind": "CAD",
+  "files": [
+   "wheel.yaml",
+   "wheel.step",
+   "wheel.stl"
+  ],
+  "versions": [
+   {
+    "key": "hub",
+    "message": "Turn the hub",
+    "alt": "Aluminum hub with a smooth curved face and no blades"
+   },
+   {
+    "key": "blades",
+    "message": "Add six blades",
+    "alt": "Aluminum compressor wheel with six blades"
+   },
+   {
+    "key": "splitters",
+    "message": "Add splitter blades",
+    "alt": "Aluminum compressor wheel with six long and six short blades"
+   },
+   {
+    "key": "nose",
+    "message": "Cut the drive nose",
+    "alt": "Aluminum compressor wheel with a drive nose at its center"
+   },
+   {
+    "key": "backsweep",
+    "message": "Bend the blades back 8°",
+    "alt": "Aluminum compressor wheel with its blade tips bent further back"
+   }
+  ],
+  "edit": {
+   "before": "nose",
+   "after": "backsweep",
+   "title": "Blades bent back 8°",
+   "alt": {
+    "change": "Gray compressor wheel with its blades colored from blue near the middle to red at the tips",
+    "before": "The compressor wheel before its blades were bent",
+    "after": "The compressor wheel with its blades bent further back"
+   }
+  },
+  "views": {
+   "main": {
+    "position": [
+     76.4375,
+     125.3725,
+     143.775
+    ],
+    "target": [
+     2.2325,
+     10.5346,
+     4.2157
+    ],
+    "fov": 21.8318
+   },
+   "compare": {
+    "position": [
+     59.17,
+     174.02,
+     161.2
+    ],
+    "target": [
+     4.5,
+     8.5,
+     11
+    ],
+    "fov": 16.3
+   }
+  },
+  "look": "eng",
+  "note": "            <p class=\"stage__note\"><span class=\"dimension\" style=\"--across:73%\"><b>76 mm</b></span></p>\n",
+  "exposure": 1
+ }
+]

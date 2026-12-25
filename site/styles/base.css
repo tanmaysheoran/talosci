@@ -9,6 +9,12 @@
   src: url('../fonts/dm-mono.woff2') format('woff2');
   font-display: swap;
 }
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('../fonts/instrument-serif-italic.woff2') format('woff2');
+  font-style: italic;
+  font-display: swap;
+}
 
 :root {
   --bg: #ffffff;
@@ -24,6 +30,7 @@
   --good-soft: #e3f4ea;
   --warm: #a34a0c;
   --sans: 'Instrument Sans', system-ui, sans-serif;
+  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
   --mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
   --radius: 12px;
   --radius-sm: 8px;
@@ -218,6 +225,11 @@ code { color: var(--ink); overflow-wrap: anywhere; }
   html:has(.nav__links.is-open) { overflow: hidden; }
 }
 
+@media (max-width: 359px) {
+  .nav__bar > .btn { padding-inline: 12px; }
+  .nav__bar { gap: 8px; }
+  .brand { gap: 8px; font-size: 18px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

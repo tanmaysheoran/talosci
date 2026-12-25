@@ -1,31 +1,69 @@
-  <section class="sec" id="compare" aria-labelledby="compare-h">
-    <div class="wrap split">
-      <div class="stage stage--close" data-viewer>
-        <img data-image="change" src="models/logo-change-1240.webp" srcset="models/logo-change-620.webp 620w, models/logo-change-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" alt="Gray controller with only the logo button colored, from blue at its center to orange along its upper rim">
-        <img data-image="before" src="models/logo-before-1240.webp" srcset="models/logo-before-620.webp 620w, models/logo-before-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" hidden alt="The original logo button on a gold panel">
-        <img data-image="after" src="models/logo-after-1240.webp" srcset="models/logo-after-620.webp 620w, models/logo-after-1240.webp 1240w" sizes="(max-width: 940px) 100vw, 660px" width="1240" height="840" loading="lazy" hidden alt="The enlarged logo button on a gold panel">
-        <div class="stage__bar">
-          <div class="segmented" role="group" aria-label="Version to show">
-            <button type="button" data-show="before" aria-pressed="false">Before</button>
-            <button type="button" data-show="after" aria-pressed="false">After</button>
-            <button type="button" data-show="change" aria-pressed="true">Change</button>
-          </div>
-          <div class="scale" data-panel="change"><span>0</span><i></i><span>1.03 mm</span></div>
-        </div>
-      </div>
-      <div>
+  <section class="sec sec--dark" id="compare" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="sec__head">
         <h2 id="compare-h">See what changed on the surface</h2>
-        <p class="sec__lead">This commit widened the logo button by about 2&nbsp;mm. TalosCI matched the rest of the controller and measured how far the button’s surface moved.</p>
-        <dl class="facts">
-          <div><dt>Triangles</dt><dd>165,682 → 166,750</dd></div>
-          <div><dt>Largest movement</dt><dd>1.03 mm</dd></div>
-          <div><dt>Mesh blocks reused</dt><dd>25 of 29</dd></div>
-        </dl>
-        <div class="command">
-          <pre data-copy-src>talos diff d1e82070 619d48b1 <span>--heatmap</span></pre>
-          <button type="button" data-copy-btn aria-label="Copy diff command"><span aria-live="polite">Copy</span></button>
-        </div>
-        <p class="note">Surface comparison works on binary STL. YAML gets a value-by-value diff, and other text a line diff.</p>
+        <p class="sec__lead">TalosCI compares two versions of a model and measures how far the surface moved. These are real commits from the two projects above.</p>
       </div>
+      <div class="models">
+        <article class="model model--art" data-viewer>
+          <div class="stage" data-scene="Diving helmet" data-view='{"position":[0.78,0.52,0.88],"target":[0.05,0.33,0.06],"fov":20,"aspect":1.3333,"exposure":1.75}'>
+            <img data-image="change" data-model="models/helmet-change.glb" data-heat src="models/helmet-compare-change-1200.webp" srcset="models/helmet-compare-change-600.webp 600w, models/helmet-compare-change-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" alt="Gray helmet with only its dents colored, blue at their edges and green in the middle">
+            <img data-image="before" data-model="models/helmet-hardware.glb" src="models/helmet-compare-before-1200.webp" srcset="models/helmet-compare-before-600.webp 600w, models/helmet-compare-before-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The helmet dome before it was dented">
+            <img data-image="after" data-model="models/helmet-dents.glb" src="models/helmet-compare-after-1200.webp" srcset="models/helmet-compare-after-600.webp 600w, models/helmet-compare-after-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The helmet dome with its dents">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
+            </button>
+            <div class="stage__bar">
+              <div class="segmented" role="group" aria-label="Diving helmet version to show">
+                <button type="button" data-show="before" aria-pressed="false">Before</button>
+                <button type="button" data-show="after" aria-pressed="false">After</button>
+                <button type="button" data-show="change" aria-pressed="true">Change</button>
+              </div>
+              <div class="scale" data-panel="change"><span>0</span><i></i><span>10.00 mm</span></div>
+            </div>
+          </div>
+          <h3 class="model__title">Dents in the copper</h3>
+          <dl class="facts">
+            <div><dt>Largest movement measured</dt><dd>10.00 mm</dd></div>
+            <div><dt>Triangles changed</dt><dd>2,488 of 127,368</dd></div>
+            <div><dt>Mesh blocks reused</dt><dd>16 of 28</dd></div>
+          </dl>
+          <div class="command">
+            <pre data-copy-src>talos diff 8b8a8a3e 4ee5a7ec <span>--heatmap</span></pre>
+            <button type="button" data-copy-btn aria-label="Copy the diff command for the diving helmet"><span aria-live="polite">Copy</span></button>
+          </div>
+        </article>
+        <article class="model model--eng" data-viewer>
+          <div class="stage" data-scene="Compressor wheel" data-view='{"position":[59.17,174.02,161.2],"target":[4.5,8.5,11],"fov":16.3,"aspect":1.3333,"exposure":1}'>
+            <img data-image="change" data-model="models/wheel-change.glb" data-heat src="models/wheel-compare-change-1200.webp" srcset="models/wheel-compare-change-600.webp 600w, models/wheel-compare-change-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" alt="Gray compressor wheel with its blades colored from blue near the middle to red at the tips">
+            <img data-image="before" data-model="models/wheel-nose.glb" src="models/wheel-compare-before-1200.webp" srcset="models/wheel-compare-before-600.webp 600w, models/wheel-compare-before-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The compressor wheel before its blades were bent">
+            <img data-image="after" data-model="models/wheel-backsweep.glb" src="models/wheel-compare-after-1200.webp" srcset="models/wheel-compare-after-600.webp 600w, models/wheel-compare-after-1200.webp 1200w" sizes="(max-width: 940px) 100vw, 590px" width="1200" height="900" loading="lazy" hidden alt="The compressor wheel with its blades bent further back">
+            <button class="stage__rotate" type="button" data-rotate hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A6.5 6.5 0 0 1 15 7M15 3v4h-4M15 10.5A6.5 6.5 0 0 1 3 11M3 15v-4h4"/></svg>
+              <span>Drag to rotate</span>
+            </button>
+            <div class="stage__bar">
+              <div class="segmented" role="group" aria-label="Compressor wheel version to show">
+                <button type="button" data-show="before" aria-pressed="false">Before</button>
+                <button type="button" data-show="after" aria-pressed="false">After</button>
+                <button type="button" data-show="change" aria-pressed="true">Change</button>
+              </div>
+              <div class="scale" data-panel="change"><span>0</span><i></i><span>2.42 mm</span></div>
+            </div>
+          </div>
+          <h3 class="model__title">Blades bent back 8°</h3>
+          <dl class="facts">
+            <div><dt><span class="mono">backsweep_deg</span></dt><dd>30 → 38 (+26.7%)</dd></div>
+            <div><dt>Largest movement measured</dt><dd>2.42 mm</dd></div>
+            <div><dt>Triangles changed</dt><dd>77,880 of 188,492</dd></div>
+          </dl>
+          <div class="command">
+            <pre data-copy-src>talos diff 185d8d1b f44edc5f <span>--heatmap</span></pre>
+            <button type="button" data-copy-btn aria-label="Copy the diff command for the compressor wheel"><span aria-live="polite">Copy</span></button>
+          </div>
+        </article>
+      </div>
+      <p class="note">Surface comparison works on binary STL, so both projects commit an STL next to the source file. On large edits it measures up to 4,096 points in each direction. YAML gets a value-by-value diff, and other text a line diff.</p>
     </div>
   </section>

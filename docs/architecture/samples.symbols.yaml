@@ -1,0 +1,34 @@
+schema_version: 1
+subsystem: samples
+modules:
+  sample/compressor-wheel/scripts/blades.py: {"symbols": ["arc_resample", "basis_matrix", "beta_deg", "bezier", "blade", "chord_stations", "configure", "cumulative", "face", "interpolate", "knots_for", "occ_knots", "profiles", "smooth", "streamline", "surface_points", "theta_line", "thickness"]}
+  sample/compressor-wheel/scripts/build.sh: {"symbols": []}
+  sample/compressor-wheel/scripts/camera.py: {"symbols": ["basis", "describe", "fit_main", "main", "project", "to_gltf", "unit"]}
+  sample/compressor-wheel/scripts/export.py: {"symbols": ["report", "write_step", "write_stl"]}
+  sample/compressor-wheel/scripts/glb.py: {"symbols": ["tessellate", "write", "y_up"]}
+  sample/compressor-wheel/scripts/params.py: {"symbols": ["folder", "load", "parse", "write_all"]}
+  sample/compressor-wheel/scripts/refine.py: {"symbols": ["split", "split_long_edges"]}
+  sample/compressor-wheel/scripts/render.py: {"symbols": ["aluminium", "area", "arguments", "camera", "from_gltf", "load", "main", "material", "settings", "stage", "world"]}
+  sample/compressor-wheel/scripts/shadow.py: {"symbols": ["soften"]}
+  sample/compressor-wheel/scripts/wheel.py: {"symbols": ["balance_cuts", "bezier_edge", "build", "drive_nose", "hub_body", "patterned", "polar", "revolve"]}
+  sample/diving-helmet/scripts/bake.py: {"symbols": ["bake_image", "baked_material", "emit_pass", "emit_pass.source", "run", "select", "unwrap"]}
+  sample/diving-helmet/scripts/body.py: {"symbols": ["bonnet", "bonnet_mesh", "bonnet_profile", "brails", "corselet", "corselet_hardware", "corselet_normal", "corselet_point", "neck", "radius_at", "surface"]}
+  sample/diving-helmet/scripts/bonnet_web.py: {"symbols": ["mesh", "resample", "stitch"]}
+  sample/diving-helmet/scripts/build.py: {"symbols": ["build", "folder", "make", "meshes", "scrub", "weight_normals"]}
+  sample/diving-helmet/scripts/build.sh: {"symbols": []}
+  sample/diving-helmet/scripts/dents.py: {"symbols": ["apply"]}
+  sample/diving-helmet/scripts/export.py: {"symbols": ["full", "glb", "join_by_material", "stl", "web"]}
+  sample/diving-helmet/scripts/fittings.py: {"symbols": ["air_inlet", "all_fittings", "boss_at", "exhaust_valve", "eyelet", "petcock", "phone_gland"]}
+  sample/diving-helmet/scripts/geo.py: {"symbols": ["Mesh", "Mesh.__init__", "Mesh.add", "canonical", "collection", "disc_solid", "fillet", "frame", "lathe", "obj", "prism", "res", "shell", "spline", "torus", "tube", "web"]}
+  sample/diving-helmet/scripts/hardware.py: {"symbols": ["coupling", "hex_bolt", "knob", "rivet", "rot", "wing_nut"]}
+  sample/diving-helmet/scripts/materials.py: {"symbols": ["Tree", "Tree.__init__", "Tree.add", "Tree.cavity", "Tree.centred", "Tree.edge", "Tree.feed", "Tree.lerp", "Tree.math", "Tree.mix", "Tree.mul", "Tree.node", "Tree.noise", "Tree.ramp", "assign", "base", "color", "flat", "glass", "metal", "principled"]}
+  sample/diving-helmet/scripts/ports.py: {"symbols": ["bar", "bezel", "boss", "detailed", "front_grille", "front_hinge", "front_latch", "glass", "grille", "hinge_side", "screws", "side_grille", "simple", "specs"]}
+  sample/diving-helmet/scripts/render.py: {"symbols": ["soften"]}
+  sample/diving-helmet/scripts/studio.py: {"symbols": ["area", "around", "camera", "floor", "lights", "setup", "world"]}
+  sample/tools/changes.sh: {"symbols": ["last_diff"]}
+  sample/tools/commit.sh: {"symbols": ["start", "step"]}
+  sample/tools/measure.py: {"symbols": ["corners", "main"]}
+  sample/tools/pack.sh: {"symbols": ["pack"]}
+  sample/tools/page.py: {"symbols": ["compare_card", "edit_facts", "hero_card", "main", "picture", "size", "talos", "view"]}
+  sample/tools/paint_changes.py: {"symbols": ["every_point", "every_triangle", "linear", "main", "measured_by_talos"]}
+  sample/tools/pictures.mjs: {"symbols": ["browser", "context", "number", "root", "server", "site", "types", "wanted"]}

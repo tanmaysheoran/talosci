@@ -221,6 +221,13 @@ subsystems:
     - bindings
     - remotes
     - server
+  samples:
+    document: architecture/samples.yaml
+    inventory: architecture/samples.symbols.yaml
+    dependencies:
+    - cli
+    - mesh
+    - tooling
   tooling:
     document: architecture/tooling.yaml
     inventory: architecture/tooling.symbols.yaml
