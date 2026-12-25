@@ -6,6 +6,19 @@ from talos_ci import TalosRepository
 from test_cli_worktree_history import cli, data, diamond
 
 
+def test_adaptive_storage_is_a_local_opt_in(tmp_path, monkeypatch):
+    monkeypatch.setenv("TALOS_CONFIG_DIR", str(tmp_path / "global"))
+    root = TalosRepository.init(tmp_path / "root", offline=True).root
+    key = "codec.adaptive"
+    assert cli(root, "config", key).stdout.strip() == "false"
+    cli(root, "config", key, "true")
+    assert data(root, "config", "--list", "--json")[key] == "true"
+    assert key not in data(root, "config", "--global", "--list", "--json")
+    cli(root, "config", "--unset", key)
+    assert key not in data(root, "config", "--list", "--json")
+    assert TalosRepository.open(root).config_get(key) == "false"
+
+
 @pytest.mark.parametrize(
     "args",
     [

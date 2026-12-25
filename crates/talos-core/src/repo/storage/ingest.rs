@@ -1,3 +1,4 @@
+use super::planner::CodecPolicy;
 use super::*;
 use crate::cas::durability::{checkpoint, Event};
 use crate::cas::ENCODING_RAW_CDC;
@@ -9,25 +10,6 @@ use workspace::file_mode;
 pub(in crate::repo) enum ChunkOrigin {
     Encoder,
     Prepared,
-}
-
-fn should_try_mesh_codec(
-    rel_path: &str,
-    kind: ArtifactKind,
-    codec_cfg: &MeshCodecConfig,
-    existing_fallback: Option<&str>,
-) -> bool {
-    if !codec_cfg.enabled || existing_fallback.is_some() {
-        return false;
-    }
-    if codec_cfg.ugrid && ugrid::is_ugrid_path(rel_path) {
-        return true;
-    }
-    kind == ArtifactKind::CadStl
-        || Path::new(rel_path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("stl"))
 }
 
 impl TalosRepo {
@@ -105,7 +87,12 @@ impl TalosRepo {
         codec_cfg: &MeshCodecConfig,
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
         let _guard = self.write_lock()?;
-        self.ingest_bytes_with_policy(rel_path, bytes, codec_cfg, false)
+        let policy = CodecPolicy {
+            mesh: codec_cfg,
+            adaptive: false,
+            replace_layout: false,
+        };
+        self.ingest_selected(rel_path, bytes, policy)
     }
 
     pub(in crate::repo) fn ingest_bytes_with_policy(
@@ -115,19 +102,28 @@ impl TalosRepo {
         codec_cfg: &MeshCodecConfig,
         force_replace_layout: bool,
     ) -> Result<(Hash, Artifact, String, Option<String>)> {
+        let policy = CodecPolicy {
+            mesh: codec_cfg,
+            adaptive: self.config.codec.adaptive && !force_replace_layout,
+            replace_layout: force_replace_layout,
+        };
+        self.ingest_selected(rel_path, bytes, policy)
+    }
+
+    fn ingest_selected(
+        &self,
+        rel_path: &str,
+        bytes: &[u8],
+        policy: CodecPolicy<'_>,
+    ) -> Result<(Hash, Artifact, String, Option<String>)> {
         let kind = ArtifactKind::classify(rel_path, bytes);
-        if !force_replace_layout {
+        if !policy.replace_layout {
             let content_hash = Hash::of_bytes(bytes);
             if let Some((existing, fallback_reason)) =
                 self.reusable_layout(&content_hash, bytes.len() as u64)?
             {
                 let reuse = existing.encoding_name() != ENCODING_RAW_CDC
-                    || !should_try_mesh_codec(
-                        rel_path,
-                        kind,
-                        codec_cfg,
-                        fallback_reason.as_deref(),
-                    );
+                    || !policy.wants_mesh_codec(rel_path, kind, fallback_reason.as_deref());
                 if reuse && self.adopt_layout(&existing)? {
                     let semantic_meta = (kind == ArtifactKind::CadStl)
                         .then(|| parse_binary_stl(bytes).ok())
@@ -149,7 +145,7 @@ impl TalosRepo {
                 }
             }
         }
-        let outcome = encode_file(rel_path, kind, bytes, codec_cfg, &self.chunks)?;
+        let outcome = policy.encode(rel_path, kind, bytes, &self.chunks)?;
         let fallback = outcome
             .fallback_reason
             .map(|reason| reason.as_str().to_string());

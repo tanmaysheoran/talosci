@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::cas::atomic_write;
 use crate::error::{Result, TalosError};
-use crate::mesh::{MeshCodecConfig, DEFAULT_MAX_MESH_BYTES};
+use crate::mesh::MeshCodecConfig;
 
 pub const DEFAULT_LAZY_THRESHOLD_BYTES: u64 = 50 * 1024 * 1024;
 
+mod codec;
 mod global;
 mod identity;
 mod mesh_merge;
@@ -20,6 +21,7 @@ mod mesh_merge;
 #[cfg(test)]
 mod tests;
 
+pub use codec::{CodecSection, MeshCodecSection};
 pub use global::{global_config_dir, global_config_path, GlobalConfig};
 pub use identity::{format_author, validate_user_email, validate_user_name, UserSection};
 pub use mesh_merge::{MergeMeshSection, MergeSection, MeshRecipePolicy};
@@ -97,43 +99,6 @@ impl Default for RepoSection {
             lazy_threshold_bytes: DEFAULT_LAZY_THRESHOLD_BYTES,
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MeshCodecSection {
-    #[serde(default = "default_true")]
-    pub enabled: bool,
-    #[serde(default = "default_max_bytes")]
-    pub max_bytes: usize,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-fn default_max_bytes() -> usize {
-    DEFAULT_MAX_MESH_BYTES
-}
-
-impl Default for MeshCodecSection {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            max_bytes: DEFAULT_MAX_MESH_BYTES,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct CodecSection {
-    #[serde(default)]
-    pub mesh: MeshCodecSection,
-    #[serde(default)]
-    pub polymesh_delta: bool,
-    /// Opt in to `ugrid-v1` for binary AFLR3 meshes. `[codec.mesh]` still applies:
-    /// `enabled = false` and `max_bytes` also keep UGRID files raw.
-    #[serde(default)]
-    pub ugrid: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,10 +195,11 @@ impl RepoConfig {
         if let Some(val) = self.merge.mesh.get_key(key) {
             return Ok(Some(val));
         }
+        if let Some(val) = self.codec.get_key(key) {
+            return Ok(Some(val));
+        }
         match key {
             "gc.retention_days" => Ok(Some(self.gc.retention_days.to_string())),
-            "codec.ugrid" => Ok(Some(self.codec.ugrid.to_string())),
-            "codec.polymesh_delta" => Ok(Some(self.codec.polymesh_delta.to_string())),
             _ => Err(TalosError::InvalidOperation(format!(
                 "unsupported config key '{key}'"
             ))),
@@ -244,7 +210,7 @@ impl RepoConfig {
         if self.shared_mut().set(key, value)? {
             return Ok(());
         }
-        if self.merge.mesh.set_key(key, value)? {
+        if self.merge.mesh.set_key(key, value)? || self.codec.set_key(key, value)? {
             return Ok(());
         }
         match key {
@@ -255,8 +221,6 @@ impl RepoConfig {
                     )
                 })?;
             }
-            "codec.ugrid" => self.codec.ugrid = boolean(key, value)?,
-            "codec.polymesh_delta" => self.codec.polymesh_delta = boolean(key, value)?,
             _ => {
                 return Err(TalosError::InvalidOperation(format!(
                     "unsupported config key '{key}'"
@@ -273,13 +237,14 @@ impl RepoConfig {
         if let Some(changed) = self.merge.mesh.unset_key(key) {
             return Ok(changed);
         }
+        if let Some(changed) = self.codec.unset_key(key) {
+            return Ok(changed);
+        }
         match key {
             "gc.retention_days" => Ok(std::mem::replace(
                 &mut self.gc.retention_days,
                 DEFAULT_RETENTION_DAYS,
             ) != DEFAULT_RETENTION_DAYS),
-            "codec.ugrid" => Ok(std::mem::take(&mut self.codec.ugrid)),
-            "codec.polymesh_delta" => Ok(std::mem::take(&mut self.codec.polymesh_delta)),
             _ => Err(TalosError::InvalidOperation(format!(
                 "unsupported config key '{key}'"
             ))),
@@ -366,13 +331,6 @@ impl RepoConfig {
     }
 
     pub fn mesh_codec_config(&self) -> MeshCodecConfig {
-        MeshCodecConfig {
-            enabled: self.codec.mesh.enabled,
-            max_bytes: self.codec.mesh.max_bytes,
-            enforce_min_size: true,
-            enforce_size_gate: true,
-            force_roundtrip_mismatch: false,
-            ugrid: self.codec.ugrid,
-        }
+        self.codec.mesh_config()
     }
 }

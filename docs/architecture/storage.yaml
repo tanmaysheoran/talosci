@@ -90,12 +90,25 @@ modules:
     visibility: public
     purpose: Identify artifact kind from normalized relative path, extension, and header sniffing without parsing full CAD files.
 - path: crates/talos-core/src/repo/storage/ingest.rs
-  responsibility: Classify bytes, run eligible mesh codecs with fallback, and persist artifact and layout objects.
+  responsibility: Classify bytes, reuse a proven layout or ask the planner for a new one, and persist artifact and layout objects.
   functions:
   - name: TalosRepo::ingest_bytes_with_config
     visibility: public
-    purpose: Encode bytes with the selected codec policy and store the resulting layout and artifact record.
+    purpose: Encode bytes with an explicit mesh codec configuration, without adaptive storage, and store the
+      resulting layout and artifact record.
+- path: crates/talos-core/src/repo/storage/planner.rs
+  responsibility: Choose between the mesh codecs, a structure-aware raw-cdc layout and ordinary raw-cdc for one file.
+  types:
+  - name: CodecPolicy
+    kind: struct
+    purpose: Carry the mesh configuration, the adaptive opt-in and the layout replacement choice of one ingest.
+  - name: StructureAdapter
+    kind: struct
+    purpose: Pair container recognition with a scanner that returns reusable boundaries.
 tests:
+- path: crates/talos-core/tests/adaptive_storage.rs
+- path: crates/talos-core/tests/adaptive_storage/polymesh.rs
+- path: crates/talos-core/src/repo/storage/planner/tests.rs
 - path: crates/talos-core/tests/engineering_formats.rs
 - path: crates/talos-core/src/cas/durability/tests.rs
 - path: crates/talos-core/src/cas/immutable/tests/groups.rs
@@ -180,8 +193,25 @@ sources:
     `FsChunkStore`).
   crates/talos-core/src/objects/mod.rs: Typed Engineering Object Model per PLAN.md §1.3 & MESH_CODEC_PLAN.md
     §3.
-  crates/talos-core/src/repo/storage/ingest.rs: Select a codec and write artifacts with content-addressed layout
-    and chunk dependencies.
+  crates/talos-core/src/repo/storage/ingest.rs: Reuse or replace a file's layout and write artifacts with
+    content-addressed layout and chunk dependencies.
+  crates/talos-core/src/repo/storage/planner.rs: Select the storage plan for one file and register container
+    structure adapters.
+  crates/talos-core/src/repo/storage/planner/cost.rs: Price a raw-cdc candidate without writing, then store
+    and prove the selected one.
+  crates/talos-core/src/repo/storage/planner/regions.rs: Turn payload, record and mandatory boundaries into
+    ordered chunks that cover a file.
+  crates/talos-core/src/repo/storage/planner/zip.rs: Validate a ZIP archive and locate its members and directory.
+  crates/talos-core/src/repo/storage/planner/compound.rs: Validate a Compound File Binary container and locate
+    its stream runs.
+  crates/talos-core/src/repo/storage/planner/tests.rs: Check boundaries, damaged containers, exact pricing and
+    the restoration proof.
+  crates/talos-core/tests/adaptive_storage.rs: Check reuse between revisions, precedence of explicit choices,
+    unchanged mesh codecs, storage errors, collection and clones.
+  crates/talos-core/tests/adaptive_storage/polymesh.rs: Check that grouped polyMesh plans are identical with
+    adaptive storage enabled.
+  crates/talos-core/tests/support/containers.rs: Build ZIP and compound files shared by the planner and
+    repository tests.
   crates/talos-core/src/repo/storage/inspection.rs: Inspect and verify stored mesh layouts and produce bounded
     geometry previews.
   crates/talos-core/src/repo/storage/mod.rs: Compose artifact ingestion, historical reads and layout inspection
@@ -246,6 +276,35 @@ design_notes:
     directory; standalone stores confirm their containing directory.
   - Confirmation checks a regular file, verifies its payload, syncs that file, then syncs the directory
     chain. There is no filename-only mode. Batch positions retain their original hash association.
+  crates/talos-core/src/repo/storage/planner.rs:
+  - codec.adaptive defaults to false and changes chunk boundaries only. The layout stays raw-cdc schema 1, so
+    existing readers, transfers and collection need no change. Artifact identity, kind and the recorded
+    not_binary_stl reason match ordinary storage.
+  - Precedence is a prepared polyMesh layout, a reusable indexed layout, STL and enabled UGRID inputs through
+    encode_file, a structured plan, then ordinary raw-cdc. A forced raw add, a codec override or an explicit
+    configuration skips structured planning. codec.mesh settings do not control it.
+  - A structured plan must cost strictly less than ordinary raw-cdc for this write. Cost is the new framed
+    bytes of distinct chunks plus the serialized layout. A plan that would pay back only in later revisions
+    is not chosen, so a container first stored with ordinary boundaries can keep them in later revisions.
+  - A scanner returns None for damaged, ambiguous or unsupported input, which selects ordinary storage. Errors
+    from chunk writes and the restoration proof propagate and never select a fallback.
+  - Files of at most 64 KiB or more than 2 GiB are not scanned. New families, such as HDF5 datasets or text
+    records, add a StructureAdapter that returns Regions.
+  crates/talos-core/src/repo/storage/planner/cost.rs:
+  - Pricing reads the store and writes nothing. The ordinary candidate stops once it costs more than the
+    structured one. After storing the selected chunks, read them back and check the total length and content
+    hash before the layout can be indexed. An input that changes meanwhile is an error.
+  crates/talos-core/src/repo/storage/planner/regions.rs:
+  - Payloads of at least 16 KiB are isolated. Smaller neighbors are grouped to at least 32 KiB before a record
+    boundary cuts them, which bounds layout size. FastCDC then splits each segment within its usual maximum.
+  crates/talos-core/src/repo/storage/planner/zip.rs:
+  - Accept one disk with unencrypted members and no ZIP64 fields. Local headers, descriptors and the directory
+    must agree, ranges must not overlap and the directory must end at the only end record. Members are never
+    inflated and their checksums are not recomputed.
+  crates/talos-core/src/repo/storage/planner/compound.rs:
+  - Accept versions 3 and 4. Each sector can belong to one chain, which rejects cycles and cross-links and
+    bounds the walk. The FAT is at most 1/128 of the file. Fragmented streams become one payload per physical
+    run because raw-cdc keeps file order. Small streams stay together in the mini stream.
   crates/talos-core/src/repo/tests/durability/barriers.rs:
   - A fault sweep only visits steps that exist, so it cannot notice a missing one. These tests name the file
     that must be confirmed, or the directory that must be synced, and the state that must hold at that moment.

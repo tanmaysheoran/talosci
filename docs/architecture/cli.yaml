@@ -178,7 +178,7 @@ sources:
   python/talos_ci/cli/audit.py: Register lineage, audit verification, ATR usage and garbage collection; load table rendering for the summary.
   python/talos_ci/cli/changes.py: Expose staged file operations, restore, stash and historical exports.
   python/talos_ci/cli/history.py: Register commit, amend, log, diff, merge, and conflict-resolution CLI commands.
-  python/talos_ci/cli/identity.py: Register config, whoami, and global user identity CLI commands.
+  python/talos_ci/cli/identity.py: Manage local codec opt-ins, project settings and user identity through config and whoami.
   python/talos_ci/cli/install.py: List components and explain local package preparation before installing plugin extras.
   python/talos_ci/cli/main.py: Expose the stable console and module entry points and resolve command module attributes on access.
   python/talos_ci/cli/mesh.py: Register mesh inspection, verification, preview, benchmark, and codec configuration commands.

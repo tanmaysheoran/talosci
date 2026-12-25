@@ -6,6 +6,29 @@ fn opt_in_codecs_default_off_in_older_repos() {
     assert!(!config.codec.polymesh_delta);
     assert!(!config.codec.ugrid);
     assert!(!config.codec.mesh.enabled);
+    assert!(!config.codec.adaptive);
+}
+
+#[test]
+fn codec_flags_are_independent_and_reversible() {
+    let keys = ["codec.adaptive", "codec.ugrid", "codec.polymesh_delta"];
+    let mut config = RepoConfig::default();
+    assert!(!toml::to_string(&config).unwrap().contains("adaptive"));
+    for key in keys {
+        assert_eq!(config.get_key(key).unwrap().as_deref(), Some("false"));
+        assert!(config.set_key(key, "yes").is_err());
+        config.set_key(key, "true").unwrap();
+        let saved: RepoConfig = toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+        for other in keys {
+            let expected = (other == key).to_string();
+            assert_eq!(saved.get_key(other).unwrap(), Some(expected), "{other}");
+        }
+        assert!(config.unset_key(key).unwrap());
+        assert!(!config.unset_key(key).unwrap());
+    }
+    assert!(config.get_key("codec.unknown").is_err());
+    assert!(config.set_key("codec.unknown", "true").is_err());
+    assert!(config.unset_key("codec.unknown").is_err());
 }
 
 #[test]

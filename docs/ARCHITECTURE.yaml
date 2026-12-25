@@ -210,6 +210,15 @@ subsystems:
     task_wrap_up: ../AGENTS.md#wrap-up
     dependencies: []
 flows:
+  adaptive_storage:
+  - cli
+  - bindings
+  - repository
+  - workspace
+  - polymesh
+  - storage
+  - mesh
+  - index
   artifact_ingest:
   - cli
   - bindings

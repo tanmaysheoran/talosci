@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: repository
 purpose: Open a Talos repository and coordinate its typed services.
 invariants:
+- codec.adaptive is a repository preference. It defaults to false, is listed only when enabled
+  and does not change which layouts a client may restore.
 - Initialization confirms the project directory's name even on a retry, then syncs .talos and its parent
   before the first command can report success. Configuration, HEAD,
   promises and conflict files are replaced through cas/durability.rs with their directory entries.
@@ -92,6 +94,7 @@ sources:
   crates/talos-core/src/lib.rs: Export repository, storage, index and solver-independent codec APIs.
   crates/talos-core/src/repo/config.rs: Repository configuration (`.talos/config.toml`) and global user configuration
     (`~/.config/talos/config.toml`).
+  crates/talos-core/src/repo/config/codec.rs: Parse repository codec opt-ins, mesh size limits and explicit resets.
   crates/talos-core/src/repo/config/global.rs: Load per-user defaults, share user/editor/compute key helpers, and persist global overrides atomically.
   crates/talos-core/src/repo/config/identity.rs: Apply environment, project and global precedence to authors
     and path lock owners.
@@ -122,7 +125,6 @@ safety:
       byte access.
 length_exceptions:
   crates/talos-core/src/repo/integrity.rs: Graph traversal, access classification and layout verification share the read-only check state and one error report.
-  crates/talos-core/src/repo/config.rs: Local configuration loading, saving, key validation and mesh merge policy routing share one typed config facade.
 design_notes:
   crates/talos-core/src/repo/config.rs:
   - Treat legacy locks owned by the repo's default_author as the current user's own when the user has since

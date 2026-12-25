@@ -16,7 +16,7 @@ def config_cmd(
     key: str | None = typer.Argument(
         None,
         help="Identity, core.editor, history.record_offset, gc.retention_days, compute.gpu "
-        "or codec preferences.",
+        "or codec preferences. Set codec.adaptive true to compare storage costs before adding files.",
     ),
     value: str | None = typer.Argument(None, help="Value to set."),
     global_scope: bool = typer.Option(
@@ -27,7 +27,7 @@ def config_cmd(
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Manage identity, editor, recovery, GPU and mesh codec settings."""
+    """Manage identity, editor, recovery, GPU and repository codec settings."""
     from talos_ci.vcs import (
         global_config_get,
         global_config_list,

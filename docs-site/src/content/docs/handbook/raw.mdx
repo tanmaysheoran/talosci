@@ -18,3 +18,11 @@ Insert a line near the beginning of a large file. With fixed offsets, every late
 An empty file needs no chunks. Up to 64 KiB fits in one. Above that, the FastCDC settings are 256 KiB minimum, 1 MiB target and 4 MiB maximum, with a potentially shorter tail. Boundary recovery depends on the data. A compressed archive that changes throughout can defeat reuse.
 
 <span class="source-note">crates/talos-core/src/cas/chunker.rs · fastcdc::v2020</span>
+
+## Let file structure guide the cuts
+
+For a project with large design archives, try `talos config codec.adaptive true` before staging a revision. A ZIP member or a stream in a compound file can move when a CAD tool saves an edit. Cutting at validated boundaries can let Talos reuse that data at its new position. Talos keeps the original compressed bytes, headers, padding and directory records.
+
+The planner compares the stored sizes of distinct new chunks and their layout against ordinary chunking. Existing chunks cost no new storage. Ordinary chunking wins a tie. This extra comparison takes time and can leave storage unchanged, especially after a complete re-export.
+
+Use `talos config --unset codec.adaptive` to return to the default. Changing the preference leaves stored revisions alone. Readers follow the recorded byte ranges in the same `raw-cdc` layout, including during offline checkout.

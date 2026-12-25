@@ -401,6 +401,12 @@ stay the same. For `talos fsck`, set `TMPDIR` outside the repository if needed;
 verifying OpenFOAM topology deltas still requires space for the base files,
 patch and sibling outputs.
 
+To try **adaptive storage** for design archives, run `talos config codec.adaptive true`
+before adding files. Talos compares the cost of new chunks and their layout
+against ordinary chunking. The archive stays byte-exact and readable through
+`raw-cdc`. The [handbook](docs-site/src/content/docs/handbook/raw.mdx) explains
+when a revision can reuse stored data and how to turn the option off.
+
 To enable **Geometry-aware delta** for OpenFOAM `polyMesh` files, add
 `polymesh_delta = true` under `[codec]` in `.talos/config.toml`. Stage all five
 mesh files together with `talos add <case>/constant/polyMesh`. Consecutive
