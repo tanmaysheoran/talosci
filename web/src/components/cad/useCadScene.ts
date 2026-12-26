@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import * as THREE from "three";
 import type { ThemeSpec } from "../../themes";
-import type { ProbeInfo, CadScene } from "./Viewport3D";
+import { probedSurface, type CadScene, type ProbeInfo } from "./three/cadScene";
 import {
   addStudioLights,
   createProbeScheduler,
@@ -10,8 +10,9 @@ import {
   faceAverage,
   raycastMesh,
   stepCameraAnim,
-  type CameraPreset,
 } from "./three/studio";
+import type { CameraPreset } from "./three/views";
+import { pinPoint } from "./viewMenu";
 
 interface Options {
   mountRef: React.RefObject<HTMLDivElement | null>;
@@ -92,18 +93,10 @@ export function useCadScene({
     };
     controls.addEventListener("start", onControlStart);
 
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
     let pointerDown = false;
-
-    const activeMesh = () =>
-      ctx.fieldSurfaceMesh?.visible
-        ? ctx.fieldSurfaceMesh
-        : ctx.headSolid?.visible
-          ? ctx.headSolid
-          : ctx.baseSolid?.visible
-            ? ctx.baseSolid
-            : null;
+    const activeMesh = () => probedSurface(ctx);
+    const hitSurface = (ev: MouseEvent, mesh: THREE.Mesh) =>
+      raycastMesh(ev, renderer.domElement.getBoundingClientRect(), camera, mesh);
 
     const onPointerDown = () => { pointerDown = true; };
     const onPointerUp = () => { pointerDown = false; };
@@ -116,9 +109,7 @@ export function useCadScene({
     const probeAt = (ev: PointerEvent) => {
       if (pointerDown) return;
       const targetMesh = activeMesh();
-      const hit = targetMesh
-        ? raycastMesh(ev, renderer.domElement, camera, raycaster, pointer, targetMesh)
-        : null;
+      const hit = targetMesh && hitSurface(ev, targetMesh);
       if (!hit || !targetMesh) {
         ctx.probeMarker.visible = false;
         setProbe(null);
@@ -151,15 +142,8 @@ export function useCadScene({
       if (!ev.shiftKey || !onPinPointRef.current) return;
       const targetMesh = activeMesh();
       if (!targetMesh) return;
-      const hit = raycastMesh(ev, renderer.domElement, camera, raycaster, pointer, targetMesh);
-      if (hit) {
-        const p = hit.point;
-        onPinPointRef.current([
-          Number(p.x.toFixed(1)),
-          Number(p.y.toFixed(1)),
-          Number(p.z.toFixed(1)),
-        ]);
-      }
+      const hit = hitSurface(ev, targetMesh);
+      if (hit) onPinPointRef.current(pinPoint(hit.point.toArray()));
     };
 
     const onDblClick = () => moveCameraToPreset("iso");

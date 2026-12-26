@@ -58,6 +58,24 @@ Every `/api` and `/v1` request except `/api/health` passes through the `authoriz
 - **Rate limits.** Per IP, login and `/api/auth/` requests are limited to 30 per minute. `POST` requests to `.../uploads` and `.../studies` are limited to 120 per minute.
 - **Headers.** API responses get `Cache-Control: no-store`. All responses get `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, and HSTS over HTTPS.
 
+### Rename, move or copy files
+
+`POST /api/repos/{repo}/commits` accepts a `source` path in a change. The server copies that file from the parent snapshot, so the client never downloads or uploads its contents. To rename a file, add the deletion of the old path in the same commit:
+
+```json
+{
+  "branch": "main",
+  "parent": "<branch tip>",
+  "message": "Rename cad/a.stl to cad/b.stl",
+  "changes": [
+    { "path": "cad/b.stl", "text": null, "source": "cad/a.stl" },
+    { "path": "cad/a.stl", "text": null }
+  ]
+}
+```
+
+An existing destination or a moved branch returns `409`, and a path locked by someone else returns `423`. `GET /api/repos/{repo}/tree?sizes=true` adds `size_bytes` to each entry. `GET /api/repos/{repo}/merges` lists the branches that have a pending merge.
+
 ### Adding an endpoint
 
 1. Add the handler to the router that owns the resource. Repository routes use `APIRouter(prefix="/api/repos/{repo}")`. For a new area, create a module and register its router in `create_app`. Put solver-specific endpoints in a plugin's `router` instead.
@@ -92,7 +110,8 @@ The Workbench uses Vite, React 19, `react-router` 8, three.js and CodeMirror.
 | `src/app/routes.tsx` | Route table (`/:repo/tree`, `blob`, `commits`, `compare`, `pulls`, `actions`, `branches`, `audit`, `settings`) |
 | `src/pages/` | One component per route |
 | `src/shell/` | Layouts, login, empty states |
-| `src/components/` | CAD viewports, diff tables, dialogs, `PluginBoundary` |
+| `src/core/actions/` | One menu builder for each kind of object |
+| `src/components/` | CAD viewports, diff tables, menus, dialogs, `PluginBoundary` |
 | `src/viewers/` | File and review viewers |
 | `src/plugins/index.ts` | Registers the built-in file viewers |
 
@@ -101,6 +120,8 @@ Where to add UI features:
 - A **page** goes in `src/pages/` with an entry in `routes.tsx`.
 - A **file viewer** is registered in `src/plugins/index.ts` with `registerViewer({ id, title, match, component })`. A viewer receives `{ client, repo, resource, theme }` and touches no global state.
 - A **solver-specific view**, such as lap replay or CFD charts, belongs in that plugin's bundle. Render it with `usePlugin(id)` inside a `PluginBoundary`, and handle the plugin being absent.
+- An **action** on a file, branch, run or similar object goes in its builder in `src/core/actions/`. The row menu, the **⋯** button and the page menu all use that builder. Return items in the order open, copy, compare, change, delete. Leave out what the user may never do, and disable what is unavailable now with a reason.
+- A **list** uses `useListSelection`, `useSort`, `SortHeader` and `useMenu`. `web/e2e/foundationHarness.tsx` is a complete example.
 - **Shared widgets** go in `src/components/`. Adding one to `workbenchHost.ts` makes it part of the plugin API, so keep it compatible.
 - **Server data** should come through `useApiClient()` from `ApiContext` rather than `fetch` in a component, so the feature works cleanly with mocked clients in tests.
 
@@ -121,12 +142,12 @@ Plugin views are not part of this build. They ship prebuilt in each plugin packa
 
 - **Python API tests** build the app with `create_app(ServerSettings(...))` and use FastAPI's `TestClient`. Examples include `tests/integration/test_server_api.py`, `test_plugin_server.py`, `test_workbench_hosted.py`, `test_pulls_and_webhooks.py`, `test_run_history.py` and `test_remote_worker.py`.
 - **Unit tests** are Vitest files (`*.test.ts`) next to the code under `web/src`. Run them with `npm --prefix web test`.
-- **Browser tests** live in `web/e2e/`. `geometry.spec.ts`, `engineering.spec.ts`, `models.spec.ts` and `plugins.spec.ts` run against `vite preview` on port 4173 using inline mocked `/api/*` responses from `reviewFixtures.ts`. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
+- **Browser tests** live in `web/e2e/`. Every spec except the last two below runs against `vite preview` on port 4173 with mocked `/api/*` responses. `hosted.spec.ts` needs `TALOS_E2E_URL` (and optionally `TALOS_E2E_PASSWORD`) pointing at a running accounts-mode server. `standalone.spec.ts` needs `TALOS_STANDALONE_E2E_URL`.
 
 ```bash
 cd web
 npx playwright install --with-deps chromium
-npm run test:e2e -- e2e/geometry.spec.ts e2e/engineering.spec.ts e2e/models.spec.ts e2e/plugins.spec.ts
+npm run test:e2e
 ```
 
 The `workbench-server` CI job shows the full hosted flow without plugins: it builds the container, creates an admin user, pushes and clones a repository, and then runs the hosted and standalone specs. The `workbench` job in `plugins.yml` repeats it with all three plugins.

@@ -1,28 +1,26 @@
-import React, { useCallback, useState } from "react";
-import { Link } from "react-router";
-import { runPath } from "../app/paths";
+import React, { useCallback, useRef, useState } from "react";
 import { usePlugin } from "../app/PluginsContext";
 import { useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { Icon } from "../components/ui/Icon";
 import { RunWorkflowDialog } from "../components/ui/RunWorkflowDialog";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StatusMessage";
+import { RUN_STATES } from "../core/actions/runActions";
+import type { RunRecord } from "../core/api";
+import { useShortcut } from "../core/shortcuts";
 import { useResource } from "../core/useResource";
-
-function fmtDuration(seconds?: number | null): string {
-  if (seconds === null || seconds === undefined) return "—";
-  if (seconds < 1) return `${Math.round(seconds * 1000)} ms`;
-  if (seconds < 60) return `${seconds.toFixed(1)} s`;
-  const mins = Math.floor(seconds / 60);
-  const rem = Math.round(seconds % 60);
-  return `${mins}m ${rem}s`;
-}
+import { filterRuns } from "./lists/columns";
+import { RunTable } from "./lists/RunTable";
 
 export const ActionsPage: React.FC = () => {
   const { client, session } = useSession();
   const { repo, status, canWrite, defaultBranch, version } = useRepo();
   const { CfdStudyDialog } = usePlugin("openfoam");
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialog, setDialog] = useState<{ profile?: string; rev?: string } | null>(null);
+  const [stateFilter, setStateFilter] = useState("");
+  const [filter, setFilter] = useState("");
+  const filterInput = useRef<HTMLInputElement>(null);
+  useShortcut("/", "Filter runs", () => filterInput.current?.focus());
 
   const loadRuns = useCallback(async () => {
     if (!client.listRuns) return { runs: [] };
@@ -31,6 +29,7 @@ export const ActionsPage: React.FC = () => {
 
   const runsRes = useResource(loadRuns, { retainKey: `runs:${repo}`, pollMs: 3000 });
   const runs = runsRes.data?.runs ?? [];
+  const shown = filterRuns(runs, stateFilter, filter);
   const workersCap = session?.capabilities?.workers;
   const dockerCap = session?.capabilities?.docker;
 
@@ -39,22 +38,21 @@ export const ActionsPage: React.FC = () => {
       <div className="gh-page-head">
         <div>
           <h1 className="gh-page-title">Actions</h1>
-          <p className="gh-page-subtitle">
-            {CfdStudyDialog ? "Pipeline executions, CFD studies, and live stage logs." : "Pipeline executions and live stage logs."}
-            {dockerCap?.enabled && dockerCap?.available && (
-              <> · <span className="pill">Local Docker ready</span></>
-            )}
-            {workersCap && workersCap.online > 0 && (
-              <> · <span className="pill pill-accent">{workersCap.online} remote worker(s) online</span></>
-            )}
-          </p>
+          {(Boolean(dockerCap?.enabled && dockerCap?.available) || Boolean(workersCap && workersCap.online > 0)) && (
+            <p className="gh-page-subtitle">
+              {dockerCap?.enabled && dockerCap?.available && <span className="pill">Local Docker ready</span>}{" "}
+              {workersCap && workersCap.online > 0 && (
+                <span className="pill pill-accent">{workersCap.online} remote worker(s) online</span>
+              )}
+            </p>
+          )}
         </div>
         {canWrite && (
           <button
             type="button"
             className="btn btn-primary"
             disabled={!status?.pipeline}
-            onClick={() => setDialogOpen(true)}
+            onClick={() => setDialog({})}
           >
             <Icon name="play" size={14} />
             <span>Run workflow</span>
@@ -84,7 +82,7 @@ export const ActionsPage: React.FC = () => {
           }
           action={
             canWrite && status?.pipeline ? (
-              <button type="button" className="btn btn-primary" onClick={() => setDialogOpen(true)}>
+              <button type="button" className="btn btn-primary" onClick={() => setDialog({})}>
                 <Icon name="play" size={14} />
                 <span>Run workflow</span>
               </button>
@@ -96,55 +94,44 @@ export const ActionsPage: React.FC = () => {
       {runs.length > 0 && (
         <section className="section-panel">
           <div className="section-panel-head">
-            <span className="section-panel-title">Workflow runs ({runs.length})</span>
+            <span className="section-panel-title">
+              Workflow runs ({shown.length === runs.length ? runs.length : `${shown.length} of ${runs.length}`})
+            </span>
             {runsRes.refreshing && <span className="muted">Refreshing…</span>}
+            <div className="gh-page-actions list-toolbar">
+              <select
+                className="ref-select"
+                aria-label="Filter by state"
+                value={stateFilter}
+                onChange={(event) => setStateFilter(event.target.value)}
+              >
+                <option value="">All states</option>
+                {RUN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+              </select>
+              <input
+                ref={filterInput}
+                type="search"
+                className="gh-filter-input"
+                placeholder="Filter runs…"
+                aria-label="Filter runs"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+            </div>
           </div>
-          <div className="table-scroll">
-            <table className="data-table mono">
-              <thead>
-                <tr>
-                  <th className="col-fit">State</th>
-                  <th>Run</th>
-                  <th className="col-fit">Profile</th>
-                  <th className="col-fit">Ref</th>
-                  <th className="col-fit">Actor</th>
-                  <th className="right col-fit">Duration</th>
-                  <th className="right col-fit">ATR (AU)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id}>
-                    <td className="col-fit">
-                      <span className={`pill run-state-pill state-${run.state}`}>
-                        {run.state}
-                      </span>
-                    </td>
-                    <td className="sans-cell">
-                      <Link to={runPath(repo, run.id)} className="table-link">
-                        {run.title || `${run.kind === "study" ? "Study" : "Pipeline"} · ${run.profile}`}
-                      </Link>
-                      <span className="muted mono run-id-sub"> {run.id.slice(0, 8)}</span>
-                    </td>
-                    <td className="col-fit">{run.profile}</td>
-                    <td className="col-fit">{run.branch || (run.rev ? run.rev.slice(0, 8) : "working")}</td>
-                    <td className="col-fit">{run.actor}</td>
-                    <td className="right col-fit">{fmtDuration(run.duration_seconds)}</td>
-                    <td className="right col-fit">
-                      {typeof run.atr_units === "number" ? run.atr_units.toFixed(4) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <RunTable
+            runs={shown}
+            onRunAgain={(run: RunRecord) => setDialog({ profile: run.profile, rev: run.rev || run.branch || undefined })}
+            onChanged={runsRes.reload}
+          />
         </section>
       )}
 
       <RunWorkflowDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        defaultRef={defaultBranch}
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        defaultRef={dialog?.rev ?? defaultBranch}
+        initialProfile={dialog?.profile}
       />
     </div>
   );

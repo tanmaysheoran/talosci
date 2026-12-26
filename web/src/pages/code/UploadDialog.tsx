@@ -4,12 +4,14 @@ import { Icon } from "../../components/ui/Icon";
 import type { ApiClient } from "../../core/api";
 import { ShareOffset } from "../../components/ui/Timestamp";
 import { fromFileList, type StagedUploadFile } from "../../core/dropFiles";
+import { joinPath, trimSlashes } from "../../core/tree";
 import {
   UploadError,
   uploadFilesToRepo,
   type UploadProgress,
   type UploadResponse,
 } from "../../core/upload";
+import { formatBytes } from "./fileTypes";
 
 export interface UploadDialogProps {
   open: boolean;
@@ -24,16 +26,8 @@ export interface UploadDialogProps {
   onUploaded: (response: UploadResponse) => void;
 }
 
-function joinPath(dir: string, rel: string): string {
-  const cleanDir = dir.replace(/^\/+|\/+$/g, "");
-  const cleanRel = rel.replace(/^\/+/, "");
-  return cleanDir ? `${cleanDir}/${cleanRel}` : cleanRel;
-}
-
-function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function uploadPath(folder: string, relative: string): string {
+  return joinPath(trimSlashes(folder), relative.replace(/^\/+/, ""));
 }
 
 export const UploadDialog: React.FC<UploadDialogProps> = ({
@@ -101,7 +95,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
     const list: string[] = [];
     for (const item of files) {
       if (extractZip && item.path.toLowerCase().endsWith(".zip")) continue;
-      const full = joinPath(targetDir, item.path);
+      const full = uploadPath(targetDir, item.path);
       if (existingPaths.has(full)) list.push(full);
     }
     return list;
@@ -242,7 +236,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
           </button>
           {files.length > 0 && (
             <span className="muted mono upload-summary">
-              {files.length} file{files.length === 1 ? "" : "s"} · {fmtSize(totalBytes)}
+              {files.length} file{files.length === 1 ? "" : "s"} · {formatBytes(totalBytes)}
             </span>
           )}
         </div>
@@ -250,7 +244,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
         {files.length > 0 && (
           <div className="upload-file-list">
             {files.slice(0, 40).map((item) => {
-              const full = joinPath(targetDir, item.path);
+              const full = uploadPath(targetDir, item.path);
               const isConflict = !replace && existingPaths.has(full);
               return (
                 <div key={item.path} className="upload-file-row">
@@ -258,7 +252,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
                     {full}
                     {isConflict && <span className="pill run-state-pill state-warn">exists</span>}
                   </span>
-                  <span className="muted mono">{fmtSize(item.file.size)}</span>
+                  <span className="muted mono">{formatBytes(item.file.size)}</span>
                   <button
                     type="button"
                     className="btn btn-sm"

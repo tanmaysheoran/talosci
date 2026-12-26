@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { runPath } from "../../app/paths";
 import { useRepo } from "../../app/RepoContext";
@@ -10,12 +10,17 @@ export const RunWorkflowDialog: React.FC<{
   open: boolean;
   onClose: () => void;
   defaultRef?: string;
-}> = ({ open, onClose, defaultRef }) => {
+  initialProfile?: string;
+}> = ({ open, onClose, defaultRef, initialProfile }) => {
   const { client, mode } = useSession();
   const { repo, status, snapshots, branches, defaultBranch, refresh } = useRepo();
   const navigate = useNavigate();
 
-  const profiles = status?.pipeline?.profiles?.length ? status.pipeline.profiles : ["fast"];
+  const configured = status?.pipeline?.profiles;
+  const profiles = useMemo(() => {
+    const names = configured?.length ? configured : ["fast"];
+    return initialProfile && !names.includes(initialProfile) ? [...names, initialProfile] : names;
+  }, [configured, initialProfile]);
   const defaultProfile = profiles.includes("fast") ? "fast" : profiles[0];
   const [profile, setProfile] = useState(defaultProfile);
   const [rev, setRev] = useState(defaultRef || defaultBranch);
@@ -26,11 +31,13 @@ export const RunWorkflowDialog: React.FC<{
 
   useEffect(() => {
     if (open) {
-      setProfile((prev) => (profiles.includes(prev) ? prev : defaultProfile));
+      setProfile((prev) => initialProfile ?? (profiles.includes(prev) ? prev : defaultProfile));
+      setCommitOutputs(false);
+      setCommitMessage("");
       setRev(defaultRef || defaultBranch);
       setError("");
     }
-  }, [open, defaultRef, defaultBranch, profiles, defaultProfile]);
+  }, [open, defaultRef, defaultBranch, profiles, defaultProfile, initialProfile]);
 
   const isBranch = branches.some((b) => b.name === rev) || rev === "HEAD";
   const canCommit = isBranch && Boolean(status?.status.head_snapshot);

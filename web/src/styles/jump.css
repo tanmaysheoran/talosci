@@ -1,0 +1,157 @@
+.jump-hint {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xs);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.jump-menu {
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 12.5px;
+}
+
+.jump-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+a.jump-option,
+a.jump-option:hover {
+  text-decoration: none;
+}
+
+.jump-option[aria-selected="true"] {
+  background: var(--bg-row-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.jump-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jump-label.mono {
+  font-size: 12px;
+}
+
+.jump-detail {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+
+.shortcut-table td {
+  padding-block: 4px;
+}
+
+.shortcut-table td:first-child {
+  width: 190px;
+  white-space: nowrap;
+}
+
+.shortcut-table kbd {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.shortcut-table + .shortcut-table {
+  margin-top: 12px;
+}
+
+.param-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.param-sort select {
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg-control);
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.param-group-bar {
+  display: flex;
+  align-items: center;
+  padding-right: 14px;
+  background: var(--bg-panel);
+}
+
+.param-group-bar:has([aria-expanded="true"]) {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.param-group-bar > .param-group-head {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.param-table .param-row > td.param-col-key {
+  position: relative;
+  padding-right: 34px;
+}
+
+.param-row .param-key {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.param-row .menu-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  margin-top: -11px;
+}
+
+.param-group-bar .param-group-meta {
+  flex-shrink: 0;
+  max-width: 55%;
+}
+
+.gate-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (pointer: coarse) {
+  .param-row .menu-button {
+    margin-top: -18px;
+    right: 0;
+  }
+
+  .param-table .param-row > td.param-col-key {
+    padding-right: 38px;
+  }
+
+  .jump-hint {
+    display: none;
+  }
+
+  .jump-option {
+    min-height: 36px;
+  }
+}

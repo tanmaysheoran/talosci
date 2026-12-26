@@ -6,11 +6,20 @@ import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
 import { useTheme } from "../../app/ThemeContext";
 import { Icon } from "../../components/ui/Icon";
+import { MenuButton } from "../../components/ui/Menu";
 import { PluginBoundary } from "../../components/ui/PluginBoundary";
+import type { FileAccess } from "../../core/actions/fileActions";
 import { usesFormatPreview } from "../../core/formatPreview";
-import { pathBreadcrumbs } from "../../core/tree";
+import { useShortcut } from "../../core/shortcuts";
+import { baseName, parentFolder } from "../../core/tree";
 import { FileTab } from "../../viewers/files/FileTab";
 import { ModelPage } from "./ModelPage";
+import { PathBreadcrumbs } from "./PathBreadcrumbs";
+import { useBranchAccess } from "./useBranchAccess";
+import { useFileActions } from "./useFileActions";
+import { useSnapshotTree } from "./useSnapshotTree";
+
+const EDITING: FileAccess = { state: "blocked", reason: "Commit or cancel your edit first." };
 
 export const BlobPage: React.FC = () => {
   const { client, session, mode } = useSession();
@@ -19,7 +28,7 @@ export const BlobPage: React.FC = () => {
   const { TrackVehiclePreview } = usePlugin("lapsim");
   const navigate = useNavigate();
   const params = useParams();
-  const [, setDirty] = useState(false);
+  const [editedPath, setEditedPath] = useState("");
   const [rawView, setRawView] = useState(false);
 
   const splat = params["*"] ?? "";
@@ -28,7 +37,6 @@ export const BlobPage: React.FC = () => {
     [splat, branchNames],
   );
   const activeRef = ref || defaultBranch || "HEAD";
-  const crumbs = pathBreadcrumbs(path);
   const lowerPath = path.toLowerCase();
   const isCadModel =
     lowerPath.endsWith(".stl") ||
@@ -38,6 +46,20 @@ export const BlobPage: React.FC = () => {
     lowerPath.endsWith(".igs");
   const downloadHref = client.fileUrl ? client.fileUrl(repo, activeRef, path) : undefined;
 
+  const { tree } = useSnapshotTree(activeRef);
+  const { branch, access } = useBranchAccess(activeRef, tree?.rev);
+  const actions = useFileActions({
+    rev: activeRef,
+    branch,
+    access: editedPath === path && access.state === "write" ? EDITING : access,
+    tree,
+    folder: parentFolder(path),
+    onCommitted: ({ to, folder }) =>
+      void navigate(to ? blobPath(repo, activeRef, to) : treePath(repo, activeRef, folder), { replace: true }),
+  });
+  useShortcut("f2", "Rename or move file", () => actions.run([path], ["rename"]), access.state !== "none");
+  useShortcut("delete", "Delete file", () => actions.run([path], ["delete"]), access.state !== "none");
+
   const isLapSimAsset =
     lowerPath.endsWith("vehicle.yaml") ||
     lowerPath.endsWith("vehicle.yml") ||
@@ -46,23 +68,7 @@ export const BlobPage: React.FC = () => {
   return (
     <div className="page-container gh-page">
       <div className="blob-header">
-        <nav className="breadcrumbs" aria-label="File path">
-          <Link to={treePath(repo, activeRef)} className="crumb-link mono">
-            {repo}
-          </Link>
-          {crumbs.map((crumb, idx) => (
-            <React.Fragment key={crumb.path}>
-              <span className="crumb-sep" aria-hidden="true">/</span>
-              {idx === crumbs.length - 1 ? (
-                <span className="crumb-current mono">{crumb.name}</span>
-              ) : (
-                <Link to={treePath(repo, activeRef, crumb.path)} className="crumb-link mono">
-                  {crumb.name}
-                </Link>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
+        <PathBreadcrumbs label="File path" repo={repo} rev={activeRef} path={path} />
 
         <div className="blob-header-actions">
           <span className="pill mono">{activeRef.length === 64 ? activeRef.slice(0, 10) : activeRef}</span>
@@ -85,7 +91,7 @@ export const BlobPage: React.FC = () => {
             </div>
           )}
           {!isCadModel && !(client.formatReport && usesFormatPreview(path)) && downloadHref && (
-            <a href={downloadHref} download={crumbs[crumbs.length - 1]?.name} className="btn btn-sm">
+            <a href={downloadHref} download={baseName(path)} className="btn btn-sm">
               <Icon name="download" size={14} />
               <span>Download</span>
             </a>
@@ -96,6 +102,7 @@ export const BlobPage: React.FC = () => {
           >
             History
           </Link>
+          <MenuButton label="File actions" build={() => actions.menu([path])} />
         </div>
       </div>
 
@@ -110,6 +117,7 @@ export const BlobPage: React.FC = () => {
           )}
           <section className="section-panel blob-panel">
             <FileTab
+              key={path}
               client={client}
               repo={repo}
               theme={theme}
@@ -123,11 +131,12 @@ export const BlobPage: React.FC = () => {
               role={role}
               refreshMetadata={refresh}
               openFile={(nextRev, nextPath) => void navigate(blobPath(repo, nextRev, nextPath))}
-              onDirty={setDirty}
+              onDirty={(changed) => setEditedPath(changed ? path : "")}
             />
           </section>
         </>
       )}
+      {actions.dialog}
     </div>
   );
 };

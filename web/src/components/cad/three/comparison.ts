@@ -1,6 +1,8 @@
 import type * as THREE from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { frameModel, presetPosition, type CameraPreset, type FramedContext, type StudioLights } from "./studio";
+import type { ModelCompareMode } from "../ModelCompareViewport";
+import { frameModel, type FramedContext, type PaneRect, type StudioLights } from "./studio";
+import { presetPosition, type CameraPreset } from "./views";
 
 export interface ProbeInfo {
   x: number;
@@ -57,11 +59,34 @@ export interface CompareSceneCtx {
 
 export type ComparisonCamera = FramedContext & Pick<CompareSceneCtx, "presetView">;
 
-const PRESETS: CameraPreset[] = ["iso", "front", "rear", "side", "top"];
+const PRESETS: CameraPreset[] = ["iso", "front", "back", "left", "right", "top", "bottom"];
 const VIEW_TOLERANCE = 0.01;
 
 export function comparisonPaneAspect(width: number, height: number, split: boolean): number {
   return Math.max(split ? Math.floor(width / 2) : width, 1) / Math.max(height, 1);
+}
+
+export interface ComparisonLayout {
+  mode: ModelCompareMode;
+  hasBase: boolean;
+  hasHead: boolean;
+  swipe: number;
+  onion: number;
+}
+
+export function comparisonPane(
+  x: number, rect: PaneRect, { mode, hasBase, hasHead, swipe, onion }: ComparisonLayout,
+): { model: "base" | "head"; rect: PaneRect } {
+  if (!hasBase || !hasHead) return { model: hasHead ? "head" : "base", rect };
+  const { left, top, width, height } = rect;
+  if (mode === "side") {
+    const half = Math.floor(width / 2);
+    return x < left + half
+      ? { model: "base", rect: { left, top, width: half, height } }
+      : { model: "head", rect: { left: left + half, top, width: width - half, height } };
+  }
+  const showsBase = mode === "swipe" ? x < left + swipe * width : mode === "onion" && onion < 0.5;
+  return { model: showsBase ? "base" : "head", rect };
 }
 
 function destination({ animTarget, camera, controls }: ComparisonCamera) {

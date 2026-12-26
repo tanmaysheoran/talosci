@@ -5,9 +5,9 @@ import type { PreviewMeshData } from "../../types";
 import { buildBufferGeometry,sourceColorAttribute } from "./three/meshGeometry";
 import {
 createStudioGrid,
-disposeGroup,
-type CameraPreset
+disposeGroup
 } from "./three/studio";
+import type { CameraPreset } from "./three/views";
 import { frameComparison,type CompareSceneCtx } from "./three/comparison";
 
 interface Options {

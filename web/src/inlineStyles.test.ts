@@ -4,7 +4,6 @@ const MAX_INLINE_STYLES: Record<string, number> = {
   "components/charts/DagGraph.tsx": 19,
   "components/cad/Viewport3D.tsx": 5,
   "pages/AuditLedgerPage.tsx": 15,
-  "pages/BranchesPage.tsx": 16,
   "pages/DiffReviewPage.tsx": 2,
 };
 
@@ -31,6 +30,6 @@ describe("inline styles ratchet", () => {
 
     expect(Object.keys(sources).length).toBeGreaterThan(20);
     expect(violations).toEqual([]);
-    expect(total).toBeLessThanOrEqual(59);
+    expect(total).toBeLessThanOrEqual(43);
   });
 });

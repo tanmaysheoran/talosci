@@ -4,16 +4,24 @@ modules:
   examples/workbench-plugin/MeshNotesViewer.tsx: {"symbols": ["MeshNotesViewer", "registerMeshNotes"]}
   examples/workbench-plugin/mesh_notes.py: {"symbols": ["run"]}
   tests/test_model_file_kinds.py: {"symbols": ["test_model_kinds", "test_native_files_stay_out_of_the_text_editor", "test_other_files_are_still_classified_by_content"]}
-  web/e2e/engineering-error.spec.ts: {"symbols": ["HASH", "PIN", "openFailedScene", "paintedWidth", "path"]}
-  web/e2e/engineering.spec.ts: {"symbols": ["HASH", "HEIGHT", "NATIVE_FORMATS", "PIN", "WIDTH", "axis", "colorDistance", "companion", "originalError", "paintedPixels", "report", "scene", "serveEngineering", "surfacePixels", "surfacePixels.sample"]}
+  web/e2e/engineering-error.spec.ts: {"symbols": ["HASH", "PIN", "openFailedScene", "paintedWidth", "partRow", "path"]}
+  web/e2e/engineering.spec.ts: {"symbols": ["HASH", "HEIGHT", "NATIVE_FORMATS", "PIN", "WIDTH", "axis", "colorDistance", "companion", "originalError", "paintedPixels", "partRow", "report", "scene", "serveEngineering", "surfacePixels", "surfacePixels.sample"]}
   web/e2e/engineeringFixtures.ts: {"symbols": ["Triple", "boxGlbWithoutNormals", "boxMesh", "concat", "packGlb", "padded", "previewPng", "texturedGlb"]}
-  web/e2e/geometry.spec.ts: {"symbols": ["MAIN_PIN", "ORIGINAL", "ROWS", "TOPIC_PIN", "binary", "blueExtents", "height", "opening", "originalSheet", "release", "serveLive", "tierMesh", "tierOf"]}
+  web/e2e/files.spec.ts: {"symbols": ["Change", "Entry", "HASH", "NEXT_SHA", "Options", "PATHS", "clipboard", "drop", "item", "labels", "menu", "openRepo", "openRepo.withTip", "order", "release", "rightClick", "row", "size", "sizeOf", "status"]}
+  web/e2e/foundation.spec.ts: {"symbols": ["harness", "inside", "item", "log", "menu", "names", "reachedPage", "row", "selected", "text"]}
+  web/e2e/foundationHarness.tsx: {"symbols": ["FILES", "Workbench", "Workbench.remove", "Workbench.rename", "Workbench.rowMenu"]}
+  web/e2e/geometry.spec.ts: {"symbols": ["BLUE_SHEET", "MAIN_PIN", "ORIGINAL", "ROWS", "TOPIC_PIN", "binary", "blueExtents", "height", "opening", "originalSheet", "release", "serveLive", "tierMesh", "tierOf"]}
   web/e2e/hosted.spec.ts: {"symbols": ["createProject", "password", "requireStarter", "server", "signIn"]}
+  web/e2e/jump.spec.ts: {"symbols": ["PATHS", "box", "open", "results", "selected"]}
+  web/e2e/lists.spec.ts: {"symbols": ["basePull", "baseRun", "ids", "item", "mock", "mock.json", "projects", "rows", "shots", "snapshot", "theme"]}
   web/e2e/models.spec.ts: {"symbols": ["serveModels"]}
   web/e2e/plugins.spec.ts: {"symbols": ["lapsim", "replayModule", "serve", "session", "validity"]}
-  web/e2e/project-actions.spec.ts: {"symbols": ["mockWorkbench", "mode", "projectRows"]}
+  web/e2e/project-actions.spec.ts: {"symbols": ["chooseAction", "menuItem", "mockWorkbench", "mode", "projectRow", "projectRows"]}
+  web/e2e/refs.spec.ts: {"symbols": ["Options", "branchRow", "history", "id", "item", "lastSegment", "mockRefs", "mockRefs.json", "open", "row", "snapshot"]}
+  web/e2e/review-rows.spec.ts: {"symbols": ["clipboard", "diff", "items", "keys", "open", "row"]}
   web/e2e/reviewFixtures.ts: {"symbols": ["BASE_SHA", "EMPTY_GATES", "HEAD_SHA", "MockRepoOptions", "PRIMARY_MESH", "TIMESTAMP", "branches", "meshDiff", "mockRepoRoutes", "reviewDiff", "reviewSnapshots", "reviewStatus", "snapshotRecord"]}
-  web/e2e/standalone.spec.ts: {"symbols": ["createProject", "server"]}
+  web/e2e/scene-parts.spec.ts: {"symbols": ["BLUE", "Box", "GEARBOX", "GREEN", "HASH", "ON_GROUND", "PATH", "PIN", "RED", "assembly", "columns", "grid", "menuItem", "names", "openScene", "ready", "row"]}
+  web/e2e/standalone.spec.ts: {"symbols": ["chooseRowAction", "createProject", "server"]}
   web/e2e/workspace.ts: {"symbols": ["installedPlugins", "repoTabs", "selectCompareMode", "selectRepoTab"]}
   web/index.html: {"symbols": []}
   web/playwright.config.ts: {"symbols": ["externalServer", "staticUrl"]}
@@ -30,56 +38,105 @@ modules:
   web/src/app/plugins.test.ts: {"symbols": ["diff", "newProject", "render", "snapshot", "summary"]}
   web/src/app/routes.tsx: {"symbols": ["routes"]}
   web/src/app/workbenchHost.ts: {"symbols": ["host", "installWorkbenchHost"]}
+  web/src/components/cad/CameraBar.tsx: {"symbols": ["BUTTONS", "CameraBar"]}
+  web/src/components/cad/Legends.tsx: {"symbols": ["DeviationLegend", "FieldLegend", "Legend", "formatLimit"]}
   web/src/components/cad/ModelCompareViewport.css: {"symbols": []}
-  web/src/components/cad/ModelCompareViewport.tsx: {"symbols": ["MODES", "ModelCompareMode", "ModelCompareViewport", "ModelCompareViewport.onSwipeKeyDown", "ModelCompareViewport.onSwipePointerDown", "ModelCompareViewport.onSwipePointerMove", "ModelCompareViewport.onViewportKeyDown", "ModelCompareViewport.updateSwipeFromClientX", "ModelCompareViewportProps", "PRESETS"]}
+  web/src/components/cad/ModelCompareViewport.tsx: {"symbols": ["MODES", "ModelCompareMode", "ModelCompareViewport", "ModelCompareViewport.onSwipeKeyDown", "ModelCompareViewport.onSwipePointerDown", "ModelCompareViewport.onSwipePointerMove", "ModelCompareViewport.updateSwipeFromClientX", "ModelCompareViewportProps"]}
   web/src/components/cad/PreviewControls.tsx: {"symbols": ["DETAILS", "EmptyViewport", "PreviewDetailControl", "PreviewProgress", "SURFACE_COLORS", "Segments", "SurfaceColor", "SurfaceColorControl"]}
   web/src/components/cad/Viewport3D.css: {"symbols": []}
-  web/src/components/cad/Viewport3D.tsx: {"symbols": ["CadScene", "DisplayMode", "ProbeInfo", "Viewport3D", "Viewport3D.coordinate", "Viewport3D.onViewportKeyDown", "Viewport3DProps", "formatLimit"]}
+  web/src/components/cad/Viewport3D.tsx: {"symbols": ["DisplayMode", "Viewport3D", "Viewport3DProps"]}
   web/src/components/cad/previewControls.test.ts: {"symbols": ["control", "empty", "progress"]}
+  web/src/components/cad/three/cadScene.ts: {"symbols": ["CadScene", "ProbeInfo", "probedSurface"]}
   web/src/components/cad/three/comparison.test.ts: {"symbols": ["FULL", "PRESETS", "SPLIT", "bounds", "context", "expectPreset", "extent"]}
-  web/src/components/cad/three/comparison.ts: {"symbols": ["AnimTarget", "CompareSceneCtx", "ComparisonCamera", "PRESETS", "PresetView", "ProbeInfo", "VIEW_TOLERANCE", "applyPaneAspect", "comparisonPaneAspect", "currentPreset", "currentPreset.matches", "destination", "fitPreset", "frameComparison", "rememberPreset", "setAspect"]}
+  web/src/components/cad/three/comparison.ts: {"symbols": ["AnimTarget", "CompareSceneCtx", "ComparisonCamera", "ComparisonLayout", "PRESETS", "PresetView", "ProbeInfo", "VIEW_TOLERANCE", "applyPaneAspect", "comparisonPane", "comparisonPaneAspect", "currentPreset", "currentPreset.matches", "destination", "fitPreset", "frameComparison", "rememberPreset", "setAspect"]}
   web/src/components/cad/three/deviation.ts: {"symbols": ["DEVIATION_STOPS", "NearestSample", "NearestSample.deviation", "NearestSample.near", "Rgb", "Samples", "VertexLookup", "VertexLookup.find", "VertexLookup.has", "deviationColors", "deviationToRgb", "paintDeviations", "quantize", "vertexDeviations"]}
   web/src/components/cad/three/meshGeometry.ts: {"symbols": ["FieldPalette", "MISSING_VALUE_RGB", "SRGB_STEPS", "applySurfaceColor", "buildBufferGeometry", "buildBufferGeometry.floats", "buildScalarFieldGeometry", "linearTable", "mergeLimits", "mergeLimits.pick", "scalarFieldToRgb", "sourceColorAttribute"]}
-  web/src/components/cad/three/studio.ts: {"symbols": ["CameraAnimTarget", "CameraPreset", "CameraRigContext", "DIRECTIONS", "FramedContext", "IMMEDIATE_PROBE_INDICES", "StudioLights", "ViewportRig", "addStudioLights", "animateCameraTo", "createBoxWireframe", "createProbeScheduler", "createProbeScheduler.cancel", "createProbeScheduler.move", "createStudioGrid", "createViewportRig", "disposeGroup", "faceAverage", "frameModel", "handleViewportKey", "presetPosition", "raycastMesh", "stepCameraAnim", "updateStudioLights"]}
+  web/src/components/cad/three/studio.ts: {"symbols": ["CameraAnimTarget", "CameraRigContext", "FramedContext", "IMMEDIATE_PROBE_INDICES", "PaneRect", "StudioLights", "ViewportRig", "addStudioLights", "animateCameraTo", "createBoxWireframe", "createProbeScheduler", "createProbeScheduler.cancel", "createProbeScheduler.move", "createStudioGrid", "createViewportRig", "disposeGroup", "faceAverage", "frameModel", "pointer", "raycastMesh", "raycaster", "stepCameraAnim", "updateStudioLights"]}
   web/src/components/cad/three/surface.test.ts: {"symbols": ["GREY", "box", "context", "diff", "field"]}
+  web/src/components/cad/three/views.ts: {"symbols": ["CameraPreset", "FIT_MARGIN", "MODEL_VIEWS", "POLE_OFFSET", "SCENE_VIEWS", "ViewDirections", "Z_UP_POLES", "currentDirection", "fitDistance", "fittedPosition", "presetPosition", "viewDirection"]}
   web/src/components/cad/useCadDisplay.ts: {"symbols": ["Options", "useCadDisplay"]}
   web/src/components/cad/useCadGeometry.ts: {"symbols": ["BASE_AMBER", "Options", "useCadGeometry"]}
-  web/src/components/cad/useCadScene.ts: {"symbols": ["Options", "useCadScene", "useCadScene.activeMesh", "useCadScene.onClick", "useCadScene.onControlStart", "useCadScene.onDblClick", "useCadScene.onPointerDown", "useCadScene.onPointerLeave", "useCadScene.onPointerUp", "useCadScene.probeAt", "useCadScene.renderLoop"]}
+  web/src/components/cad/useCadScene.ts: {"symbols": ["Options", "useCadScene", "useCadScene.activeMesh", "useCadScene.hitSurface", "useCadScene.onClick", "useCadScene.onControlStart", "useCadScene.onDblClick", "useCadScene.onPointerDown", "useCadScene.onPointerLeave", "useCadScene.onPointerUp", "useCadScene.probeAt", "useCadScene.renderLoop"]}
   web/src/components/cad/useComparisonDisplay.ts: {"symbols": ["Options", "setOpacity", "useComparisonDisplay"]}
   web/src/components/cad/useComparisonGeometry.ts: {"symbols": ["Options", "useComparisonGeometry"]}
   web/src/components/cad/useComparisonScene.ts: {"symbols": ["Options", "useComparisonScene", "useComparisonScene.isSplit", "useComparisonScene.onControlStart", "useComparisonScene.onDblClick", "useComparisonScene.onPointerDown", "useComparisonScene.onPointerLeave", "useComparisonScene.onPointerUp", "useComparisonScene.probeAt", "useComparisonScene.renderLoop", "useComparisonScene.renderLoop.renderView"]}
+  web/src/components/cad/useViewportControls.ts: {"symbols": ["Options", "useViewportControls", "useViewportControls.buildMenu", "useViewportControls.fit", "useViewportControls.onKeyDown", "useViewportControls.reset"]}
+  web/src/components/cad/viewMenu.ts: {"symbols": ["CoordinateFormat", "DisplayToggle", "Point", "VIEWS", "ViewActions", "coordinateText", "coordinateValues", "displayItems", "pinPoint", "pointItems", "viewCommands", "viewItems"]}
+  web/src/components/cad/viewportClicks.ts: {"symbols": ["CLICK_TOLERANCE", "ClickHandlers", "PointerInput", "Press", "ViewportPoint", "centerOf", "createClickTracker", "createClickTracker.cancel", "createClickTracker.down", "createClickTracker.forget", "createClickTracker.menu", "createClickTracker.move", "createClickTracker.up", "trackClicks", "trackClicks.onContextMenu", "useViewportClicks"]}
+  web/src/components/cad/viewportControls.test.ts: {"symbols": ["at", "look", "pane", "press", "run", "tracker"]}
+  web/src/components/cad/viewportKeys.ts: {"symbols": ["COMMAND_KEYS", "FACING", "KeyPress", "LETTERS", "ViewportCommand", "ViewportCommands", "runViewportKey", "viewportCommand"]}
   web/src/components/charts/DagGraph.tsx: {"symbols": ["DagGraph", "DagGraphProps"]}
   web/src/components/diff/GateStatus.tsx: {"symbols": ["GateStatus", "GateSummaryStatus"]}
   web/src/components/diff/GridCharts.tsx: {"symbols": ["GridExplorerCard", "GridExplorerCardProps", "GridProfileChart", "GridProfileChart.xForRow", "GridProfileChart.yForDelta", "GridProfileChart.yForVal", "GridProfileChartProps", "GridVisualPanel", "GridVisualPanelProps"]}
   web/src/components/diff/ParameterCharts.tsx: {"symbols": ["GridDiffEntry", "ImpactItem", "ParameterImpactChart", "ParameterImpactChartProps", "RecordsSeriesChart", "RecordsSeriesChart.xAt", "RecordsSeriesChart.yAt", "RecordsSeriesChartProps", "VectorSparkline", "extractParameterImpact", "extractParameterImpact.disambiguate", "extractParameterImpact.processList", "gridMean", "hasVisualParameterData"]}
-  web/src/components/diff/ParameterDiffTable.tsx: {"symbols": ["FileGroupProps", "FileParamGroup", "ParameterDiffSection", "ParameterDiffSection.handleSelectImpact", "ParameterDiffSection.isGroupOpen", "ParameterDiffSection.toggleAll", "ParameterDiffSection.toggleGroup", "ParameterDiffSectionProps"]}
-  web/src/components/diff/ParameterRow.tsx: {"symbols": ["ChangeGutter", "DeltaBar", "DeltaBarProps", "GridDiffRow", "GridDiffRow.handleToggle", "GridThumbnail", "ParamRow", "ParamRowProps", "RecordsDiffRow", "ScalarDiffRow", "StructuredDiffRow", "VectorDiffRow", "displayParamLabel"]}
+  web/src/components/diff/ParameterDiffTable.tsx: {"symbols": ["ParameterDiffSection", "ParameterDiffSection.changeOrder", "ParameterDiffSection.groupMenu", "ParameterDiffSection.handleSelectImpact", "ParameterDiffSection.isGroupOpen", "ParameterDiffSection.toggleAll", "ParameterDiffSection.toggleGroup", "ParameterDiffSectionProps"]}
+  web/src/components/diff/ParameterFileGroup.tsx: {"symbols": ["FileGroupProps", "FileParamGroup"]}
+  web/src/components/diff/ParameterRow.tsx: {"symbols": ["DeltaBar", "DeltaBarProps", "GridDiffRow", "GridDiffRow.handleToggle", "GridThumbnail", "ParamRow", "ScalarDiffRow", "VectorDiffRow"]}
+  web/src/components/diff/ParameterRowParts.tsx: {"symbols": ["KeyCell", "ParamRowFrame", "ParamRowProps", "RowAccess", "displayParamLabel"]}
+  web/src/components/diff/ParameterStructuredRows.tsx: {"symbols": ["RecordsDiffRow", "StructuredDiffRow"]}
   web/src/components/diff/ParameterValue.test.ts: {"symbols": []}
   web/src/components/diff/ParameterValue.tsx: {"symbols": ["NumericGridTable", "ParameterValue", "RecordArrayTable", "StructuredBody", "formatScalar", "formatSigned", "gridRange", "isNumericGrid", "isNumericVector", "isRecordArray", "isStructuredValue", "parseStructuredText", "pythonLiteralToJson", "recordColumns", "summarizeValue", "vectorRange"]}
   web/src/components/diff/ReportModal.tsx: {"symbols": ["ReportModal", "ReportModalProps", "ReportViewer", "ReportViewer.download", "ReportViewerProps"]}
   web/src/components/diff/parameterCharts.test.ts: {"symbols": []}
   web/src/components/diff/parameterDiff.test.ts: {"symbols": ["makeDiff"]}
   web/src/components/diff/parameterDiff.ts: {"symbols": ["ParamRowKind", "PrefixGroup", "PrefixGroupRow", "RecordCellDiff", "barFraction", "classify", "diffRecords", "filterDiffs", "formatPair", "formatPct", "gridDelta", "groupByPrefix", "isNegligible", "largestPctDiff", "splitFiles", "tintBucket", "tintClass"]}
-  web/src/components/ui/Dialog.tsx: {"symbols": ["ConfirmContext", "ConfirmFn", "ConfirmOptions", "ConfirmProvider", "Dialog", "Dialog.onKeyDown", "DialogProps", "useConfirm"]}
+  web/src/components/diff/parameterOrder.test.ts: {"symbols": ["change", "files", "keys"]}
+  web/src/components/diff/parameterOrder.ts: {"symbols": ["KEY", "OrderedFile", "PARAM_ORDERS", "ParamOrder", "groupsFor", "largest", "loadParamOrder", "magnitude", "orderFiles", "rowId", "saveParamOrder", "stepChange"]}
+  web/src/components/diff/useParameterRows.ts: {"symbols": ["useParameterRows", "useParameterRows.move", "useParameterRows.reveal", "useParameterRows.rowElement", "useParameterRows.rowMenu"]}
+  web/src/components/ui/Dialog.tsx: {"symbols": ["ConfirmContext", "ConfirmFn", "ConfirmOptions", "ConfirmProvider", "Dialog", "DialogProps", "useConfirm"]}
+  web/src/components/ui/FormDialog.test.ts: {"symbols": []}
+  web/src/components/ui/FormDialog.tsx: {"symbols": ["FormDialogContext", "FormDialogOptions", "FormDialogProvider", "FormField", "OpenFormDialog", "PendingForm", "PendingFormDialog", "PendingFormDialog.cancel", "PendingFormDialog.focusField", "PendingFormDialog.submit", "initialValues", "missingField", "stemRange", "useFormDialog"]}
   web/src/components/ui/Icon.tsx: {"symbols": ["Icon", "IconName", "paths"]}
   web/src/components/ui/MarkdownDocument.tsx: {"symbols": ["MarkdownDocument", "buildComponents"]}
+  web/src/components/ui/Menu.tsx: {"symbols": ["ActiveMenu", "MenuApi", "MenuApi.contextMenuHandler", "MenuApi.openAt", "MenuApi.openFrom", "MenuButton", "MenuContext", "MenuContextValue", "MenuContextValue.toggleFrom", "MenuProvider", "MenuProvider.remember", "MenuProvider.report", "MenuRequest", "MenuSurface", "MenuSurface.focusAt", "MenuSurface.leave", "MenuSurface.onKeyDown", "MenuSurface.outside", "MenuSurface.rows", "TYPE_AHEAD_MS", "boxOf", "openedByKeyboard", "selectedTextIn", "useMenu", "useMenuContext"]}
+  web/src/components/ui/Notice.test.ts: {"symbols": ["show"]}
+  web/src/components/ui/Notice.tsx: {"symbols": ["INFO_MS", "NoticeContext", "NoticeEntry", "NoticeEvent", "NoticeLine", "NoticeOptions", "NoticeProvider", "NoticeState", "Notify", "noticeReducer", "useNotice"]}
   web/src/components/ui/PluginBoundary.tsx: {"symbols": ["PluginBoundary", "PluginBoundary.getDerivedStateFromError", "PluginBoundary.render", "PluginBoundaryProps"]}
   web/src/components/ui/RefPicker.tsx: {"symbols": ["RefPicker"]}
   web/src/components/ui/ResizeHandle.tsx: {"symbols": ["ResizeHandle", "ResizeHandle.endDrag", "ResizeHandle.onPointerDown", "ResizeHandle.onPointerMove", "ResizeHandleProps"]}
   web/src/components/ui/RunWorkflowDialog.tsx: {"symbols": ["RunWorkflowDialog", "RunWorkflowDialog.handleSubmit"]}
+  web/src/components/ui/SortHeader.tsx: {"symbols": ["SortHeader", "SortHeaderProps"]}
   web/src/components/ui/StatusMessage.tsx: {"symbols": ["EmptyState", "ErrorState", "LoadingState"]}
   web/src/components/ui/Timestamp.tsx: {"symbols": ["ShareOffset", "TimeViewPicker", "Timestamp"]}
   web/src/core/ApiContext.ts: {"symbols": ["ApiContext", "useApiClient"]}
+  web/src/core/actions/branchActions.test.ts: {"symbols": ["branch", "commands", "find", "permissions", "shape", "times"]}
+  web/src/core/actions/branchActions.ts: {"symbols": ["BranchCommands", "BranchPermissions", "branchComparison", "branchMenu", "defaultBranchOrder", "defaultBranchOrder.rank", "isProtectedBranch", "mergeTargets"]}
+  web/src/core/actions/commitActions.test.ts: {"symbols": ["commands", "commit", "permissions", "select", "shape"]}
+  web/src/core/actions/commitActions.ts: {"symbols": ["CommitCommands", "RefCommands", "RefPermissions", "commitMenu", "commitTsv"]}
+  web/src/core/actions/fileActions.test.ts: {"symbols": ["commands", "context", "entry", "file", "find", "folder", "labels", "remove", "rename", "shape"]}
+  web/src/core/actions/fileActions.ts: {"symbols": ["Act", "DOWNLOAD_LIMIT", "FileAccess", "FileCommands", "FileLockInfo", "FileMenuContext", "FolderCommands", "changeBlocked", "deleteAction", "fileMenu", "filesOf", "folderMenu", "lockActions", "lockActions.label", "lockActions.tooMany", "severalMenu"]}
+  web/src/core/actions/fileChanges.test.ts: {"symbols": ["cad", "entries", "entry", "file"]}
+  web/src/core/actions/fileChanges.ts: {"symbols": ["CHANGE_LIMIT", "FileChange", "FileMove", "FileTarget", "RESERVED_SEGMENTS", "checkFolderFree", "checkMoves", "cleanPath", "commitScope", "copyChanges", "copyName", "countLabel", "deleteChanges", "deleteMessage", "destination", "moveChanges", "moveMessage", "movesInto", "plural", "renameMessage", "renameMoves", "subject"]}
+  web/src/core/actions/lockActions.test.ts: {"symbols": ["commands", "lock", "shape", "writer"]}
+  web/src/core/actions/lockActions.ts: {"symbols": ["FileLock", "LockCommands", "LockPermissions", "canUnlock", "lockMenu"]}
+  web/src/core/actions/projectActions.test.ts: {"symbols": ["context", "find", "project", "shape"]}
+  web/src/core/actions/projectActions.ts: {"symbols": ["DELETE_UNAVAILABLE", "ProjectActionContext", "canAdministerProject", "cloneCommand", "projectActions"]}
+  web/src/core/actions/pullActions.test.ts: {"symbols": ["context", "find", "pull", "shape"]}
+  web/src/core/actions/pullActions.ts: {"symbols": ["PullActionContext", "PullSummary", "pullActions", "pullActions.link", "pullCompareRefs", "pullCompareRefs.pick"]}
+  web/src/core/actions/reviewActions.test.ts: {"symbols": ["action", "diff", "ids", "row"]}
+  web/src/core/actions/reviewActions.ts: {"symbols": ["Copy", "HEADERS", "ParamRowRef", "ReviewSide", "copyValue", "fileGroupMenu", "gateMenu", "openItems", "paramCells", "paramRowMenu", "paramRowMenu.value", "paramTable"]}
+  web/src/core/actions/runActions.test.ts: {"symbols": ["context", "find", "run", "shape"]}
+  web/src/core/actions/runActions.ts: {"symbols": ["ACTIVE_RUN_STATES", "RUN_STATES", "RunActionContext", "canCancelRun", "runActions", "runActions.link"]}
+  web/src/core/actions/tagActions.test.ts: {"symbols": ["commands", "permissions", "shape", "tag"]}
+  web/src/core/actions/tagActions.ts: {"symbols": ["Tag", "TagCommands", "TagPermissions", "tagMenu", "tagTsv"]}
   web/src/core/api.ts: {"symbols": ["ApiClient", "ApiClient.account", "ApiClient.audit", "ApiClient.cancelRun", "ApiClient.createProject", "ApiClient.dag", "ApiClient.diff", "ApiClient.file", "ApiClient.fileUrl", "ApiClient.formatReport", "ApiClient.formatScene", "ApiClient.getRun", "ApiClient.getRunLog", "ApiClient.glb", "ApiClient.listRuns", "ApiClient.meshPreview", "ApiClient.meshPreviewDetail", "ApiClient.mutate", "ApiClient.openProject", "ApiClient.plugins", "ApiClient.projectAction", "ApiClient.projects", "ApiClient.repoData", "ApiClient.report", "ApiClient.run", "ApiClient.snapshots", "ApiClient.startRun", "ApiClient.status", "ApiClient.streamRun", "ApiClient.tree", "ApiClient.updateProfile", "ApiClient.uploadForm", "AuthProviderInfo", "AuthProvidersResponse", "CadCapability", "CreateProjectOptions", "DockerCapability", "FileData", "HttpApiClient", "HttpApiClient.endpoint", "HttpApiClient.file", "HttpApiClient.formatReport", "HttpApiClient.formatScene", "HttpApiClient.glb", "HttpApiClient.json", "HttpApiClient.meshPreview", "HttpApiClient.meshPreviewDetail", "HttpApiClient.request", "HttpApiClient.run", "HttpApiClient.startRun", "HttpApiClient.streamRun", "HttpApiClient.streamRun.abort", "HttpApiClient.url", "HttpApiClient.write", "HttpError", "Project", "ProjectAction", "ProjectActionResult", "ProjectList", "ProjectSnapshotSummary", "ProjectTemplate", "ReportFormat", "RunEvent", "RunOptions", "RunRecord", "Session", "StaticBundleClient", "StaticBundleClient.audit", "StaticBundleClient.dag", "StaticBundleClient.diff", "StaticBundleClient.file", "StaticBundleClient.meshPreview", "StaticBundleClient.openProject", "StaticBundleClient.projects", "StaticBundleClient.report", "StaticBundleClient.run", "StaticBundleClient.snapshots", "StaticBundleClient.status", "StaticBundleClient.tree", "Tree", "WorkersCapability", "appRoot", "checked", "connectClient", "createEventDeduper", "eventSeq"]}
   web/src/core/author.test.ts: {"symbols": []}
   web/src/core/author.ts: {"symbols": ["ParsedAuthor", "parseAuthor"]}
   web/src/core/binaryPreview.ts: {"symbols": ["MAX_METADATA_BYTES", "MAX_PREVIEW_TRIANGLES", "corner", "count", "decodeBinaryPreview", "flag", "invalid", "parseMetadata", "requireFinite"]}
   web/src/core/clipboard.ts: {"symbols": ["copyText"]}
+  web/src/core/copy.test.ts: {"symbols": []}
+  web/src/core/copy.ts: {"symbols": ["toTsv", "tsvCell", "useCopy"]}
   web/src/core/dropFiles.test.ts: {"symbols": []}
   web/src/core/dropFiles.ts: {"symbols": ["EntryLike", "JUNK_NAMES", "StagedUploadFile", "extractDroppedFiles", "fromFileList", "isJunkPath", "readAllEntries", "readAllEntries.step", "walkEntry"]}
   web/src/core/formatLabel.test.ts: {"symbols": []}
   web/src/core/formatLabel.ts: {"symbols": ["ACRONYMS", "COMPACT_LABELS", "EXACT_LABELS", "PROFILE_LABELS", "UNIT_SUFFIXES", "formatToken", "humanizeCircuit", "humanizeFileTag", "humanizeGateSeverity", "humanizeGateStatus", "humanizeIdentifier", "humanizeKeyPath", "humanizeProfile", "humanizeSentence", "humanizeStage"]}
   web/src/core/formatPreview.ts: {"symbols": ["FORMAT_JSON_LIMIT", "FormatReport", "FormatScene", "GLB_LIMIT", "Property", "SNAPSHOT_ID", "SceneField", "SceneGeometry", "ScenePart", "boundedBody", "companionPath", "decodeFormatReport", "decodeFormatScene", "finite", "integer", "isGlb", "matchingSnapshot", "nullableText", "optionalText", "previewJson", "record", "sceneFields", "sceneGeometry", "sceneParts", "strings", "text", "usesFormatPreview"]}
+  web/src/core/layers.test.ts: {"symbols": []}
+  web/src/core/layers.ts: {"symbols": ["FOCUSABLE", "FocusOrigin", "Layer", "closeOpenMenu", "focusOrigin", "hasOpenLayer", "keepFocusInside", "layers", "onKeyDown", "pushLayer", "returnFocus", "wrapFocusIndex"]}
+  web/src/core/listSelection.test.ts: {"symbols": ["after", "click", "ctrlClick", "ids", "move", "order", "play", "shiftClick"]}
+  web/src/core/listSelection.ts: {"symbols": ["ListSelectionEvent", "ListSelectionState", "extendTo", "initialSelection", "nearestSurvivor", "range", "reorder", "sameIds", "selectedInOrder", "selectionReducer", "toggled"]}
+  web/src/core/menuModel.test.ts: {"symbols": ["action", "menu", "point", "viewport"]}
+  web/src/core/menuModel.ts: {"symbols": ["Box", "EDGE", "MenuAction", "MenuGroup", "MenuItem", "OpenMenu", "Size", "clamp", "isMenuAction", "menuGroups", "placeMenu", "stepIndex", "typeAheadIndex"]}
   web/src/core/meshPreview.test.ts: {"symbols": ["broken", "fakeSource", "load", "partial", "partial.load", "refine", "refuse", "respond", "sizes"]}
   web/src/core/plugins.test.ts: {"symbols": ["clientFor", "lapsim", "loaderFor", "root"]}
   web/src/core/plugins.ts: {"symbols": ["LoadedPlugins", "NO_PLUGINS", "PLUGIN_ID", "PluginEntry", "PluginExports", "PluginLoader", "PluginRegistry", "TEMPLATE_ID", "addPluginStylesheet", "loadPlugins", "parsePluginRegistry", "pluginAssetUrl"]}
@@ -88,17 +145,22 @@ modules:
   web/src/core/previewTiers.ts: {"symbols": ["FIRST_TIER", "HIGH_TIER", "LEGACY_LIMIT", "LoadedPreview", "PreviewDetail", "PreviewLimitError", "PreviewLoad", "PreviewRequest", "PreviewSource", "RefineOptions", "STANDARD_TIER", "TARGETS", "Target", "describePreview", "deviceTriangleBudget", "loadFirst", "meshBudget", "nextRequest", "originalUnavailable", "refinePreview"]}
   web/src/core/registry.ts: {"symbols": ["Comparison", "DescriptorViewer", "FileDescriptorResource", "FileResource", "Registration", "Registry", "Viewer", "ViewerProps", "canWrite"]}
   web/src/core/runEvents.test.ts: {"symbols": ["makeEvent"]}
+  web/src/core/shortcuts.test.ts: {"symbols": ["matches", "press"]}
+  web/src/core/shortcuts.tsx: {"symbols": ["KEY_ALIASES", "KEY_LABELS", "KeyPress", "KeyStep", "MODIFIER_KEYS", "NON_TEXT_INPUTS", "PendingSequence", "Registration", "SEQUENCE_MS", "comboLabel", "isMac", "isTypingTarget", "listed", "matchesStep", "onKeyDown", "parseCombo", "pending", "publish", "register", "registry", "resolvePress", "resolvePress.last", "sameStep", "subscribe", "subscribers", "useShortcut", "useShortcutList"]}
+  web/src/core/sorting.test.ts: {"symbols": ["columns", "localStorage", "names", "rows"]}
+  web/src/core/sorting.ts: {"symbols": ["KEY_PREFIX", "SortState", "SortValue", "collator", "compareValues", "isMissing", "loadSort", "naturalCompare", "nextSort", "parseSort", "saveSort", "sortRows", "useSort"]}
   web/src/core/stlPreview.ts: {"symbols": ["parseStlPreview"]}
   web/src/core/templates.ts: {"symbols": ["PREFERRED", "orderTemplates", "orderTemplates.rank", "templateLabel"]}
   web/src/core/timePreferences.test.ts: {"symbols": ["localStorage", "stored"]}
   web/src/core/timePreferences.ts: {"symbols": ["SHARE_KEY", "VIEW_KEY", "listeners", "offsetHeaders", "read", "session", "setSharesOffset", "setTimeView", "sharesOffset", "subscribe", "timeView", "useSharesOffset", "useTimeView", "write"]}
   web/src/core/timestamps.test.ts: {"symbols": []}
   web/src/core/timestamps.ts: {"symbols": ["RFC3339", "TIME_VIEWS", "TimeView", "UNRECORDED", "formatOffset", "formatOffset.part", "formatTimestamp", "localOffset", "offsetMinutes"]}
-  web/src/core/tree.test.ts: {"symbols": []}
-  web/src/core/tree.ts: {"symbols": ["DirectoryListing", "DirectoryNode", "TreeEntry", "detectOpenFoamCases", "listDirectory", "makeDir", "pathBreadcrumbs", "treeOf"]}
+  web/src/core/tree.test.ts: {"symbols": ["entry", "search"]}
+  web/src/core/tree.ts: {"symbols": ["DirectoryListing", "FileItem", "FolderItem", "IndexedFile", "ListingItem", "RANKS", "SYMLINK_MODE", "TreeEntry", "addSizes", "baseName", "detectOpenFoamCases", "extensionOf", "fileItem", "fileRank", "filesUnder", "foldersOf", "indexFiles", "joinPath", "listDirectory", "nearestFolder", "parentFolder", "pathBreadcrumbs", "relativePath", "searchFiles", "termRank", "trimSlashes"]}
   web/src/core/upload.test.ts: {"symbols": ["makeFakeXhr"]}
   web/src/core/upload.ts: {"symbols": ["RepoUploadOptions", "UploadError", "UploadProgress", "UploadResponse", "UploadedFileRecord", "XhrLike", "XhrLike.abort", "XhrLike.open", "XhrLike.send", "XhrLike.setRequestHeader", "uploadFilesToRepo", "xhrUpload", "xhrUpload.cleanup", "xhrUpload.onAbort"]}
   web/src/core/useAsyncAction.ts: {"symbols": ["useAsyncAction"]}
+  web/src/core/useListSelection.ts: {"symbols": ["CONTROLS", "ListRowProps", "ListSelection", "ListSelection.clear", "ListSelection.isSelected", "ListSelection.rowProps", "ListSelection.selectAll", "ListSelection.selectForMenu", "ListSelection.toggle", "ListSelectionOptions", "MOVES", "NOTHING", "controlWithin", "findRow", "focusRow", "hasSelectedText", "lostFocusList", "useListSelection"]}
   web/src/core/useMeshPair.ts: {"symbols": ["MeshPairResult", "useMeshPair"]}
   web/src/core/useMeshPreview.ts: {"symbols": ["Job", "MeshPreviewResult", "NOTHING", "PreviewControl", "Shown", "useMeshPreview", "useMeshPreview.finish"]}
   web/src/core/useResource.ts: {"symbols": ["UseResourceOptions", "useResource", "useResource.onVisibility", "useResource.schedule"]}
@@ -106,53 +168,101 @@ modules:
   web/src/inlineStyles.test.ts: {"symbols": ["MAX_INLINE_STYLES", "sources"]}
   web/src/main.tsx: {"symbols": ["bootstrap", "root", "rootEl"]}
   web/src/pages/AccountSettingsPage.tsx: {"symbols": ["AccountSettingsPage", "WorkerNode"]}
-  web/src/pages/ActionsPage.tsx: {"symbols": ["ActionsPage", "fmtDuration"]}
+  web/src/pages/ActionsPage.tsx: {"symbols": ["ActionsPage"]}
   web/src/pages/AuditLedgerPage.tsx: {"symbols": ["AuditLedgerPage", "AuditLedgerPageProps"]}
   web/src/pages/BranchesPage.tsx: {"symbols": ["BranchesPage", "BranchesPageProps"]}
   web/src/pages/CommitsPage.tsx: {"symbols": ["CommitsPage"]}
   web/src/pages/ComparePage.tsx: {"symbols": ["ComparePage", "ComparePage.setRefs", "ComparePage.setView"]}
-  web/src/pages/DashboardPage.tsx: {"symbols": ["DashboardPage", "DashboardPage.beginAction", "DashboardPage.closeAction", "DashboardPage.confirmAction", "ProjectActionKind", "formatRelativeTime"]}
+  web/src/pages/DashboardPage.tsx: {"symbols": ["DashboardPage"]}
   web/src/pages/DiffReviewPage.tsx: {"symbols": ["DEFAULT_RAIL_W", "DEFAULT_STUDIO_H", "DiffReviewPage", "DiffReviewPage.handleJump", "DiffReviewPageProps", "readSavedNum", "scrollToSection"]}
   web/src/pages/ModelComparePage.tsx: {"symbols": ["MeshStatsStrip", "ModelComparePage", "ModelComparePage.updateParam", "ModelComparePageProps", "VALID_MODES", "fmtSignedPct", "splitPath"]}
   web/src/pages/NewProjectPage.tsx: {"symbols": ["NewProjectPage", "NewProjectPage.handleSubmit"]}
   web/src/pages/PullDetailPage.tsx: {"symbols": ["PrComment", "PrReview", "PrTab", "PullDetail", "PullDetailPage", "PullDetailPage.handleMerge", "PullDetailPage.handleToggleClose", "PullDetailPage.submitComment", "PullDetailPage.submitReview", "PullRewrite"]}
-  web/src/pages/PullsPage.tsx: {"symbols": ["PullSummary", "PullsPage", "PullsPage.handleCreate"]}
-  web/src/pages/ReleaseHistory.tsx: {"symbols": ["Movement", "ReleaseHistory", "ReleaseHistory.change", "Tag"]}
+  web/src/pages/PullsPage.tsx: {"symbols": ["PullsPage", "PullsPage.setCreating"]}
+  web/src/pages/ReleaseHistory.tsx: {"symbols": ["Movement", "RecoveryHistory", "ReleaseTags", "ReleaseTags.remove", "useSubmit", "useSubmit.submit"]}
   web/src/pages/RepoAuditPage.tsx: {"symbols": ["RepoAuditPage"]}
-  web/src/pages/RepoBranchesPage.tsx: {"symbols": ["RepoBranchesPage", "RepoBranchesPage.handleAcquireLock", "RepoBranchesPage.handleUnlock"]}
+  web/src/pages/RepoBranchesPage.tsx: {"symbols": ["RepoBranchesPage"]}
   web/src/pages/RepoSettingsPage.tsx: {"symbols": ["CollabPolicy", "Member", "MeshSettings", "MeshSettingsForm", "MeshSettingsForm.save", "RepoSettingsPage", "RepoSettingsPage.handleAddWebhook", "RepoSettingsPage.handleDeleteWebhook", "RepoSettingsPage.handleMemberUpdate", "RepoSettingsPage.handleRunGc", "RepoSettingsPage.handleSavePolicy", "RepoSettingsPage.handleTestWebhook", "StorageStats", "WebhookItem", "fmtBytes"]}
   web/src/pages/RunPage.tsx: {"symbols": ["RunPage", "RunPage.handleCancel", "RunPage.handleRerun", "StageReportItem"]}
   web/src/pages/code/AddFileMenu.tsx: {"symbols": ["AddFileMenu", "AddFileMenu.onDown"]}
-  web/src/pages/code/BlobPage.tsx: {"symbols": ["BlobPage"]}
+  web/src/pages/code/BlobPage.tsx: {"symbols": ["BlobPage", "EDITING"]}
   web/src/pages/code/ClonePopover.tsx: {"symbols": ["ClonePopover", "ClonePopover.handleCopy", "ClonePopover.onKeyDown", "ClonePopover.onPointerDown", "ClonePopoverProps"]}
-  web/src/pages/code/CodePage.tsx: {"symbols": ["CodePage", "CodePage.handleCreateFile"]}
-  web/src/pages/code/DropZone.tsx: {"symbols": ["DropZone", "DropZone.hasFiles", "DropZone.onDragEnter", "DropZone.onDragLeave", "DropZone.onDragOver", "DropZone.onDrop"]}
+  web/src/pages/code/CodePage.tsx: {"symbols": ["CodePage", "CodePage.createIn", "CodePage.goUp", "CodePage.onFilterKey", "CodePage.openFolder", "CodePage.openPath", "CodePage.setQuery"]}
+  web/src/pages/code/CodeToolbar.tsx: {"symbols": ["CodeToolbar"]}
+  web/src/pages/code/CommitDialog.tsx: {"symbols": ["CommitDialog", "CommitDialog.close", "CommitDialog.onSubmit", "CommitRequest", "LISTED"]}
+  web/src/pages/code/CreateFileDialog.tsx: {"symbols": ["CreateFileDialog", "CreateFileDialog.close", "CreateFileDialog.create"]}
+  web/src/pages/code/DropZone.tsx: {"symbols": ["DROP_FOLDER", "DropZone", "DropZone.finish", "DropZone.onDragEnter", "DropZone.onDragLeave", "DropZone.onDragOver", "DropZone.onDrop", "folderUnder", "hasFiles"]}
+  web/src/pages/code/EmptyFolder.tsx: {"symbols": ["EmptyFolder"]}
+  web/src/pages/code/FileListing.tsx: {"symbols": ["BY_RELEVANCE", "FileListing", "FileListing.header", "FileListing.panelMenu", "FileListing.rowMenu", "LockCell"]}
   web/src/pages/code/ModelPage.tsx: {"symbols": ["ModelPage", "ModelPage.handleExportStl", "ModelPage.handleNormalize", "fmtBytes"]}
-  web/src/pages/code/UploadDialog.tsx: {"symbols": ["UploadDialog", "UploadDialog.addPickedFiles", "UploadDialog.handleSubmit", "UploadDialog.retryOnLatest", "UploadDialog.runUpload", "UploadDialogProps", "fmtSize", "joinPath"]}
+  web/src/pages/code/PathBreadcrumbs.tsx: {"symbols": ["PathBreadcrumbs"]}
+  web/src/pages/code/ReadmePanel.tsx: {"symbols": ["ReadmePanel"]}
+  web/src/pages/code/SnapshotBar.tsx: {"symbols": ["SnapshotBar"]}
+  web/src/pages/code/UploadDialog.tsx: {"symbols": ["UploadDialog", "UploadDialog.addPickedFiles", "UploadDialog.handleSubmit", "UploadDialog.retryOnLatest", "UploadDialog.runUpload", "UploadDialogProps", "uploadPath"]}
+  web/src/pages/code/fileTypes.ts: {"symbols": ["DOCUMENTS", "FileType", "MODELS", "UNITS", "fileType", "formatBytes", "itemType", "sizeLabel"]}
+  web/src/pages/code/listing.test.ts: {"symbols": ["entry", "names"]}
+  web/src/pages/code/listing.ts: {"symbols": ["COLUMNS", "MATCH_STEP", "NAME_ORDER", "ROW_STEP", "resolveTargets", "sortItems", "sortListing", "targetsTable"]}
   web/src/pages/code/modelAnalysis.ts: {"symbols": ["CadPartSummary", "ModelAnalysis"]}
-  web/src/pages/review/InspectorRail.tsx: {"symbols": ["GATE_ORDER", "InspectorRail", "InspectorRailProps", "RailTab"]}
+  web/src/pages/code/useBranchAccess.ts: {"symbols": ["BranchAccess", "useBranchAccess"]}
+  web/src/pages/code/useFileActions.tsx: {"symbols": ["DOWNLOAD_GAP_MS", "FileActionOptions", "FileActions", "useFileActions", "useFileActions.commit", "useFileActions.compare", "useFileActions.copyHash", "useFileActions.download", "useFileActions.duplicate", "useFileActions.menu", "useFileActions.move", "useFileActions.move.clean", "useFileActions.openDialog", "useFileActions.pageOf", "useFileActions.remove", "useFileActions.rename", "useFileActions.setLocks"]}
+  web/src/pages/code/useFileDrag.ts: {"symbols": ["PATHS_TYPE", "useFileDrag", "useFileDrag.source", "useFileDrag.target"]}
+  web/src/pages/code/useSnapshotTree.ts: {"symbols": ["useSnapshotTree"]}
+  web/src/pages/code/useUploads.tsx: {"symbols": ["PICK_FOLDER", "Uploads", "useUploads", "useUploads.onPicked", "useUploads.openDialog"]}
+  web/src/pages/lists/NewPullDialog.tsx: {"symbols": ["NewPullDialog", "NewPullDialog.close", "NewPullDialog.handleCreate", "NewPullDialog.known"]}
+  web/src/pages/lists/ProjectActionDialog.tsx: {"symbols": ["ProjectActionDialog", "ProjectActionDialog.closeAction", "ProjectActionDialog.confirmAction"]}
+  web/src/pages/lists/ProjectTable.tsx: {"symbols": ["ProjectTable", "ProjectTable.header", "ProjectTable.rowMenu", "projectTable"]}
+  web/src/pages/lists/PullTable.tsx: {"symbols": ["PullTable", "PullTable.header", "PullTable.rowMenu", "PullTable.setState", "pullTable"]}
+  web/src/pages/lists/RunTable.tsx: {"symbols": ["RunTable", "RunTable.cancel", "RunTable.header", "RunTable.rowMenu", "runTable"]}
+  web/src/pages/lists/columns.test.ts: {"symbols": ["run"]}
+  web/src/pages/lists/columns.ts: {"symbols": ["Columns", "PROJECT_SORT", "PULL_SORT", "RUN_SORT", "filterProjects", "filterRuns", "gateRank", "projectColumns", "pullColumns", "runColumns", "runRef", "runTitle", "time"]}
+  web/src/pages/lists/format.ts: {"symbols": ["formatDuration", "formatRelativeTime"]}
+  web/src/pages/lists/useLinks.ts: {"symbols": ["useLinks"]}
+  web/src/pages/refs/BranchTable.tsx: {"symbols": ["BranchTable", "BranchTable.build", "BranchTable.mayRename", "BranchTable.mergeInto", "BranchTable.remove", "BranchTable.rename", "BranchTable.updatedAt", "DEFAULT_ORDER", "STRATEGIES"]}
+  web/src/pages/refs/LockSection.tsx: {"symbols": ["LockSection", "LockSection.acquire", "LockSection.openFile", "LockSection.unlock"]}
+  web/src/pages/refs/PendingMergePanel.tsx: {"symbols": ["ConflictPreview", "PendingMergePanel", "PendingMergePanel.mutate", "PendingMergePanelProps", "isPendingMerge"]}
+  web/src/pages/refs/SnapshotTable.tsx: {"symbols": ["HISTORY_ORDER", "SnapshotTable", "SnapshotTable.download", "gateRank"]}
+  web/src/pages/refs/usePendingMerges.ts: {"symbols": ["BranchMerge", "usePendingMerges"]}
+  web/src/pages/refs/useRefCommands.ts: {"symbols": ["useRefCommands", "useRefCommands.compareOptions", "useRefCommands.send"]}
+  web/src/pages/refs/useRowMenu.tsx: {"symbols": ["RowMenuOptions", "useRowMenu", "useRowMenu.find", "useRowMenu.rowMenu"]}
+  web/src/pages/review/InspectorRail.tsx: {"symbols": ["GATE_ORDER", "GateRow", "GateRow.actions", "InspectorRail", "InspectorRailProps", "RailTab"]}
   web/src/pages/review/ReviewSummary.tsx: {"symbols": ["MetricCell", "ReviewSummary", "ReviewSummaryProps", "fmtSigned"]}
   web/src/plugins/index.ts: {"symbols": ["registry"]}
   web/src/shell/AppLayout.tsx: {"symbols": ["AppLayout"]}
   web/src/shell/Login.tsx: {"symbols": ["Login", "Login.submit"]}
   web/src/shell/RepoLayout.tsx: {"symbols": ["RepoLayout", "RepoShell"]}
   web/src/shell/WorkspaceEmpty.tsx: {"symbols": ["WorkspaceEmpty"]}
+  web/src/shell/jump/JumpBox.tsx: {"symbols": ["JumpBox", "JumpBox.close", "JumpBox.finish", "JumpBox.onKeyDown", "JumpBox.optionId", "JumpBox.run", "JumpBox.summon"]}
+  web/src/shell/jump/JumpContext.tsx: {"symbols": ["Current", "JumpRepoProvider", "Publish", "useJumpRepo", "usePublishJumpRepo"]}
+  web/src/shell/jump/ShortcutHelp.tsx: {"symbols": ["Keys", "LIST_KEYS", "ShortcutHelp", "VIEWER_COMMANDS", "VIEWER_KEYS"]}
+  web/src/shell/jump/rank.test.ts: {"symbols": ["ranked"]}
+  web/src/shell/jump/rank.ts: {"symbols": ["Prepared", "SEPARATORS", "SUBSEQUENCE", "SUBSTRING", "Searchable", "isSubsequence", "matchScore", "prepare", "rankItems", "shorterFirst", "startsWord"]}
+  web/src/shell/jump/recents.test.ts: {"symbols": ["storage"]}
+  web/src/shell/jump/recents.ts: {"symbols": ["PREFIX", "RECENT_CAP", "fileRecents", "projectRecents", "pushRecent", "readRecent"]}
+  web/src/shell/jump/results.test.ts: {"symbols": ["base", "repo", "shape"]}
+  web/src/shell/jump/results.ts: {"symbols": ["CAPS", "JumpGroup", "JumpInput", "JumpItem", "JumpRepo", "branches", "buildJumpGroups", "buildJumpGroups.add", "commits", "fileItems", "files", "prepareFiles", "projectItem", "projects", "tags"]}
+  web/src/shell/jump/useRepoFiles.ts: {"symbols": ["useRepoFiles"]}
+  web/src/shell/jump/useRepoJump.ts: {"symbols": ["SNAPSHOT", "decoded", "useRepoJump", "useRepoJump.go"]}
   web/src/styles.css: {"symbols": []}
   web/src/styles/cad.css: {"symbols": []}
   web/src/styles/charts.css: {"symbols": []}
   web/src/styles/chrome.css: {"symbols": []}
   web/src/styles/collaboration.css: {"symbols": []}
   web/src/styles/controls.css: {"symbols": []}
+  web/src/styles/files.css: {"symbols": []}
   web/src/styles/forms.css: {"symbols": []}
   web/src/styles/grid.css: {"symbols": []}
   web/src/styles/history.css: {"symbols": []}
+  web/src/styles/jump.css: {"symbols": []}
+  web/src/styles/menus.css: {"symbols": []}
   web/src/styles/navigation.css: {"symbols": []}
   web/src/styles/parameter-rows.css: {"symbols": []}
   web/src/styles/parameters.css: {"symbols": []}
   web/src/styles/projects.css: {"symbols": []}
   web/src/styles/records.css: {"symbols": []}
+  web/src/styles/refs.css: {"symbols": []}
   web/src/styles/responsive.css: {"symbols": []}
   web/src/styles/review.css: {"symbols": []}
+  web/src/styles/rows.css: {"symbols": []}
   web/src/styles/shell.css: {"symbols": []}
   web/src/styles/studies.css: {"symbols": []}
   web/src/styles/tables.css: {"symbols": []}
@@ -162,20 +272,34 @@ modules:
   web/src/themes.ts: {"symbols": ["STORAGE_KEY", "THEMES", "THEME_LIST", "ThemeId", "ThemeSpec", "loadSavedTheme", "saveTheme"]}
   web/src/types.ts: {"symbols": ["AuditEntry", "AuditPayload", "BranchInfo", "CircuitDiffRow", "DagEdge", "DagNode", "DagPayload", "EnrichedDiffPayload", "FileDiff", "ForceSample", "GateEval", "GateSummary", "GeometryCheckReport", "MeshGeomDiff", "MetricDelta", "ParamDiff", "PreviewMeshData", "RepoStatusPayload", "ResidualSample", "SnapshotLogEntry", "SnapshotRecord", "SnapshotsPayload", "StaticDemoBundle", "SurfaceFieldBundle", "SurfaceFieldMesh", "SurfaceFieldScalar", "TraceDiffPoint"]}
   web/src/viewers/account/Account.tsx: {"symbols": ["Account", "Account.change", "Account.fields", "Account.saveProfile", "AccountProps", "Member", "Token", "Usage", "User"]}
-  web/src/viewers/engineering/EngineeringViewer.tsx: {"symbols": ["DIMENSION_FORMAT", "EmbeddedImage", "EngineeringPreview", "EngineeringPreview.select", "EngineeringViewer", "EngineeringViewer.load", "FieldLegend", "Inspection", "LINKED_GLB_PATH", "ModelStats", "PartProperties", "Preview", "SAMPLE_FORMAT", "SCIENTIFIC_FORMAT", "fieldName", "formatSample"]}
-  web/src/viewers/engineering/SceneViewport.tsx: {"symbols": ["FIT_MARGIN", "FocusPartHandle", "Props", "SceneDisplay", "SceneViewport", "SceneViewport.dispose", "SceneViewport.setup", "SceneViewport.setup.change", "SceneViewport.setup.fit", "SceneViewport.setup.focusPart", "SceneViewport.setup.pick", "SceneViewport.setup.render", "SceneViewport.setup.resize", "SceneViewport.setup.start", "SceneViewport.setup.targetBox", "WireframeMaterial", "addNativeLights", "buildSurface", "buildSurface.display", "buildSurface.dispose", "frame", "isWireframeMaterial", "refit", "setFrame"]}
+  web/src/viewers/engineering/EngineeringPreview.tsx: {"symbols": ["EmbeddedImage", "EngineeringPreview", "EngineeringPreview.fit", "EngineeringPreview.look", "EngineeringPreview.menuFor", "EngineeringPreview.menuOf", "EngineeringPreview.openCanvasMenu", "EngineeringPreview.pick", "EngineeringPreview.reveal", "EngineeringPreview.run", "EngineeringPreview.toggleWireframe", "EngineeringPreview.viewGroups", "EngineeringPreview.viewMenu", "NO_FIELDS", "NO_SCENE_PARTS", "Preview", "readFace"]}
+  web/src/viewers/engineering/EngineeringViewer.tsx: {"symbols": ["EngineeringViewer", "EngineeringViewer.load", "Inspection"]}
+  web/src/viewers/engineering/Inspector.tsx: {"symbols": ["DIMENSION_FORMAT", "FieldLegend", "ModelStats", "PartProperties", "SAMPLE_FORMAT", "SCIENTIFIC_FORMAT", "SceneFacts", "fieldName", "formatSample"]}
+  web/src/viewers/engineering/Outliner.tsx: {"symbols": ["EYE", "EyeIcon", "FILTER_FROM", "Gap", "Outliner", "Outliner.measure", "Outliner.scrollTo", "OutlinerProps", "Row", "Row.build"]}
+  web/src/viewers/engineering/PreviewFailure.tsx: {"symbols": ["GUIDE", "LINKED_GLB_PATH", "LinkedGlbHelp", "PreviewFailure", "describeFailure", "linkDescriptor"]}
+  web/src/viewers/engineering/SceneViewport.tsx: {"symbols": ["Props", "SceneViewport"]}
   web/src/viewers/engineering/engineering.css: {"symbols": []}
   web/src/viewers/engineering/engineering.test.ts: {"symbols": ["contentHash", "glb", "report", "snapshot", "source"]}
+  web/src/viewers/engineering/framing.test.ts: {"symbols": ["Corner", "cube", "depth", "dragon", "ground", "lamp", "names", "part", "triangle"]}
+  web/src/viewers/engineering/framing.ts: {"symbols": ["FramedPart", "NEAR_LIMIT", "STANDS_OUT", "around", "depthRange", "farthestFrom", "mainParts", "middleOf", "sceneBounds"]}
   web/src/viewers/engineering/glbScene.ts: {"symbols": ["GlbPart", "disposeTextures", "parseGlb", "parseGlb.dispose"]}
   web/src/viewers/engineering/glbValidation.ts: {"symbols": ["COMPONENTS", "EXTENSIONS", "Entry", "MAX_TRIANGLES", "MAX_VERTICES", "VECTOR_SIZES", "bufferViews", "entries", "inspectJson", "invalid", "number", "readAccessors", "readMeshes", "readMeshes.accessor", "tuple", "validateGlb", "validateNodes", "validateNodes.children", "validateNodes.visit", "validateTextures"]}
   web/src/viewers/engineering/images.ts: {"symbols": ["PNG_SIGNATURE", "TEXTURE_PIXELS", "imagePixels", "jpegSize", "pngSize", "previewImageUrl"]}
-  web/src/viewers/engineering/sceneGeometry.ts: {"symbols": ["CREASE_COS", "FIELD_HIGH", "FIELD_LOW", "MISSING_COLOR", "SceneMetrics", "creasedNormals", "faceSamples", "fieldColors", "fieldRange", "partBox", "sceneMetrics", "sourceGeometry"]}
+  web/src/viewers/engineering/outliner.css: {"symbols": []}
+  web/src/viewers/engineering/outliner.test.ts: {"symbols": ["action", "commands", "items", "labels", "names", "part", "parts", "target"]}
+  web/src/viewers/engineering/outlinerRows.ts: {"symbols": ["OVERSCAN", "ROW_HEIGHT", "RowRange", "SOURCE_ORDER", "Segment", "outlinerOrder", "rowSegments", "scrollTopFor", "searchText", "visibleRange"]}
+  web/src/viewers/engineering/partActions.ts: {"symbols": ["PartCommands", "PartTarget", "partFacts", "partGroups", "partGroups.named", "plural", "propertyTable"]}
+  web/src/viewers/engineering/partSurface.ts: {"symbols": ["Model", "PartSurface", "PartSurface.boxOf", "PartSurface.dispose", "PartSurface.locate", "PartSurface.show", "SampledSurface", "SceneDisplay", "SurfaceHit", "WireframeMaterial", "glbSurface", "glbSurface.dispose", "glbSurface.show", "hasWireframe", "nativeSurface", "nativeSurface.boxOf", "nativeSurface.dispose", "nativeSurface.locate", "nativeSurface.separateCorners", "nativeSurface.show", "neutralMaterial", "ownBox"]}
+  web/src/viewers/engineering/partVisibility.test.ts: {"symbols": ["part", "pick", "saved", "show", "sorted", "triangle"]}
+  web/src/viewers/engineering/partVisibility.ts: {"symbols": ["NO_PARTS", "PartSet", "SOURCE_HIDDEN", "UNASSIGNED", "drawFaces", "faceOwners", "hiddenCount", "hiddenInSource", "hideOtherParts", "hideParts", "sameParts", "showParts", "visibleFaces"]}
+  web/src/viewers/engineering/sceneGeometry.ts: {"symbols": ["BOX_EDGES", "CORNER", "CREASE_COS", "FIELD_HIGH", "FIELD_LOW", "MISSING_COLOR", "SceneMetrics", "boxEdges", "creasedNormals", "expandByFace", "faceSamples", "fieldColors", "fieldRange", "ownerBox", "partBox", "sceneMetrics", "sourceGeometry"]}
+  web/src/viewers/engineering/sceneStage.ts: {"symbols": ["Framing", "SceneSource", "SceneStage", "SceneStage.dispose", "SceneStage.fit", "SceneStage.focus", "SceneStage.look", "SceneStage.pick", "SceneStage.show", "addMaterialLights", "addNativeLights", "loadSurface", "measure", "openStage", "openStage.boundsOf", "openStage.dispose", "openStage.focus", "openStage.framedBounds", "openStage.limitZoom", "openStage.lookFrom", "openStage.measureVisible", "openStage.pick", "openStage.place", "openStage.render", "openStage.resize", "openStage.show", "radiusOf"]}
   web/src/viewers/files/FileTab.tsx: {"symbols": ["CompleteFileTab", "CompleteFileTab.changeLock", "CompleteFileTab.prevent", "CompleteFileTab.reset", "CompleteFileTab.save", "DescriptorFileTab", "DescriptorState", "FileTab", "FileTabProps"]}
   web/src/viewers/files/Viewers.tsx: {"symbols": ["BinaryViewer", "BinaryViewer.download", "CodeEditor", "ImageViewer", "MarkdownViewer", "ModelViewer", "ParquetViewer", "Props", "StlViewer", "TextViewer", "YamlDiffViewer"]}
   web/src/viewers/files/modelGeometry.test.ts: {"symbols": ["FACE", "RGB", "SQUARE", "VERTEX", "asciiPly", "binaryPly", "colored", "load", "noPreview", "viewers"]}
   web/src/viewers/files/modelGeometry.ts: {"symbols": ["MAX_PREVIEW_BYTES", "fitViewport", "fitViewport.resize", "loadModel", "parseObj", "parsePly", "splitByFaceColor", "toPreview", "validate"]}
   web/src/viewers/files/plyScan.ts: {"symbols": ["COLOR_MAX", "COLOR_NAMES", "ColorChannel", "INVALID", "MAX_PLY_HEADER", "MAX_TRIANGLES", "MAX_VERTICES", "NO_FACES", "PLY_TYPES", "PlyElement", "PlyProperty", "PlyScan", "Reader", "TOO_COMPLEX", "colorChannel", "float32", "float64", "int16", "int32", "int8", "parsePlyHeader", "scanPly", "scanPly.read", "uint16", "uint32", "uint8"]}
-  web/src/viewers/review/BranchActions.tsx: {"symbols": ["BranchActions", "BranchActions.create", "BranchActions.mutate", "BranchActionsProps", "ConflictPreview", "PendingMerge"]}
+  web/src/viewers/review/BranchActions.tsx: {"symbols": ["BranchActions", "BranchActions.create", "BranchActions.mutate", "BranchActionsProps", "PendingMerge"]}
   web/src/viewers/review/MeshMergeReview.tsx: {"symbols": ["MeshMergeReview", "MeshMergeReview.handleAcceptCandidate", "MeshMergeReview.handleRegenerate", "MeshMergeReview.handleResolveRegion", "MeshMergeReview.handleUploadZip", "MeshMergeReview.handleWholeSide", "MeshMergeReview.runAction", "MeshMergeReviewProps"]}
   web/src/viewers/review/MeshMergeViewport.tsx: {"symbols": ["MeshMergeViewport", "MeshMergeViewport.animate", "MeshMergeViewportProps", "buildGeometry", "fitCameraToBounds"]}
   web/src/viewers/review/MeshRegionList.tsx: {"symbols": ["MeshRegionList", "MeshRegionList.handleKeyDown", "MeshRegionListProps"]}

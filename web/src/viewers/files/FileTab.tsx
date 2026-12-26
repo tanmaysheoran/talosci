@@ -84,6 +84,7 @@ function CompleteFileTab(props: FileTabProps & { descriptor?: DescriptorState })
     branches.find((ref) => ref.name === comparison.head)?.name ||
     branches.find((ref) => ref.is_current)?.name || branches[0]?.name || "";
   const lock = status?.status.locks.find((entry) => entry.path === path);
+  const heldByOther = lock && lock.owner !== props.session?.user.username && props.role !== "admin";
 
   useEffect(() => {
     if (!dirty) return;
@@ -157,10 +158,11 @@ function CompleteFileTab(props: FileTabProps & { descriptor?: DescriptorState })
           </select>}
           {writable && !editing && data && ["text", "yaml", "markdown"].includes(data.kind) &&
             <button type="button" className="btn btn-sm" onClick={() => { setEditing(true); setNotice(""); setCommittedRev(""); setSaveError(""); }}>Edit</button>}
-          {writable && !editing && lockable &&
-            <><button type="button" className="btn btn-sm" disabled={busy || !status || Boolean(lock)} onClick={() => void changeLock(false)}>Lock</button>
-             <button type="button" className="btn btn-sm" disabled={busy || !lock || (lock.owner !== props.session?.user.username && props.role !== "admin")}
-              onClick={() => void changeLock(true)}>Unlock</button></>}
+          {writable && !editing && lockable && !lock &&
+            <button type="button" className="btn btn-sm" disabled={busy || !status} onClick={() => void changeLock(false)}>Lock</button>}
+          {writable && !editing && lockable && lock &&
+            <button type="button" className="btn btn-sm" disabled={busy || heldByOther} title={`Locked by ${lock.owner}`}
+              onClick={() => void changeLock(true)}>Unlock</button>}
         </div>
       </div>
       {saveError && <p className="file-content" role="alert">{saveError}</p>}

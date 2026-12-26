@@ -12,14 +12,14 @@ import {
 buildBufferGeometry,
 buildScalarFieldGeometry,sourceColorAttribute,type FieldPalette
 } from "./three/meshGeometry";
-import type { CadScene } from "./Viewport3D";
+import type { CadScene } from "./three/cadScene";
 import {
   createBoxWireframe,
   createStudioGrid,
   disposeGroup,
   frameModel,
-  type CameraPreset,
 } from "./three/studio";
+import type { CameraPreset } from "./three/views";
 
 export const BASE_AMBER = 0xd97706;
 

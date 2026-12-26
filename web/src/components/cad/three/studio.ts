@@ -1,9 +1,7 @@
-import type React from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ThemeSpec } from "../../../themes";
-
-export type CameraPreset = "iso" | "front" | "side" | "top" | "rear";
+import { presetPosition } from "./views";
 
 export interface CameraAnimTarget {
   startPos: THREE.Vector3;
@@ -108,20 +106,27 @@ export function animateCameraTo(
   };
 }
 
+export interface PaneRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
 export function raycastMesh(
-  ev: { clientX: number; clientY: number },
-  domElement: HTMLCanvasElement,
+  point: { clientX: number; clientY: number },
+  rect: PaneRect,
   camera: THREE.Camera,
-  raycaster: THREE.Raycaster,
-  pointer: THREE.Vector2,
   target: THREE.Object3D,
+  recursive = false,
 ): THREE.Intersection | null {
-  const rect = domElement.getBoundingClientRect();
-  pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  pointer.x = ((point.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((point.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObject(target, false);
-  return hits.length > 0 ? hits[0] : null;
+  return raycaster.intersectObject(target, recursive)[0] ?? null;
 }
 
 const IMMEDIATE_PROBE_INDICES = 750_000;
@@ -166,27 +171,6 @@ export function createBoxWireframe(
   return lines;
 }
 
-export function handleViewportKey(
-  event: React.KeyboardEvent<HTMLDivElement>,
-  handlers: {
-    movePreset: (preset: CameraPreset) => void;
-    toggleWire: () => void;
-    toggleGrid: () => void;
-    toggleLegality?: () => void;
-  },
-): void {
-  if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const key = event.key.toLowerCase();
-  if (key === "1" || key === "r") handlers.movePreset("iso");
-  else if (key === "2") handlers.movePreset("front");
-  else if (key === "3") handlers.movePreset("side");
-  else if (key === "4") handlers.movePreset("top");
-  else if (key === "5") handlers.movePreset("rear");
-  else if (key === "w") handlers.toggleWire();
-  else if (key === "l" && handlers.toggleLegality) handlers.toggleLegality();
-  else if (key === "g") handlers.toggleGrid();
-}
-
 export interface StudioLights {
   hemi: THREE.HemisphereLight;
   keyLight: THREE.DirectionalLight;
@@ -225,44 +209,6 @@ export function updateStudioLights(lights: StudioLights, theme: ThemeSpec): void
   lights.keyLight.intensity = theme.three.keyIntensity;
   lights.fillLight.intensity = theme.three.fillIntensity;
 }
-
-const DIRECTIONS: Record<CameraPreset, [number, number, number]> = {
-  iso: [0.7, -0.84, 0.4],
-  front: [-1.15, 0, 0.06],
-  rear: [1.15, 0, 0.06],
-  side: [0, -1.18, 0.04],
-  top: [0, -0.0001, 1],
-};
-
-export function presetPosition(
-  preset: CameraPreset,
-  ctx: FramedContext,
-  box = ctx.modelBounds,
-): THREE.Vector3 {
-  const { camera, center, radius } = ctx;
-  const back = new THREE.Vector3(...DIRECTIONS[preset]).normalize();
-  const right = new THREE.Vector3().crossVectors(camera.up, back).normalize();
-  const up = new THREE.Vector3().crossVectors(back, right);
-  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2);
-  const halfWidth = halfHeight * camera.aspect;
-  if (!box || box.isEmpty()) return center.clone().addScaledVector(back, 4 * radius);
-  const target = box.getCenter(new THREE.Vector3());
-  const offset = new THREE.Vector3();
-  let distance = 2 * camera.near;
-  for (const x of [box.min.x, box.max.x]) {
-    for (const y of [box.min.y, box.max.y]) {
-      for (const z of [box.min.z, box.max.z]) {
-        offset.set(x, y, z).sub(target);
-        const vertical = Math.abs(offset.dot(up)) / halfHeight;
-        const horizontal = Math.abs(offset.dot(right)) / halfWidth;
-        const depth = offset.dot(back);
-        distance = Math.max(distance, depth + Math.max(2 * camera.near, 1.18 * vertical, 1.18 * horizontal));
-      }
-    }
-  }
-  return target.addScaledVector(back, distance);
-}
-
 
 export function createStudioGrid(
   center: THREE.Vector3,

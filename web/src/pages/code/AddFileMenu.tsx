@@ -1,16 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
-import { fromFileList, type StagedUploadFile } from "../../core/dropFiles";
 
 export const AddFileMenu: React.FC<{
   onCreateFile: () => void;
-  onUploadPicked: (files: StagedUploadFile[]) => void;
+  onUploadFiles: () => void;
+  onUploadFolder: () => void;
   onOpenUploadDialog: () => void;
-}> = ({ onCreateFile, onUploadPicked, onOpenUploadDialog }) => {
+}> = ({ onCreateFile, onUploadFiles, onUploadFolder, onOpenUploadDialog }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const folderRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -25,34 +23,6 @@ export const AddFileMenu: React.FC<{
 
   return (
     <div className="dropdown-wrap" ref={wrapRef}>
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        hidden
-        aria-label="Upload files input"
-        onChange={(e) => {
-          if (e.target.files) {
-            onUploadPicked(fromFileList(Array.from(e.target.files)));
-          }
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={folderRef}
-        type="file"
-        multiple
-        hidden
-        aria-label="Upload folder input"
-        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-        onChange={(e) => {
-          if (e.target.files) {
-            onUploadPicked(fromFileList(Array.from(e.target.files)));
-          }
-          e.target.value = "";
-        }}
-      />
-
       <button
         type="button"
         className="btn btn-sm btn-primary"
@@ -72,7 +42,7 @@ export const AddFileMenu: React.FC<{
             className="dropdown-item"
             onClick={() => {
               setOpen(false);
-              fileRef.current?.click();
+              onUploadFiles();
             }}
           >
             <Icon name="upload" size={14} />
@@ -84,7 +54,7 @@ export const AddFileMenu: React.FC<{
             className="dropdown-item"
             onClick={() => {
               setOpen(false);
-              folderRef.current?.click();
+              onUploadFolder();
             }}
           >
             <Icon name="folder" size={14} />

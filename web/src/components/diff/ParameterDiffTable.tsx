@@ -1,140 +1,32 @@
 import React,{ useMemo,useState } from "react";
-import { humanizeKeyPath } from "../../core/formatLabel";
 import type { FileDiff } from "../../types";
 import {
 extractParameterImpact,
 GridExplorerCard,ParameterImpactChart,type ImpactItem
 } from "./ParameterCharts";
-import {
-filterDiffs,formatPct,groupByPrefix,
-isNegligible,
-largestPctDiff,
-splitFiles
-} from "./parameterDiff";
-
-import { ParamRow } from "./ParameterRow";
+import { filterDiffs, isNegligible, splitFiles } from "./parameterDiff";
+import { FileParamGroup } from "./ParameterFileGroup";
+import { loadParamOrder, orderFiles, PARAM_ORDERS, saveParamOrder, type OrderedFile, type ParamOrder } from "./parameterOrder";
+import { useParameterRows } from "./useParameterRows";
+import { fileGroupMenu, type ReviewSide } from "../../core/actions/reviewActions";
+import { useCopy } from "../../core/copy";
 export { DeltaBar, type DeltaBarProps } from "./ParameterRow";
-interface FileGroupProps {
-  file: FileDiff;
-  isOpen: boolean;
-  onToggle: () => void;
-  highlightedId: string | null;
-  onActivateGrid: (id: string) => void;
-}
-
-const FileParamGroup: React.FC<FileGroupProps> = ({
-  file,
-  isOpen,
-  onToggle,
-  highlightedId,
-  onActivateGrid,
-}) => {
-  const diffs = file.param_diffs ?? [];
-  const groups = useMemo(() => groupByPrefix(diffs), [diffs]);
-  const largest = useMemo(() => largestPctDiff(diffs), [diffs]);
-  const fileMaxAbsPct = useMemo(() => {
-    let max = 0;
-    for (const d of diffs) {
-      if (typeof d.pct_delta === "number" && Number.isFinite(d.pct_delta)) {
-        const abs = Math.abs(d.pct_delta);
-        if (abs > max) max = abs;
-      }
-    }
-    return max;
-  }, [diffs]);
-
-  return (
-    <section className="param-group">
-      <button
-        type="button"
-        className="param-group-head"
-        aria-expanded={isOpen}
-        onClick={onToggle}
-      >
-        <span className="param-group-title">
-          <span className="param-caret" aria-hidden="true">
-            {isOpen ? "▾" : "▸"}
-          </span>
-          <span className="param-group-path" title={file.path}>
-            {file.path}
-          </span>
-        </span>
-        <span className="param-group-meta">
-          <small>
-            {diffs.length} {diffs.length === 1 ? "change" : "changes"}
-          </small>
-          {!isOpen && largest && typeof largest.pct_delta === "number" && (
-            <small className="param-group-hint">
-              · largest {humanizeKeyPath(largest.key_path, { compact: true })} {formatPct(largest.pct_delta)}
-            </small>
-          )}
-        </span>
-      </button>
-
-      {isOpen && (
-        <div className="param-table-wrap">
-          <table className="param-table">
-            <thead>
-              <tr>
-                <th scope="col" className="param-col-key">
-                  Parameter
-                </th>
-                <th scope="col" className="param-col-num param-col-base">
-                  Base
-                </th>
-                <th scope="col" className="param-col-num param-col-head">
-                  Head
-                </th>
-                <th scope="col" className="param-col-num param-col-delta">
-                  Δ
-                </th>
-                <th scope="col" className="param-col-num param-col-pct">
-                  Δ%
-                </th>
-                <th scope="col" className="param-col-bar" aria-label="Magnitude" />
-              </tr>
-            </thead>
-            {groups.map((group, idx) => (
-              <tbody key={group.prefix ?? `__root_${idx}`}>
-                {group.prefix !== null && (
-                  <tr className="param-subhead">
-                    <th colSpan={6} scope="colgroup" title={group.prefix}>
-                      {humanizeKeyPath(group.prefix)}
-                    </th>
-                  </tr>
-                )}
-                {group.rows.map(({ leaf, diff }) => (
-                  <ParamRow
-                    key={diff.key_path}
-                    filePath={file.path}
-                    leaf={leaf}
-                    inGroup={group.prefix !== null}
-                    diff={diff}
-                    fileMaxAbsPct={fileMaxAbsPct}
-                    highlighted={highlightedId === `${file.path}::${diff.key_path}`}
-                    onActivateGrid={onActivateGrid}
-                  />
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      )}
-    </section>
-  );
-};
 
 export interface ParameterDiffSectionProps {
   files: FileDiff[];
   id?: string;
   loading?: boolean;
+  onOpenFile?: (filePath: string, side: ReviewSide) => void;
 }
 
 export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
   files,
   id = "review-parameters",
   loading = false,
+  onOpenFile,
 }) => {
+  const copy = useCopy();
+  const [order, setOrder] = useState<ParamOrder>(loadParamOrder);
   const [query, setQuery] = useState("");
   const [hideNegligible, setHideNegligible] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -186,6 +78,11 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
     }
   }
 
+  const blocks = [
+    { label: "Inputs", entries: orderFiles(inputs, order) },
+    { label: "Pipeline outputs", entries: orderFiles(outputs, order) },
+  ].filter(({ entries }) => entries.length > 0);
+  const ordered: OrderedFile[] = blocks.flatMap(({ entries }) => entries);
   const allVisible = [...inputs, ...outputs];
   const allExpanded = allVisible.length > 0 && allVisible.every((f) => isGroupOpen(f));
 
@@ -194,6 +91,37 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
     const next: Record<string, boolean> = {};
     for (const f of allVisible) next[f.path] = nextOpen;
     setOverrides((prev) => ({ ...prev, ...next }));
+  }
+
+  const rows = useParameterRows({
+    files: ordered,
+    isOpen: isGroupOpen,
+    open: (file) => setOverrides((prev) => ({ ...prev, [file.path]: true })),
+    onOpenFile,
+  });
+
+  function groupMenu(file: FileDiff) {
+    const whole = files.find(({ path }) => path === file.path) ?? file;
+    return {
+      label: file.path,
+      items: fileGroupMenu(whole, {
+        isOpen: isGroupOpen(file),
+        others: allVisible.length - 1,
+        filtering: isFiltering,
+        toggle: () => toggleGroup(file),
+        collapseOthers: () => setOverrides((prev) => ({
+          ...prev,
+          ...Object.fromEntries(allVisible.map(({ path }) => [path, path === file.path])),
+        })),
+        copy,
+        open: onOpenFile,
+      }),
+    };
+  }
+
+  function changeOrder(next: ParamOrder) {
+    saveParamOrder(next);
+    setOrder(next);
   }
 
   const countLabel =
@@ -232,6 +160,14 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
                 <span>Hide negligible (&lt; 0.01%)</span>
               </label>
             )}
+            <label className="param-sort">
+              <span>Sort</span>
+              <select value={order} onChange={(e) => changeOrder(e.target.value as ParamOrder)}>
+                {PARAM_ORDERS.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
             {allVisible.length > 0 && (
               <button type="button" className="btn btn-sm" onClick={toggleAll}>
                 {allExpanded ? "Collapse all" : "Expand all"}
@@ -247,37 +183,25 @@ export const ParameterDiffSection: React.FC<ParameterDiffSectionProps> = ({
         <div className="params-empty">No parameters match.</div>
       ) : (
         <div className={`params-workbench ${hasVisuals ? "" : "params-workbench--single"}`}>
-          <div className="params-tables-pane">
-            {inputs.length > 0 && (
-              <div className="params-block">
-                <div className="params-block-label">Inputs</div>
-                {inputs.map((file) => (
+          <div className="params-tables-pane" ref={rows.container} onFocus={rows.onFocus}>
+            {blocks.map((block) => (
+              <div key={block.label} className="params-block">
+                <div className="params-block-label">{block.label}</div>
+                {block.entries.map(({ file, groups }) => (
                   <FileParamGroup
                     key={file.path}
                     file={file}
+                    groups={groups}
                     isOpen={isGroupOpen(file)}
                     onToggle={() => toggleGroup(file)}
+                    menu={() => groupMenu(file)}
+                    access={rows.access}
                     highlightedId={highlightedId}
                     onActivateGrid={setActiveGridId}
                   />
                 ))}
               </div>
-            )}
-            {outputs.length > 0 && (
-              <div className="params-block">
-                <div className="params-block-label">Pipeline outputs</div>
-                {outputs.map((file) => (
-                  <FileParamGroup
-                    key={file.path}
-                    file={file}
-                    isOpen={isGroupOpen(file)}
-                    onToggle={() => toggleGroup(file)}
-                    highlightedId={highlightedId}
-                    onActivateGrid={setActiveGridId}
-                  />
-                ))}
-              </div>
-            )}
+            ))}
           </div>
 
           {hasVisuals && (

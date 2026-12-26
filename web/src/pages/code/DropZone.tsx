@@ -1,50 +1,64 @@
-import React, { useEffect, useState } from "react";
-import { Icon } from "../../components/ui/Icon";
+import { useEffect, useRef, useState } from "react";
 import { extractDroppedFiles, type StagedUploadFile } from "../../core/dropFiles";
 
-export const DropZone: React.FC<{
+export const DROP_FOLDER = "data-drop-folder";
+
+function hasFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+}
+
+function folderUnder(event: DragEvent): string | null {
+  const target = event.target instanceof Element ? event.target.closest(`[${DROP_FOLDER}]`) : null;
+  return target?.getAttribute(DROP_FOLDER) ?? null;
+}
+
+export function DropZone({ enabled, folder, target, onTarget, onDropFiles }: {
   enabled: boolean;
-  onDropFiles: (files: StagedUploadFile[]) => void;
-}> = ({ enabled, onDropFiles }) => {
+  folder: string;
+  target: string | null;
+  onTarget: (folder: string | null) => void;
+  onDropFiles: (files: StagedUploadFile[], folder: string) => void;
+}) {
   const [dragging, setDragging] = useState(false);
+  const latest = useRef({ folder, onTarget, onDropFiles });
 
   useEffect(() => {
-    if (!enabled) {
-      setDragging(false);
-      return;
-    }
+    latest.current = { folder, onTarget, onDropFiles };
+  });
+
+  useEffect(() => {
+    if (!enabled) return;
     let depth = 0;
 
-    const hasFiles = (e: DragEvent) =>
-      Array.from(e.dataTransfer?.types ?? []).includes("Files");
-
-    const onDragEnter = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
+    const finish = () => {
+      depth = 0;
+      setDragging(false);
+      latest.current.onTarget(null);
+    };
+    const onDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
       depth += 1;
       setDragging(true);
     };
-
-    const onDragOver = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      latest.current.onTarget(folderUnder(event));
     };
-
-    const onDragLeave = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+    const onDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragging(false);
+      if (depth === 0) finish();
     };
-
-    const onDrop = (e: DragEvent) => {
-      if (!e.dataTransfer) return;
-      e.preventDefault();
-      depth = 0;
-      setDragging(false);
-      const promise = extractDroppedFiles(e.dataTransfer);
-      void promise.then((files) => {
-        if (files.length > 0) onDropFiles(files);
+    const onDrop = (event: DragEvent) => {
+      if (!event.dataTransfer || !hasFiles(event)) return;
+      event.preventDefault();
+      const into = folderUnder(event) ?? latest.current.folder;
+      finish();
+      void extractDroppedFiles(event.dataTransfer).then((files) => {
+        if (files.length > 0) latest.current.onDropFiles(files, into);
       });
     };
 
@@ -53,22 +67,18 @@ export const DropZone: React.FC<{
     window.addEventListener("dragleave", onDragLeave);
     window.addEventListener("drop", onDrop);
     return () => {
+      finish();
       window.removeEventListener("dragenter", onDragEnter);
       window.removeEventListener("dragover", onDragOver);
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [enabled, onDropFiles]);
+  }, [enabled]);
 
   if (!dragging) return null;
-
   return (
-    <div className="dropzone-overlay" role="region" aria-label="Drop files to upload">
-      <div className="dropzone-card">
-        <Icon name="upload" size={28} />
-        <h2>Drop files, folders, STLs, or .zip archives</h2>
-        <p>Files will be staged for upload to the current branch.</p>
-      </div>
+    <div className="drop-hint" role="region" aria-label="Drop files to upload">
+      Upload to <span className="mono">{(target ?? folder) || "the top folder"}</span>
     </div>
   );
-};
+}

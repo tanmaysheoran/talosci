@@ -219,16 +219,42 @@ export function fieldColors(
   return new THREE.BufferAttribute(colors, 3);
 }
 
+const CORNER = new THREE.Vector3();
+
+function expandByFace(box: THREE.Box3, { positions, indices }: SceneGeometry, face: number): void {
+  for (let at = face * 3; at < face * 3 + 3; at++) {
+    box.expandByPoint(CORNER.fromArray(positions, indices[at] * 3));
+  }
+}
+
 export function partBox(scene: FormatScene, partIndex: number): THREE.Box3 {
   const box = new THREE.Box3();
   const source = scene.geometry;
   const part = scene.objects[partIndex];
   if (!source || !part) return box;
-  const point = new THREE.Vector3();
-  const end = (part.first_triangle + part.triangle_count) * 3;
-  for (let at = part.first_triangle * 3; at < end; at++) {
-    const index = source.indices[at] * 3;
-    box.expandByPoint(point.fromArray(source.positions, index));
-  }
+  const end = part.first_triangle + part.triangle_count;
+  for (let face = part.first_triangle; face < end; face++) expandByFace(box, source, face);
   return box;
+}
+
+export function ownerBox(source: SceneGeometry, owners: Int32Array, owner: number): THREE.Box3 {
+  const box = new THREE.Box3();
+  owners.forEach((found, face) => { if (found === owner) expandByFace(box, source, face); });
+  return box;
+}
+
+const BOX_EDGES = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7];
+
+export function boxEdges(boxes: readonly THREE.Box3[]): Float32Array {
+  const drawn = boxes.filter((box) => !box.isEmpty());
+  const positions = new Float32Array(drawn.length * BOX_EDGES.length * 3);
+  let at = 0;
+  for (const { min, max } of drawn) {
+    for (const corner of BOX_EDGES) {
+      positions[at++] = corner & 1 ? max.x : min.x;
+      positions[at++] = corner & 2 ? max.y : min.y;
+      positions[at++] = corner & 4 ? max.z : min.z;
+    }
+  }
+  return positions;
 }

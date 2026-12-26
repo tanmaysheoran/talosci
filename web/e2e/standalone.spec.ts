@@ -15,6 +15,11 @@ async function createProject(page: Page, template = "") {
   return name;
 }
 
+async function chooseRowAction(page: Page, name: string, action: string) {
+  await page.getByRole("button", { name: `Actions for ${name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
 test("standalone opens without accounts, migrates legacy URL, creates file, and uploads via input and drop", async ({ page }) => {
   await page.goto(`${server}/#repo=missing&active=branches`);
   await expect(page).toHaveURL(/\/missing\/branches$/);
@@ -106,8 +111,7 @@ test("standalone starter supports branch, edit, Actions run, compare, merge, del
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText(/Merge: fast forward/)).toBeVisible();
 
-  await page.getByLabel("Target branch").selectOption("angle-test");
-  await page.getByRole("button", { name: "Delete branch", exact: true }).click();
+  await chooseRowAction(page, "angle-test", "Delete…");
   await page.getByRole("dialog", { name: "Delete branch" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Deleted angle-test.")).toBeVisible();
 
@@ -156,10 +160,11 @@ test("blob history link, branch rename, safe delete rejection, and manual text c
   await page.getByRole("button", { name: "Create from head" }).click();
   await expect(page.getByText("Created draft.")).toBeVisible();
 
-  await page.getByLabel("Target branch").selectOption("draft");
-  await page.getByLabel("New name for draft").fill("topic");
-  await page.getByRole("button", { name: "Rename branch" }).click();
-  await expect(page.getByLabel("Target branch")).toHaveValue("topic");
+  await chooseRowAction(page, "draft", "Rename…");
+  const renameDialog = page.getByRole("dialog", { name: "Rename draft" });
+  await renameDialog.getByLabel("New name").fill("topic");
+  await renameDialog.getByRole("button", { name: "Rename" }).click();
+  await expect(page.getByRole("grid", { name: "Branches" }).getByRole("link", { name: "topic", exact: true })).toBeVisible();
 
   await page.goto(`${server}/${project}/blob/topic/notes.txt`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -179,8 +184,7 @@ test("blob history link, branch rename, safe delete rejection, and manual text c
   await expect(page.getByText("notes.txt").first()).toBeVisible();
 
   await selectRepoTab(page, "Branches");
-  await page.getByLabel("Target branch").selectOption("topic");
-  await page.getByRole("button", { name: "Delete branch", exact: true }).click();
+  await chooseRowAction(page, "topic", "Delete…");
   await page.getByRole("dialog", { name: "Delete branch" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("alert")).toContainText(/merged|unmerged|not fully merged/i);
 

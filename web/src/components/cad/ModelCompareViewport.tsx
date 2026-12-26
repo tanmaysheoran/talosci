@@ -1,18 +1,20 @@
 import { useComparisonScene } from "./useComparisonScene";
 import { useComparisonDisplay } from "./useComparisonDisplay";
 import { useComparisonGeometry } from "./useComparisonGeometry";
+import { useViewportControls } from "./useViewportControls";
 import React,{ useCallback,useEffect,useRef,useState } from "react";
 import * as THREE from "three";
 import type { PreviewControl } from "../../core/useMeshPreview";
 import type { ThemeSpec } from "../../themes";
 import type { MeshGeomDiff,PreviewMeshData } from "../../types";
+import { MenuButton } from "../ui/Menu";
+import { CameraBar } from "./CameraBar";
+import { DeviationLegend } from "./Legends";
 import { EmptyViewport,PreviewDetailControl,PreviewProgress,SurfaceColorControl,type SurfaceColor } from "./PreviewControls";
-import {
-  animateCameraTo,
-  handleViewportKey,
-  presetPosition,
-  type CameraPreset,
-} from "./three/studio";
+import { comparisonPane,type CompareSceneCtx,type ProbeInfo } from "./three/comparison";
+import { animateCameraTo,raycastMesh } from "./three/studio";
+import { presetPosition,type CameraPreset } from "./three/views";
+import { COMMAND_KEYS } from "./viewportKeys";
 import "./ModelCompareViewport.css";
 
 export type ModelCompareMode = "side" | "swipe" | "onion" | "diff";
@@ -33,15 +35,6 @@ export interface ModelCompareViewportProps {
   loadError?: string | null;
   onRetryLoad?: () => void;
 }
-
-import type { ProbeInfo,CompareSceneCtx } from "./three/comparison";
-const PRESETS: Array<{ id: CameraPreset; label: string; keyHint: string }> = [
-  { id: "iso", label: "Iso", keyHint: "1" },
-  { id: "front", label: "Front", keyHint: "2" },
-  { id: "side", label: "Side", keyHint: "3" },
-  { id: "top", label: "Top", keyHint: "4" },
-  { id: "rear", label: "Rear", keyHint: "5" },
-];
 
 const MODES: Array<{ id: ModelCompareMode; label: string }> = [
   { id: "side", label: "Side by side" },
@@ -115,43 +108,38 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
     hudRef.current?.style.setProperty("--swipe", String(swipe));
   }, [swipe]);
 
-  const animateCamera = useCallback((endPos: THREE.Vector3, endTarget: THREE.Vector3) => {
-    const ctx = ctxRef.current;
-    if (ctx) animateCameraTo(ctx, endPos, endTarget);
-  }, []);
-
-  const moveCameraToPreset = useCallback(
-    (preset: CameraPreset) => {
-      const ctx = ctxRef.current;
-      if (!ctx) return;
-      setActivePreset(preset);
-      animateCamera(presetPosition(preset, ctx), ctx.center.clone());
-    },
-    [animateCamera],
-  );
-
   const zoomToChange = useCallback(() => {
     const ctx = ctxRef.current;
     if (!ctx || !meshDiff?.change_bbox_min || !meshDiff?.change_bbox_max) return;
-    const min = meshDiff.change_bbox_min;
-    const max = meshDiff.change_bbox_max;
-    const changeCenter = new THREE.Vector3(
-      0.5 * (min[0] + max[0]),
-      0.5 * (min[1] + max[1]),
-      0.5 * (min[2] + max[2]),
+    const change = new THREE.Box3(
+      new THREE.Vector3(...meshDiff.change_bbox_min),
+      new THREE.Vector3(...meshDiff.change_bbox_max),
     );
-    const change = new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
-    const endPos = presetPosition(activePreset, ctx, change);
-    animateCamera(endPos, changeCenter);
-  }, [activePreset, animateCamera, meshDiff]);
+    animateCameraTo(ctx, presetPosition(activePreset, ctx, change), change.getCenter(new THREE.Vector3()));
+  }, [activePreset, meshDiff]);
 
-  function onViewportKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    handleViewportKey(event, {
-      movePreset: moveCameraToPreset,
-      toggleWire: () => setShowWire((v) => !v),
-      toggleGrid: () => setShowGrid((v) => !v),
-    });
-  }
+  const { look, onKeyDown, viewMenu } = useViewportControls({
+    mountRef,
+    ctxRef,
+    enabled: hasAny && !webglError,
+    onPreset: setActivePreset,
+    toggles: [
+      { id: "wireframe", label: "Wireframe", checked: showWire, hint: COMMAND_KEYS.wireframe, onToggle: () => setShowWire((v) => !v) },
+      { id: "grid", label: "Grid", checked: showGrid, hint: COMMAND_KEYS.grid, onToggle: () => setShowGrid((v) => !v) },
+    ],
+    actions: canZoomToChange ? [{ id: "change", label: "Zoom to change", onSelect: zoomToChange }] : [],
+    coordinates: { scale: 1, unit: "mm" },
+    surfaceAt: (point) => {
+      const ctx = ctxRef.current;
+      if (!ctx) return null;
+      const { model, rect } = comparisonPane(point.clientX, ctx.renderer.domElement.getBoundingClientRect(), {
+        mode: effectiveMode, hasBase, hasHead, swipe, onion: onion / 100,
+      });
+      const surface = model === "base" ? ctx.baseSolid : ctx.headSolid;
+      const hit = surface && raycastMesh(point, rect, ctx.camera, surface);
+      return hit ? hit.point.toArray() : null;
+    },
+  });
 
   useComparisonScene({
     mountRef,
@@ -160,7 +148,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
     ctxRef,
     setProbe,
     modeRef,
-    moveCameraToPreset,
+    moveCameraToPreset: look,
     hasBothRef,
     hasHeadRef,
     swipeRef,
@@ -250,8 +238,8 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
         ref={mountRef}
         className={`mc-canvas-mount ${loading ? "is-loading" : ""}`}
         tabIndex={0}
-        aria-label="3D model comparison. Use keys 1–5 for camera presets."
-        onKeyDown={onViewportKeyDown}
+        aria-label="3D model comparison"
+        onKeyDown={onKeyDown}
         onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
       />
 
@@ -332,21 +320,8 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
           </div>
 
           <div className="mc-hud-top-right">
-            <div className="cad-seg-bar" role="group" aria-label="Camera orientation">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  title={`${p.label} (${p.keyHint})`}
-                  className={`cad-seg-btn ${activePreset === p.id ? "is-active" : ""}`}
-                  aria-pressed={activePreset === p.id}
-                  disabled={Boolean(webglError)}
-                  onClick={() => moveCameraToPreset(p.id)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <CameraBar active={activePreset} disabled={Boolean(webglError)} onSelect={look} />
+            {!webglError && <MenuButton label="View menu" build={viewMenu} />}
           </div>
         </div>
 
@@ -388,21 +363,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
               )}
             </div>
 
-            {effectiveMode === "diff" && meshDiff && (
-              <div className="cad-legend">
-                <div className="cad-legend-title">
-                  <span>Hausdorff Δ</span>
-                  <span className="mono">{meshDiff.max_dev_mm.toFixed(2)} mm</span>
-                </div>
-                <div className="cad-legend-bar" />
-                <div className="cad-legend-ticks">
-                  <span>0.0</span>
-                  <span>p95 {meshDiff.p95_dev_mm.toFixed(1)}</span>
-                  <span>{meshDiff.max_dev_mm.toFixed(1)}</span>
-                </div>
-                <div className="mc-legend-note">Deviation magnitude</div>
-              </div>
-            )}
+            {effectiveMode === "diff" && meshDiff && <DeviationLegend diff={meshDiff} note="Deviation magnitude" />}
           </div>
 
           {!webglError && (
@@ -410,7 +371,7 @@ export const ModelCompareViewport: React.FC<ModelCompareViewportProps> = ({
               <div className="mc-footer-controls">
                 <button
                   type="button"
-                  title="Wireframe (W)"
+                  title="Wireframe (Z)"
                   aria-pressed={showWire}
                   className={`cad-seg-btn ${showWire ? "is-active" : ""}`}
                   onClick={() => setShowWire((v) => !v)}

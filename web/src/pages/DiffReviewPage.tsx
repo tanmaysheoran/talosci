@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import { blobPath } from "../app/paths";
 import { usePlugin, useReportFormats } from "../app/PluginsContext";
 import type { ApiClient } from "../core/api";
 import { useMeshPair } from "../core/useMeshPair";
@@ -61,6 +63,7 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
   onOpenModels,
 }) => {
   const { CircuitsBand } = usePlugin("lapsim");
+  const navigate = useNavigate();
   const reportFormats = useReportFormats(client);
   const [meshChoice, setMeshChoice] = useState("");
   const [circuitChoice, setCircuitChoice] = useState("");
@@ -256,6 +259,9 @@ export const DiffReviewPage: React.FC<DiffReviewPageProps> = ({
         id="review-parameters"
         files={diff.files}
         loading={loading}
+        onOpenFile={client.demoRefs
+          ? undefined
+          : (path, side) => void navigate(blobPath(repo, side === "base" ? baseId : headId, path))}
       />
 
       {CircuitsBand && (

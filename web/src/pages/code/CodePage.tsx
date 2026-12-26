@@ -1,492 +1,205 @@
-import React, { useCallback, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import {
-  blobPath,
-  commitsPath,
-  splitRefPath,
-  treePath,
-} from "../../app/paths";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate, useParams } from "react-router";
+import { blobPath, splitRefPath, treePath } from "../../app/paths";
 import { usePlugin } from "../../app/PluginsContext";
 import { useRepo } from "../../app/RepoContext";
 import { useSession } from "../../app/SessionContext";
-import { Dialog } from "../../components/ui/Dialog";
-import { GateSummaryStatus } from "../../components/diff/GateStatus";
-import { Icon } from "../../components/ui/Icon";
-import { MarkdownDocument } from "../../components/ui/MarkdownDocument";
 import { PluginBoundary } from "../../components/ui/PluginBoundary";
-import { RefPicker } from "../../components/ui/RefPicker";
-import { EmptyState, ErrorState, LoadingState } from "../../components/ui/StatusMessage";
-import { parseAuthor } from "../../core/author";
-import type { StagedUploadFile } from "../../core/dropFiles";
-import { listDirectory, pathBreadcrumbs } from "../../core/tree";
-import { useResource } from "../../core/useResource";
-import { AddFileMenu } from "./AddFileMenu";
-import { ClonePopover } from "./ClonePopover";
-import { DropZone } from "./DropZone";
-import { UploadDialog } from "./UploadDialog";
-import { ShareOffset, Timestamp } from "../../components/ui/Timestamp";
+import { ErrorState, LoadingState } from "../../components/ui/StatusMessage";
+import { useCopy } from "../../core/copy";
+import { useShortcut } from "../../core/shortcuts";
+import { joinPath, listDirectory, parentFolder } from "../../core/tree";
+import { CodeToolbar } from "./CodeToolbar";
+import { CreateFileDialog } from "./CreateFileDialog";
+import { EmptyFolder } from "./EmptyFolder";
+import { FileListing } from "./FileListing";
+import { PathBreadcrumbs } from "./PathBreadcrumbs";
+import { ReadmePanel } from "./ReadmePanel";
+import { SnapshotBar } from "./SnapshotBar";
+import { useBranchAccess } from "./useBranchAccess";
+import { useFileActions } from "./useFileActions";
+import { useSnapshotTree } from "./useSnapshotTree";
+import { useUploads } from "./useUploads";
 
-export const CodePage: React.FC = () => {
+export function CodePage() {
   const { client, mode, staticDemo } = useSession();
-  const { repo, status, snapshots, branches, branchNames, defaultBranch, canWrite, version, refresh } = useRepo();
+  const { repo, snapshots, branchNames, defaultBranch, refresh } = useRepo();
   const { CaseSummaryCard } = usePlugin("openfoam");
-  const params = useParams();
   const navigate = useNavigate();
+  const copy = useCopy();
+  const filterInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
-  const splat = params["*"] ?? "";
-  const parsed = useMemo(() => {
-    if (!splat) return { ref: defaultBranch, path: "" };
-    return splitRefPath(splat, branchNames);
-  }, [splat, branchNames, defaultBranch]);
+  const splat = useParams()["*"] ?? "";
+  const parsed = useMemo(() => splitRefPath(splat, branchNames), [splat, branchNames]);
+  const rev = parsed.ref || defaultBranch || "HEAD";
+  const folder = parsed.path;
+  const place = `${repo}/${rev}/${folder}`;
 
-  const activeRef = parsed.ref || defaultBranch || "HEAD";
-  const activePath = parsed.path;
-
-  const loadTree = useCallback(() => client.tree(repo, activeRef), [client, repo, activeRef, version]);
-  const treeRes = useResource(loadTree, `tree:${repo}:${activeRef}`);
-
-  const listing = useMemo(
-    () => listDirectory(treeRes.data?.entries ?? [], activePath),
-    [treeRes.data, activePath],
+  const { tree, error, loading, reload } = useSnapshotTree(rev, { sizes: true });
+  const { branch, access } = useBranchAccess(rev, tree?.rev);
+  const writable = access.state === "write";
+  const listing = useMemo(() => listDirectory(tree?.entries ?? [], folder), [tree, folder]);
+  const paths = useMemo(() => new Set(tree?.entries.map(({ path }) => path)), [tree]);
+  const snapshot = useMemo(
+    () => (tree?.rev && (snapshots?.snapshots.find(({ id }) => id === tree.rev) ?? snapshots?.snapshots[0])) || null,
+    [tree, snapshots],
   );
 
-  const loadReadme = useCallback(async () => {
-    if (!listing.readmePath || !treeRes.data?.rev) return null;
-    const file = await client.file(repo, treeRes.data.rev, listing.readmePath);
-    return file.data.text();
-  }, [client, repo, listing.readmePath, treeRes.data?.rev]);
-  const readmeRes = useResource(listing.readmePath && treeRes.data?.rev ? loadReadme : null);
+  const [filter, setFilter] = useState({ place, query: "" });
+  const query = filter.place === place ? filter.query : "";
+  const setQuery = (next: string) => setFilter({ place, query: next });
+  const [newFile, setNewFile] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
-  const latestSnapshot = useMemo(() => {
-    const revId = treeRes.data?.rev;
-    if (!revId) return null;
-    return snapshots?.snapshots.find((s) => s.id === revId) ?? snapshots?.snapshots[0] ?? null;
-  }, [treeRes.data?.rev, snapshots]);
+  const openFolder = (path: string, focusPath = "") => void navigate(treePath(repo, rev, path), { state: { focusPath } });
+  const openPath = (path: string) => {
+    if (paths.has(path)) void navigate(blobPath(repo, rev, path));
+    else openFolder(path);
+  };
+  const goUp = () => openFolder(parentFolder(folder), folder);
+  const createIn = (path: string) => setNewFile(path ? `${path}/` : "");
 
-  const branchName = activeRef === "HEAD" ? status?.status.branch : activeRef;
-  const branchObj = branches.find((b) => b.name === branchName);
-  const isVirginBranch = branchName === status?.status.branch && status?.status.head_snapshot === null;
-  const isAtBranchTip = Boolean(
-    canWrite
-    && client.mutate
-    && branchName
-    && treeRes.data
-    && (treeRes.data.rev === null ? isVirginBranch : branchObj?.target === treeRes.data.rev),
-  );
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [stagedUpload, setStagedUpload] = useState<StagedUploadFile[] | undefined>(undefined);
-  const [newFilePath, setNewFilePath] = useState("");
-  const [newFileContent, setNewFileContent] = useState("");
-  const [newFileMsg, setNewFileMsg] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-
-  const existingPaths = useMemo(
-    () => new Set((treeRes.data?.entries ?? []).map((e) => e.path)),
-    [treeRes.data],
-  );
-
-  const openUploadWith = useCallback((files?: StagedUploadFile[]) => {
-    setStagedUpload(files);
-    setUploadOpen(true);
-  }, []);
-
-  async function handleCreateFile(event: FormEvent) {
-    event.preventDefault();
-    if (!isAtBranchTip || !client.mutate || !treeRes.data || saving) return;
-    const cleanPath = newFilePath.trim().replace(/^\/+/, "");
-    const message = newFileMsg.trim();
-    if (!cleanPath || !message) {
-      setSaveError("Enter both a file path and a commit message.");
-      return;
-    }
-    if (treeRes.data.entries.some((e) => e.path === cleanPath)) {
-      setSaveError("That path already exists. Open the file to edit it.");
-      return;
-    }
-    setSaving(true);
-    setSaveError("");
-    try {
-      const result = await client.mutate<{ snapshot_id: string }>(repo, "commits", {
-        branch: branchName,
-        parent: treeRes.data.rev,
-        changes: [{ path: cleanPath, text: newFileContent }],
-        message,
-      });
-      setCreateOpen(false);
-      setNewFilePath("");
-      setNewFileContent("");
-      setNewFileMsg("");
+  const uploads = useUploads({
+    enabled: writable,
+    repo,
+    branch: branch || defaultBranch,
+    parent: tree?.rev ?? null,
+    folder,
+    paths,
+    dropTarget,
+    onDropTarget: setDropTarget,
+    onUploaded: ({ files, snapshot_id: created }) => {
       refresh();
-      void navigate(blobPath(repo, branchName || result.snapshot_id, cleanPath));
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+      if (files.length === 1 && files[0].path.toLowerCase().endsWith(".stl")) {
+        void navigate(blobPath(repo, branch || created, files[0].path));
+      }
+    },
+  });
 
-  const crumbs = pathBreadcrumbs(activePath);
-  const linkRef = activeRef || treeRes.data?.rev || defaultBranch;
+  const actions = useFileActions({
+    rev,
+    branch,
+    access,
+    tree,
+    folder,
+    open: ({ path }) => openPath(path),
+    uploadTo: (path) => uploads.openDialog(path),
+    newFileIn: createIn,
+    onCommitted: ({ folder: remaining }) => {
+      if (remaining !== folder) void navigate(treePath(repo, rev, remaining));
+    },
+  });
+
+  useShortcut("/", "Filter files", () => filterInput.current?.select());
+  useShortcut("backspace", "Parent folder", goUp, folder !== "");
+  useShortcut("alt+arrowup", "Parent folder", goUp, folder !== "");
+
+  const onFilterKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    const row = panel.current?.querySelector<HTMLElement>("[data-row-id]");
+    if (event.key === "Escape") {
+      if (query) setQuery("");
+      else event.currentTarget.blur();
+    } else if (event.key === "ArrowDown") {
+      row?.focus();
+    } else if (event.key === "Enter" && query.trim() && row?.dataset.rowId) {
+      openPath(row.dataset.rowId);
+    } else return;
+    event.preventDefault();
+  };
+
+  const empty = listing.directories.length === 0 && listing.files.length === 0;
 
   return (
     <div className="page-container gh-page">
-      <div className="code-toolbar">
-        <div className="code-toolbar-left">
-          <RefPicker
-            ariaLabel="Browse branch or snapshot"
-            value={activeRef}
-            branches={branches}
-            snapshots={snapshots?.snapshots ?? []}
-            onChange={(nextRef) => void navigate(treePath(repo, nextRef, activePath))}
-          />
-          <Link to={commitsPath(repo, activeRef)} className="btn btn-sm">
-            <Icon name="commit" size={14} />
-            <span>Commits</span>
-            {snapshots?.snapshots.length ? (
-              <span className="count-badge">{snapshots.snapshots.length}</span>
-            ) : null}
-          </Link>
-        </div>
+      <CodeToolbar
+        rev={rev}
+        folder={folder}
+        writable={writable}
+        query={query}
+        filterInput={filterInput}
+        uploads={uploads}
+        onQuery={setQuery}
+        onFilterKey={onFilterKey}
+        onRev={(next) => void navigate(treePath(repo, next, folder))}
+        onCreateFile={() => createIn(folder)}
+      />
 
-        <div className="code-toolbar-right">
-          {mode === "server" && !staticDemo && (
-            <ClonePopover repo={repo} canWrite={canWrite} />
-          )}
-          {isAtBranchTip && (
-            <AddFileMenu
-              onCreateFile={() => {
-                setNewFilePath(activePath ? `${activePath}/` : "");
-                setSaveError("");
-                setCreateOpen(true);
-              }}
-              onUploadPicked={(picked) => openUploadWith(picked)}
-              onOpenUploadDialog={() => openUploadWith([])}
-            />
-          )}
-        </div>
-      </div>
+      {folder && <PathBreadcrumbs label="Directory path" repo={repo} rev={rev} path={folder} />}
+      {error && <ErrorState title="Could not load repository files" message={error} onRetry={reload} />}
+      {loading && !tree && <LoadingState message="Loading files…" />}
 
-      {crumbs.length > 0 && (
-        <nav className="breadcrumbs" aria-label="Directory path">
-          <Link to={treePath(repo, linkRef)} className="crumb-link mono">
-            {repo}
-          </Link>
-          {crumbs.map((crumb, idx) => (
-            <React.Fragment key={crumb.path}>
-              <span className="crumb-sep" aria-hidden="true">/</span>
-              {idx === crumbs.length - 1 ? (
-                <span className="crumb-current mono">{crumb.name}</span>
-              ) : (
-                <Link to={treePath(repo, linkRef, crumb.path)} className="crumb-link mono">
-                  {crumb.name}
-                </Link>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
-      )}
-
-      {treeRes.error && (
-        <ErrorState
-          title="Could not load repository files"
-          message={treeRes.error}
-          onRetry={treeRes.reload}
-        />
-      )}
-
-      {treeRes.loading && !treeRes.data && <LoadingState message="Loading files…" />}
-
-      {treeRes.data && listing.isOpenFoamCase && treeRes.data.rev && CaseSummaryCard && (
+      {tree?.rev && listing.isOpenFoamCase && CaseSummaryCard && (
         <PluginBoundary name="OpenFOAM case">
-          <CaseSummaryCard rev={treeRes.data.rev} path={activePath} />
+          <CaseSummaryCard rev={tree.rev} path={folder} />
         </PluginBoundary>
       )}
 
-      {treeRes.data && (
-        <section className="section-panel file-browser-panel">
-          <div className="snapshot-bar">
-            {latestSnapshot ? (
-              <>
-                <div className="snapshot-bar-main">
-                  {(() => {
-                    const parsedAuthor = parseAuthor(latestSnapshot.author);
-                    return (
-                      <strong className="snapshot-author" title={parsedAuthor.email ?? undefined}>
-                        {parsedAuthor.name}
-                      </strong>
-                    );
-                  })()}
-                  <span className="snapshot-msg" title={latestSnapshot.message}>
-                    {latestSnapshot.message}
-                  </span>
-                </div>
-                <div className="snapshot-bar-meta">
-                  <GateSummaryStatus summary={latestSnapshot.gate_summary} />
-                  <Link
-                    to={commitsPath(repo, activeRef)}
-                    className="mono snapshot-sha"
-                    title={latestSnapshot.id}
-                  >
-                    {latestSnapshot.id.slice(0, 8)}
-                  </Link>
-                  <span className="snapshot-time">
-                    <Timestamp value={latestSnapshot.timestamp} />
-                  </span>
-                </div>
-              </>
-            ) : (
-              <div className="snapshot-bar-main">
-                <span className="muted">No commits on {branchName ?? "this branch"} yet</span>
-              </div>
-            )}
-          </div>
-
-          {listing.directories.length === 0 && listing.files.length === 0 ? (
-            <div className="empty-repo-stack">
-              <EmptyState
-                title={treeRes.data.rev === null ? "This repository is empty" : "Empty directory"}
-                description={
-                  isAtBranchTip
-                    ? "Add a file to create your first snapshot."
-                    : "No files found at this path."
-                }
-                action={
-                  isAtBranchTip ? (
-                    <div className="inline-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => openUploadWith([])}
-                      >
-                        <Icon name="upload" size={14} />
-                        <span>Upload files</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => {
-                          setNewFilePath(activePath ? `${activePath}/README.md` : "README.md");
-                          setSaveError("");
-                          setCreateOpen(true);
-                        }}
-                      >
-                        <Icon name="plus" size={14} />
-                        <span>Create a file</span>
-                      </button>
-                    </div>
-                  ) : undefined
-                }
-              />
-              {treeRes.data.rev === null && mode === "server" && !staticDemo && (
-                <div className="empty-repo-push">
-                  <h3>Push an existing repository</h3>
-                  <pre className="clone-code mono">
-                    {`talos remote add origin ${typeof window !== "undefined" ? window.location.origin : "https://talos.example.com"}/${encodeURIComponent(repo)}\ntalos push`}
-                  </pre>
-                </div>
-              )}
-            </div>
+      {tree && (
+        <section ref={panel} className="section-panel file-browser-panel">
+          <SnapshotBar repo={repo} rev={rev} branch={branch} snapshot={snapshot} />
+          {empty && !query.trim() ? (
+            <EmptyFolder
+              unborn={tree.rev === null}
+              writable={writable}
+              pushUrl={mode === "server" && !staticDemo
+                ? `${window.location.origin}/${encodeURIComponent(repo)}`
+                : undefined}
+              onUpload={() => uploads.openDialog(folder)}
+              onCreate={() => setNewFile(joinPath(folder, "README.md"))}
+            />
           ) : (
-            <div className="table-scroll">
-              <table className="data-table file-listing-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th className="col-fit right">Type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activePath && (
-                    <tr>
-                      <td colSpan={2}>
-                        <Link
-                          to={treePath(
-                            repo,
-                            linkRef,
-                            activePath.split("/").slice(0, -1).join("/"),
-                          )}
-                          className="file-row-link mono"
-                        >
-                          <Icon name="folder" size={15} />
-                          <span>..</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  )}
-                  {listing.directories.map((dir) => (
-                    <tr key={`dir:${dir.path}`}>
-                      <td>
-                        <Link to={treePath(repo, linkRef, dir.path)} className="file-row-link">
-                          <Icon name="folder" size={15} />
-                          <span>{dir.name}</span>
-                          {dir.isOpenFoamCase && (
-                            <span className="pill pill-accent">OpenFOAM case</span>
-                          )}
-                        </Link>
-                      </td>
-                      <td className="col-fit right muted">Folder</td>
-                    </tr>
-                  ))}
-                  {listing.files.map((file) => {
-                    const lower = file.name.toLowerCase();
-                    const isCad =
-                      lower.endsWith(".stl") ||
-                      lower.endsWith(".step") ||
-                      lower.endsWith(".stp") ||
-                      lower.endsWith(".iges") ||
-                      lower.endsWith(".igs");
-                    const lock = status?.status.locks.find((l) => l.path === file.path);
-                    return (
-                      <tr key={file.path}>
-                        <td>
-                          <Link to={blobPath(repo, linkRef, file.path)} className="file-row-link">
-                            <Icon name={isCad || /\.(ply|obj|ugrid)$/.test(lower) ? "cube" : "file"} size={15} />
-                            <span>{file.name}</span>
-                            {lock && (
-                              <span
-                                className="pill pill-warn mono"
-                                title={lock.reason || `Locked by ${lock.owner}`}
-                              >
-                                locked · {lock.owner}
-                              </span>
-                            )}
-                          </Link>
-                        </td>
-                        <td className="col-fit right muted mono">
-                          {isCad
-                            ? lower.endsWith(".stl")
-                              ? "3D STL"
-                              : "3D STEP"
-                            : lower.endsWith(".yaml") || lower.endsWith(".yml")
-                              ? "YAML"
-                              : lower.endsWith(".json")
-                                ? "JSON"
-                                : lower.endsWith(".md")
-                                  ? "Markdown"
-                                  : lower.endsWith(".py")
-                                    ? "Python"
-                                    : lower.endsWith(".parquet")
-                                      ? "Parquet"
-                                      : lower.endsWith(".csv")
-                                        ? "CSV"
-                                        : file.name.includes(".")
-                                          ? file.name.split(".").pop()!.toUpperCase()
-                                          : "File"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <FileListing
+              key={place}
+              repo={repo}
+              rev={rev}
+              folder={folder}
+              query={query}
+              entries={tree.entries}
+              listing={listing}
+              access={access}
+              actions={actions}
+              folderCommands={{
+                newFile: () => createIn(folder),
+                uploadFiles: uploads.pickFiles,
+                uploadFolder: uploads.pickFolder,
+                copyPath: () => copy(folder, "folder path"),
+              }}
+              dropTarget={dropTarget}
+              onDropTarget={setDropTarget}
+              onOpen={openPath}
+            />
           )}
         </section>
       )}
 
-      {listing.readmePath && readmeRes.data && (
-        <section className="section-panel readme-card">
-          <div className="section-panel-head">
-            <span className="section-panel-title mono">{listing.readmePath}</span>
-          </div>
-          <div className="readme-body">
-            <MarkdownDocument
-              source={readmeRes.data}
-              resolveHref={(href) => {
-                if (!href || href.startsWith("#") || /^[a-z]+:/i.test(href)) return href;
-                const [rawPath, hash] = href.split("#", 2);
-                const baseParts = activePath ? activePath.split("/").filter(Boolean) : [];
-                for (const seg of rawPath.split("/")) {
-                  if (!seg || seg === ".") continue;
-                  if (seg === "..") baseParts.pop();
-                  else baseParts.push(seg);
-                }
-                const target = baseParts.join("/");
-                const isDir = !target || !existingPaths.has(target);
-                const resolved = isDir ? treePath(repo, linkRef, target) : blobPath(repo, linkRef, target);
-                return hash ? `${resolved}#${hash}` : resolved;
-              }}
-            />
-          </div>
-        </section>
+      {listing.readmePath && tree?.rev && !query.trim() && (
+        <ReadmePanel
+          key={listing.readmePath}
+          repo={repo}
+          rev={rev}
+          snapshot={tree.rev}
+          path={listing.readmePath}
+          folder={folder}
+          existingPaths={paths}
+        />
       )}
 
-      <Dialog
-        open={createOpen}
-        title="Create new file"
-        description={`Commit directly to ${branchName ?? "current branch"}.`}
-        onClose={() => setCreateOpen(false)}
-        wide
-      >
-        <form className="account-form" onSubmit={(event) => void handleCreateFile(event)}>
-          <label className="form-field">
-            <span>File path</span>
-            <input
-              type="text"
-              value={newFilePath}
-              onChange={(event) => setNewFilePath(event.target.value)}
-              placeholder="README.md"
-              required
-              disabled={saving}
-              autoFocus
-            />
-          </label>
-          <label className="form-field">
-            <span>Contents</span>
-            <textarea
-              className="form-textarea mono"
-              rows={10}
-              value={newFileContent}
-              onChange={(event) => setNewFileContent(event.target.value)}
-              disabled={saving}
-            />
-          </label>
-          <label className="form-field">
-            <span>Commit message</span>
-            <input
-              type="text"
-              value={newFileMsg}
-              onChange={(event) => setNewFileMsg(event.target.value)}
-              placeholder="Add file"
-              required
-              maxLength={4096}
-              disabled={saving}
-            />
-          </label>
-          <ShareOffset disabled={saving} />
-          {saveError && <p className="form-error" role="alert">{saveError}</p>}
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={() => setCreateOpen(false)} disabled={saving}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? "Committing…" : "Commit file"}
-            </button>
-          </div>
-        </form>
-      </Dialog>
-      <DropZone enabled={isAtBranchTip} onDropFiles={(dropped) => openUploadWith(dropped)} />
-
-      <UploadDialog
-        open={uploadOpen}
+      <CreateFileDialog
+        initialPath={newFile}
         repo={repo}
-        branch={branchName || defaultBranch}
-        parent={treeRes.data?.rev ?? null}
-        targetDir={activePath}
-        existingPaths={existingPaths}
-        initialFiles={stagedUpload}
+        branch={branch}
+        parent={tree?.rev ?? null}
+        existingPaths={paths}
         client={client}
-        onClose={() => setUploadOpen(false)}
-        onUploaded={(response) => {
+        onClose={() => setNewFile(null)}
+        onCreated={(path, created) => {
           refresh();
-          treeRes.reload();
-          if (response.files.length === 1 && response.files[0].path.toLowerCase().endsWith(".stl")) {
-            void navigate(blobPath(repo, branchName || response.snapshot_id, response.files[0].path));
-          }
+          void navigate(blobPath(repo, branch || created, path));
         }}
       />
+      {uploads.elements}
+      {actions.dialog}
     </div>
   );
-};
+}

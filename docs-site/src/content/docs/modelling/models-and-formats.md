@@ -22,7 +22,24 @@ Talos also recognizes SolidWorks parts, assemblies, blocks and drawings, Blender
 
 ## Review a saved engineering scene
 
-Open a committed file in Workbench. **File inspection** shows what the reader recognized at that snapshot. For a viewable file, choose a part or select its surface to see its source properties, toggle **Wireframe**, **Isolate part**, or **Focus part**, and read live triangle, vertex, part and dimension stats in the inspector. **Surface display** switches between the available colors, neutral shading and result channels. A missing value stays blank or reads “no data”. Changing a display mode leaves the committed file alone.
+Open a committed file in Workbench. **File inspection** shows what the reader recognized at that snapshot. For a viewable file, choose a part in the list or select its surface to see its source properties, and read live triangle, vertex, part and dimension stats in the inspector. **Surface display** switches between the available colors, neutral shading and result channels. A missing value stays blank or reads “no data”. Changing a display mode leaves the committed file alone.
+
+### Work with parts
+
+The parts list can be sorted and filtered, and you can select several parts at once. Use the eye next to a part to hide or show it. Right-click a part, in the list or in the 3D view, to focus it, hide it, hide all others or copy its details. Right-click empty space for camera views and display options. Dragging with the right button still pans.
+
+Parts that were hidden when a file was saved in Blender 2.80 or later start hidden here too. **Show all** brings them back. The first view ignores a part that is far larger than everything else, such as a ground plane. **Fit all** includes it.
+
+Click in a 3D view to use these keys. They work in every viewer, except where noted.
+
+| Key | Action |
+| --- | --- |
+| `1`, `3`, `7` | Front, right and top view. Hold Ctrl for back, left and bottom. |
+| `R` | Isometric view |
+| `Home`, `F` | Fit all, focus the selection |
+| `Z` | Wireframe |
+| `H`, Shift+`H`, Alt+`H` | Hide the selection, hide all others, show all (scenes with a parts list) |
+| `G`, `L` | Grid and legality display (STL, STEP and comparison views) |
 
 | Input | What the view uses |
 | --- | --- |
@@ -31,7 +48,7 @@ Open a committed file in Workbench. **File inspection** shows what the reader re
 | FreeCAD (`.FCStd`) | Cached BRep triangulations, BMS meshes, placements, styles and fallback primitives (Z-up). When no surface is available, `cad` can tessellate supported analytic BReps. The server must support process CPU and address-space limits. |
 | SOLIDWORKS (`.sldprt`, `.sldasm`, `.slddrw`) | Saved part and assembly tessellations or supported Parasolid XT partitions (Y-up). When the assembly lacks usable display data, Workbench can load referenced `.sldprt` files from the same snapshot with identity placement. A 2D drawing can show its embedded image. |
 | Maya ASCII (`.ma`) and binary (`.mb`) | Saved polygon meshes, supported transforms, primitives and shader assignments (Y-up). Both `FOR4` and `FOR8` binary containers are supported. For rigged models, save the evaluated mesh or link a GLB. Workbench does not evaluate skinning or run scripts. |
-| Blender (`.blend`, `.blend1`, …) | Saved mesh instances, transforms, `CustomData` attributes, and diffuse or Principled BSDF colors across 2.48–5.x, including Zstd-compressed files (Z-up). For 5.x files without saved world matrices, simple objects can use their location, XYZ Euler rotation and scale. |
+| Blender (`.blend`, `.blend1`, …) | Saved mesh instances, transforms, `CustomData` attributes, and diffuse or Principled BSDF colors across 2.48–5.x, including Zstd-compressed files (Z-up). Files without saved world matrices use the location, XYZ Euler rotation and scale of each object and its parents. An object that needs a constraint or another unsupported placement is left out, and a warning names it. |
 | Fusion (`.f3d`, `.f3z`) | Saved OGS display meshes with supported body colors (Z-up), or supported ShapeManager SAB BRep and embedded mesh blobs (Y-up), including Zstd ZIP archives. Fusion history and joints are not evaluated. Packaged designs can appear in their individual saved coordinates. |
 | Ansys Mechanical APDL (`.cdb`) | Exterior triangles for 19 solid, shell and plane element families (including degenerate prisms, pyramids and tets, Z-up). Archives over 2,000 elements group objects by material and type. |
 | Ansys Fluent CFF | Supported `.cas.h5` or `.msh.h5` geometry and explicitly paired `.dat.h5` results. Install `fluent` on the server. |

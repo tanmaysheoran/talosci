@@ -10,7 +10,8 @@ SurfaceFieldBundle
 import { paintDeviations } from "./three/deviation";
 import { applySurfaceColor } from "./three/meshGeometry";
 import { BASE_AMBER } from "./useCadGeometry";
-import type { CadScene,DisplayMode } from "./Viewport3D";
+import type { CadScene } from "./three/cadScene";
+import type { DisplayMode } from "./Viewport3D";
 
 interface Options {
   sceneCtxRef: React.RefObject<CadScene | null>;

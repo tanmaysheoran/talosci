@@ -15,6 +15,7 @@ import { RepoProvider, useRepo } from "../app/RepoContext";
 import { useSession } from "../app/SessionContext";
 import { Icon, type IconName } from "../components/ui/Icon";
 import { humanizeProfile } from "../core/formatLabel";
+import { useRepoJump } from "./jump/useRepoJump";
 
 const RepoShell: React.FC = () => {
   const { staticDemo, mode } = useSession();
@@ -69,6 +70,8 @@ const RepoShell: React.FC = () => {
       hidden: staticDemo || !isRepoAdmin,
     },
   ];
+
+  useRepoJump(tabs.filter((t) => !t.hidden).map(({ label, to }) => ({ label, to })), compareHref);
 
   return (
     <div className="repo-shell">

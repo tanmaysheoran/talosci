@@ -104,6 +104,9 @@ async function surfacePixels(canvas: Locator, color: "red" | "blue" | Triple) {
   }, { screenshot, color });
 }
 
+const partRow = (page: Page, name: string) =>
+  page.getByRole("grid", { name: "Parts" }).locator("tr[data-row-id]").filter({ hasText: name });
+
 async function paintedPixels(canvas: Locator, color: "red" | "blue"): Promise<number> {
   return (await surfacePixels(canvas, color)).count;
 }
@@ -131,12 +134,11 @@ test("selects original materials and displays face and vertex fields from one pi
       { name: "Velocity", unit: "m/s", association: "vertex", values: [2, 4, 6, 8, null, 10], component: "x" },
     ],
   }));
-  await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 25_000 });
   const canvas = page.locator(".engineering-canvas canvas");
   await expect.poll(() => paintedPixels(canvas, "red"), { timeout: 15_000 }).toBeGreaterThan(200);
 
-  const part = page.getByRole("combobox", { name: "Part", exact: true });
-  await part.selectOption({ label: "Inlet" });
+  await partRow(page, "Inlet").click();
   await expect(page.getByLabel("Selected part properties")).toContainText("Alloy 6061");
   await expect(page.getByLabel("Selected part properties")).toContainText("zone-12");
   const display = page.getByRole("combobox", { name: "Surface display" });
@@ -145,7 +147,7 @@ test("selects original materials and displays face and vertex fields from one pi
   await expect(legend).toContainText("Pressure · step-17 · face · Pa");
   await expect(legend).toContainText("Triangle 1 · 101,325 Pa");
   await expect.poll(() => paintedPixels(canvas, "red"), { timeout: 15_000 }).toBe(0);
-  await part.selectOption({ label: "Outlet" });
+  await partRow(page, "Outlet").click();
   await expect(legend).toContainText("Triangle 2 · No data");
   await display.selectOption({ label: "Pressure · step-18 · face · Pa" });
   await expect(legend).toContainText("Triangle 2 · 101,390 Pa");
@@ -165,11 +167,10 @@ test("selects original materials and displays face and vertex fields from one pi
 
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 780 });
-    for (const select of [part, display]) {
-      const [used, available] = await select.evaluate((node) => [node, node.closest("label")!]
-        .map((element) => element.getBoundingClientRect().width));
-      expect(used).toBeCloseTo(available, 0);
-    }
+    const [used, available] = await display.evaluate((node) => [node, node.closest("label")!]
+      .map((element) => element.getBoundingClientRect().width));
+    expect(used).toBeCloseTo(available, 0);
+    expect((await partRow(page, "Outlet").boundingBox())!.height).toBe(28);
   }
 
   await display.selectOption({ label: "Pressure · step-18 · face · Pa" });
@@ -188,8 +189,8 @@ for (const companion of [false, true]) {
     const format = companion ? "native/solidworks-part" : null;
     const calls = await serveEngineering(page, report(path, format, companion ? undefined : glb), companion
       ? scene(path, format!, { glb_path: glbPath, units: "m", provenance: "snapshot-bound-glb" }) : undefined, glb);
-    await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("combobox", { name: "Part", exact: true }).selectOption({ label: "Textured plate" });
+    await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 30_000 });
+    await partRow(page, "Textured plate").click();
     const properties = page.getByLabel("Selected part properties");
     await expect(properties).toContainText("Painted composite");
     await expect(properties).toContainText("Roughness");
@@ -213,7 +214,7 @@ test("keeps exact unlit colors and lights the neutral surface of a GLB without n
   const glb = boxGlbWithoutNormals([1, 1, 1], authored);
   const path = "models/unlit.glb";
   await serveEngineering(page, report(path, null, glb), undefined, glb);
-  await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 30_000 });
   const canvas = page.locator(".engineering-canvas canvas");
   const display = page.getByLabel("Surface display");
   const originalError = async () => colorDistance((await surfacePixels(canvas, authored)).center, authored);
@@ -246,7 +247,7 @@ for (const axis of ["Y", "Z"] as const) {
         fields: [{ name: "Load", unit: "N", association: "face", values: Array<number>(12).fill(5) }],
       }));
     }
-    await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 30_000 });
     if (axis === "Z") await page.getByLabel("Surface display").selectOption({ label: "Load · face · N" });
     const canvas = page.locator(".engineering-canvas canvas");
     await expect.poll(async () => (await surfacePixels(canvas, color)).height, { timeout: 15_000 }).toBeGreaterThan(100);
@@ -307,7 +308,7 @@ const NATIVE_FORMATS: [string, string, "y" | "z", string][] = [
   ["art/prop.blend", "native/blender", "z", "m"],
 ];
 for (const [path, format, up_axis, units] of NATIVE_FORMATS) {
-  test(`renders native 3D scene for ${path} with isolate, wireframe, focus, and stats`, async ({ page }) => {
+  test(`renders native 3D scene for ${path} with hide others, wireframe, focus, and stats`, async ({ page }) => {
     const calls = await serveEngineering(page, report(path, format), scene(path, format, {
       up_axis, units,
       geometry: { positions: [-2, -1, 0, 0, -1, 0, -2, 1, 0, 0, -1, 0, 2, -1, 0, 2, 1, 0], indices: [0, 1, 2, 3, 4, 5],
@@ -315,28 +316,30 @@ for (const [path, format, up_axis, units] of NATIVE_FORMATS) {
       objects: [{ id: "part-a", name: "Left", first_triangle: 0, triangle_count: 1 },
         { id: "part-b", name: "Right", first_triangle: 1, triangle_count: 1 }],
     }));
-    await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByLabel("Model stats")).toHaveText(
       new RegExp(`Triangles\\s*2\\s*Vertices\\s*6\\s*Parts\\s*2\\s*Dimensions\\s*4 × 2 × 0 ${units}`),
     );
     const canvas = page.locator(".engineering-canvas canvas");
     await expect.poll(() => paintedPixels(canvas, "red"), { timeout: 15_000 }).toBeGreaterThan(200);
     await expect.poll(() => paintedPixels(canvas, "blue")).toBeGreaterThan(200);
-    const part = page.getByRole("combobox", { name: "Part", exact: true });
-    await part.selectOption({ label: "Left" });
-    const isolate = page.getByRole("button", { name: "Isolate part" });
-    await isolate.click();
-    await expect(isolate).toHaveAttribute("aria-pressed", "true");
+    await partRow(page, "Left").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Hide others" }).click();
     await expect.poll(() => paintedPixels(canvas, "blue")).toBe(0);
-    await page.getByRole("button", { name: "Focus part" }).click();
+    await canvas.click();
+    await expect(partRow(page, "Right")).toHaveAttribute("aria-selected", "false");
+    await partRow(page, "Left").click();
+    await page.keyboard.press("f");
     await expect.poll(() => paintedPixels(canvas, "red")).toBeGreaterThan(200);
     const filled = await paintedPixels(canvas, "red");
     const wire = page.getByRole("button", { name: "Wireframe" });
     await wire.click();
     await expect(wire).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => paintedPixels(canvas, "red")).toBeLessThan(filled);
-    await part.selectOption("-1");
-    await expect(isolate).toHaveCount(0);
+    await wire.click();
+    await page.getByRole("button", { name: "Show all" }).click();
+    await page.getByRole("button", { name: "Fit all" }).click();
+    await expect.poll(() => paintedPixels(canvas, "blue")).toBeGreaterThan(200);
     expect(calls).toEqual([["formats/inspect", "main", path], ["formats/scene", PIN, path]]);
   });
 }

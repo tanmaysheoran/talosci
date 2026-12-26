@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { applyPaneAspect, comparisonPaneAspect, frameComparison, type ComparisonCamera } from "./comparison";
-import { presetPosition } from "./studio";
+import { presetPosition } from "./views";
 
 const FULL = comparisonPaneAspect(1200, 600, false);
 const SPLIT = comparisonPaneAspect(1200, 600, true);
-const PRESETS = ["iso", "front", "rear", "side", "top"] as const;
+const PRESETS = ["iso", "front", "back", "left", "right", "top", "bottom"] as const;
 
 function context(): ComparisonCamera {
   const camera = new THREE.PerspectiveCamera(36, FULL);

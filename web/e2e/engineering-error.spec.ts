@@ -28,6 +28,9 @@ async function openFailedScene(page: Page, path: string, format: string | null) 
   await page.goto(`/wing/blob/main/${path}`);
 }
 
+const partRow = (page: Page, index: number) =>
+  page.getByRole("grid", { name: "Parts" }).locator(`[data-row-id="${index}"]`);
+
 async function paintedWidth(canvas: Locator, color: "red" | "blue") {
   const screenshot = (await canvas.screenshot()).toString("base64");
   return canvas.evaluate(async (_node, { screenshot, color }) => {
@@ -59,13 +62,14 @@ async function paintedWidth(canvas: Locator, color: "red" | "blue") {
 }
 
 for (const path of ["results/empty.cdb", "cad/empty.p21"]) {
-  test(`eligible ${path.split(".").at(-1)} errors explain linked GLB recovery`, async ({ page }) => {
+  test(`eligible ${path.split(".").at(-1)} errors lead with the reason and offer a linked GLB`, async ({ page }) => {
     await openFailedScene(page, path, null);
     const alert = page.getByRole("alert");
-    await expect(alert).toContainText("no_3d_geometry: the source has no renderable surfaces.");
+    await expect(alert).toHaveText("The source has no renderable surfaces. no_3d_geometry");
+    await expect(page.getByText("talos.preview-link.v1")).toBeHidden();
+    await page.getByText("Link an exported GLB instead").click();
     await expect(page.getByText(`${path}.talos-preview.json`, { exact: false })).toBeVisible();
-    await expect(page.getByText("separate JSON descriptor")).toBeVisible();
-    await expect(page.getByText("talos.preview-link.v1")).toBeVisible();
+    await expect(page.getByText("talos.preview-link.v1")).toContainText(HASH);
     await expect(page.getByRole("link", { name: "Read the linked GLB guide" })).toHaveAttribute(
       "href", "https://docs.talosci.com/modelling/models-and-formats/#link-an-export-or-result",
     );
@@ -74,7 +78,7 @@ for (const path of ["results/empty.cdb", "cad/empty.p21"]) {
     await expect(page.getByRole("link", { name: "Download snapshot file" })).toHaveAttribute("href", new RegExp(`rev=${PIN}`));
     if (path.endsWith(".cdb")) {
       await page.getByRole("button", { name: "Retry preview" }).click();
-      await expect(alert).toContainText("no_3d_geometry: the source has no renderable surfaces.");
+      await expect(alert).toContainText("The source has no renderable surfaces.");
     }
   });
 }
@@ -82,7 +86,8 @@ for (const path of ["results/empty.cdb", "cad/empty.p21"]) {
 test("does not suggest linked GLB companions for non-native scene errors", async ({ page }) => {
   await openFailedScene(page, "results/unsupported.dat.h5", "ansys/fluent-data-hdf5");
   await expect(page.getByRole("alert")).toContainText("no_3d_geometry");
-  await expect(page.getByText(".talos-preview.json", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry preview" })).toBeVisible();
+  await expect(page.getByText("Link an exported GLB instead")).toHaveCount(0);
 });
 
 test("keeps part picking and isolation ranges aligned after native crease splits", async ({ page }) => {
@@ -115,19 +120,16 @@ test("keeps part picking and isolation ranges aligned after native crease splits
     },
   });
   await page.goto(`/wing/blob/main/${path}`);
-  await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 25_000 });
   const field = page.getByLabel("Surface display");
   await field.selectOption({ label: "Face code · face" });
-  const part = page.getByRole("combobox", { name: "Part", exact: true });
-  const isolate = page.getByRole("button", { name: "Isolate part" });
   const canvas = page.locator(".engineering-canvas canvas");
   for (const [index, firstTriangle, lastTriangle] of [[0, 1, 6], [1, 7, 12]]) {
-    await part.selectOption(String(index));
-    if (await isolate.getAttribute("aria-pressed") !== "true") await isolate.click();
-    await expect(isolate).toHaveAttribute("aria-pressed", "true");
+    await partRow(page, index).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Hide others" }).click();
     const bounds = (await canvas.boundingBox())!;
     await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-    await expect(part).toHaveValue(String(index));
+    await expect(partRow(page, index)).toHaveAttribute("aria-selected", "true");
     const legend = await page.getByLabel("Field legend").innerText();
     const face = Number(legend.match(/Triangle (\d+)/)?.[1]);
     expect(face).toBeGreaterThanOrEqual(firstTriangle);
@@ -171,14 +173,13 @@ test("fills perspective bounds for a long native assembly and refits focused par
     },
   });
   await page.goto(`/wing/blob/main/${path}`);
-  await expect(page.getByRole("button", { name: "Fit model" })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole("button", { name: "Fit all" })).toBeVisible({ timeout: 25_000 });
   const canvas = page.locator(".engineering-canvas canvas");
   await expect.poll(async () => (await paintedWidth(canvas, "blue")).width, { timeout: 15_000 }).toBeGreaterThan(0.55);
-  const part = page.getByRole("combobox", { name: "Part", exact: true });
-  await part.selectOption({ label: "Detail" });
+  await partRow(page, 1).click();
   const beforeFocus = await paintedWidth(canvas, "red");
   expect(Math.max(beforeFocus.width, beforeFocus.height)).toBeLessThan(0.3);
-  await page.getByRole("button", { name: "Focus part" }).click();
+  await page.keyboard.press("f");
   await expect.poll(async () => {
     const bounds = await paintedWidth(canvas, "red");
     return Math.max(bounds.width, bounds.height);

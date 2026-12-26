@@ -1,4 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useInsertionEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { focusOrigin, pushLayer, returnFocus, type FocusOrigin } from "../../core/layers";
 
 export interface DialogProps {
   open: boolean;
@@ -20,18 +29,34 @@ export const Dialog: React.FC<DialogProps> = ({
   wide,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<FocusOrigin | null>(null);
+  const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
+  useInsertionEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useInsertionEffect(() => {
+    if (open) openerRef.current = focusOrigin();
+  }, [open]);
+
+  useLayoutEffect(() => {
     if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
+    const container = containerRef.current;
+    const opener = openerRef.current;
+    if (container && !container.contains(document.activeElement)) container.focus({ preventScroll: true });
+    const removeLayer = pushLayer({
+      kind: "dialog",
+      element: () => containerRef.current,
+      onEscape: () => onCloseRef.current(),
+    });
+    return () => {
+      removeLayer();
+      queueMicrotask(() => {
+        if (!container?.isConnected) returnFocus(opener, container);
+      });
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -49,6 +74,7 @@ export const Dialog: React.FC<DialogProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
       >
         <div className="modal-header">
           <div>
@@ -106,12 +132,18 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
         onClose={() => settle(false)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => settle(false)}>
+            <button
+              type="button"
+              className="btn"
+              autoFocus={pending?.options.danger}
+              onClick={() => settle(false)}
+            >
               {pending?.options.cancelLabel ?? "Cancel"}
             </button>
             <button
               type="button"
               className={`btn ${pending?.options.danger ? "btn-danger" : "btn-primary"}`}
+              autoFocus={!pending?.options.danger}
               onClick={() => settle(true)}
             >
               {pending?.options.confirmLabel ?? "Confirm"}

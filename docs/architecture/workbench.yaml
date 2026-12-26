@@ -34,10 +34,10 @@ invariants:
   source download and any explicitly opened file viewers. Failed or unsupported previews retain the inspection and download
   when available. The toolbar uses repository locks independently of scene downloads, and explicitly opened source viewers
   keep the normal file viewer registry and edit checks.
-- Local project cards allow removal of stale registrations. Require typed confirmation for deleting a
+- Local project menus allow removal of stale registrations. Require typed confirmation for deleting a
   folder and its history. Refresh the shared project list after either action, including the last project.
 - Native engineering scenes declare optional up_axis (y or z), model triangle/vertex/part/dimension metrics,
-  wireframe rendering, single-part isolation, and part focus while preserving raycasting over visible geometry only.
+  wireframe rendering, a set of hidden parts, and part focus. Picking considers visible geometry only.
 - Engineering surface scenes use source positions, supplied sRGB vertex colors, object triangle ranges and source properties.
   Split rendered normals at sharp corners, copying source colors while preserving triangle order for
   picking, field values and part ranges. Count source vertices in the inspector. Face samples are constant per triangle and missing vertex samples make the
@@ -56,6 +56,17 @@ invariants:
   Only the plugin requests residuals and surface fields. The run log, metrics and download links work independently.
 - The server injects a base element so relative assets load on nested routes. Static preview does not, so the mocked
   server in web/e2e/plugins.spec.ts injects the same element for each nested route it opens.
+- One pure builder in core/actions, or beside the 3D viewers, defines the actions for each kind of object. Its row menu,
+  action button and page menu all use that builder. Order groups as open, copy, compare or inspect, change, then destructive.
+  Omit an action that the user may never perform. Disable one that is unavailable now and give the reason. A selection of
+  several rows gets only actions that apply to all of them.
+- Destructive actions appear in menus and confirmation dialogs, never as buttons at rest in a list.
+- Lists share useListSelection, useSort and SortHeader. Plain arrows move the selection and Ctrl with arrows moves only the focus.
+  Selection drops rows that vanish but survives an empty list while data loads. Sort choices are stored per list.
+- Open dialogs and menus form one stack. Escape and Tab reach only the top layer, and focus returns to the element that opened it.
+  The right mouse button with Shift keeps the browser's own menu.
+- Every 3D viewport takes its keys from viewportKeys and its view items from viewMenu. A right-button drag pans, while a
+  right-click without movement opens the menu.
 modules:
 - path: web/src/core/plugins.ts
   responsibility: Load trusted modules and styles from the server or a static demo manifest.
@@ -101,11 +112,11 @@ modules:
     visibility: public
     purpose: Check scene identity, geometry, object ranges and field association before rendering.
 - path: web/src/viewers/engineering/SceneViewport.tsx
-  responsibility: Render native surfaces and GLB scenes with selection, camera framing and a bounded renderer lifecycle.
+  responsibility: Connect the page to one engineering scene and release it when the source changes.
   functions:
   - name: SceneViewport
     visibility: public
-    purpose: Render source materials or scalar samples and provide fit and part or face selection.
+    purpose: Draw a native or GLB scene and report picked parts, faces and menu requests.
 - path: web/src/core/useMeshPreview.ts
   responsibility: Own preview requests, displayed geometry and the detail choice for one viewport.
   functions:
@@ -119,7 +130,7 @@ modules:
     visibility: public
     purpose: Track pending state, clear stale errors, surface thrown messages, and optionally publish success notices.
 - path: web/src/components/cad/three/studio.ts
-  responsibility: Provide shared Three.js viewport rigs, studio lighting, camera easing, raycasting, box wireframes, and hotkeys.
+  responsibility: Provide shared Three.js viewport rigs, studio lighting, camera easing, raycasting, and box wireframes.
   functions:
   - name: createViewportRig
     visibility: public
@@ -133,6 +144,21 @@ modules:
   - name: createProbeScheduler
     visibility: public
     purpose: Delay surface probes on meshes above 250,000 triangles until the pointer pauses.
+- path: web/src/components/ui/Menu.tsx
+  responsibility: Own the single open menu, its placement, focus movement and dismissal.
+  functions:
+  - name: useMenu
+    visibility: public
+    purpose: Open a menu at a pointer position or element and create context menu handlers.
+  - name: MenuButton
+    visibility: public
+    purpose: Open the same items as a row's context menu from a visible button.
+- path: web/src/core/useListSelection.ts
+  responsibility: Apply file-manager selection rules to rows of a table or list.
+  functions:
+  - name: useListSelection
+    visibility: public
+    purpose: Return selected rows and the pointer, focus and keyboard properties for each row.
 - path: web/src/viewers/review/BranchActions.tsx
   responsibility: Drive branch creation, strategy merges, binary/text conflict resolution, and pending merge completion.
   functions:
@@ -154,9 +180,12 @@ modules:
 - path: web/src/pages/ReleaseHistory.tsx
   responsibility: Manage release tags and display recent reflog recovery movements with branch recreation controls.
   functions:
-  - name: ReleaseHistory
+  - name: ReleaseTags
     visibility: public
-    purpose: Create or delete lightweight and annotated tags and recover displaced snapshots onto new branches.
+    purpose: List, create and delete lightweight and annotated release tags with their row menus.
+  - name: RecoveryHistory
+    visibility: public
+    purpose: List recent reference movements and recover displaced snapshots onto new branches.
 - path: web/src/pages/RepoSettingsPage.tsx
   responsibility: Configure branch policies, members, mesh codecs, outbound webhooks, and retention-safe garbage collection.
   functions:
@@ -177,6 +206,41 @@ tests:
 - path: web/src/app/plugins.test.ts
 - path: web/e2e/plugins.spec.ts
 - path: web/e2e/standalone.spec.ts
+- path: web/e2e/foundation.spec.ts
+- path: web/e2e/files.spec.ts
+- path: web/src/pages/code/listing.test.ts
+- path: web/src/viewers/engineering/framing.test.ts
+- path: web/src/viewers/engineering/outliner.test.ts
+- path: web/src/viewers/engineering/partVisibility.test.ts
+- path: web/e2e/jump.spec.ts
+- path: web/e2e/lists.spec.ts
+- path: web/e2e/refs.spec.ts
+- path: web/e2e/review-rows.spec.ts
+- path: web/e2e/scene-parts.spec.ts
+- path: web/src/components/cad/viewportControls.test.ts
+- path: web/src/components/diff/parameterOrder.test.ts
+- path: web/src/components/ui/FormDialog.test.ts
+- path: web/src/components/ui/Notice.test.ts
+- path: web/src/core/actions/branchActions.test.ts
+- path: web/src/core/actions/commitActions.test.ts
+- path: web/src/core/actions/fileActions.test.ts
+- path: web/src/core/actions/fileChanges.test.ts
+- path: web/src/core/actions/lockActions.test.ts
+- path: web/src/core/actions/projectActions.test.ts
+- path: web/src/core/actions/pullActions.test.ts
+- path: web/src/core/actions/reviewActions.test.ts
+- path: web/src/core/actions/runActions.test.ts
+- path: web/src/core/actions/tagActions.test.ts
+- path: web/src/core/copy.test.ts
+- path: web/src/core/layers.test.ts
+- path: web/src/core/listSelection.test.ts
+- path: web/src/core/menuModel.test.ts
+- path: web/src/core/shortcuts.test.ts
+- path: web/src/core/sorting.test.ts
+- path: web/src/pages/lists/columns.test.ts
+- path: web/src/shell/jump/rank.test.ts
+- path: web/src/shell/jump/recents.test.ts
+- path: web/src/shell/jump/results.test.ts
 sources:
   web/src/core/templates.ts: Order installed templates and format project selector labels.
   web/src/core/plugins.ts: Resolve and load modules, stylesheets and templates from the current client.
@@ -194,7 +258,7 @@ sources:
   web/e2e/geometry.spec.ts: Verify viewport controls and progressive previews, cancellation, retries and older servers in Playwright.
   web/e2e/engineering.spec.ts: Check pinned requests, field readouts, desktop and mobile inspector widths,
     image-only previews, GLB orbit axes, unlit and neutral shading, rendered textures and URI rejection.
-  web/e2e/project-actions.spec.ts: Check local removal, stale entries, typed deletion, mode gating, failure feedback and refresh after success.
+  web/e2e/project-actions.spec.ts: Check project menus for local removal, stale entries, typed deletion, mode gating, failure feedback and refresh.
   web/e2e/engineering-error.spec.ts: Check linked export guidance and retry controls on failed native scenes.
   web/e2e/engineeringFixtures.ts: Construct exact GLB triangles with embedded PNG textures and a negative external URI fixture.
   web/e2e/hosted.spec.ts: Verify hosted authentication, pull requests, branch merges, and admin settings in Playwright.
@@ -203,7 +267,7 @@ sources:
   web/e2e/workspace.ts: Provision temporary Talos repositories and live server helpers for Playwright E2E suites.
   web/index.html: Provide the root HTML shell and mount point for the React Workbench application.
   web/playwright.config.ts: Configure Playwright browser projects, timeouts, and artifact settings for Workbench E2E tests.
-  web/src/App.tsx: Compose top-level theme, session, repository, and router providers for the Workbench SPA.
+  web/src/App.tsx: Compose theme, session, notice, dialog, menu and router providers for the Workbench.
   web/src/app/RepoContext.tsx: Manage the active repository, branch/revision selection, and refresh triggers across routes.
   web/src/app/SessionContext.tsx: Fetch authenticated user sessions, login providers, and capability flags for the UI.
   web/src/app/ThemeContext.tsx: Persist and switch Workbench visual themes and synchronize Three.js color palettes.
@@ -222,7 +286,7 @@ sources:
   web/src/components/cad/previewControls.test.ts: Verify detail and color choices, refinement messages and empty states.
   web/src/components/cad/three/deviation.ts: Estimate head vertex deviations from comparison samples and paint them.
   web/src/components/cad/three/meshGeometry.ts: Convert previews, scalar fields and source colors into Three.js geometry and attributes.
-  web/src/components/cad/three/studio.ts: Provide shared Three.js viewport rigs, lighting, camera framing and animation, probes, and hotkeys.
+  web/src/components/cad/three/studio.ts: Provide shared Three.js viewport rigs, lighting, camera framing and animation, and probes.
   web/src/components/cad/three/surface.test.ts: Verify missing field values, surface colors, deviations, camera framing and probe timing.
   web/src/components/cad/useCadDisplay.ts: Synchronize wireframe, source colors, grid, and heatmap visibility toggles on CAD meshes.
   web/src/components/cad/useCadGeometry.ts: Prepare geometry resources and release them when the selected model
@@ -237,8 +301,8 @@ sources:
   web/src/components/diff/GateStatus.tsx: Render pass, fail, and missing-baseline summaries for declarative regression gates.
   web/src/components/diff/GridCharts.tsx: Plot 2D parameter matrices as base, head and delta heatmaps.
   web/src/components/diff/ParameterCharts.tsx: Render numeric parameter comparison charts and sensitivity plots for structured diffs.
-  web/src/components/diff/ParameterDiffTable.tsx: Display structured YAML and JSON parameter changes grouped by file and section.
-  web/src/components/diff/ParameterRow.tsx: Render expandable diff rows with inline editing, badges, and numeric deltas.
+  web/src/components/diff/ParameterDiffTable.tsx: Filter, order and display structured parameter changes grouped by file and section.
+  web/src/components/diff/ParameterRow.tsx: Render one parameter change with numeric deltas, selection and its row menu.
   web/src/components/diff/ParameterValue.test.ts: Verify formatting and delta calculation for scalar, array, and unit parameter values.
   web/src/components/diff/ParameterValue.tsx: Format scalar, vector, boolean, and unit-bearing engineering parameter values cleanly.
   web/src/components/diff/ReportModal.tsx: Preview and export Markdown and FSAE HTML engineering review reports from a modal.
@@ -250,12 +314,12 @@ sources:
   web/src/core/timePreferences.test.ts: Verify defaults, the offset opt-out and blocked browser storage.
   web/src/core/timestamps.ts: Format RFC 3339 instants for local, UTC and author views without changing unreadable text.
   web/src/core/timestamps.test.ts: Verify offsets, date boundaries, daylight saving changes and unavailable author offsets.
-  web/src/components/ui/Dialog.tsx: Provide accessible modal dialog framing, focus handling, and keyboard dismissal.
+  web/src/components/ui/Dialog.tsx: Provide modal framing, keyboard containment, focus return and confirmation dialogs.
   web/src/components/ui/Icon.tsx: Render crisp inline SVG icons shared across Workbench navigation and controls.
   web/src/components/ui/MarkdownDocument.tsx: Render sanitized Markdown documentation, reports, and review comments cleanly.
   web/src/components/ui/RefPicker.tsx: Provide searchable branch, tag, and snapshot revision selectors for views and diffs.
   web/src/components/ui/ResizeHandle.tsx: Handle accessible pointer and keyboard resizing for split Workbench inspector panes.
-  web/src/components/ui/RunWorkflowDialog.tsx: Collect pipeline stage, solver, and executor parameters to launch a simulation run.
+  web/src/components/ui/RunWorkflowDialog.tsx: Collect pipeline options and start a run, optionally from the settings of an earlier run.
   web/src/components/ui/StatusMessage.tsx: Render consistent loading, empty, error, and success banners across Workbench pages.
   web/src/core/ApiContext.ts: Expose the active ApiClient instance to Workbench components via React context.
   web/src/core/api.ts: Implement typed HTTP client and connection check without static demo fallback, plus exported static bundle helper for tests.
@@ -287,37 +351,36 @@ sources:
   web/src/inlineStyles.test.ts: Verify Workbench components avoid ad-hoc inline style regressions in favor of stylesheets.
   web/src/main.tsx: Mount the React Workbench root into the DOM and load the ordered stylesheet bundle.
   web/src/pages/AccountSettingsPage.tsx: Manage user profile details, personal access tokens, and active session sign-out.
-  web/src/pages/ActionsPage.tsx: List repository pipeline runs, filter status, and launch new simulation workflows.
+  web/src/pages/ActionsPage.tsx: List, filter and sort pipeline runs and start new or repeated runs.
   web/src/pages/AuditLedgerPage.tsx: Display organization-wide ATR compute usage and tamper-evident audit ledger verification.
-  web/src/pages/BranchesPage.tsx: Summarize local and hosted branches, tracking divergence, and merge actions across projects.
-  web/src/pages/CommitsPage.tsx: Filter snapshot history and offer file downloads at matching revisions.
+  web/src/pages/BranchesPage.tsx: Arrange branches, pending merges, operations, tags, locks and history in a fixed order.
+  web/src/pages/CommitsPage.tsx: Search and filter snapshot history and act on one or several snapshots.
   web/src/pages/ComparePage.tsx: Select base and head revisions to open engineering diffs or create pull requests.
-  web/src/pages/DashboardPage.tsx: List accessible repositories and recent runs, open or create projects and expose local project actions.
+  web/src/pages/DashboardPage.tsx: Filter and list accessible projects and confirm local project removal or deletion.
   web/src/pages/DiffReviewPage.tsx: Review geometry heatmaps, unified text patches, parameter tables, lap traces, and gates.
   web/src/pages/ModelComparePage.tsx: Compare two 3D model revisions side by side with deviation heatmaps and section cuts.
   web/src/pages/NewProjectPage.tsx: Create new hosted projects defaulting to an empty repository while keeping installed starter templates selectable.
   web/src/pages/PullDetailPage.tsx: Display pull request reviews, anchored comments, rewrite warnings, gates, and merges.
-  web/src/pages/PullsPage.tsx: List open and closed pull requests with status filters and creation controls.
-  web/src/pages/ReleaseHistory.tsx: Manage release tags and display recent recovery records for the selected
-    project.
+  web/src/pages/PullsPage.tsx: List pull requests by state and open the creation dialog from page or address.
+  web/src/pages/ReleaseHistory.tsx: Render sortable release tags and collapsed recovery history for the selected project.
   web/src/pages/RepoAuditPage.tsx: Display per-repository audit receipt chains, verification state, and ATR budgets.
-  web/src/pages/RepoBranchesPage.tsx: Create, rename, safely delete, and merge repository branches with conflict workflows.
+  web/src/pages/RepoBranchesPage.tsx: Load merge state and supply branch operations, tags, locks and recovery sections.
   web/src/pages/RepoSettingsPage.tsx: Manage branch protection policies, members, mesh codecs, webhooks, and storage GC.
   web/src/pages/RunPage.tsx: Inspect live DAG progress, streaming logs and outputs and mount optional run results.
   web/src/pages/code/AddFileMenu.tsx: Present file creation, upload, and ad-hoc CFD study actions in the repository browser.
-  web/src/pages/code/BlobPage.tsx: View text, config, Markdown, or binary snapshot files with download and history links.
+  web/src/pages/code/BlobPage.tsx: Show one snapshot file with its viewer, history link and file menu.
   web/src/pages/code/ClonePopover.tsx: Display authenticated HTTP and local clone commands with one-click clipboard copy.
-  web/src/pages/code/CodePage.tsx: Browse repository directories, READMEs, locks, uploads, and quick study actions.
-  web/src/pages/code/DropZone.tsx: Handle full-page drag-and-drop file and folder uploads inside the repository browser.
+  web/src/pages/code/CodePage.tsx: Combine the folder listing, toolbar, README, uploads and file actions at one revision.
+  web/src/pages/code/DropZone.tsx: Accept desktop files and folders dropped on the page and choose their target folder.
   web/src/pages/code/ModelPage.tsx: Inspect single 3D CAD/STL files with legality checks, CFD fields, and unit exports.
   web/src/pages/code/UploadDialog.tsx: Review queued upload files, commit messages, and progress before publishing commits.
   web/src/pages/code/modelAnalysis.ts: Format 3D mesh statistics, legality margins, and unit scaling summaries for ModelPage.
-  web/src/pages/review/InspectorRail.tsx: Render the collapsible review sidebar for files, locks, 3D pins, and branch actions.
+  web/src/pages/review/InspectorRail.tsx: Render gate and geometry results beside a review with copy menus for gates.
   web/src/pages/review/ReviewSummary.tsx: Combine mesh and gate comparisons with available plugin metrics.
   web/src/plugins/index.ts: Register external Workbench viewer plugins into the artifact viewer registry.
-  web/src/shell/AppLayout.tsx: Render the top navigation chrome, project switcher, theme toggle, and route outlet.
+  web/src/shell/AppLayout.tsx: Render the page header, jump box, theme choice, shortcut help and route outlet.
   web/src/shell/Login.tsx: Render local password, OIDC, and GitHub OAuth sign-in views for hosted deployments.
-  web/src/shell/RepoLayout.tsx: Render per-repository tabs, revision selectors, and scoped navigation chrome.
+  web/src/shell/RepoLayout.tsx: Render repository tabs, publish jump destinations and register section shortcuts.
   web/src/shell/WorkspaceEmpty.tsx: Render onboarding guidance when no repositories exist or are accessible yet.
   web/src/styles.css: Import modular Workbench stylesheets in strict cascade and token dependency order.
   web/src/styles/cad.css: Style 3D CAD viewer toolbars, overlays, legend scales, and legality callouts.
@@ -327,11 +390,11 @@ sources:
   web/src/styles/controls.css: Style buttons, segmented toggles, dropdown menus, and keyboard focus rings.
   web/src/styles/forms.css: Style form inputs, validation, settings, modal dialogs, and the wrapping engineering file toolbar.
   web/src/styles/grid.css: Style 2D aerodynamic map heatmaps, color bars, and multi-column comparison grids.
-  web/src/styles/history.css: Style commit lists, search filters, release tags, and reflog recovery tables.
+  web/src/styles/history.css: Style recovery history, pipeline stages, usage bars and run logs.
   web/src/styles/navigation.css: Style repository file trees, ref pickers, and sidebar navigation rails.
   web/src/styles/parameter-rows.css: Style expandable parameter diff rows, inline editors, and numeric change bars.
   web/src/styles/parameters.css: Style parameter diff tables, section filters, and summary metric strips.
-  web/src/styles/projects.css: Style repository dashboard cards, template pickers, and project onboarding views.
+  web/src/styles/projects.css: Style project table cells, template pickers and project onboarding views.
   web/src/styles/records.css: Style repository record tables, lock lists, audit receipts, and expandable details.
   web/src/styles/responsive.css: Define responsive breakpoints and narrow-viewport overrides for all Workbench routes.
   web/src/styles/review.css: Style split diff review panes, unified text patches, and inspector sidebars.
@@ -345,8 +408,22 @@ sources:
   web/src/types.ts: Declare TypeScript interfaces for Workbench API payloads, diffs, runs, and pull requests.
   web/src/viewers/account/Account.tsx: Render the user menu popover with profile links, role badges, and sign-out action.
   web/src/viewers/files/FileTab.tsx: Preflight engineering descriptors or dispatch source files to registered viewers and expose edit and lock actions.
-  web/src/viewers/engineering/EngineeringViewer.tsx: Present inspection, source part properties, embedded images, materials and scalar field legends.
-  web/src/viewers/engineering/SceneViewport.tsx: Own framing, drawing, wireframe, isolation, focus, and visible-only picking for native geometry and textured GLB scenes.
+  web/src/viewers/engineering/EngineeringViewer.tsx: Load the inspection report and scene, then show the preview, its warnings or the failure reason.
+  web/src/viewers/engineering/SceneViewport.tsx: Mount one engineering scene and connect its canvas to selection, visibility, keys and menus.
+  web/src/viewers/engineering/EngineeringPreview.tsx: Own part selection and visibility for one scene and connect its canvas, parts list and inspector.
+  web/src/viewers/engineering/Inspector.tsx: Render selected part properties, field legends and scene measurements.
+  web/src/viewers/engineering/Outliner.tsx: Render the sortable, filterable parts list with visibility controls and only the rows in view.
+  web/src/viewers/engineering/PreviewFailure.tsx: Show the reader's reason first and keep linked GLB instructions collapsed below it.
+  web/src/viewers/engineering/framing.ts: Choose the parts for the first view and the depth range for the whole visible scene.
+  web/src/viewers/engineering/framing.test.ts: Verify that the first view ignores outliers and that depth ranges cover both scales.
+  web/src/viewers/engineering/outliner.css: Style the parts list, its fixed-height rows and the preview failure message.
+  web/src/viewers/engineering/outliner.test.ts: Verify part ordering, filtering, visible row ranges, menus and copied properties.
+  web/src/viewers/engineering/outlinerRows.ts: Order and filter parts and compute which fixed-height rows to render.
+  web/src/viewers/engineering/partActions.ts: Build part menus and copy part properties for one or several parts.
+  web/src/viewers/engineering/partSurface.ts: Present native and GLB geometry through one interface for hiding, bounds and picking.
+  web/src/viewers/engineering/partVisibility.ts: Compute hidden part sets and the triangles to draw for them.
+  web/src/viewers/engineering/partVisibility.test.ts: Verify hiding, isolation, unassigned triangles, source visibility and unchanged picking order.
+  web/src/viewers/engineering/sceneStage.ts: Own the renderer, camera, lights and frame loop for one engineering scene.
   web/src/viewers/engineering/engineering.css: Fit part and field selectors to the inspector, stack narrow layouts
     and style the preview, field legend and keyboard focus.
   web/src/viewers/engineering/engineering.test.ts: Check scene identity, streaming limits, field color continuity and GLB payload validation.
@@ -358,14 +435,125 @@ sources:
   web/src/viewers/files/modelGeometry.test.ts: Verify OBJ and PLY parsing, source colors, input limits and viewport scaling.
   web/src/viewers/files/modelGeometry.ts: Parse PLY and OBJ surfaces in the browser and scale them for the viewport.
   web/src/viewers/files/plyScan.ts: Check PLY structure and limits before parsing and extract unambiguous vertex and face colors.
-  web/src/viewers/review/BranchActions.tsx: Drive branch creation, strategy merges, text/binary conflict resolution, and completion.
+  web/src/viewers/review/BranchActions.tsx: Create and merge branches, and rename or delete them on pages without a branch list.
   web/src/viewers/review/MeshMergeReview.tsx: Render grouped OpenFOAM mesh merge summaries, actions, regeneration dispatch, and zip upload controls.
   web/src/viewers/review/MeshMergeViewport.tsx: Render bounded Three.js 3D previews of OpenFOAM mesh merge sides with camera persistence and tabular fallback.
   web/src/viewers/review/MeshRegionList.tsx: Render keyboard-accessible severity-sorted mesh merge region lists with per-region resolution controls.
   web/src/viewers/review/meshMergeReview.test.ts: Verify publication recovery controls, mesh region sorting, validation badges and preview colors.
   web/src/viewers/review/meshMergeTypes.ts: Declare TypeScript payloads and pure helper functions for hosted OpenFOAM mesh merge review.
+  web/e2e/foundation.spec.ts: Check menus, selection, sorting, dialogs, notices and shortcuts together in a mounted browser harness.
+  web/e2e/foundationHarness.tsx: Mount a sample list that uses every shared action hook for the foundation browser suite.
+  web/e2e/files.spec.ts: Check file menus, commit requests, sorting, filtering, keyboard use and the read-only and old-snapshot cases.
+  web/e2e/jump.spec.ts: Check jump box grouping, keyboard use, page shortcuts and the shortcut list with a mocked server.
+  web/e2e/lists.spec.ts: Check project, pull request and run menus, remembered sorting, polling, rerun details and cancellation requests.
+  web/e2e/refs.spec.ts: Check branch, commit and tag menus, request bodies, comparison order, roles and pending merge placement.
+  web/e2e/review-rows.spec.ts: Check parameter, file and gate menus, copied values, change stepping and remembered order.
+  web/e2e/scene-parts.spec.ts: Check part selection, visibility, menus, keys and framing in native and GLB scenes.
+  web/src/components/cad/CameraBar.tsx: Render the shared camera presets and fit controls for both CAD viewports.
+  web/src/components/cad/Legends.tsx: Render scalar field and surface deviation legends with their limits and units.
+  web/src/components/cad/three/cadScene.ts: Define the single-model CAD scene state and choose the visible surface for probes.
+  web/src/components/cad/three/views.ts: Define exact axis views and fit a camera to bounds from any direction.
+  web/src/components/cad/useViewportControls.ts: Connect camera presets, keys, clicks and the view menu to a CAD viewport.
+  web/src/components/cad/viewMenu.ts: Build the shared camera and display items for every 3D view menu.
+  web/src/components/cad/viewportClicks.ts: Separate clicks and right-clicks from camera drags using a four pixel threshold.
+  web/src/components/cad/viewportControls.test.ts: Verify context menu event order, drag thresholds, key bindings, view menu items and copied coordinates.
+  web/src/components/cad/viewportKeys.ts: Map keys to camera and display commands for every 3D viewport.
+  web/src/components/diff/ParameterFileGroup.tsx: Render one collapsible file of parameter changes with its header menu.
+  web/src/components/diff/ParameterRowParts.tsx: Render the row frame and key cell with its action button for every parameter variant.
+  web/src/components/diff/ParameterStructuredRows.tsx: Render record lists and nested parameter changes with expandable details.
+  web/src/components/diff/parameterOrder.ts: Order parameter files and rows by file position, largest change or name.
+  web/src/components/diff/parameterOrder.test.ts: Verify parameter ordering, stepping between changes and stored preferences.
+  web/src/components/diff/useParameterRows.ts: Own parameter row selection, collapsed groups and movement between changes.
+  web/src/components/ui/FormDialog.tsx: Ask for named values in one shared dialog and keep it open when submission fails.
+  web/src/components/ui/FormDialog.test.ts: Verify initial choices and the first blank required field in form dialogs.
+  web/src/components/ui/Menu.tsx: Render the shared context menu, its trigger button and long-press and keyboard opening.
+  web/src/components/ui/Notice.tsx: Show brief results and errors with an optional follow-up action.
+  web/src/components/ui/Notice.test.ts: Verify that errors stay visible until dismissed and stale dismissals are ignored.
+  web/src/components/ui/SortHeader.tsx: Render a sortable column heading with its direction for assistive technology.
+  web/src/core/actions/branchActions.ts: Build branch menus, default branch order, merge targets and comparison direction.
+  web/src/core/actions/branchActions.test.ts: Verify branch menu order, protected branches, disabled reasons and default ordering.
+  web/src/core/actions/commitActions.ts: Build snapshot menus and compare two selected snapshots in history order.
+  web/src/core/actions/commitActions.test.ts: Verify snapshot menu order, first-parent comparison and plural selections.
+  web/src/core/actions/fileActions.ts: Build file, folder, selection and background menus from access, locks and snapshot state.
+  web/src/core/actions/fileActions.test.ts: Verify file menu order, permissions, locks, symbolic links and change limits.
+  web/src/core/actions/fileChanges.ts: Turn rename, move, copy and delete choices into bounded commit change lists.
+  web/src/core/actions/fileChanges.test.ts: Verify change lists for files and folders, collisions and the commit limit.
+  web/src/core/actions/lockActions.ts: Build lock menus and limit releases to the owner or an administrator.
+  web/src/core/actions/lockActions.test.ts: Verify lock menu order and who may release a lock.
+  web/src/core/actions/projectActions.ts: Build project menus for local, standalone and hosted modes.
+  web/src/core/actions/projectActions.test.ts: Verify project menu contents by mode, role, availability and selection size.
+  web/src/core/actions/pullActions.ts: Build pull request menus and allow state changes only while unmerged.
+  web/src/core/actions/pullActions.test.ts: Verify pull request menu contents for each state, role and selection size.
+  web/src/core/actions/reviewActions.ts: Build parameter, file and gate menus and copy values at full precision.
+  web/src/core/actions/reviewActions.test.ts: Verify review menu order, copied numbers and JSON, and missing sides.
+  web/src/core/actions/runActions.ts: Build run menus with rerun and cancellation rules that match the server.
+  web/src/core/actions/runActions.test.ts: Verify run menu contents by state, initiator, role and selection size.
+  web/src/core/actions/tagActions.ts: Build release tag menus and limit deletion to repository administrators.
+  web/src/core/actions/tagActions.test.ts: Verify tag menu order, comparison and administrator-only deletion.
+  web/src/core/copy.ts: Copy text with a confirmation notice and format rows as tab-separated values.
+  web/src/core/copy.test.ts: Verify tab-separated output and removal of embedded separators.
+  web/src/core/layers.ts: Track open dialogs and menus so keyboard input reaches only the top one.
+  web/src/core/layers.test.ts: Verify that Tab wraps only at the first and last controls of a dialog.
+  web/src/core/listSelection.ts: Compute single, range, toggled and keyboard list selections without browser state.
+  web/src/core/listSelection.test.ts: Verify click, range, toggle, keyboard and vanished-row selection rules.
+  web/src/core/menuModel.ts: Define menu items and groups, separators, disabled reasons and type-ahead matching.
+  web/src/core/menuModel.test.ts: Verify group separators, omitted items, movement and type-ahead matching.
+  web/src/core/shortcuts.tsx: Register page shortcuts and key sequences and list them for the help dialog.
+  web/src/core/shortcuts.test.ts: Verify key matching, sequences, platform labels and exclusion of text fields.
+  web/src/core/sorting.ts: Sort rows in natural order and remember the chosen column and direction.
+  web/src/core/sorting.test.ts: Verify natural order, missing values, stable ties and stored sort choices.
+  web/src/core/useListSelection.ts: Connect selection rules to row clicks, focus, keys and context menus.
+  web/src/pages/code/CodeToolbar.tsx: Render the reference picker, history link, file filter and add actions above a listing.
+  web/src/pages/code/CommitDialog.tsx: Ask for paths and a commit message that follows the chosen change.
+  web/src/pages/code/CreateFileDialog.tsx: Create a text file in the chosen folder and commit it.
+  web/src/pages/code/EmptyFolder.tsx: Explain an empty repository or folder and offer the permitted first actions.
+  web/src/pages/code/FileListing.tsx: Render sortable, selectable files and folders in bounded pages.
+  web/src/pages/code/PathBreadcrumbs.tsx: Link the project name and each parent folder of a path.
+  web/src/pages/code/ReadmePanel.tsx: Load and render the README of the displayed folder.
+  web/src/pages/code/SnapshotBar.tsx: Show the author, message, checks and time of the displayed snapshot.
+  web/src/pages/code/fileTypes.ts: Map file names to type labels and icons for known engineering formats.
+  web/src/pages/code/listing.ts: Group, sort, filter and measure the rows of a folder.
+  web/src/pages/code/listing.test.ts: Verify folder grouping, sizes, filter ranking and the limit on displayed rows.
+  web/src/pages/code/useBranchAccess.ts: Decide whether files can change at the displayed reference and why not.
+  web/src/pages/code/useFileActions.tsx: Run file menu commands, their dialogs, commits and result notices.
+  web/src/pages/code/useFileDrag.ts: Handle files dropped on folder rows and rows dragged between folders.
+  web/src/pages/code/useSnapshotTree.ts: Load file names first, then sizes for the same snapshot.
+  web/src/pages/code/useUploads.tsx: Open the upload dialog for chosen or dropped files and a target folder.
+  web/src/pages/lists/NewPullDialog.tsx: Create a pull request from branches chosen on the page or in its address.
+  web/src/pages/lists/ProjectActionDialog.tsx: Confirm removal or permanent deletion of a local project by typed name.
+  web/src/pages/lists/ProjectTable.tsx: Render projects as a sortable table and hide columns that no project uses.
+  web/src/pages/lists/PullTable.tsx: Render pull requests with checks, approvals, branches and their row menus.
+  web/src/pages/lists/RunTable.tsx: Render runs with stable selection and sorting while the list refreshes.
+  web/src/pages/lists/columns.ts: Define default sorting and filtering for the project, pull request and run lists.
+  web/src/pages/lists/columns.test.ts: Verify default list sorting and filtering by state and text.
+  web/src/pages/lists/format.ts: Format short times and run durations for dense list columns.
+  web/src/pages/lists/useLinks.ts: Provide in-app navigation, new tabs and absolute addresses to list menus.
+  web/src/pages/refs/BranchTable.tsx: Render branches with their tip details and run branch menu commands.
+  web/src/pages/refs/LockSection.tsx: Render file locks with search, creation and permitted release actions.
+  web/src/pages/refs/PendingMergePanel.tsx: Resolve conflicts and finish or cancel a pending merge on one branch.
+  web/src/pages/refs/SnapshotTable.tsx: Render snapshot history for the Commits and Branches pages.
+  web/src/pages/refs/usePendingMerges.ts: Load pending merges for the branches that the server reports.
+  web/src/pages/refs/useRefCommands.ts: Run navigation, comparison, branch and tag commands shared by reference tables.
+  web/src/pages/refs/useRowMenu.tsx: Connect a reference table to shared selection, menus and row buttons.
+  web/src/shell/jump/JumpBox.tsx: Render the header search as a keyboard-operated list of grouped destinations.
+  web/src/shell/jump/JumpContext.tsx: Pass repository destinations from the repository layout to the page header.
+  web/src/shell/jump/ShortcutHelp.tsx: List registered page shortcuts, list keys and 3D viewer keys.
+  web/src/shell/jump/rank.ts: Rank names and paths by match position, word start and length.
+  web/src/shell/jump/rank.test.ts: Verify match ranking and a time bound over ten thousand paths.
+  web/src/shell/jump/recents.ts: Remember a bounded list of recent files and projects in browser storage.
+  web/src/shell/jump/recents.test.ts: Verify recent item order, limits and blocked browser storage.
+  web/src/shell/jump/results.ts: Group and limit pages, files, references, projects and commands for display.
+  web/src/shell/jump/results.test.ts: Verify group order, limits, empty queries and file-only searches.
+  web/src/shell/jump/useRepoFiles.ts: Load repository paths when the jump box opens and cache them by snapshot.
+  web/src/shell/jump/useRepoJump.ts: Publish the current repository's pages, references and files to the header.
+  web/src/styles/files.css: Style the file listing, filter, drop targets and change dialogs.
+  web/src/styles/jump.css: Style the jump box, shortcut list and review row controls.
+  web/src/styles/menus.css: Style shared menus, notices and form dialogs above page content.
+  web/src/styles/refs.css: Style branch, tag, lock and snapshot tables and commit filters.
+  web/src/styles/rows.css: Style selectable rows, sortable headings and row action buttons.
   web/vite.config.ts: Configure Vite bundling, dev API proxying, and Vitest test settings for the Workbench.
 length_exceptions:
+  web/e2e/files.spec.ts: File menu, commit, drag, filter and access cases share one stateful mocked repository.
   web/src/components/cad/ModelCompareViewport.css: Clipping layers, divider and overlay stacking form one cascade
     for all comparison modes.
   web/src/components/cad/ModelCompareViewport.tsx: Comparison modes share synchronized camera state, clipping
@@ -376,8 +564,6 @@ length_exceptions:
     across both parameter surfaces.
   web/src/components/diff/ParameterCharts.tsx: Chart variants share a common numeric domain, sampling and pointer
     selection policy.
-  web/src/components/diff/ParameterRow.tsx: Every specialized parameter editor follows the same expansion,
-    selection and value formatting contract.
   web/src/core/api.ts: HTTP operations and static demo dispatch implement the same typed client interface.
   web/src/core/formatLabel.ts: The ordered vocabulary and fallback rules implement one stable display convention
     across charts.
@@ -387,8 +573,6 @@ length_exceptions:
     refresh cycle.
   web/src/pages/RunPage.tsx: Live event subscriptions, log navigation and output selection share one run identifier
     and resume cursor.
-  web/src/pages/code/CodePage.tsx: Directory selection, breadcrumbs and drag targets share the current revision
-    and path state.
   web/src/pages/code/ModelPage.tsx: The selected model, revision, analysis modes and export dialogs share a
     single route lifecycle.
   web/src/pages/code/UploadDialog.tsx: The upload queue, progress display and cancellation controls must share
@@ -398,6 +582,23 @@ length_exceptions:
     boundaries.
   web/src/viewers/review/MeshMergeReview.tsx: Group summary, region loading, preview refresh, confirmation dialogs, and upload actions share one operation generation lifecycle.
 design_notes:
+  web/src/pages/code/useBranchAccess.ts:
+  - This is the only source of file write access. The result allows writing, blocks it with a reason, or hides change actions.
+    A commit names the snapshot that was displayed when its dialog opened as its parent, so a moved branch returns a conflict.
+  web/src/pages/code/useSnapshotTree.ts:
+  - Sizes come from a second request pinned to the snapshot of the first, because measuring every file delays large listings.
+    An undefined size is still loading and a null size is unknown.
+  web/src/core/layers.ts:
+  - One window listener owns Escape and Tab for the whole stack, so nested dialogs and menus need no listeners of their own.
+  - Dialog records its opener in an insertion effect, before children take focus, and returns focus in a microtask after removal.
+  web/src/pages/lists/RunTable.tsx:
+  - The list refreshes every three seconds. Row identity is the run ID, so sorting, selection, focus and an open menu survive.
+  web/src/core/actions/commitActions.ts:
+  - Callers pass the selection in history order, newest first. The older snapshot becomes the base whatever the table's sort.
+  web/src/pages/refs/usePendingMerges.ts:
+  - Ask once which branches have a pending merge, then load only those. A failed check is shown because a hidden merge blocks renaming.
+  web/src/shell/jump/JumpContext.tsx:
+  - The header sits outside the repository provider. RepoLayout publishes its destinations through this context and clears them on exit.
   web/src/core/previewTiers.ts:
   - A retained tier carries the original response's snapshot into later requests even after retry or a detail change.
   - HTTP 413 becomes PreviewLimitError. If the server cannot reduce a mesh to the first tier, loadFirst tries each larger
@@ -415,19 +616,29 @@ design_notes:
   web/src/components/cad/three/meshGeometry.ts:
   - Source colors arrive as sRGB and are converted once to linear values through a lookup table. The solid, wire and ghost
     surfaces share one geometry, and applySurfaceColor swaps its color attribute without discarding the others.
-  web/src/viewers/engineering/SceneViewport.tsx:
+  web/src/viewers/engineering/sceneStage.ts:
   - Bounds and counts describe the displayed geometry. EngineeringViewer shows scene warnings below
     the viewport so users can identify omitted shapes before relying on those dimensions.
   - Fit the eight model or selection bounds corners to both perspective axes, accounting for depth and viewport
     aspect ratio. Recompute the fit on resize. Orient native surface lights with the scene's vertical axis.
   - Respect scene.up_axis (defaulting to Y-up for GLB and Z-up for native scenes) before constructing OrbitControls,
     which caches the rotation axis. Track GLB base wireframe state so toggling wireframe restores original materials.
-    Filter raycasts to visible meshes during isolation. Preserve authored unlit colors without tone mapping and use
+    Hidden GLB meshes move to an unused layer, so a hidden parent leaves its children visible and pickable. Preserve authored unlit colors without tone mapping and use
     flat neutral shading on meshes without a normal attribute.
   - Derived non-indexed field geometry shares triangle ordering with the original indexed geometry. This keeps face probing
     and part ranges consistent while preventing interpolation across object boundaries or across missing source samples.
     Native payloads carry sampled sRGB surface colors and material names; full PBR textures are defined only by embedded GLB.
   - On coarse pointers, the canvas allows vertical page scrolling so the stacked inspector remains reachable.
+  web/src/viewers/engineering/framing.ts:
+  - The first view starts at the triangle-weighted middle of the visible parts and walks outward. It stops at a part that reaches
+    more than 20 times farther than every part before it, once those parts hold most of the triangles. Fit all uses every visible part.
+  - Near and far planes come from the bounds of everything visible, so a distant ground plane is never clipped.
+  web/src/viewers/engineering/partVisibility.ts:
+  - Native scenes keep the visible triangles at the start of one index buffer. A picked triangle maps back to its source index,
+    so field values and part ranges stay correct. Triangles outside every part use the identifier -1.
+  - Parts with viewport_hidden start hidden unless that would hide the whole scene.
+  web/src/viewers/engineering/outlinerRows.ts:
+  - Only rows near the visible area are mounted. Every row is exactly 28 pixels high because the scroll position is computed from it.
   web/src/viewers/files/plyScan.ts:
   - Accept one complete set of red, green and blue scalars with the same type. 8-bit and 16-bit unsigned values use their full
     range and floating-point values must lie between 0 and 1. Anything else is shown without colors.

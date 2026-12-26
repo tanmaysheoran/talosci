@@ -9,8 +9,8 @@ import {
   faceAverage,
   raycastMesh,
   stepCameraAnim,
-  type CameraPreset,
 } from "./three/studio";
+import type { CameraPreset } from "./three/views";
 import { applyPaneAspect, comparisonPaneAspect, type ProbeInfo, type CompareSceneCtx } from "./three/comparison";
 import type { ModelCompareMode } from "./ModelCompareViewport";
 
@@ -107,8 +107,6 @@ export function useComparisonScene({
     const onControlStart = () => { ctx.animTarget = null; };
     controls.addEventListener("start", onControlStart);
 
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
     let pointerDown = false;
     const onPointerDown = () => { pointerDown = true; };
     const onPointerUp = () => { pointerDown = false; };
@@ -126,7 +124,7 @@ export function useComparisonScene({
         }
         return;
       }
-      const hit = raycastMesh(ev, renderer.domElement, camera, raycaster, pointer, ctx.headSolid);
+      const hit = raycastMesh(ev, renderer.domElement.getBoundingClientRect(), camera, ctx.headSolid);
       if (hit) {
         ctx.probeMarker.position.copy(hit.point);
         ctx.probeMarker.visible = true;

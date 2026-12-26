@@ -137,7 +137,7 @@ export interface RunEvent {
 
 export interface Tree {
   rev: string | null;
-  entries: { path: string; artifact_id: string }[];
+  entries: { path: string; artifact_id: string; mode?: string; size_bytes?: number | null }[];
 }
 
 export interface FileData {
@@ -186,7 +186,7 @@ export interface ApiClient {
   dag(repo: string, rev: string): Promise<DagPayload>;
   audit(repo: string, actor?: string): Promise<AuditPayload>;
   report(repo: string, base: string, head: string, format: ReportFormat): Promise<string>;
-  tree(repo: string, rev: string): Promise<Tree>;
+  tree(repo: string, rev: string, options?: { sizes?: boolean }): Promise<Tree>;
   file(repo: string, rev: string, path: string): Promise<FileData>;
   formatReport?(repo: string, rev: string, path: string, signal: AbortSignal): Promise<FormatReport>;
   formatScene?(repo: string, report: FormatReport, signal: AbortSignal): Promise<FormatScene>;
@@ -329,7 +329,9 @@ export class HttpApiClient implements ApiClient {
   );
   report = async (repo: string, base: string, head: string, format: ReportFormat) =>
     (await this.request(this.endpoint(repo, "report"), { base, head, format })).text();
-  tree = (repo: string, rev: string) => this.json<Tree>(this.endpoint(repo, "tree"), { rev }, { cache: "no-cache" });
+  tree = (repo: string, rev: string, { sizes = false }: { sizes?: boolean } = {}) => this.json<Tree>(
+    this.endpoint(repo, "tree"), { rev, ...(sizes ? { sizes: "true" } : {}) }, { cache: "no-cache" },
+  );
 
   async file(repo: string, rev: string, path: string): Promise<FileData> {
     const response = await this.request(this.endpoint(repo, "file"), { rev, path });

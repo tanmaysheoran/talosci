@@ -40,7 +40,7 @@ test("3D review controls remain clickable in a stacked inspector", async ({ page
   const front = page.getByRole("button", { name: "Front", exact: true });
   await expect(front).toBeEnabled();
   await page.locator(".cad-canvas-mount").focus();
-  await page.keyboard.press("2");
+  await page.keyboard.press("1");
   await expect(front).toHaveAttribute("aria-pressed", "true");
   const wire = page.getByRole("button", { name: "Wire", exact: true });
   await wire.click();
@@ -184,6 +184,50 @@ test("a server without binary previews still shows its JSON preview", async ({ p
   expect(tiers()).toEqual(["50000", "200000"]);
 });
 
+const BLUE_SHEET: PreviewMeshData = {
+  ...sheetMesh(2, 2, [0, 0, 1]),
+  positions: [0, 0, 0, 400, 0, 0, 0, 400, 0, 0, 400, 0, 400, 0, 0, 400, 400, 0],
+};
+
+test("right-clicking a model offers views, display options and the point under the pointer", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serveLive(page, (route) => binary(route, BLUE_SHEET));
+  await page.goto("/wing/blob/main/parts/bracket.stl");
+  const viewport = page.locator(".cad-viewport");
+  const mount = viewport.locator(".cad-canvas-mount");
+  await expect(viewport.locator(".cad-specimen-meta")).toContainText("2 triangles", { timeout: 20_000 });
+  await mount.focus();
+  await page.keyboard.press("7");
+  await expect(viewport.getByRole("button", { name: "Top", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  const box = (await mount.boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const menu = page.getByRole("menu");
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await page.mouse.click(center.x - 12, center.y + 12, { button: "right" });
+    await expect(menu.getByRole("menuitem", { name: "Copy coordinates" })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Grid" })).toHaveAttribute("aria-checked", "true");
+  await expect(menu.getByRole("menuitem", { name: "Add pin" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Copy coordinates" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^(-?\d+\.\d+, ){2}-?\d+\.\d+ mm$/);
+
+  await page.mouse.click(center.x, center.y, { button: "right" });
+  await menu.getByRole("menuitemcheckbox", { name: "Wireframe" }).click();
+  await expect(viewport.getByRole("button", { name: "Wire", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(center.x, center.y, { button: "right" });
+  await menu.getByRole("menuitem", { name: "Reset view" }).click();
+  await expect(viewport.getByRole("button", { name: "Iso", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(center.x + 80, center.y + 30, { steps: 4 });
+  await page.mouse.up({ button: "right" });
+  await expect(menu).toHaveCount(0);
+});
+
 async function blueExtents(canvas: Locator): Promise<[number, number][]> {
   const screenshot = (await canvas.screenshot()).toString("base64");
   return canvas.evaluate(async (_element, encoded) => {
@@ -213,12 +257,8 @@ async function blueExtents(canvas: Locator): Promise<[number, number][]> {
 for (const opening of ["side", "onion"]) {
   test(`side by side fits both models after opening in ${opening} mode`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const sheet: PreviewMeshData = {
-      ...sheetMesh(2, 2, [0, 0, 1]),
-      positions: [0, 0, 0, 400, 0, 0, 0, 400, 0, 0, 400, 0, 400, 0, 0, 400, 400, 0],
-    };
     await serveLive(page, (route, query) =>
-      binary(route, sheet, ["main", MAIN_PIN].includes(query.get("rev")!) ? MAIN_PIN : TOPIC_PIN));
+      binary(route, BLUE_SHEET, ["main", MAIN_PIN].includes(query.get("rev")!) ? MAIN_PIN : TOPIC_PIN));
     await page.goto(`/wing/compare/main...topic?view=models&mode=${opening}`);
 
     const viewport = page.locator(".mc-viewport");

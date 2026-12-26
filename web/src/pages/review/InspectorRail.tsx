@@ -1,5 +1,8 @@
 import React, { useMemo } from "react";
 import { GateStatus } from "../../components/diff/GateStatus";
+import { MenuButton, useMenu } from "../../components/ui/Menu";
+import { gateMenu } from "../../core/actions/reviewActions";
+import { useCopy } from "../../core/copy";
 import {
   humanizeGateSeverity,
   humanizeIdentifier,
@@ -25,6 +28,52 @@ const GATE_ORDER: Record<GateEval["status"], number> = {
   pass: 2,
   skipped: 3,
 };
+
+function GateRow({ gate: g }: { gate: GateEval }) {
+  const menu = useMenu();
+  const copy = useCopy();
+  const actions = () => ({ label: g.name, items: gateMenu(g, copy) });
+
+  return (
+    <div
+      className="gate-row"
+      data-gate={g.name}
+      onContextMenu={menu.contextMenuHandler(actions)}
+    >
+      <div className="gate-row-head">
+        <span className="gate-name" title={g.name}>
+          {humanizeIdentifier(g.name)}
+        </span>
+        <span className="gate-row-actions">
+          <GateStatus status={g.status} />
+          <MenuButton label={`Actions for ${g.name}`} build={actions} />
+        </span>
+      </div>
+      {(g.stage || g.severity || g.compare_to) && (
+        <div className="gate-meta">
+          <span className="gate-meta-tags">
+            {g.stage && <span>{humanizeStage(g.stage)}</span>}
+            {g.severity && (
+              <span
+                className={`gate-severity gate-severity--${g.severity === "fail" ? "blocking" : "advisory"}`}
+                title={
+                  g.severity === "fail"
+                    ? "Blocking gate — failure prevents merge"
+                    : "Advisory gate — reports a warning"
+                }
+              >
+                {humanizeGateSeverity(g.severity)}
+              </span>
+            )}
+          </span>
+          {g.compare_to && <span>vs {g.compare_to}</span>}
+        </div>
+      )}
+      <div className="gate-expr">{g.expression}</div>
+      <div className="gate-detail">{humanizeSentence(g.detail)}</div>
+    </div>
+  );
+}
 
 export const InspectorRail: React.FC<InspectorRailProps> = ({
   railTab,
@@ -77,38 +126,7 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
                 No gates configured in talos.yaml.
               </div>
             ) : (
-              sortedGates.map((g) => (
-                <div key={g.name} className="gate-row" data-gate={g.name}>
-                  <div className="gate-row-head">
-                    <span className="gate-name" title={g.name}>
-                      {humanizeIdentifier(g.name)}
-                    </span>
-                    <GateStatus status={g.status} />
-                  </div>
-                  {(g.stage || g.severity || g.compare_to) && (
-                    <div className="gate-meta">
-                      <span className="gate-meta-tags">
-                        {g.stage && <span>{humanizeStage(g.stage)}</span>}
-                        {g.severity && (
-                          <span
-                            className={`gate-severity gate-severity--${g.severity === "fail" ? "blocking" : "advisory"}`}
-                            title={
-                              g.severity === "fail"
-                                ? "Blocking gate — failure prevents merge"
-                                : "Advisory gate — reports a warning"
-                            }
-                          >
-                            {humanizeGateSeverity(g.severity)}
-                          </span>
-                        )}
-                      </span>
-                      {g.compare_to && <span>vs {g.compare_to}</span>}
-                    </div>
-                  )}
-                  <div className="gate-expr">{g.expression}</div>
-                  <div className="gate-detail">{humanizeSentence(g.detail)}</div>
-                </div>
-              ))
+              sortedGates.map((g) => <GateRow key={g.name} gate={g} />)
             )}
           </div>
         )}

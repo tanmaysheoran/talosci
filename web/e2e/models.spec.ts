@@ -76,6 +76,15 @@ test("Models tab renders 3D diff modes, controls, camera presets, and fits narro
   await frontBtn.click();
   await expect(frontBtn).toHaveAttribute("aria-pressed", "true");
 
+  await viewport.locator("canvas").click({ button: "right", position: { x: 30, y: 200 } });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Grid" })).toHaveAttribute("aria-checked", "true");
+  await menu.getByRole("menuitem", { name: "Top" }).click();
+  await expect(viewport.getByRole("button", { name: "Top", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await viewport.getByRole("button", { name: "View menu" }).click();
+  await menu.getByRole("menuitem", { name: "Reset view" }).click();
+  await expect(viewport.getByRole("button", { name: "Iso", exact: true })).toHaveAttribute("aria-pressed", "true");
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

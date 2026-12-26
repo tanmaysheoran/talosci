@@ -6,7 +6,8 @@ import { deviationColors, deviationToRgb, vertexDeviations } from "./deviation";
 import {
   applySurfaceColor, buildBufferGeometry, buildScalarFieldGeometry, mergeLimits, MISSING_VALUE_RGB, sourceColorAttribute,
 } from "./meshGeometry";
-import { createProbeScheduler, disposeGroup, faceAverage, frameModel, presetPosition, type FramedContext } from "./studio";
+import { createProbeScheduler, disposeGroup, faceAverage, frameModel, type FramedContext } from "./studio";
+import { presetPosition } from "./views";
 
 const GREY: [number, number, number] = [0.25, 0.25, 0.25];
 
@@ -132,7 +133,7 @@ describe("viewport", () => {
     camera.up.set(0, 0, 1);
     const bounds = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(...size));
     frameModel(ctx, bounds, "model");
-    for (const preset of ["iso", "front", "rear", "top", "side"] as const) {
+    for (const preset of ["iso", "front", "back", "left", "right", "top", "bottom"] as const) {
       camera.position.copy(presetPosition(preset, ctx));
       camera.lookAt(ctx.center);
       camera.updateMatrixWorld();

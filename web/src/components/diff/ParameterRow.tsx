@@ -1,26 +1,22 @@
 import React,{ useMemo,useState } from "react";
-import { humanizeIdentifier,humanizeKeyPath } from "../../core/formatLabel";
 import type { ParamDiff } from "../../types";
-import {
-GridVisualPanel,RecordsSeriesChart
-} from "./ParameterCharts";
+import { GridVisualPanel } from "./ParameterCharts";
 import {
 formatScalar,
 formatSigned,
 gridRange,
-isStructuredValue,
-StructuredBody,
-summarizeValue,
 } from "./ParameterValue";
 import {
 barFraction,
 classify,
-diffRecords,formatPair,
+formatPair,
 formatPct,
 gridDelta,isNegligible,tintBucket
 } from "./parameterDiff";
 
 import { tintClass } from "./parameterDiff";
+import { displayParamLabel, KeyCell, ParamRowFrame, type ParamRowProps } from "./ParameterRowParts";
+import { RecordsDiffRow, StructuredDiffRow } from "./ParameterStructuredRows";
 export interface DeltaBarProps {
   value: number;
   maxAbs: number;
@@ -100,38 +96,6 @@ const GridThumbnail: React.FC<{ delta: number[][]; maxAbs: number }> = ({ delta,
   );
 };
 
-const ChangeGutter: React.FC<{ change?: ParamDiff["change"] }> = ({ change }) => {
-  if (change === "added") {
-    return (
-      <span className="param-gutter param-gutter--added" aria-label="Added">
-        +
-      </span>
-    );
-  }
-  if (change === "removed") {
-    return (
-      <span className="param-gutter param-gutter--removed" aria-label="Removed">
-        −
-      </span>
-    );
-  }
-  return null;
-};
-
-interface ParamRowProps {
-  filePath: string;
-  leaf: string;
-  inGroup: boolean;
-  diff: ParamDiff;
-  fileMaxAbsPct: number;
-  highlighted?: boolean;
-  onActivateGrid?: (id: string) => void;
-}
-
-function displayParamLabel(leaf: string, inGroup: boolean): string {
-  return inGroup ? humanizeIdentifier(leaf) : humanizeKeyPath(leaf);
-}
-
 const GridDiffRow: React.FC<ParamRowProps> = ({
   filePath,
   leaf,
@@ -139,6 +103,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({
   diff,
   highlighted,
   onActivateGrid,
+  access,
 }) => {
   const [open, setOpen] = useState(false);
   const [gridView, setGridView] = useState<"delta" | "head" | "base">("delta");
@@ -158,30 +123,13 @@ const GridDiffRow: React.FC<ParamRowProps> = ({
 
   return (
     <>
-      <tr
+      <ParamRowFrame
+        diff={diff}
+        access={access}
         className={`param-row param-row--expandable ${open ? "is-open" : ""} ${negligible ? "is-negligible" : ""} ${highlighted ? "is-highlighted" : ""}`}
-        data-key={diff.key_path}
-        onClick={handleToggle}
+        onActivate={handleToggle}
       >
-        <td className="param-col-key">
-          <button
-            type="button"
-            className="param-expand-btn"
-            aria-expanded={open}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleToggle();
-            }}
-          >
-            <span className="param-caret" aria-hidden="true">
-              {open ? "▾" : "▸"}
-            </span>
-            <ChangeGutter change={diff.change} />
-            <span className="param-key" title={diff.key_path}>
-              {label}
-            </span>
-          </button>
-        </td>
+        <KeyCell diff={diff} access={access} label={label} open={open} onToggle={handleToggle} />
         <td className="param-col-summary" colSpan={2}>
           <span className="param-badge">
             {rows} × {cols} grid
@@ -194,7 +142,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({
         <td className="param-col-bar">
           <GridThumbnail delta={delta} maxAbs={maxAbs} />
         </td>
-      </tr>
+      </ParamRowFrame>
       {open && (
         <tr className="param-detail">
           <td colSpan={6}>
@@ -215,226 +163,7 @@ const GridDiffRow: React.FC<ParamRowProps> = ({
   );
 };
 
-const RecordsDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
-  const [open, setOpen] = useState(false);
-  const [changedOnly, setChangedOnly] = useState(false);
-  const oldRecs = diff.old_value as Record<string, unknown>[];
-  const newRecs = diff.new_value as Record<string, unknown>[];
-  const { columns, changedColumns, cells } = useMemo(
-    () => diffRecords(oldRecs, newRecs),
-    [oldRecs, newRecs],
-  );
-  const visibleColumns =
-    changedOnly && changedColumns.size > 0
-      ? columns.filter((col) => changedColumns.has(col))
-      : columns;
-  const label = displayParamLabel(leaf, inGroup);
-
-  return (
-    <>
-      <tr
-        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${highlighted ? "is-highlighted" : ""}`}
-        data-key={diff.key_path}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <td className="param-col-key">
-          <button
-            type="button"
-            className="param-expand-btn"
-            aria-expanded={open}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((v) => !v);
-            }}
-          >
-            <span className="param-caret" aria-hidden="true">
-              {open ? "▾" : "▸"}
-            </span>
-            <ChangeGutter change={diff.change} />
-            <span className="param-key" title={diff.key_path}>
-              {label}
-            </span>
-          </button>
-        </td>
-        <td className="param-col-summary" colSpan={4}>
-          <span className="param-badge">
-            {newRecs.length} {newRecs.length === 1 ? "record" : "records"}
-          </span>
-          <span className="param-structured-range">
-            {changedColumns.size} of {columns.length} columns changed
-          </span>
-        </td>
-        <td className="param-col-bar" />
-      </tr>
-      {open && (
-        <tr className="param-detail">
-          <td colSpan={6}>
-            <div className="param-structured-body">
-              <RecordsSeriesChart
-                oldRecords={oldRecs}
-                newRecords={newRecs}
-                changedColumns={changedColumns}
-                label={label}
-              />
-              {columns.length > 8 && (
-                <div className="param-structured-bar">
-                  <label className="param-inline-check">
-                    <input
-                      type="checkbox"
-                      checked={changedOnly}
-                      onChange={(e) => setChangedOnly(e.target.checked)}
-                    />
-                    <span>Changed columns only</span>
-                  </label>
-                </div>
-              )}
-              <div className="value-scroll value-scroll--compact">
-                <table className="value-grid value-grid--compact value-records" aria-label={`${diff.key_path} records diff`}>
-                  <thead>
-                    <tr>
-                      <th scope="col">#</th>
-                      {visibleColumns.map((col) => (
-                        <th
-                          key={col}
-                          scope="col"
-                          title={col}
-                          data-col={col}
-                          className={changedColumns.has(col) ? undefined : "is-unchanged-col"}
-                        >
-                          {humanizeIdentifier(col, { compact: true })}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cells.map((rowCells, rIdx) => (
-                      <tr key={rIdx}>
-                        <th scope="row">#{rIdx + 1}</th>
-                        {visibleColumns.map((col) => {
-                          const colIdx = columns.indexOf(col);
-                          const cell = rowCells[colIdx];
-                          const unchangedCol = !changedColumns.has(col);
-                          if (cell.changed) {
-                            const [baseFmt, headFmt] =
-                              typeof cell.old === "number" && typeof cell.new === "number"
-                                ? formatPair(cell.old, cell.new)
-                                : [formatScalar(cell.old), formatScalar(cell.new)];
-                            return (
-                              <td
-                                key={col}
-                                className="is-changed"
-                                title={`Base: ${String(cell.old ?? "—")} → Head: ${String(cell.new ?? "—")}`}
-                              >
-                                <div className="record-cell-head">{headFmt}</div>
-                                <div className="record-cell-base">{baseFmt}</div>
-                              </td>
-                            );
-                          }
-                          return (
-                            <td
-                              key={col}
-                              className={unchangedCol ? "is-unchanged-col" : undefined}
-                              title={cell.new == null ? undefined : String(cell.new)}
-                            >
-                              {formatScalar(cell.new)}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
-  );
-};
-
-const StructuredDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
-  const [open, setOpen] = useState(false);
-  const [sideView, setSideView] = useState<"head" | "base">(
-    isStructuredValue(diff.new_value) ? "head" : "base",
-  );
-  const primary = isStructuredValue(diff.new_value)
-    ? (diff.new_value as object)
-    : (diff.old_value as object);
-  const { summary, detail } = summarizeValue(primary);
-  const hasBoth = isStructuredValue(diff.old_value) && isStructuredValue(diff.new_value);
-  const activeValue = sideView === "head" ? diff.new_value : diff.old_value;
-  const label = displayParamLabel(leaf, inGroup);
-
-  return (
-    <>
-      <tr
-        className={`param-row param-row--expandable ${open ? "is-open" : ""} ${highlighted ? "is-highlighted" : ""}`}
-        data-key={diff.key_path}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <td className="param-col-key">
-          <button
-            type="button"
-            className="param-expand-btn"
-            aria-expanded={open}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((v) => !v);
-            }}
-          >
-            <span className="param-caret" aria-hidden="true">
-              {open ? "▾" : "▸"}
-            </span>
-            <ChangeGutter change={diff.change} />
-            <span className="param-key" title={diff.key_path}>
-              {label}
-            </span>
-          </button>
-        </td>
-        <td className="param-col-summary" colSpan={4}>
-          <span className="param-badge">{summary}</span>
-          {detail && <span className="param-structured-range">{detail}</span>}
-        </td>
-        <td className="param-col-bar" />
-      </tr>
-      {open && (
-        <tr className="param-detail">
-          <td colSpan={6}>
-            <div className="param-structured-body">
-              {hasBoth && (
-                <div className="param-structured-bar">
-                  <div className="cad-seg-bar" role="group" aria-label={`${label} snapshot`}>
-                    {(["head", "base"] as const).map((side) => (
-                      <button
-                        key={side}
-                        type="button"
-                        aria-pressed={sideView === side}
-                        className={`cad-seg-btn ${sideView === side ? "is-active" : ""}`}
-                        onClick={() => setSideView(side)}
-                      >
-                        {side === "head" ? "Head" : "Base"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <div className="value-scroll value-scroll--compact">
-                {isStructuredValue(activeValue) ? (
-                  <StructuredBody value={activeValue as object} label={`${diff.key_path} ${sideView}`} />
-                ) : (
-                  <span className="scalar-value">{formatScalar(activeValue)}</span>
-                )}
-              </div>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
-  );
-};
-
-const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted }) => {
+const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlighted, access }) => {
   const oldVec = diff.old_value as number[];
   const newVec = diff.new_value as number[];
   const pairs = oldVec.map((ov, i) => formatPair(ov, newVec[i]));
@@ -442,13 +171,8 @@ const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlight
   const label = displayParamLabel(leaf, inGroup);
 
   return (
-    <tr className={`param-row ${highlighted ? "is-highlighted" : ""}`} data-key={diff.key_path}>
-      <td className="param-col-key">
-        <ChangeGutter change={diff.change} />
-        <span className="param-key" title={diff.key_path}>
-          {label}
-        </span>
-      </td>
+    <ParamRowFrame diff={diff} access={access} className={`param-row ${highlighted ? "is-highlighted" : ""}`}>
+      <KeyCell diff={diff} access={access} label={label} />
       <td className="param-col-num param-col-base" title={`[${oldVec.join(", ")}]`}>
         <span className="param-vec">
           {pairs.map(([baseStr], i) => (
@@ -478,11 +202,11 @@ const VectorDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, highlight
       </td>
       <td className="param-col-num param-col-pct" />
       <td className="param-col-bar" />
-    </tr>
+    </ParamRowFrame>
   );
 };
 
-const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, fileMaxAbsPct, highlighted }) => {
+const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, fileMaxAbsPct, highlighted, access }) => {
   const isAdded = diff.change === "added";
   const isRemoved = diff.change === "removed";
   const bothNumeric =
@@ -512,16 +236,12 @@ const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, fileMaxAb
   const label = displayParamLabel(leaf, inGroup);
 
   return (
-    <tr
+    <ParamRowFrame
+      diff={diff}
+      access={access}
       className={`param-row ${negligible ? "is-negligible" : ""} ${highlighted ? "is-highlighted" : ""}`}
-      data-key={diff.key_path}
     >
-      <td className="param-col-key">
-        <ChangeGutter change={diff.change} />
-        <span className="param-key" title={diff.key_path}>
-          {label}
-        </span>
-      </td>
+      <KeyCell diff={diff} access={access} label={label} />
       <td
         className={bothNumeric ? "param-col-num param-col-base" : "param-col-text param-col-base"}
         title={isAdded || diff.old_value == null ? undefined : String(diff.old_value)}
@@ -542,7 +262,7 @@ const ScalarDiffRow: React.FC<ParamRowProps> = ({ leaf, inGroup, diff, fileMaxAb
       <td className="param-col-bar">
         {pct !== null && <DeltaBar value={pct} maxAbs={fileMaxAbsPct} />}
       </td>
-    </tr>
+    </ParamRowFrame>
   );
 };
 

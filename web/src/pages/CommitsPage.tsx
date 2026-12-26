@@ -3,13 +3,11 @@ import { useSession } from "../app/SessionContext";
 import { useResource } from "../core/useResource";
 import type { SnapshotsPayload } from "../types";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { commitsPath, comparePath, treePath } from "../app/paths";
+import { commitsPath, treePath } from "../app/paths";
 import { useRepo } from "../app/RepoContext";
-import { GateSummaryStatus } from "../components/diff/GateStatus";
 import { RefPicker } from "../components/ui/RefPicker";
 import { EmptyState, LoadingState } from "../components/ui/StatusMessage";
-import { TimeViewPicker, Timestamp } from "../components/ui/Timestamp";
-import { parseAuthor } from "../core/author";
+import { SnapshotTable } from "./refs/SnapshotTable";
 
 export const CommitsPage: React.FC = () => {
   const { repo, snapshots, branches, defaultBranch, loading } = useRepo();
@@ -49,7 +47,7 @@ export const CommitsPage: React.FC = () => {
         </div>
       </div>
 
-      <form className="account-row" onSubmit={e => {
+      <form className="account-form commit-filters" onSubmit={e => {
         e.preventDefault();
         const next = path.trim();
         setFile(next);
@@ -73,84 +71,7 @@ export const CommitsPage: React.FC = () => {
         />
       )}
 
-      {entries.length > 0 && (
-        <section className="section-panel">
-          <div className="section-panel-head">
-            <span className="section-panel-title">Commits ({entries.length})</span>
-            <TimeViewPicker />
-          </div>
-          <div className="table-scroll">
-            <table className="data-table mono">
-              <thead>
-                <tr>
-                  <th className="col-fit">Snapshot</th>
-                  <th>Message</th>
-                  <th className="col-fit">Actor</th>
-                  <th className="col-fit">Gates</th>
-                  <th className="right col-fit">Derivations</th>
-                  <th className="col-fit">Timestamp</th>
-                  <th className="right col-fit">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry) => {
-                  const parent = entry.parents[0];
-                  return (
-                    <tr key={entry.id}>
-                      <td className="col-fit">
-                        <Link to={treePath(repo, entry.id)} className="table-link">
-                          {entry.id.slice(0, 10)}
-                        </Link>
-                        {entry.tags.length > 0 && (
-                          <span className="pill">{entry.tags.join(", ")}</span>
-                        )}
-                      </td>
-                      <td className="sans-cell">{entry.message}
-                        {entry.rewrites?.map(r => <span key={r.original} className="pill">
-                          {r.operation} from {r.original.slice(0,10)}{r.validation_required && " · validation required"}
-                        </span>)}
-                      </td>
-                      <td className="col-fit">
-                        {(() => {
-                          const author = parseAuthor(entry.author);
-                          return (
-                            <>
-                              <span className={`pill ${entry.actor_type === "agent" ? "pill-accent" : ""}`}>
-                                {entry.actor_type}
-                              </span>{" "}
-                              <span className="muted" title={author.email ?? undefined}>
-                                {author.name}
-                              </span>
-                            </>
-                          );
-                        })()}
-                      </td>
-                      <td className="col-fit">
-                        <GateSummaryStatus summary={entry.gate_summary} />
-                      </td>
-                      <td className="right col-fit">{entry.derivation_count}</td>
-                      <td className="col-fit muted"><Timestamp value={entry.timestamp} /></td>
-                      <td className="right col-fit">
-                        <div className="inline-actions">
-                          <Link to={treePath(repo, entry.id)} className="btn btn-sm">
-                            Files
-                          </Link>
-                          {file && entry.matched_paths?.includes(file) && client.fileUrl && <a className="btn btn-sm" download href={client.fileUrl(repo,entry.id,file)}>Download</a>}
-                          {parent && (
-                            <Link to={comparePath(repo, parent, entry.id)} className="btn btn-sm">
-                              Diff
-                            </Link>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {entries.length > 0 && <SnapshotTable entries={entries} title="Commits" storageKey="commits" file={file} />}
     </div>
   );
 };

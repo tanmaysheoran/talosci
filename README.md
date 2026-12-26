@@ -297,7 +297,7 @@ npm --prefix web run build
 uv run --no-sync talos ui --open
 ```
 
-In local mode, open **Projects** and use the actions on a project card.
+In local mode, open **Projects** and right-click a project.
 **Remove from Workbench** forgets the folder, even if you already moved or deleted it.
 **Delete project and files** permanently deletes the local folder, including untracked
 files and its Talos history. Check the path and type the project name to confirm.
@@ -437,7 +437,7 @@ but no supported interactive surface. You can [link a GLB export](docs-site/src/
 | SOLIDWORKS | `.sldprt`, `.sldasm`, `.slddrw` | Adaptive storage, inspection, native 3D preview from cached display tessellations or Parasolid XT partitions, snapshot-pinned `.sldasm` sibling resolution, PNG/DIB fallback, and linked 3D override. |
 | SOLIDWORKS blocks | `.sldblk` | Recognized. |
 | FreeCAD | `.FCStd` | Adaptive ZIP storage, inspection, native Z-up 3D preview from cached BRep triangulations and BMS meshes, tessellation of supported analytic BReps with `cad`, and linked 3D override. |
-| Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including saved Blender 5.x component transforms, `CustomData` and Principled BSDF colors), adaptive storage, and linked 3D override. |
+| Blender | `.blend` | Inspection, native Z-up 3D preview for Blender 2.48–5.x (plain, gzip, or Zstd, including parented objects, `CustomData` and Principled BSDF colors), adaptive storage, and linked 3D override. |
 | Blender backups | `.blend1`, `.blend2`, … | Inspect and view numbered backup files with the Blender reader. |
 | Maya ASCII | `.ma` | Adaptive storage, inspection and direct Y-up display of supported saved meshes, transforms and shader assignments. Embedded scripts never run. |
 | Maya binary | `.mb` | Adaptive storage, inspection, native Y-up 3D preview of supported `FOR4` and `FOR8` static meshes and primitives, and linked 3D override for rigs and unsupported history. |

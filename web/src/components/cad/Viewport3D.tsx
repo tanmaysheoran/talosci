@@ -1,9 +1,8 @@
 import { useCadScene } from "./useCadScene";
 import { useCadGeometry } from "./useCadGeometry";
 import { useCadDisplay } from "./useCadDisplay";
-import React,{ useCallback,useMemo,useRef,useState } from "react";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { useViewportControls } from "./useViewportControls";
+import React,{ useMemo,useRef,useState } from "react";
 import { describePreview } from "../../core/previewTiers";
 import type { PreviewControl } from "../../core/useMeshPreview";
 import type { ThemeSpec } from "../../themes";
@@ -13,14 +12,16 @@ MeshGeomDiff,
 PreviewMeshData,
 SurfaceFieldBundle,
 } from "../../types";
+import { MenuButton } from "../ui/Menu";
+import { CameraBar } from "./CameraBar";
+import { DeviationLegend,FieldLegend } from "./Legends";
 import { EmptyViewport,PreviewDetailControl,PreviewProgress,SurfaceColorControl,type SurfaceColor } from "./PreviewControls";
 import { mergeLimits,type FieldPalette } from "./three/meshGeometry";
-import {
-  animateCameraTo,
-  handleViewportKey,
-  presetPosition,
-  type CameraPreset,
-} from "./three/studio";
+import { probedSurface,type CadScene,type ProbeInfo } from "./three/cadScene";
+import { raycastMesh } from "./three/studio";
+import type { CameraPreset } from "./three/views";
+import { coordinateValues,type DisplayToggle } from "./viewMenu";
+import { COMMAND_KEYS } from "./viewportKeys";
 import "./Viewport3D.css";
 
 export type DisplayMode = "heatmap_overlay" | "heatmap" | "overlay" | "split" | "head" | "base";
@@ -53,58 +54,6 @@ interface Viewport3DProps {
   lengthUnit?: string;
   /** Display scale already applied to the geometry. Coordinates are divided by it before they are shown. */
   coordinateScale?: number;
-}
-
-function formatLimit(value: number | null): string {
-  return value === null ? "—" : value.toFixed(2);
-}
-
-export interface ProbeInfo {
-  x: number;
-  y: number;
-  z: number;
-  devMm: number | null;
-  fieldVal?: number | null;
-  onField?: boolean;
-  fieldLabel?: string;
-  fieldUnit?: string;
-}
-
-export interface CadScene {
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
-    hemi: THREE.HemisphereLight;
-    keyLight: THREE.DirectionalLight;
-    fillLight: THREE.DirectionalLight;
-    rootGroup: THREE.Group;
-    headSolid: THREE.Mesh | null;
-    headWire: THREE.Mesh | null;
-    baseSolid: THREE.Mesh | null;
-    baseWire: THREE.Mesh | null;
-    fieldSurfaceMesh: THREE.Mesh | null;
-    fieldSurfaceValues: Float32Array | null;
-    fieldSliceMeshes: THREE.Mesh[];
-    legalityLines: THREE.LineSegments[];
-    gridHelper: THREE.GridHelper | null;
-    probeMarker: THREE.Mesh;
-    headVertexDevs: Float32Array | null;
-    headHeatColors: THREE.BufferAttribute | null;
-    headSourceColors: THREE.BufferAttribute | null;
-    baseSourceColors: THREE.BufferAttribute | null;
-    framedKey: string | null;
-    center: THREE.Vector3;
-    radius: number;
-    minZ: number;
-    animTarget: {
-      startPos: THREE.Vector3;
-      endPos: THREE.Vector3;
-      startTarget: THREE.Vector3;
-      endTarget: THREE.Vector3;
-      startTime: number;
-      duration: number;
-    } | null;
 }
 
 export const Viewport3D: React.FC<Viewport3DProps> = ({
@@ -185,26 +134,39 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     ? (!meshDiff && preferredMode.startsWith("heatmap") ? "overlay" : preferredMode)
     : headMesh ? "head" : "base";
   const maxDevMm = meshDiff?.max_dev_mm ?? 0;
-  const coordinate = (value: number) => (value / coordinateScale).toFixed(coordinateScale > 1 ? 4 : 1);
+  const coordinates = { scale: coordinateScale, unit: lengthUnit || surfaceField?.units || "mm" };
   const offerSourceColors = (mode === "head" && Boolean(headMesh?.vertex_colors?.length))
     || (mode === "base" && Boolean(baseMesh?.vertex_colors?.length));
   const hasViolations = (geometryCheck?.violations?.length ?? 0) > 0;
 
-  const moveCameraToPreset = useCallback((preset: CameraPreset) => {
-    const ctx = sceneCtxRef.current;
-    if (!ctx) return;
-    setActivePreset(preset);
-    animateCameraTo(ctx, presetPosition(preset, ctx), ctx.center.clone());
-  }, []);
+  const toggles: DisplayToggle[] = [
+    { id: "wireframe", label: "Wireframe", checked: showWire, hint: COMMAND_KEYS.wireframe, onToggle: () => setShowWire((v) => !v) },
+    { id: "grid", label: "Grid", checked: showGrid, hint: COMMAND_KEYS.grid, onToggle: () => setShowGrid((v) => !v) },
+    ...(geometryCheck
+      ? [{ id: "legality", label: "Legality box", checked: showLegalityBox, hint: COMMAND_KEYS.legality, onToggle: () => setShowLegalityBox((v) => !v) }]
+      : []),
+    ...(surfaceField?.slices?.length
+      ? [{ id: "slices", label: "Slices", checked: showSlices, onToggle: () => setShowSlices((v) => !v) }]
+      : []),
+    { id: "spin", label: "Spin", checked: autoRotate, onToggle: () => setAutoRotate((v) => !v) },
+  ];
 
-  function onViewportKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    handleViewportKey(event, {
-      movePreset: moveCameraToPreset,
-      toggleWire: () => setShowWire((v) => !v),
-      toggleGrid: () => setShowGrid((v) => !v),
-      toggleLegality: geometryCheck ? () => setShowLegalityBox((v) => !v) : undefined,
-    });
-  }
+  const { look, onKeyDown, viewMenu } = useViewportControls({
+    mountRef,
+    ctxRef: sceneCtxRef,
+    enabled: hasMesh && !webglError,
+    onPreset: setActivePreset,
+    onReset: () => setAutoRotate(false),
+    toggles,
+    coordinates,
+    pin: onPinPoint,
+    surfaceAt: (point) => {
+      const ctx = sceneCtxRef.current;
+      const surface = ctx && probedSurface(ctx);
+      const hit = surface && raycastMesh(point, ctx.renderer.domElement.getBoundingClientRect(), ctx.camera, surface);
+      return hit ? hit.point.toArray() : null;
+    },
+  });
 
   useCadScene({
     mountRef,
@@ -214,7 +176,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     setProbe,
     activeFieldMetaRef,
     onPinPointRef,
-    moveCameraToPreset,
+    moveCameraToPreset: look,
     hasMesh,
   });
 
@@ -268,14 +230,6 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     { id: "head", label: "Head" },
   ];
 
-  const presets: Array<{ id: CameraPreset; label: string; keyHint: string }> = [
-    { id: "iso", label: "Iso", keyHint: "1" },
-    { id: "front", label: "Front", keyHint: "2" },
-    { id: "side", label: "Side", keyHint: "3" },
-    { id: "top", label: "Top", keyHint: "4" },
-    { id: "rear", label: "Rear", keyHint: "5" },
-  ];
-
   const meshControl = meshPaths && meshPaths.length > 1 && (
     <select aria-label="Mesh file" className="ref-select cad-file-select" value={meshPath}
       onChange={(event) => selectMesh?.(event.target.value)}>
@@ -296,8 +250,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         ref={mountRef}
         className="cad-canvas-mount"
         tabIndex={0}
-        aria-label="3D model. Use keys 1–5 for camera presets."
-        onKeyDown={onViewportKeyDown}
+        aria-label="3D model"
+        onKeyDown={onKeyDown}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         style={{
           opacity: loading ? 0.55 : 1,
@@ -331,21 +285,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </div>
 
           <div className="cad-cam-controls">
-            <div className="cad-seg-bar" role="group" aria-label="Camera orientation">
-              {presets.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  title={`${p.label} (${p.keyHint})`}
-                  className={`cad-seg-btn ${activePreset === p.id ? "is-active" : ""}`}
-                  aria-pressed={activePreset === p.id}
-                  disabled={Boolean(webglError)}
-                  onClick={() => moveCameraToPreset(p.id)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <CameraBar active={activePreset} disabled={Boolean(webglError)} onSelect={look} />
             {onOpenCompare && hasBoth && (
               <button type="button" className="btn btn-sm" onClick={onOpenCompare}>
                 Compare models
@@ -354,6 +294,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             <button type="button" className="btn btn-sm" onClick={onToggleExpand}>
               {expanded ? "Compact" : "Expand"}
             </button>
+            {!webglError && <MenuButton label="View menu" build={viewMenu} />}
           </div>
         </div>
 
@@ -362,8 +303,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             <div className="cad-probe-slot">
               {probe ? (
                 <div className="cad-probe">
-                  X {coordinate(probe.x)} · Y {coordinate(probe.y)} · Z {coordinate(probe.z)}{" "}
-                  {lengthUnit || surfaceField?.units || "mm"}
+                  {coordinateValues([probe.x, probe.y, probe.z], coordinates).map((value, axis) => `${"XYZ"[axis]} ${value}`).join(" · ")}{" "}
+                  {coordinates.unit}
                   {probe.onField && (
                     <span className="cad-probe-field">
                       {probe.fieldLabel || activeFieldKey}:{" "}
@@ -392,37 +333,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               )}
             </div>
 
-            {hasSurfaceField && activeFieldMeta && (
-              <div className="cad-legend">
-                <div className="cad-legend-title">
-                  <span>{activeFieldMeta.label}</span>
-                  <span className="mono">{activeFieldMeta.unit}</span>
-                </div>
-                <div className={`cad-legend-bar cad-legend-bar--${fieldPalette}`} />
-                <div className="cad-legend-ticks">
-                  <span>{formatLimit(activeFieldMeta.min)}</span>
-                  {activeFieldMeta.min !== null && activeFieldMeta.max !== null && (
-                    <span>{((activeFieldMeta.min + activeFieldMeta.max) * 0.5).toFixed(2)}</span>
-                  )}
-                  <span>{formatLimit(activeFieldMeta.max)}</span>
-                </div>
-              </div>
-            )}
-
-            {(mode === "heatmap_overlay" || mode === "heatmap") && meshDiff && (
-              <div className="cad-legend">
-                <div className="cad-legend-title">
-                  <span>Hausdorff Δ</span>
-                  <span className="mono">{meshDiff.max_dev_mm.toFixed(2)} mm</span>
-                </div>
-                <div className="cad-legend-bar" />
-                <div className="cad-legend-ticks">
-                  <span>0.0</span>
-                  <span>p95 {meshDiff.p95_dev_mm.toFixed(1)}</span>
-                  <span>{meshDiff.max_dev_mm.toFixed(1)}</span>
-                </div>
-              </div>
-            )}
+            {hasSurfaceField && activeFieldMeta && <FieldLegend field={activeFieldMeta} palette={fieldPalette} />}
+            {(mode === "heatmap_overlay" || mode === "heatmap") && meshDiff && <DeviationLegend diff={meshDiff} />}
           </div>
 
           {!webglError && <div className="cad-dock" role="toolbar" aria-label="3D display controls">
@@ -503,7 +415,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             <div style={{ display: "inline-flex", gap: 2 }}>
               <button
                 type="button"
-                title="Wireframe (W)"
+                title="Wireframe (Z)"
                 aria-pressed={showWire}
                 className={`cad-seg-btn ${showWire ? "is-active" : ""}`}
                 onClick={() => setShowWire((v) => !v)}
