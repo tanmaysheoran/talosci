@@ -119,6 +119,7 @@ def test_pr_mesh_merge_survives_restart_enforces_rbac_and_publishes_once(tmp_pat
     app2 = _make_app(data_dir)
     with TestClient(app2, base_url="https://talos.test") as client2:
         _login(client2, "reader", "reader password")
+        assert client2.get(f"{prefix}/merges").json() == {"branches": ["main"]}
         view = client2.get(f"{prefix}/merge", params={"branch": "main"})
         assert view.status_code == 200
         vdata = view.json()
@@ -208,6 +209,7 @@ def test_pr_mesh_merge_survives_restart_enforces_rbac_and_publishes_once(tmp_pat
         assert ddata["pull"]["state"] == "merged"
         assert ddata["published_snapshot"] == repo.resolve_rev("main")
         assert client2.get(f"{prefix}/merge", params={"branch": "main"}).json()["status"] == "none"
+        assert client2.get(f"{prefix}/merges").json() == {"branches": []}
 
 
 def test_hosted_stale_source_upload_security_receipt_and_mode_lock(tmp_path: Path):

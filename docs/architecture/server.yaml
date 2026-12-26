@@ -140,6 +140,7 @@ tests:
 - path: tests/integration/test_server_api.py
 - path: tests/integration/test_storage_failure_responses.py
 - path: tests/integration/test_mesh_previews.py
+- path: tests/integration/test_file_operations.py
 - path: tests/integration/test_format_scenes.py
 - path: tests/integration/test_native_3d_scenes.py
 - path: tests/integration/test_local_project_actions.py
@@ -164,6 +165,7 @@ sources:
     component identities, and expose strict PNG validation for embedded previews.
   tests/integration/test_format_scenes.py: Check snapshot pinning, hosted permissions, input and path limits,
     source-bound GLB validation, native inspection and the image-only Fusion scene.
+  tests/integration/test_file_operations.py: Verify renames, moves, copies, locks, collisions, binary contents and optional file sizes.
   tests/integration/test_local_project_actions.py: Verify stale registration removal, reopening, folder identity, busy and unsafe paths and permanent deletion.
   tests/integration/test_freecad_analytic_scene.py: Exercise cached and analytic FreeCAD scenes, kernel availability and worker limits.
   tests/integration/test_solidworks_assembly_limits.py: Check the aggregate UTF-8 JSON limit before decoding additional SOLIDWORKS assembly parts.
@@ -208,7 +210,7 @@ sources:
   python/talos_ci/server/collab_settings.py: Expose branch protection policy, repository membership, webhook, and GC management routes.
   python/talos_ci/server/collab_store.py: Per-repository SQLite collaboration store (`.talos/workbench/collab.sqlite`)
     for PRs, reviews, policies, and webhooks.
-  python/talos_ci/server/commits.py: Plan hosted commits with path collision and revision checks.
+  python/talos_ci/server/commits.py: Plan hosted commits, renames and copies with path collision and revision checks.
   python/talos_ci/server/demo.py: Export a read-only Workbench dataset with available report formats.
   python/talos_ci/server/files.py: Read immutable project files directly from the snapshot store.
   python/talos_ci/server/lapsim_api.py: Forward historical API imports to talos_lapsim_plugin.lapsim_api.
@@ -420,8 +422,17 @@ design_notes:
   - Validate the since filter with the native parse_cutoff before reading history, so a malformed date returns
     422 and hosted and local queries select the same snapshots.
   python/talos_ci/server/commits.py:
+  - A change with a source copies that file from the parent snapshot, and a rename adds the deletion of the old path.
+    validate_copies checks under the repository lock that each source exists, is not a symbolic link and that each destination is new.
+  - Copied files are read whole, one at a time, and written to the scratch workspace with their exact bytes and executable mode.
+  - Locks on destinations and deleted paths are enforced. Copying from a file that someone else locked is allowed because it stays unchanged.
   - Locks were already verified against `source`; remove scratch's copied lock rows so lock owners are never
     blocked by the scratch workspace's local owner check.
+  python/talos_ci/server/files.py:
+  - The tree reports sizes only when asked, because reading every manifest slows the listing of large snapshots. An unreadable
+    manifest gives a null size and does not fail the listing.
+  python/talos_ci/server/mesh_merges.py:
+  - GET /merges reads the saved state files only, so a page can find pending merges without one request per branch.
   python/talos_ci/server/uploads.py:
   - Safely extract a zip archive into `dest_root`, rejecting escapes, symlinks, encrypted entries, and zip
     bombs.

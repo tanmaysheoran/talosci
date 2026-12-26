@@ -36,6 +36,7 @@ class CommitPlan:
     message: str
     files_to_write: dict[str, Path | bytes] = field(default_factory=dict)
     paths_to_delete: set[str] = field(default_factory=set)
+    copies: dict[str, str] = field(default_factory=dict)
     allow_replace: bool = True
     require_all_staged: bool = False
     work_dir: Path | None = None
@@ -80,16 +81,27 @@ def validate_path_clashes(
         )
 
 
+def validate_copies(copies: dict[str, str], existing_paths: set[str], modes: dict[str, str]) -> None:
+    for path, origin in copies.items():
+        if origin not in existing_paths:
+            raise HTTPException(400, f"Source file does not exist in the parent snapshot: {origin}")
+        if modes[origin] == "120000":
+            raise HTTPException(400, f"Symbolic links cannot be renamed or copied here: {origin}")
+        if path in existing_paths:
+            raise HTTPException(409, f"A file already exists at {path}. Choose another name.")
+
+
 def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
     if not plan.message.strip():
         raise HTTPException(400, "A commit message is required.")
-    all_paths = set(plan.files_to_write) | set(plan.paths_to_delete)
+    written_paths = set(plan.files_to_write) | set(plan.copies)
+    all_paths = written_paths | set(plan.paths_to_delete)
     if not all_paths:
         raise HTTPException(400, "Provide at least one file change.")
-    if set(plan.files_to_write) & set(plan.paths_to_delete):
+    if written_paths & set(plan.paths_to_delete):
         raise HTTPException(400, "A path cannot be both written and deleted in the same commit.")
 
-    for path in all_paths:
+    for path in all_paths | set(plan.copies.values()):
         try:
             safe_path(source.root, path)
         except ValueError as exc:
@@ -105,19 +117,20 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
         if plan.new_branch and current_tip is not None:
             raise HTTPException(409, "Branch already exists.")
 
-        existing_entries = (
-            {e["path"]: e["artifact_id"] for e in source.snapshot_tree(plan.parent)["entries"]}
+        modes = (
+            {e["path"]: e.get("mode", "0644") for e in source.snapshot_tree(plan.parent)["entries"]}
             if plan.parent
             else {}
         )
-        existing_paths = set(existing_entries)
+        existing_paths = set(modes)
 
         if not plan.allow_replace:
             conflicts = sorted(set(plan.files_to_write) & existing_paths)
             if conflicts:
                 raise PathConflictError(conflicts)
 
-        validate_path_clashes(existing_paths, set(plan.files_to_write), set(plan.paths_to_delete))
+        validate_copies(plan.copies, existing_paths, modes)
+        validate_path_clashes(existing_paths, written_paths, set(plan.paths_to_delete))
         enforce_locks(source, all_paths, plan.actor)
 
     try:
@@ -141,6 +154,13 @@ def commit_changes(source: TalosRepository, plan: CommitPlan) -> CommitResult:
                     shutil.copyfile(payload, dest)
                 else:
                     dest.write_bytes(payload)
+
+            for path, origin in plan.copies.items():
+                dest = safe_path(scratch.root, path)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(source.read_snapshot_file(plan.parent, origin))
+                if modes[origin] == "0755":
+                    dest.chmod(0o755)
 
             reports_list = scratch.add(sorted(all_paths))
             added_reports = {item["path"]: item for item in reports_list}

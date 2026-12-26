@@ -17,6 +17,7 @@ from talos_ci.server.mesh_merges import (
     finalize_branch_merge,
     merge_for_write,
     merge_root,
+    pending_merge_branches,
     published_merge_payload,
     read_merge_state,
     start_branch_merge,
@@ -47,6 +48,7 @@ class NewBranch(BaseModel):
 class Change(BaseModel):
     path: str
     text: str | None = Field(max_length=2_000_000)
+    source: str | None = None
 
 
 class Commit(BaseModel):
@@ -142,13 +144,20 @@ def commit(repo: str, body: Commit, repository: Repository, request: Request, us
     role = require_repo_role(request, user, repo, "write")
     branch = branch_name(body.branch)
     protect_branch(branch, role)
-    changes = {item.path: item.text for item in body.changes}
+    changes = {item.path: item for item in body.changes}
     if not body.message.strip() or len(changes) != len(body.changes):
         raise HTTPException(400, "Provide a message and at most one change per path.")
+    copies = {path: item.source for path, item in changes.items() if item.source is not None}
+    if any(changes[path].text is not None for path in copies):
+        raise HTTPException(400, "A change takes either new text or a source file, not both.")
+    if copies and body.parent is None:
+        raise HTTPException(400, "Renaming or copying needs a parent snapshot to read from.")
     files_to_write = {
-        path: text.encode("utf-8") for path, text in changes.items() if text is not None
+        path: item.text.encode("utf-8") for path, item in changes.items() if item.text is not None
     }
-    paths_to_delete = {path for path, text in changes.items() if text is None}
+    paths_to_delete = {
+        path for path, item in changes.items() if item.text is None and item.source is None
+    }
     work_dir = request.app.state.projects.settings.effective_work_dir
     result = commit_changes(
         repository,
@@ -161,6 +170,7 @@ def commit(repo: str, body: Commit, repository: Repository, request: Request, us
             message=body.message,
             files_to_write=files_to_write,
             paths_to_delete=paths_to_delete,
+            copies=copies,
             allow_replace=True,
             require_all_staged=True,
             work_dir=work_dir,
@@ -198,6 +208,12 @@ def pending_merge(
             return published_merge_payload(request, repo, user, state)
         scratch = TalosRepository.open(location / "worktree")
         return enrich_merge_payload(request, repo, user, scratch, state)
+
+
+@router.get("/merges")
+def pending_merges(repository: Repository) -> dict:
+    with repo_lock(repository):
+        return {"branches": pending_merge_branches(repository)}
 
 
 @router.post("/merge")

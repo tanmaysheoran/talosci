@@ -21,7 +21,7 @@ BINARY_TYPES = {
 
 
 @router.get("/tree")
-def tree(repository: Repository, rev: str = "HEAD") -> dict:
+def tree(repository: Repository, rev: str = "HEAD", sizes: bool = False) -> dict:
     try:
         snapshot = repository.get_snapshot(rev)["id"]
     except RuntimeError as exc:
@@ -33,9 +33,20 @@ def tree(repository: Repository, rev: str = "HEAD") -> dict:
             return {"rev": None, "entries": []}
         raise HTTPException(404, str(exc)) from exc
     try:
-        return {"rev": snapshot, "entries": repository.snapshot_tree(snapshot)["entries"]}
+        entries = repository.snapshot_tree(snapshot)["entries"]
     except RuntimeError as exc:
         raise HTTPException(404, str(exc)) from exc
+    if sizes:
+        for entry in entries:
+            entry["size_bytes"] = artifact_size(repository, entry["artifact_id"])
+    return {"rev": snapshot, "entries": entries}
+
+
+def artifact_size(repository: Repository, artifact_id: str) -> int | None:
+    try:
+        return repository.get_artifact(artifact_id)["size_bytes"]
+    except RuntimeError:
+        return None
 
 
 def file_kind(path: str, data: bytes) -> str:

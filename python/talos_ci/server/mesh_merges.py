@@ -56,6 +56,15 @@ def read_merge_state(location: Path) -> dict[str, Any] | None:
     return json.loads(state_file.read_text(encoding="utf-8"))
 
 
+def pending_merge_branches(repo: TalosRepository) -> list[str]:
+    """Return the target branches that have a saved merge."""
+    root = repo.root / ".talos" / "workbench-merges"
+    if root.is_symlink() or not root.is_dir():
+        return []
+    states = (read_merge_state(item) for item in root.iterdir() if item.is_dir() and not item.is_symlink())
+    return sorted(state["branch"] for state in states if state is not None)
+
+
 def _conflict_payload(scratch: TalosRepository) -> list[dict[str, Any]]:
     items = []
     for conflict in scratch.status()["conflicts"]:
