@@ -124,6 +124,9 @@ tests:
   scenarios:
   - Compare components, Euler characteristic, boundary loops and irregular edges before and after reduction across every STL path, UGRID boundaries and generated irregular meshes.
   - Keep exact faces within budget, sharp corners, thin sheets, openings, separate shells and recognized STL colors, and reject truncated or fully degenerate input.
+- path: crates/talos-core/tests/design_mesh/blend_datablocks.rs
+- path: crates/talos-core/tests/design_mesh/blend_left_out.rs
+- path: crates/talos-core/tests/design_mesh/blend_visibility.rs
 - path: crates/talos-core/tests/mesh_golden.rs
 - path: crates/talos-core/tests/verify_streams.rs
   scenarios:
@@ -133,10 +136,13 @@ sources:
   crates/talos-core/src/design_mesh/geom.rs: Provide shared matrix math, quaternions, TRS composition, and linear-to-sRGB conversion for native readers.
   crates/talos-core/src/design_mesh/geom/primitives.rs: Generate bounded box, cylinder, cone, sphere, torus, and plane triangle meshes.
   crates/talos-core/src/design_mesh/geom/triangulate.rs: Project simple polygon rings, bridge holes, and triangulate faces by ear clipping.
-  crates/talos-core/src/design_mesh/blend/mod.rs: Apply saved object placement and per-face material assignments to static Blender 2.48–5.x mesh surfaces.
-  crates/talos-core/src/design_mesh/blend/archive.rs: Validate Blender block framing, exact record shape, wide 5.0 headers, and typed address resolution.
-  crates/talos-core/src/design_mesh/blend/record.rs: Provide checked typed field readers over SDNA-described Blender data blocks.
-  crates/talos-core/src/design_mesh/blend/transform.rs: Resolve saved world matrices or simple Blender 5.x component transforms and detect reflections.
+  crates/talos-core/src/design_mesh/blend/mod.rs: Unpack a Blender file, walk its mesh objects and return one bounded static scene.
+  crates/talos-core/src/design_mesh/blend/objects.rs: Place and decode each mesh object separately and split it by material.
+  crates/talos-core/src/design_mesh/blend/failure.rs: Separate file failures from object failures and report the objects left out.
+  crates/talos-core/src/design_mesh/blend/visibility.rs: Read which objects the saved view layer or object restrictions hide.
+  crates/talos-core/src/design_mesh/blend/archive.rs: Validate block framing and index addresses globally for datablocks and per owner for nested data.
+  crates/talos-core/src/design_mesh/blend/record.rs: Read checked typed fields and nested arrays that belong to one datablock.
+  crates/talos-core/src/design_mesh/blend/transform.rs: Resolve saved world matrices or compose component transforms through object parents.
   crates/talos-core/src/design_mesh/blend/dna.rs: Parse bounded Blender structure catalogs and resolve checked member offsets for mesh records.
   crates/talos-core/src/design_mesh/blend/custom_data.rs: Read Blender CustomData layers and Blender 5.0 attribute storage arrays for positions, corners, and materials.
   crates/talos-core/src/design_mesh/blend/materials.rs: Extract legacy diffuse colors and Principled BSDF, Diffuse, or Emission node socket base colors.
@@ -191,6 +197,10 @@ sources:
   crates/talos-core/src/design_mesh/solidworks/parasolid.rs: Parse bounded Parasolid XT partitions and emit fallback analytic or planar surface meshes.
   crates/talos-core/src/design_mesh/solidworks/tests.rs: Verify SOLIDWORKS display lists, Parasolid partitions, preview conversion, reference sanitization, and noise rejection.
   crates/talos-core/tests/design_mesh/main.rs: Verify synthetic malformed and valid scenes and the pinned upstream geometry oracles.
+  crates/talos-core/tests/design_mesh/blend_datablocks.rs: Verify nested address scope, ambiguous blocks, parent chains and damaged files.
+  crates/talos-core/tests/design_mesh/blend_datablocks_fixture.rs: Build multi-object Blender files with reused nested addresses in both header layouts.
+  crates/talos-core/tests/design_mesh/blend_left_out.rs: Verify that unsupported objects are left out with named reasons and leave other objects unchanged.
+  crates/talos-core/tests/design_mesh/blend_visibility.rs: Verify saved visibility across view layer versions and older object restrictions.
   crates/talos-core/tests/design_mesh/blend_modern.rs: Verify modern Blender 3.x–5.x Zstd, CustomData, object_to_world, and Principled BSDF scene decoding.
   crates/talos-core/tests/design_mesh/blend_modern_fixture.rs: Build synthetic modern Blender SDNA and CustomData binary scenes for integration tests.
   crates/talos-core/tests/design_mesh/blend_42_fixture.rs: Construct synthetic Blender 4.2 CustomData and Principled BSDF fixtures compressed with Zstd.
@@ -296,12 +306,24 @@ design_notes:
     supplies an optional callback. Validate face ranges and aggregate scene limits before returning objects.
   crates/talos-core/src/design_mesh/blend/mod.rs:
   - Read plain, gzip-wrapped, or bounded Zstd-wrapped Blender 2.48–5.x files, including wide Blender 5.0
-    block headers, CustomData layers, attribute storage arrays and saved world matrices. When those matrices
-    are absent in 5.x, only compose supported location, XYZ Euler rotation and scale for simple objects.
-    Reject parented or constrained component placement, non-XYZ modes and nonidentity delta transforms.
-    Reverse winding for mirrored objects. Use legacy
-    RGB swatches for pre-2.80 files and Principled BSDF base colors converted to sRGB for newer files.
-    Shader evaluation, image texturing, evaluated modifiers, and visibility are unavailable.
+    block headers, CustomData layers, attribute storage arrays and saved world matrices. Reverse winding for
+    mirrored objects. Use legacy RGB swatches for pre-2.80 files and Principled BSDF base colors converted to
+    sRGB for newer files. Shader evaluation, image texturing and evaluated modifiers are unavailable.
+  crates/talos-core/src/design_mesh/blend/archive.rs:
+  - Blender 5.x reuses nested block addresses in different datablocks. A nested address therefore resolves only inside the
+    datablock that owns it, and never falls back to another one. Objects, meshes, materials and node trees stay global.
+  - Identical repeats inside one owner are accepted. Conflicting repeats are ambiguous and fail only when something refers to them.
+  crates/talos-core/src/design_mesh/blend/transform.rs:
+  - Files without saved world matrices compose parent, parent inverse and local transform for up to 256 levels. Constraints, delta
+    transforms, non-XYZ rotation and bone, vertex or curve parents cannot be placed from saved data and are never guessed.
+  crates/talos-core/src/design_mesh/blend/failure.rs:
+  - A failure that concerns one object leaves only that object out and names it in a warning. The first 20 are named and the rest
+    counted. The file fails when its framing or budgets are invalid, or when no object can be shown.
+  - Decoding for objects that end up left out is limited to 4 million vertices and polygons per file, so damaged files fail quickly.
+  crates/talos-core/src/design_mesh/blend/visibility.rs:
+  - viewport_hidden marks a part that Blender had hidden in the current view layer or by its viewport restriction. The property is
+    absent when the file does not state its visibility. Hidden parts stay in the scene. Files before 2.80 use only the object's
+    own restriction, because each 3D view could show different layers.
   crates/talos-core/src/design_mesh/blend/polygons.rs:
   - Resolve classic MFace triangles and quads or checked MPoly and MLoop ranges. Preserve winding and use the
     dominant projected plane for ear clipping of simple concave faces. Bound polygon arity and charge cumulative

@@ -1,8 +1,9 @@
-use super::super::Result;
-use super::archive::Archive;
+use super::super::{Result, MAX_VERTICES};
+use super::archive::{Archive, Block};
 use super::dna::Member;
 
 const MAX_CSTR: usize = 512;
+const MAX_RAW_ITEMS: usize = 3 * MAX_VERTICES;
 
 fn is_int_kind(kind: &str) -> bool {
     matches!(
@@ -37,14 +38,21 @@ fn sanitize_cstr(raw: &[u8]) -> String {
 pub(super) struct Record<'s, 'a> {
     archive: &'s Archive<'a>,
     owner: &'a str,
+    datablock: usize,
     bytes: &'a [u8],
 }
 
 impl<'s, 'a> Record<'s, 'a> {
-    pub(super) fn new(archive: &'s Archive<'a>, owner: &'a str, bytes: &'a [u8]) -> Self {
+    pub(super) fn new(
+        archive: &'s Archive<'a>,
+        owner: &'a str,
+        datablock: usize,
+        bytes: &'a [u8],
+    ) -> Self {
         Self {
             archive,
             owner,
+            datablock,
             bytes,
         }
     }
@@ -84,7 +92,7 @@ impl<'s, 'a> Record<'s, 'a> {
                 self.owner, name
             ));
         }
-        Ok(Self::new(self.archive, structure.name, raw))
+        Ok(Self::new(self.archive, structure.name, self.datablock, raw))
     }
 
     pub fn uint(self, name: &str) -> Result<u32> {
@@ -165,7 +173,7 @@ impl<'s, 'a> Record<'s, 'a> {
         if address == 0 {
             return Ok(String::new());
         }
-        let block = self.archive.resolve(address, b"DATA")?;
+        let block = self.nested(address)?;
         Ok(sanitize_cstr(
             &block.bytes[..block.bytes.len().min(MAX_CSTR)],
         ))
@@ -184,5 +192,108 @@ impl<'s, 'a> Record<'s, 'a> {
             return Err("invalid Blender datablock name length".into());
         }
         Ok(sanitize_cstr(&raw[2..end]))
+    }
+
+    pub fn holds(self, address: u64) -> bool {
+        self.archive.holds(self.datablock, address)
+    }
+
+    fn nested(self, address: u64) -> Result<Block<'a>> {
+        self.archive.nested(self.datablock, address)
+    }
+
+    pub fn record_at(self, address: u64, owner: &'static str) -> Result<Self> {
+        let block = self.nested(address)?;
+        let structure = self.archive.dna.structure(owner)?;
+        if block.index != structure.index
+            || block.count == 0
+            || structure.length == 0
+            || structure.length.checked_mul(block.count) != Some(block.bytes.len())
+        {
+            return Err(format!("invalid Blender {owner} block shape or count"));
+        }
+        Ok(Self::new(
+            self.archive,
+            structure.name,
+            self.datablock,
+            &block.bytes[..structure.length],
+        ))
+    }
+
+    pub fn array(
+        self,
+        address: u64,
+        owner: &'static str,
+        count: usize,
+    ) -> Result<impl Iterator<Item = Self>> {
+        self.archive.typed(self.nested(address)?, owner, count)
+    }
+
+    pub fn raw_data(self, address: u64, length: usize) -> Result<&'a [u8]> {
+        let block = self.nested(address)?;
+        if block.index != 0
+            || (block.count != 1 && block.count != length)
+            || block.bytes.len() < length
+            || block.bytes.len() > length.next_multiple_of(4)
+        {
+            return Err("invalid Blender raw data block shape".into());
+        }
+        Ok(&block.bytes[..length])
+    }
+
+    pub fn raw_floats(self, address: u64, count: usize) -> Result<Vec<f32>> {
+        let raw = self.raw_words(address, count)?;
+        raw.chunks_exact(4)
+            .map(|chunk| {
+                let value = f32::from_bits(self.archive.encoding.uint(chunk)? as u32);
+                if value.is_finite() {
+                    Ok(value)
+                } else {
+                    Err("non-finite Blender floating-point data".into())
+                }
+            })
+            .collect()
+    }
+
+    pub fn raw_i32s(self, address: u64, count: usize) -> Result<Vec<i32>> {
+        let raw = self.raw_words(address, count)?;
+        raw.chunks_exact(4)
+            .map(|chunk| Ok(self.archive.encoding.uint(chunk)? as u32 as i32))
+            .collect()
+    }
+
+    fn raw_words(self, address: u64, count: usize) -> Result<&'a [u8]> {
+        if count > MAX_RAW_ITEMS {
+            return Err("Blender raw array exceeds the scene limit".into());
+        }
+        let byte_len = count
+            .checked_mul(4)
+            .ok_or("Blender raw array size overflows")?;
+        self.nested(address)?
+            .bytes
+            .get(..byte_len)
+            .ok_or_else(|| "truncated Blender raw array block".into())
+    }
+
+    pub fn pointer_array(self, address: u64, count: usize) -> Result<Vec<u64>> {
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        let pointer = self.archive.encoding.pointer;
+        let byte_len = count
+            .checked_mul(pointer)
+            .ok_or("Blender pointer array size overflows")?;
+        let block = self.nested(address)?;
+        if block.index != 0
+            || (block.count != 1 && block.count != count)
+            || block.bytes.len() < byte_len
+            || block.bytes.len() > byte_len.next_multiple_of(4)
+        {
+            return Err("invalid Blender pointer array block shape".into());
+        }
+        block.bytes[..byte_len]
+            .chunks_exact(pointer)
+            .map(|raw| self.archive.encoding.uint(raw))
+            .collect()
     }
 }

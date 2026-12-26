@@ -1,7 +1,11 @@
 mod blend_42_fixture;
 mod blend_50_fixture;
+mod blend_datablocks;
+mod blend_datablocks_fixture;
+mod blend_left_out;
 mod blend_modern;
 mod blend_modern_fixture;
+mod blend_visibility;
 mod design_mesh_fixture;
 
 use serde_json::Value;

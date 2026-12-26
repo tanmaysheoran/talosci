@@ -58,6 +58,15 @@ struct Scene {
     fields: Vec<Field>,
 }
 
+pub(super) struct Checkpoint {
+    positions: usize,
+    colors: usize,
+    indices: usize,
+    objects: usize,
+    fields: usize,
+    warnings: usize,
+}
+
 impl Scene {
     pub(super) fn new(provenance: &'static str, units: Option<&'static str>) -> Self {
         Self {
@@ -74,6 +83,26 @@ impl Scene {
     pub(super) fn with_up_axis(mut self, axis: &'static str) -> Self {
         self.up_axis = Some(axis);
         self
+    }
+
+    pub(super) fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            positions: self.geometry.positions.len(),
+            colors: self.geometry.vertex_colors.len(),
+            indices: self.geometry.indices.len(),
+            objects: self.objects.len(),
+            fields: self.fields.len(),
+            warnings: self.warnings.len(),
+        }
+    }
+
+    pub(super) fn rollback(&mut self, checkpoint: &Checkpoint) {
+        self.geometry.positions.truncate(checkpoint.positions);
+        self.geometry.vertex_colors.truncate(checkpoint.colors);
+        self.geometry.indices.truncate(checkpoint.indices);
+        self.objects.truncate(checkpoint.objects);
+        self.fields.truncate(checkpoint.fields);
+        self.warnings.truncate(checkpoint.warnings);
     }
 
     pub(super) fn warn(&mut self, warning: impl Into<String>) {

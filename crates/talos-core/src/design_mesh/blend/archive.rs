@@ -1,27 +1,75 @@
-use super::super::{Result, MAX_VERTICES};
+use super::super::Result;
 use super::dna::{Dna, Encoding, Reader};
 pub(super) use super::record::Record;
-use std::collections::HashMap;
+use std::collections::hash_map::{Entry, HashMap};
 
 const MAX_BLOCKS: usize = 500_000;
-const MAX_RAW_ITEMS: usize = 3 * MAX_VERTICES;
-const INDEXED: &[[u8; 4]] = &[
-    *b"OB\0\0", *b"ME\0\0", *b"MA\0\0", *b"NT\0\0", *b"DATA", *b"ID\0\0",
+const DATABLOCKS: &[[u8; 4]] = &[
+    *b"OB\0\0", *b"ME\0\0", *b"MA\0\0", *b"NT\0\0", *b"SC\0\0", *b"ID\0\0",
 ];
 
 #[derive(Clone, Copy)]
 pub(super) struct Block<'a> {
     pub code: [u8; 4],
     pub address: u64,
-    index: usize,
-    count: usize,
-    pub(super) bytes: &'a [u8],
+    pub datablock: usize,
+    pub index: usize,
+    pub count: usize,
+    pub bytes: &'a [u8],
+}
+
+impl Block<'_> {
+    fn same_contents(&self, other: &Self) -> bool {
+        self.index == other.index && self.count == other.count && self.bytes == other.bytes
+    }
+}
+
+struct Addresses<'a> {
+    datablocks: HashMap<u64, Option<Block<'a>>>,
+    nested: HashMap<(usize, u64), Option<Block<'a>>>,
+}
+
+impl<'a> Addresses<'a> {
+    fn index(blocks: &[Block<'a>]) -> Result<Self> {
+        let mut datablocks = HashMap::new();
+        let mut nested = HashMap::new();
+        for block in blocks {
+            let is_nested = &block.code == b"DATA";
+            if !is_nested && !DATABLOCKS.contains(&block.code) {
+                continue;
+            }
+            if block.address == 0 {
+                return Err("missing Blender data address".into());
+            }
+            if !is_nested {
+                datablocks
+                    .entry(block.address)
+                    .and_modify(|stored| *stored = None)
+                    .or_insert(Some(*block));
+                continue;
+            }
+            match nested.entry((block.datablock, block.address)) {
+                Entry::Vacant(entry) => {
+                    entry.insert(Some(*block));
+                }
+                Entry::Occupied(mut entry) => {
+                    if entry
+                        .get()
+                        .is_some_and(|stored: Block<'a>| !stored.same_contents(block))
+                    {
+                        entry.insert(None);
+                    }
+                }
+            }
+        }
+        Ok(Self { datablocks, nested })
+    }
 }
 
 pub(super) struct Archive<'a> {
     pub version: u32,
     pub blocks: Vec<Block<'a>>,
-    addresses: HashMap<u64, Block<'a>>,
+    addresses: Addresses<'a>,
     pub(super) encoding: Encoding,
     pub(super) dna: Dna<'a>,
 }
@@ -91,6 +139,7 @@ impl<'a> Archive<'a> {
         };
         let mut blocks = Vec::new();
         let mut dna = None;
+        let mut datablock = 0;
         loop {
             if blocks.len() >= MAX_BLOCKS {
                 return Err("Blender block count exceeds the scene limit".into());
@@ -127,30 +176,26 @@ impl<'a> Archive<'a> {
                 }
                 dna = Some(Dna::parse(body, encoding)?);
             }
+            if &code != b"DATA" {
+                datablock = blocks.len();
+            }
             blocks.push(Block {
                 code,
                 address,
+                datablock,
                 index,
                 count,
                 bytes: body,
             });
         }
         let dna = dna.ok_or("the Blender SDNA catalog is missing")?;
-        let mut addresses = HashMap::new();
-        for block in &blocks {
-            if block.index >= dna.count {
-                return Err("invalid Blender block structure index".into());
-            }
-            if INDEXED.contains(&block.code)
-                && (block.address == 0 || addresses.insert(block.address, *block).is_some())
-            {
-                return Err("missing or duplicate Blender data address".into());
-            }
+        if blocks.iter().any(|block| block.index >= dna.count) {
+            return Err("invalid Blender block structure index".into());
         }
         Ok(Self {
             version,
+            addresses: Addresses::index(&blocks)?,
             blocks,
-            addresses,
             encoding,
             dna,
         })
@@ -162,125 +207,36 @@ impl<'a> Archive<'a> {
             .ok_or_else(|| format!("missing Blender {owner} record"))
     }
 
-    pub fn record_at<'s>(&'s self, address: u64, owner: &'static str) -> Result<Record<'s, 'a>> {
-        let block = self
-            .addresses
-            .get(&address)
-            .copied()
-            .filter(|block| matches!(&block.code, b"DATA" | b"NT\0\0"))
-            .ok_or_else(|| format!("unresolved Blender {owner} address"))?;
-        let structure = self.dna.structure(owner)?;
-        if block.index != structure.index
-            || block.count == 0
-            || structure.length == 0
-            || structure.length.checked_mul(block.count) != Some(block.bytes.len())
-        {
-            return Err(format!("invalid Blender {owner} block shape or count"));
-        }
-        Ok(Record::new(
-            self,
-            structure.name,
-            &block.bytes[..structure.length],
-        ))
-    }
-
     pub fn resolve(&self, address: u64, code: &[u8; 4]) -> Result<Block<'a>> {
-        self.addresses
-            .get(&address)
-            .copied()
-            .filter(|block| &block.code == code)
-            .ok_or_else(|| {
-                format!(
-                    "unresolved or mismatched Blender {} address",
-                    String::from_utf8_lossy(code)
-                )
-            })
+        let name = String::from_utf8_lossy(&code[..2]);
+        match self.addresses.datablocks.get(&address) {
+            Some(None) => Err(format!(
+                "ambiguous Blender {name} address shared by more than one datablock"
+            )),
+            Some(Some(block)) if &block.code == code => Ok(*block),
+            _ => Err(format!("unresolved or mismatched Blender {name} address")),
+        }
     }
 
     pub fn is_linked(&self, address: u64) -> bool {
-        self.addresses
-            .get(&address)
-            .is_some_and(|block| &block.code == b"ID\0\0")
+        self.resolve(address, b"ID\0\0").is_ok()
     }
 
-    pub fn raw_data(&self, address: u64, length: usize) -> Result<&'a [u8]> {
-        let block = self.resolve(address, b"DATA")?;
-        if block.index != 0
-            || (block.count != 1 && block.count != length)
-            || block.bytes.len() < length
-            || block.bytes.len() > length.next_multiple_of(4)
-        {
-            return Err("invalid Blender raw data block shape".into());
+    pub fn holds(&self, datablock: usize, address: u64) -> bool {
+        self.addresses.nested.contains_key(&(datablock, address))
+    }
+
+    pub fn nested(&self, datablock: usize, address: u64) -> Result<Block<'a>> {
+        match self.addresses.nested.get(&(datablock, address)) {
+            Some(Some(block)) => Ok(*block),
+            Some(None) => Err(
+                "ambiguous Blender data address with different contents in one datablock".into(),
+            ),
+            None => Err("unresolved Blender data address within its datablock".into()),
         }
-        Ok(&block.bytes[..length])
     }
 
-    pub fn raw_floats(&self, address: u64, count: usize) -> Result<Vec<f32>> {
-        let raw = self.raw_words(address, count)?;
-        raw.chunks_exact(4)
-            .map(|chunk| {
-                let value = f32::from_bits(self.encoding.uint(chunk)? as u32);
-                if value.is_finite() {
-                    Ok(value)
-                } else {
-                    Err("non-finite Blender floating-point data".into())
-                }
-            })
-            .collect()
-    }
-
-    pub fn raw_i32s(&self, address: u64, count: usize) -> Result<Vec<i32>> {
-        let raw = self.raw_words(address, count)?;
-        raw.chunks_exact(4)
-            .map(|chunk| Ok(self.encoding.uint(chunk)? as u32 as i32))
-            .collect()
-    }
-
-    fn raw_words(&self, address: u64, count: usize) -> Result<&'a [u8]> {
-        if count > MAX_RAW_ITEMS {
-            return Err("Blender raw array exceeds the scene limit".into());
-        }
-        let byte_len = count
-            .checked_mul(4)
-            .ok_or("Blender raw array size overflows")?;
-        let block = self.resolve(address, b"DATA")?;
-        if block.bytes.len() < byte_len {
-            return Err("truncated Blender raw array block".into());
-        }
-        Ok(&block.bytes[..byte_len])
-    }
-
-    pub fn pointer_array(&self, address: u64, count: usize) -> Result<Vec<u64>> {
-        if count == 0 {
-            return Ok(Vec::new());
-        }
-        let byte_len = count
-            .checked_mul(self.encoding.pointer)
-            .ok_or("Blender pointer array size overflows")?;
-        let block = self.resolve(address, b"DATA")?;
-        if block.index != 0
-            || (block.count != 1 && block.count != count)
-            || block.bytes.len() < byte_len
-            || block.bytes.len() > byte_len.next_multiple_of(4)
-        {
-            return Err("invalid Blender pointer array block shape".into());
-        }
-        block.bytes[..byte_len]
-            .chunks_exact(self.encoding.pointer)
-            .map(|raw| self.encoding.uint(raw))
-            .collect()
-    }
-
-    pub fn array<'s>(
-        &'s self,
-        address: u64,
-        owner: &'static str,
-        count: usize,
-    ) -> Result<impl Iterator<Item = Record<'s, 'a>> + 's> {
-        self.typed(self.resolve(address, b"DATA")?, owner, count)
-    }
-
-    fn typed<'s>(
+    pub fn typed<'s>(
         &'s self,
         block: Block<'a>,
         owner: &'static str,
@@ -297,6 +253,6 @@ impl<'a> Archive<'a> {
         Ok(block
             .bytes
             .chunks_exact(structure.length)
-            .map(move |bytes| Record::new(self, structure.name, bytes)))
+            .map(move |bytes| Record::new(self, structure.name, block.datablock, bytes)))
     }
 }

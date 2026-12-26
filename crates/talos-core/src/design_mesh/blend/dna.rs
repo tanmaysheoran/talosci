@@ -2,6 +2,7 @@ use super::super::Result;
 use std::collections::HashMap;
 
 const MAX_CATALOG_ITEMS: usize = 65_536;
+const OPTIONAL: &[&str] = &["FileGlobal", "Scene", "ViewLayer", "Base"];
 const WANTED: &[&str] = &[
     "ID",
     "Object",
@@ -16,6 +17,7 @@ const WANTED: &[&str] = &[
     "AttributeStorage",
     "Attribute",
     "AttributeArray",
+    "AttributeSingle",
     "ListBase",
     "bNodeTree",
     "bNode",
@@ -126,6 +128,36 @@ pub(super) struct Structure<'a> {
     members: HashMap<&'a str, Member<'a>>,
 }
 
+impl<'a> Structure<'a> {
+    fn push(
+        &mut self,
+        declaration: &'a str,
+        kind: &'a str,
+        width: usize,
+        offset: usize,
+        encoding: Encoding,
+    ) -> Result<usize> {
+        let (name, items, pointer) =
+            declarator(declaration).ok_or("invalid Blender SDNA member")?;
+        let width = if pointer { encoding.pointer } else { width };
+        let length = width
+            .checked_mul(items)
+            .ok_or("Blender SDNA member size overflows")?;
+        let member = Member {
+            kind,
+            length,
+            offset,
+            pointer,
+        };
+        if width == 0 || self.members.insert(name, member).is_some() {
+            return Err("invalid or duplicate Blender SDNA member".into());
+        }
+        offset
+            .checked_add(length)
+            .ok_or_else(|| "Blender SDNA member offset overflows".into())
+    }
+}
+
 pub(super) struct Dna<'a> {
     structures: HashMap<&'a str, Structure<'a>>,
     pub count: usize,
@@ -163,8 +195,9 @@ impl<'a> Dna<'a> {
                 length: lengths[type_index],
                 members: HashMap::new(),
             };
-            let wanted = WANTED.contains(&name);
-            let mut offset: usize = 0;
+            let optional = OPTIONAL.contains(&name);
+            let wanted = optional || WANTED.contains(&name);
+            let mut layout = Ok(0);
             for _ in 0..member_count {
                 let member_type = input.number(2)?;
                 let member_name = input.number(2)?;
@@ -175,34 +208,26 @@ impl<'a> Dna<'a> {
                     .get(member_name)
                     .ok_or("invalid Blender SDNA member name")?;
                 if wanted {
-                    let (field_name, items, pointer) =
-                        declarator(declaration).ok_or("invalid Blender SDNA member")?;
-                    let width = if pointer {
-                        encoding.pointer
-                    } else {
-                        lengths[member_type]
-                    };
-                    let length = width
-                        .checked_mul(items)
-                        .ok_or("Blender SDNA member size overflows")?;
-                    let member = Member {
-                        kind,
-                        length,
-                        offset,
-                        pointer,
-                    };
-                    offset = offset
-                        .checked_add(length)
-                        .ok_or("Blender SDNA member offset overflows")?;
-                    if width == 0 || structure.members.insert(field_name, member).is_some() {
-                        return Err("invalid or duplicate Blender SDNA member".into());
-                    }
+                    let width = lengths[member_type];
+                    layout = layout.and_then(|offset| {
+                        structure.push(declaration, kind, width, offset, encoding)
+                    });
                 }
             }
-            if wanted
-                && (offset != structure.length || structures.insert(name, structure).is_some())
-            {
-                return Err(format!("invalid Blender SDNA layout for {name}"));
+            if !wanted {
+                continue;
+            }
+            let valid = layout.and_then(|offset| {
+                (offset == structure.length)
+                    .then_some(())
+                    .ok_or_else(|| format!("invalid Blender SDNA layout for {name}"))
+            });
+            match valid {
+                Err(_) if optional => continue,
+                valid => valid?,
+            }
+            if structures.insert(name, structure).is_some() {
+                return Err(format!("duplicate Blender SDNA structure {name}"));
             }
         }
         if !input.remaining.is_empty() {

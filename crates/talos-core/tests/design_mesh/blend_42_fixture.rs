@@ -107,12 +107,6 @@ pub(super) fn blend_42_modern() -> Vec<u8> {
     m0.u8s(&[1]);
     m0.u64(30);
     f.block(b"MA\0\0", 20, sidx(S, "Material"), 1, &m0.data);
-    let mut m1 = Bytes::new(false, false);
-    m1.id("MAFallback", 66);
-    m1.f32s(&[0.2, 0.4, 0.8, 0.5]);
-    m1.u8s(&[0]);
-    m1.u64(0);
-    f.block(b"MA\0\0", 21, sidx(S, "Material"), 1, &m1.data);
     let mut tree = Bytes::new(false, false);
     tree.u64(31);
     tree.u64(32);
@@ -126,6 +120,12 @@ pub(super) fn blend_42_modern() -> Vec<u8> {
     f.shader_node(ni, 32, 0, "ShaderNodeBsdfPrincipled", 34);
     f.rgba_sock(si, ri, 33, 35, "Color", [0., 1., 0., 1.]);
     f.rgba_sock(si, ri, 34, 36, "Base Color", [0.214_041_14, 0.05, 0.5, 1.0]);
+    let mut m1 = Bytes::new(false, false);
+    m1.id("MAFallback", 66);
+    m1.f32s(&[0.2, 0.4, 0.8, 0.5]);
+    m1.u8s(&[0]);
+    m1.u64(0);
+    f.block(b"MA\0\0", 21, sidx(S, "Material"), 1, &m1.data);
     f.block(b"DNA1", 2, 0, 1, &catalog(false, PRIMS, S));
     f.block(b"ENDB", 0, 0, 0, &[]);
     f.data

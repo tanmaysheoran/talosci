@@ -69,6 +69,10 @@ pub(super) fn blend(big: bool) -> Vec<u8> {
         1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 5., -2., 4., 1.,
     ]);
     file.block(b"OB\0\0", 1, 1, 1, &object.data);
+    let mut overrides = Bytes::new(big);
+    overrides.numbers(&[0, 21]);
+    file.block(b"DATA", 14, 0, 1, &overrides.data);
+    file.block(b"DATA", 15, 0, 1, &[0, 1, 0, 0]);
     let mut mesh = Bytes::new(big);
     mesh.id("MEPanelMesh");
     mesh.numbers(&[11, 12, 13, 4, 2, 2]);
@@ -82,10 +86,6 @@ pub(super) fn blend(big: bool) -> Vec<u8> {
     let mut faces = Bytes::new(big);
     faces.numbers(&[0, 1, 2, 0, 0, 0, 2, 3, 0, 1]);
     file.block(b"DATA", 13, 4, 2, &faces.data);
-    let mut overrides = Bytes::new(big);
-    overrides.numbers(&[0, 21]);
-    file.block(b"DATA", 14, 0, 1, &overrides.data);
-    file.block(b"DATA", 15, 0, 1, &[0, 1, 0, 0]);
     for (address, name, color) in [
         (20, "MARed", [1., 0., 0., 1.]),
         (21, "MABlue", [0., 0., 1., 1.]),

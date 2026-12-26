@@ -46,21 +46,17 @@ fn shader_kind(node: Record<'_, '_>) -> Result<Option<ShaderKind>> {
     Ok(None)
 }
 
-fn socket_color(
-    archive: &Archive<'_>,
-    node: Record<'_, '_>,
-    scene: &mut Scene,
-) -> Result<Option<[f32; 4]>> {
+fn socket_color(node: Record<'_, '_>, scene: &mut Scene) -> Result<Option<[f32; 4]>> {
     if !node.has("inputs") {
         return Ok(None);
     }
     let mut ptr = node.substruct("inputs")?.pointer(&["first"])?;
     let mut visited = HashSet::new();
     for _ in 0..MAX_SOCKETS {
-        if ptr == 0 || !visited.insert(ptr) || archive.is_linked(ptr) {
+        if ptr == 0 || !visited.insert(ptr) {
             break;
         }
-        let socket = archive.record_at(ptr, "bNodeSocket")?;
+        let socket = node.record_at(ptr, "bNodeSocket")?;
         let name = if socket.has("name") {
             socket.cstr("name")?
         } else {
@@ -82,9 +78,8 @@ fn socket_color(
             if socket.has("default_value") {
                 let value_ptr = socket.pointer(&["default_value"])?;
                 if value_ptr != 0 {
-                    if let Ok(rgba) = archive.record_at(value_ptr, "bNodeSocketValueRGBA") {
-                        return Ok(Some(rgba.float_array::<4>("value")?));
-                    }
+                    let rgba = socket.record_at(value_ptr, "bNodeSocketValueRGBA")?;
+                    return Ok(Some(rgba.float_array::<4>("value")?));
                 }
             }
         }
@@ -99,6 +94,7 @@ fn socket_color(
 
 fn node_base_color(
     archive: &Archive<'_>,
+    material: Record<'_, '_>,
     nodetree_ptr: u64,
     scene: &mut Scene,
 ) -> Result<Option<[f32; 4]>> {
@@ -109,7 +105,11 @@ fn node_base_color(
         scene.warn("Linked-library material node trees are unavailable; stored colors are shown.");
         return Ok(None);
     }
-    let tree = archive.record_at(nodetree_ptr, "bNodeTree")?;
+    let tree = if material.holds(nodetree_ptr) {
+        material.record_at(nodetree_ptr, "bNodeTree")?
+    } else {
+        archive.record(archive.resolve(nodetree_ptr, b"NT\0\0")?, "bNodeTree")?
+    };
     if !tree.has("nodes") {
         return Ok(None);
     }
@@ -117,13 +117,13 @@ fn node_base_color(
     let mut visited = HashSet::new();
     let mut best: Option<(ShaderKind, [f32; 4])> = None;
     for _ in 0..MAX_NODES {
-        if ptr == 0 || !visited.insert(ptr) || archive.is_linked(ptr) {
+        if ptr == 0 || !visited.insert(ptr) {
             break;
         }
-        let node = archive.record_at(ptr, "bNode")?;
+        let node = tree.record_at(ptr, "bNode")?;
         if let Some(kind) = shader_kind(node)? {
             if best.is_none_or(|(current, _)| kind > current) {
-                if let Some(rgba) = socket_color(archive, node, scene)? {
+                if let Some(rgba) = socket_color(node, scene)? {
                     best = Some((kind, rgba));
                     if kind == ShaderKind::Principled {
                         break;
@@ -176,35 +176,29 @@ pub(super) fn read(
     } else {
         FALLBACK_COLOR
     };
-    let alpha = if record.has("alpha") {
-        record.f32("alpha")?
-    } else if record.has("a") {
+    let alpha = if record.has("a") {
         record.f32("a")?
+    } else if record.has("alpha") {
+        record.f32("alpha")?
     } else {
         1.0
     };
-    let (raw, color, from_nodes) =
-        if (archive.version >= 280 && use_nodes) || (use_nodes && nodetree_ptr != 0) {
-            match node_base_color(archive, nodetree_ptr, scene) {
-                Ok(Some([r, g, b, _])) => (
-                    [r, g, b],
-                    [linear_to_srgb(r), linear_to_srgb(g), linear_to_srgb(b)],
-                    true,
-                ),
-                _ => (
-                    fallback_raw,
-                    fallback_raw.map(|channel| channel.clamp(0.0, 1.0)),
-                    false,
-                ),
-            }
-        } else {
-            (
-                fallback_raw,
-                fallback_raw.map(|channel| channel.clamp(0.0, 1.0)),
-                false,
-            )
-        };
-    if archive.version < 280 && use_nodes && !from_nodes {
+    let node_color = if use_nodes && (archive.version >= 280 || nodetree_ptr != 0) {
+        node_base_color(archive, record, nodetree_ptr, scene).unwrap_or_else(|_| {
+            scene.warn("Some material nodes could not be read; stored material colors are shown.");
+            None
+        })
+    } else {
+        None
+    };
+    let (raw, color) = match node_color {
+        Some([r, g, b, _]) => ([r, g, b], [r, g, b].map(linear_to_srgb)),
+        None => (
+            fallback_raw,
+            fallback_raw.map(|channel| channel.clamp(0.0, 1.0)),
+        ),
+    };
+    if archive.version < 280 && use_nodes && node_color.is_none() {
         scene.warn("Material node graphs are not evaluated; stored diffuse colors are shown.");
     }
     if alpha != 1.0 {
