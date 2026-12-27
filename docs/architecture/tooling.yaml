@@ -1,6 +1,14 @@
 schema_version: 1
 subsystem: tooling
 purpose: Maintain installation, backup, documentation, static assets and source checks.
+gpu_documentation:
+  guide: docs-site/src/content/docs/handbook/compute.md
+  command_reference: docs-site/src/content/docs/reference/cli.md
+  preferences: docs-site/src/content/docs/reference/configuration.md
+  entry: README.md#gpu-acceleration
+  verification: Check build commands against both optional Cargo manifests and CUDA exports. Compare
+    talos gpu, config and mesh command help with the handbook and Workbench. Verify static links from
+    site-src/storage.html through the research catalog and both GPU STL paper editions.
 file_format_documentation:
   matrix: README.md#supported-file-formats
   references:

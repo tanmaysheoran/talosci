@@ -7,7 +7,7 @@
 //! wrapping differences from the previous record, starting from zero in each block.
 //! The block size is part of the format.
 //!
-//! An opt-in GPU plugin (`cuda`) may run the block transforms, but it must match the
+//! An opt-in GPU plugin (CUDA or Vulkan) may run the block transforms, but it must match the
 //! CPU byte for byte. On add, its encoded blocks are used only after the CPU has checked
 //! their labels and decoded them back to the input. Restore keeps checking the content
 //! hash before anything is published.
@@ -270,10 +270,10 @@ impl Block {
         self,
         header: UgridHeader,
         raw: &[u8],
-        gpu: Option<bool>,
+        source: &(impl ChunkSource + ?Sized),
     ) -> std::result::Result<Vec<u8>, FallbackReason> {
         let decodes_to_raw = |encoded: &[u8]| self.decode(header, encoded) == raw;
-        let gpu = cuda::run(gpu, Op::Encode, header, self, raw, |encoded| {
+        let gpu = cuda::run(source, Op::Encode, header, self, raw, |encoded| {
             self.labels_in_range(header, raw) && decodes_to_raw(encoded)
         });
         if let Some(encoded) = gpu {
@@ -293,10 +293,10 @@ impl Block {
         header: UgridHeader,
         raw: &[u8],
         expected: Hash,
-        gpu: Option<bool>,
+        source: &(impl ChunkSource + ?Sized),
     ) -> Option<Vec<u8>> {
         let matches = |encoded: &[u8]| Hash::of_bytes(encoded) == expected;
-        cuda::run(gpu, Op::Encode, header, self, raw, matches)
+        cuda::run(source, Op::Encode, header, self, raw, matches)
             .or_else(|| self.encode(header, raw).filter(|encoded| matches(encoded)))
     }
 
@@ -345,15 +345,10 @@ impl Block {
         chunk: &ChunkRef,
     ) -> Result<Vec<u8>> {
         let encoded = self.fetch(source, chunk)?;
-        Ok(cuda::run(
-            source.gpu_preference(),
-            Op::Decode,
-            header,
-            self,
-            &encoded,
-            |_| true,
+        Ok(
+            cuda::run(source, Op::Decode, header, self, &encoded, |_| true)
+                .unwrap_or_else(|| self.decode(header, &encoded)),
         )
-        .unwrap_or_else(|| self.decode(header, &encoded)))
     }
 }
 
@@ -467,8 +462,7 @@ pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
         let verified = batch
             .par_iter()
             .map(|block| {
-                let encoded =
-                    block.encode_verified(header, block.raw(payload), store.gpu_preference())?;
+                let encoded = block.encode_verified(header, block.raw(payload), store)?;
                 Ok(price(store, &encoded, block.offset))
             })
             .collect::<std::result::Result<Vec<_>, FallbackReason>>();
@@ -493,12 +487,7 @@ pub(super) fn encode<S: ChunkSink + ChunkSource + ?Sized>(
             .zip(refs)
             .try_for_each(|(block, chunk)| -> Result<()> {
                 let encoded = block
-                    .encode_matching(
-                        header,
-                        block.raw(payload),
-                        chunk.hash,
-                        store.gpu_preference(),
-                    )
+                    .encode_matching(header, block.raw(payload), chunk.hash, store)
                     .ok_or_else(|| bad("UGRID file changed while it was being stored"))?;
                 if store.put(&encoded)?.hash != chunk.hash {
                     return Err(bad("unexpected stored UGRID block hash"));

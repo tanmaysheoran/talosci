@@ -373,12 +373,16 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 
 ## CLI Reference
 
+Use `talos help` to list commands. `talos help mesh verify` and `talos mesh verify --help` show the same options. See the [CLI reference](https://docs.talosci.com/reference/cli/) for examples.
+
 | Command | Purpose |
 | --- | --- |
 | `talos init [--example NAME] [--offline]` | Initialize a standalone `.talos/` engineering repository, optionally from a plugin's example |
 | `talos install [<component> ...]` / `talos update [--check]` | Manage optional components and updates for an install-script copy |
+| `talos config [--global] [KEY [VALUE]]` / `talos config --list` / `talos gpu [--build]` | Choose [CUDA or Vulkan](#gpu-acceleration), check GPU permission and inspect plugins. The build flag only rebuilds embedded CUDA code. |
+| `talos mesh inspect TARGET` / `talos mesh verify TARGET` / `talos hydrate [paths...]` | Inspect or verify a stored mesh by path or hash, or restore lazy paths |
 | `talos status` / `talos add [-A\|-u\|-p\|--lazy] <paths>` / `talos unstage` | Inspect workspace status, stage whole artifacts or text hunks, and unstage files |
-| `talos commit -m "..." [--amend]` / `talos log [--author\|--since\|--grep\|--time] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
+| `talos commit -m "..." [--amend]` / `talos log [REV or A..B] [--author\|--since\|--grep\|--time] [-- <paths>]` | Create or amend immutable snapshots and filter DAG history |
 | `talos diff [--staged] [base] [head] [--stat\|--name-only\|--heatmap] [-- <paths>]` | Unified text diffs, exact-content renames, YAML `%` diffs, and 3D STL Hausdorff diffs |
 | `talos branch [-m\|-d\|-D\|-a\|-r\|-vv\|--set-upstream-to]` / `talos switch [-c]` / `talos checkout` | Create, rename, track, switch, and safely delete branches |
 | `talos merge [--preview\|--accept-auto\|--export-inputs\|--regenerate\|--ff-only\|--no-ff\|--squash\|--abort\|--continue]` / `talos resolve <path> [--region\|--whole-mesh\|--from-dir]` | 3-way text/YAML merge, grouped OpenFOAM `polyMesh` regional review and validation, and explicit binary or manual conflict resolution |
@@ -399,9 +403,9 @@ Agents can diff snapshots (`talos_diff_snapshots`), explain gate failures (`talo
 | `talos submodule [pin\|list\|restore]` / `talos patch [export\|apply]` | Restore pinned assemblies and exchange byte-exact text changes |
 | `talos lock` / `talos unlock` / `talos gc [--dry-run\|--prune=now]` | Explicit binary CAD locking and retention-aware, open-PR-safe CAS garbage collection |
 | `talos run [--profile fast\|cfd] [--commit "..."]` / `talos lineage <hash>` | Execute the `talos.yaml` DAG with Derivation memoization, gates, and provenance |
-| `talos audit verify` / `talos audit summary` / `talos report <base> <head>` | Verify BLAKE3 hash-chain integrity, summarize ATR usage, and write review reports. FSAE HTML/PDF design packs need `aero` |
+| `talos audit verify` / `talos audit summary` / `talos report <base> <head>` | Verify BLAKE3 hash-chain integrity, summarize ATR usage, and write review reports. FSAE design packs need `aero` and the report plugin |
 | `talos ui` / `talos serve --data DIR [--accounts] [--allow-docker-workers]` | Launch local or self-hosted GitHub-style workbench, API &amp; SSO server |
-| `talos worker start --server URL [--executor docker\|slurm]` / `talos mcp serve` | Connect Docker/Slurm compute workers or run the guarded MCP server for AI agents |
+| `talos worker start --server URL [--executor docker\|slurm\|local]` / `talos mcp serve [--repo PATH]` | Connect compute workers or run MCP locally. Use `--server-repo URL` with stdio for a hosted project |
 
 On Unix, checkout and clone can materialize raw files with holes for zero blocks
 when the filesystem supports sparse allocation. File contents and logical sizes
@@ -561,38 +565,44 @@ never replaces the committed volume mesh.
 
 ### GPU acceleration
 
-[Research v6: OpenFOAM on a T4](https://talosci.com/research/openfoam-cuda/) ·
-[Full paper](https://lackofabetter.work/technical-papers/openfoam-cuda/) ·
-[Reproduction guide](./research/README.md#reproduce-v6)
-
-In **Project settings → Mesh processing**, select **Use GPU when available**,
-choose the mesh formats to optimize, and save. Or use the CLI:
+GPU use is off by default. In **Project settings → Mesh processing**, select
+**Use GPU when available**, choose **CUDA** or **Vulkan** under **GPU backend**,
+and save. The CLI uses the same settings:
 
 ```bash
-talos config --global compute.gpu true     # machine default for this user
-talos config codec.ugrid true              # enable UGRID for this repository
-talos config codec.polymesh_delta true     # enable OpenFOAM deltas for this repository
-talos gpu                                # show preference, compiler and cache
+talos config --global compute.backend cuda   # default if no backend is set
+talos config compute.backend vulkan          # override for this project
+talos config compute.gpu true                # allow GPU work in this project
+talos gpu                                    # inspect effective settings and plugin paths
+talos add --gpu wing.stl
+talos checkout --no-gpu main
 ```
 
-`talos config compute.gpu false` keeps one project on CPU. Use
-`talos config --unset compute.gpu` to inherit the machine default again.
-`add`, `checkout`, `hydrate` and `mesh verify` accept `--gpu` or `--no-gpu`
-for one command. An explicit GPU request reports actual calls and CPU fallbacks
-on stderr. GPU use defaults to off. It does not change which formats are enabled.
+| Operation | CUDA | Vulkan |
+| --- | --- | --- |
+| Binary STL add, mesh codec enabled by default | Optional `TALOS_STL_CUDA` | Optional `TALOS_STL_VULKAN` |
+| Binary UGRID add and restore, `talos config codec.ugrid true` | Built on demand | Optional `TALOS_UGRID_VULKAN` |
+| OpenFOAM points, quad matching and replay, `talos config codec.polymesh_delta true` | Built on demand | CPU |
 
-On Linux with an NVIDIA GPU, driver and CUDA Toolkit, Talos builds and caches
-its CUDA code on first use. `talos gpu --build` rebuilds it after a hardware
-change. CUDA runs on the host executing Talos; saving the setting does not start
-a Colab session. Missing CUDA support falls back to CPU, and the same committed
-data works on CPU-only hosts.
+[Build the optional plugins](https://docs.talosci.com/handbook/compute/).
+They run on the host doing the work. Use absolute paths to trusted libraries
+in that process’s environment. On Linux with an NVIDIA driver and CUDA
+Toolkit, Talos builds the UGRID and OpenFOAM library with `nvcc` on first use.
+`talos gpu --build` rebuilds that library. Vulkan needs a separate build.
 
-CUDA accelerates binary UGRID transforms, OpenFOAM point searches and decoding,
-quadrilateral matching, and topology reconstruction. The CPU handles other
-polygon types, cell matching, residual packing, compression, and verification.
-When a mesh exceeds available device memory, Talos can fall back to the CPU
-for that stage. No new storage format is required.
-See [measurements and Colab commands](./research/README.md#experimental-cuda-add-and-restore).
+`compute.gpu` and `compute.backend` each accept `--global`. A project setting
+overrides that user's machine setting. Use `talos config --unset compute.backend`
+or `talos config --unset compute.gpu` to inherit again. `add`, `checkout`,
+`hydrate` and `mesh verify` accept `--gpu` and `--no-gpu` for one command.
+GPU-enabled commands report calls and CPU retries on stderr. Missing plugins,
+unsupported stages and declined calls use the CPU. Talos never switches to the
+other backend automatically. Stored files remain readable on CPU-only machines.
+
+**Measurements:** [CUDA and Vulkan on 23 STL revisions](https://talosci.com/research/gpu-stl/)
+· [Paper and architecture figures](https://lackofabetter.work/technical-papers/gpu-stl/)
+· [Reproduce the encoder study](./research/benchmarks/gpu_grouping/README.md)
+· [OpenFOAM add and checkout on a T4](https://talosci.com/research/openfoam-cuda/)
+· [Reproduce the OpenFOAM study](./research/README.md#reproduce-v6)
 
 ### Memory limits
 

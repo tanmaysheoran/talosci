@@ -98,7 +98,7 @@ The direct Docker runner starts containers without network access, with all Linu
 
 Two separate kinds of computation happen here:
 
-- **Storage codecs.** With `compute.gpu` enabled, Talos can use CUDA on the machine running Talos for UGRID transforms, OpenFOAM point searches and decoding, quad matching and topology reconstruction. On a worker, that speeds up adding or checking out large meshes. See [CPU & CUDA](/handbook/compute/) and the [DrivAer benchmark](/handbook/benchmark/).
+- **Storage codecs.** The selected backend runs on the host performing the storage operation. CUDA can handle UGRID and OpenFOAM. Vulkan supports UGRID. Both offer optional binary STL ranking. See [CPU, CUDA and Vulkan](/handbook/compute/) and the [DrivAer benchmark](/handbook/benchmark/).
 - **The CFD solver.** The OpenFOAM worker runs `snappyHexMesh` and `simpleFoam` on CPUs, in parallel through MPI when `n_procs` is greater than 1. The GPU setting does not change the solver. Solver throughput depends on the cores and memory you give the worker and job.
 
 Enabling GPU storage on the Workbench host does not make CFD faster.
@@ -114,5 +114,5 @@ Enabling GPU storage on the Workbench host does not make CFD faster.
 
 - [CFD workflow](/modelling/cfd-workflow/)
 - [CFD & LapSim](/handbook/solvers/)
-- [CPU & CUDA](/handbook/compute/)
+- [CPU, CUDA and Vulkan](/handbook/compute/)
 - [CLI reference](/reference/cli/)

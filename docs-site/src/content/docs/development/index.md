@@ -23,7 +23,7 @@ The main repository has several layers. Each layer depends only on the ones belo
  Rust core   talos-core: CAS · layouts/codecs · objects · SQLite index · diff · audit · remote
 ```
 
-- **`talos-core`** implements the version control system: content-addressed chunks, storage layouts (`raw-cdc`, `mesh-cells-v1`, `ugrid-v1`, `polymesh-delta-v1`), the object model, the SQLite index, structured and geometric diffs, the hash-chained audit ledger, and optional CUDA backends.
+- **`talos-core`** implements the version control system: content-addressed chunks, storage layouts (`raw-cdc`, `mesh-cells-v1`, `ugrid-v1`, `polymesh-delta-v1`, `adaptive-streams-v1`), the object model, the SQLite index, structured and geometric diffs, the hash-chained audit ledger, and optional CUDA and Vulkan backends.
 - **`talos-py`** compiles `talos-core` into the `talos_ci._native` extension module. Python wraps it in `talos_ci.vcs.TalosRepository`.
 - **`talos_ci`** holds everything that runs in Python. Only the VCS and CLI are always installed. Pipelines, the server, CAD tools and MCP are optional extras.
 - **Plugins** are separate Python packages that add workers, routes, reports and Workbench views. The host finds them through entry points and works without them.

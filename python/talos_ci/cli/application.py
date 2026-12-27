@@ -107,7 +107,7 @@ app = typer.Typer(
 )
 mesh_app = typer.Typer(
     name="mesh",
-    help="Inspect, canonicalize, verify, preview, and benchmark mesh-cells-v1 artifacts.",
+    help="Inspect and verify stored meshes, preview boundaries, and canonicalize or benchmark STL.",
     no_args_is_help=True,
 )
 mcp_app = typer.Typer(
@@ -133,7 +133,7 @@ server_app = typer.Typer(help="Manage a hosted Talos server.")
 server_users = typer.Typer(help="Manage server users on the host.")
 worker_app = typer.Typer(
     name="worker",
-    help="Run a remote TalosCI compute worker daemon (Docker or Slurm HPC).",
+    help="Run a remote TalosCI compute worker with Docker, Slurm, or a local executor.",
     no_args_is_help=True,
 )
 app.add_typer(server_app, name="server")
@@ -179,7 +179,7 @@ def _show_update_notice() -> None:
 @app.callback()
 def main(ctx: typer.Context) -> None:
     """TalosCI command-line interface."""
-    if ctx.invoked_subcommand not in {"install", "update"}:
+    if ctx.invoked_subcommand not in {"help", "install", "update"}:
         ctx.call_on_close(_show_update_notice)
 
 
@@ -191,11 +191,33 @@ def version() -> None:
     typer.echo(f"talos {core_version()}")
 
 
+@app.command("help")
+def command_help(
+    ctx: typer.Context,
+    command: list[str] | None = typer.Argument(
+        None, help="Command path, for example: mesh verify."
+    ),
+) -> None:
+    """List commands or show help for a command without running it."""
+    page = ctx.find_root()
+    for name in command or ():
+        child = getattr(page.command, "commands", {}).get(name)
+        if child is None:
+            ctx.fail(f"No such command '{name}' under '{page.command_path}'.")
+        page = typer.Context(child, info_name=name, parent=page)
+    typer.echo(page.get_help())
+
+
 @app.command("gpu")
 def gpu_status(
-    build: bool = typer.Option(False, "--build", help="Rebuild the local CUDA backend with nvcc."),
+    build: bool = typer.Option(
+        False, "--build", help="Rebuild the CUDA plugin with nvcc (CUDA only)."
+    ),
 ) -> None:
-    """Show GPU preference and CUDA build status on this machine."""
+    """Show GPU permission, the selected compute.backend, and its plugin status.
+
+    Vulkan plugins are built separately: https://docs.talosci.com/handbook/compute/
+    """
     import shutil
 
     from talos_ci import TalosRepository, _native
@@ -206,20 +228,47 @@ def gpu_status(
     except RuntimeError:
         repo = None
     try:
-        setting = repo.config_get("compute.gpu") if repo else global_config_get("compute.gpu")
+        get_config = repo.config_get if repo else global_config_get
+        setting = get_config("compute.gpu")
+        backend = get_config("compute.backend") or "cuda"
         typer.echo(f"Use GPU when available: {'yes' if setting == 'true' else 'no'}")
+        typer.echo(f"GPU backend: {backend}")
         if repo:
             for key in ("codec.ugrid", "codec.polymesh_delta"):
                 typer.echo(f"{key}: {repo.config_get(key)}")
+        if backend == "vulkan":
+            if build:
+                typer.echo(
+                    "Vulkan plugins are built separately. See the optional plugin build instructions: "
+                    "https://docs.talosci.com/handbook/compute/",
+                    err=True,
+                )
+                raise typer.Exit(1)
+            typer.echo("OpenFOAM: CPU only")
+            for key in ("TALOS_UGRID_VULKAN", "TALOS_STL_VULKAN"):
+                _show_gpu_plugin(key)
+            return
         typer.echo(f"CUDA compiler: {shutil.which('nvcc') or 'not found'}")
         path = Path(_native.cuda_build() if build else _native.cuda_cache_path())
         typer.echo(f"Cached backend: {path if path.is_file() else 'not built'}")
-        for key in ("TALOS_UGRID_CUDA", "TALOS_POLYMESH_CUDA"):
-            if os.getenv(key):
-                typer.echo(f"{key}: {os.environ[key]}")
+        for key in ("TALOS_UGRID_CUDA", "TALOS_POLYMESH_CUDA", "TALOS_STL_CUDA"):
+            _show_gpu_plugin(key)
     except RuntimeError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
+
+
+def _show_gpu_plugin(key: str) -> None:
+    value = os.getenv(key)
+    if not value:
+        status = "not set"
+    elif not Path(value).is_absolute():
+        status = f"{value} (requires an absolute path)"
+    elif not Path(value).is_file():
+        status = f"{value} (file not found)"
+    else:
+        status = f"{value} (configured)"
+    typer.echo(f"{key}: {status}")
 
 
 def _mesh_repo(ctx: typer.Context, gpu: bool | None) -> TalosRepository:
@@ -230,20 +279,26 @@ def _mesh_repo(ctx: typer.Context, gpu: bool | None) -> TalosRepository:
         repo.set_gpu_preference(gpu)
     if gpu is False or (gpu is None and repo.config_get("compute.gpu") != "true"):
         return repo
-    before = _native.cuda_usage()
+    backend = repo.config_get("compute.backend") or "cuda"
+    label = "Vulkan" if backend == "vulkan" else "CUDA"
+    before = _native.gpu_usage()
 
     def report() -> None:
-        ugrid, foam, fallback = (a - b for a, b in zip(_native.cuda_usage(), before))
-        if ugrid or foam or fallback:
-            typer.echo(
-                f"CUDA calls: UGRID {ugrid}, OpenFOAM {foam}; CPU fallbacks: {fallback}",
-                err=True,
-            )
+        ugrid, foam, stl, fallback = (a - b for a, b in zip(_native.gpu_usage(), before))
+        if ugrid or foam or stl or fallback:
+            counts = f"UGRID {ugrid}"
+            if backend == "cuda":
+                counts += f", OpenFOAM {foam}"
+            if backend == "vulkan" or stl:
+                counts += f", STL {stl}"
+            typer.echo(f"{label} calls: {counts}; CPU fallbacks: {fallback}", err=True)
         else:
-            typer.echo("No CUDA work performed. Check eligible codecs with `talos gpu`.", err=True)
+            typer.echo(
+                f"No {label} work performed. Check eligible codecs with `talos gpu`.", err=True
+            )
 
     ctx.call_on_close(report)
     return repo
 
 
-_GPU_HELP = "Override compute.gpu for this command. Use CUDA when available for eligible meshes."
+_GPU_HELP = "Override compute.gpu for this command. Eligible work uses compute.backend."

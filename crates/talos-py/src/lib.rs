@@ -64,6 +64,11 @@ fn cuda_cache_path() -> String {
 }
 
 #[pyfunction]
+fn gpu_usage() -> (u64, u64, u64, u64) {
+    talos_core::gpu::usage()
+}
+
+#[pyfunction]
 fn cuda_usage() -> (u64, u64, u64) {
     talos_core::cuda::usage()
 }
@@ -321,7 +326,14 @@ fn global_config_unset(key: &str) -> PyResult<bool> {
 fn global_config_list_json() -> PyResult<String> {
     let g = GlobalConfig::load().map_err(to_py_err)?;
     let mut out = BTreeMap::new();
-    for key in ["compute.gpu", "user.name", "user.email", "core.editor"] {
+    for key in [
+        "compute.gpu",
+        "compute.backend",
+        "history.record_offset",
+        "user.name",
+        "user.email",
+        "core.editor",
+    ] {
         if let Some(value) = g.get_key(key).map_err(to_py_err)? {
             out.insert(key.to_string(), value);
         }
@@ -343,6 +355,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cuda_build, m)?)?;
     m.add_function(wrap_pyfunction!(cuda_cache_path, m)?)?;
     m.add_function(wrap_pyfunction!(cuda_usage, m)?)?;
+    m.add_function(wrap_pyfunction!(gpu_usage, m)?)?;
     m.add_function(wrap_pyfunction!(blake3_hex, m)?)?;
     m.add_function(wrap_pyfunction!(replace_file_durably, m)?)?;
     m.add_function(wrap_pyfunction!(compute_derivation_key, m)?)?;

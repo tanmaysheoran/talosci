@@ -1,4 +1,5 @@
 use super::*;
+use talos_core::repo::config::GpuBackend;
 
 #[pymethods]
 impl NativeRepo {
@@ -66,9 +67,33 @@ impl NativeRepo {
         Ok(self.guard()?.config().compute.gpu)
     }
 
+    fn local_gpu_backend(&self) -> PyResult<Option<String>> {
+        Ok(self
+            .guard()?
+            .config()
+            .compute
+            .backend
+            .map(|backend| backend.as_str().to_owned()))
+    }
+
     #[pyo3(signature = (gpu, ugrid, polymesh))]
     fn configure_mesh(&self, gpu: Option<bool>, ugrid: bool, polymesh: bool) -> PyResult<()> {
         self.call(|r| r.configure_mesh(gpu, ugrid, polymesh))
+    }
+
+    #[pyo3(signature = (gpu, ugrid, polymesh, backend))]
+    fn configure_mesh_backend(
+        &self,
+        gpu: Option<bool>,
+        ugrid: bool,
+        polymesh: bool,
+        backend: Option<&str>,
+    ) -> PyResult<()> {
+        let backend = backend
+            .map(GpuBackend::parse)
+            .transpose()
+            .map_err(|err| PyValueError::new_err(err.to_string()))?;
+        self.call(|r| r.configure_mesh_backend(gpu, ugrid, polymesh, backend))
     }
 
     #[pyo3(signature = (key, value, global=false))]

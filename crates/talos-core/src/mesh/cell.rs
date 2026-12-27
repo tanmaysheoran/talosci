@@ -46,8 +46,28 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
     verts_with_keys.sort_unstable_by_key(|&(k, _)| k);
     verts_with_keys.dedup_by_key(|v| v.0);
 
-    let v_count = verts_with_keys.len();
-    let t_count = cell_tris.len();
+    let faces: Vec<_> = cell_tris
+        .iter()
+        .map(|tri| {
+            tri.keys.map(|key| {
+                verts_with_keys
+                    .binary_search_by_key(&key, |&(k, _)| k)
+                    .expect("cell vertex missing from its dictionary") as u32
+            })
+        })
+        .collect();
+    Ok(encode_indexed(
+        verts_with_keys.into_iter().map(|(_, v)| v),
+        &faces,
+    ))
+}
+
+pub(super) fn encode_indexed(
+    vertices: impl ExactSizeIterator<Item = [u32; 3]>,
+    faces: &[[u32; 3]],
+) -> EncodedCellGeom {
+    let v_count = vertices.len();
+    let t_count = faces.len();
 
     let mut bmin = [f32::INFINITY; 3];
     let mut bmax = [f32::NEG_INFINITY; 3];
@@ -61,7 +81,7 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
     let mut prev_oy = 0u32;
     let mut prev_oz = 0u32;
 
-    for &(_, raw) in &verts_with_keys {
+    for raw in vertices {
         for axis in 0..3 {
             let fv = f32::from_bits(raw[axis]);
             if fv.is_finite() {
@@ -108,45 +128,25 @@ pub fn encode_cell_geom(cell_tris: &[CanonicalTriangle]) -> Result<EncodedCellGe
     byte_shuffle_u32(&dy, &mut bytes);
     byte_shuffle_u32(&dz, &mut bytes);
 
-    let mut i0_vals = Vec::with_capacity(t_count);
-    let mut i1_vals = Vec::with_capacity(t_count);
-    let mut i2_vals = Vec::with_capacity(t_count);
-
-    for t in cell_tris {
-        let i0 = verts_with_keys
-            .binary_search_by_key(&t.keys[0], |&(k, _)| k)
-            .expect("vertex a must exist in cell vertex table") as i64;
-        let i1 = verts_with_keys
-            .binary_search_by_key(&t.keys[1], |&(k, _)| k)
-            .expect("vertex b must exist in cell vertex table") as i64;
-        let i2 = verts_with_keys
-            .binary_search_by_key(&t.keys[2], |&(k, _)| k)
-            .expect("vertex c must exist in cell vertex table") as i64;
-        i0_vals.push(i0);
-        i1_vals.push(i1);
-        i2_vals.push(i2);
+    let mut previous = 0;
+    for &[first, _, _] in faces {
+        encode_varint(u64::from(first - previous), &mut bytes);
+        previous = first;
+    }
+    for slot in [1, 2] {
+        for face in faces {
+            let delta = i64::from(face[slot]) - i64::from(face[0]);
+            encode_varint(zigzag_encode_i64(delta), &mut bytes);
+        }
     }
 
-    let mut prev_i0: i64 = 0;
-    for &i0 in &i0_vals {
-        debug_assert!(i0 >= prev_i0, "i0 must be non-decreasing");
-        encode_varint((i0 - prev_i0) as u64, &mut bytes);
-        prev_i0 = i0;
-    }
-    for t in 0..t_count {
-        encode_varint(zigzag_encode_i64(i1_vals[t] - i0_vals[t]), &mut bytes);
-    }
-    for t in 0..t_count {
-        encode_varint(zigzag_encode_i64(i2_vals[t] - i0_vals[t]), &mut bytes);
-    }
-
-    Ok(EncodedCellGeom {
+    EncodedCellGeom {
         bytes,
         tri_count: t_count as u32,
         vert_count: v_count as u32,
         bbox_min: bmin,
         bbox_max: bmax,
-    })
+    }
 }
 
 /// Hardened `"TMCG"` GEOM blob decoder (MESH_CODEC_PLAN.md §9.3).

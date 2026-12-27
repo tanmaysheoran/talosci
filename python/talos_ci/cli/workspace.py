@@ -108,16 +108,20 @@ def status(
 @app.command()
 def add(
     ctx: typer.Context,
-    all_paths: bool = typer.Option(False, "-A", "--all"),
-    update: bool = typer.Option(False, "-u", "--update"),
-    patch: bool = typer.Option(False, "-p", "--patch"),
+    all_paths: bool = typer.Option(
+        False, "-A", "--all", help="With no paths, stage the whole workspace, including deletions."
+    ),
+    update: bool = typer.Option(
+        False, "-u", "--update", help="Stage only tracked modifications and deletions."
+    ),
+    patch: bool = typer.Option(False, "-p", "--patch", help="Interactively stage text hunks."),
     paths: list[str] = typer.Argument(None, help="Paths to chunk, classify, and stage."),
     gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
     lazy: bool = typer.Option(False, "--lazy", help="Mark staged artifacts for lazy hydration."),
     encoding: str = typer.Option(
         "auto",
         "--encoding",
-        help="Use 'auto' for eligible STL and configured OpenFOAM/UGRID codecs, or 'raw-cdc'.",
+        help="Use 'auto' for eligible codecs and adaptive storage, or force 'raw-cdc'.",
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:

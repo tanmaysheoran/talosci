@@ -6,6 +6,7 @@ use crate::cas::polymesh_delta::scratch::{explain, require};
 use crate::cas::polymesh_delta::{decode_raw_to, PolyMeshDecoder};
 use crate::cas::{ChunkSource, Hash, Layout, LayoutBody, PolyMeshRole};
 use crate::error::{Result, TalosError};
+use crate::repo::config::GpuBackend;
 
 struct ScratchSource<'a, S: ?Sized> {
     chunks: &'a S,
@@ -23,6 +24,14 @@ impl<S: ChunkSource + ?Sized> ChunkSource for ScratchSource<'_, S> {
 
     fn gpu_preference(&self) -> Option<bool> {
         self.chunks.gpu_preference()
+    }
+
+    fn gpu_backend(&self) -> GpuBackend {
+        self.chunks.gpu_backend()
+    }
+
+    fn cuda_preference(&self) -> Option<bool> {
+        self.chunks.cuda_preference()
     }
 
     fn scratch_directory(&self) -> Option<&Path> {

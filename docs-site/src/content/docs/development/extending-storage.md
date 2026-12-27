@@ -92,10 +92,11 @@ In Python, a failure is a `talos_ci.StorageDurabilityError`, a subclass of `Runt
 GPU support is an accelerator for an existing CPU codec. It is never a separate format.
 
 - `cuda.rs` embeds the `.cu` sources from `crates/talos-core/cuda/` and compiles them with `nvcc` (including `--fmad=false`) into a cache under the Talos config directory. It loads the cached library when the compute preference is on. `TALOS_UGRID_CUDA` and `TALOS_POLYMESH_CUDA` can name a library path explicitly.
-- Each plugin (`mesh/ugrid/cuda.rs`, `polymesh/cuda.rs`, `polymesh/points/cuda.rs`) loads a C entry point with `libloading`. It must produce exactly the CPU bytes. If a block fails or is rejected, that block runs on the CPU, so the GPU path affects speed and never results.
+- `compute.backend` selects CUDA or Vulkan before any plugin lookup. `gpu.rs` loads trusted absolute paths. Vulkan UGRID lives in `crates/talos-vulkan/`; the CUDA and Vulkan STL rankers are built separately from `research/benchmarks/gpu_grouping/`. The base VCS has no wgpu dependency.
+- Each plugin (`mesh/ranked.rs`, `mesh/ugrid/cuda.rs`, `polymesh/cuda.rs`, `polymesh/points/cuda.rs`) loads a C entry point with `libloading`. It must produce exactly the CPU bytes. If a block fails or is rejected, that block runs on the CPU, so the GPU path affects speed and never results.
 - `TALOS_UGRID_CUDA_TRACE=1` and `TALOS_POLYMESH_CUDA_TRACE=1` print one stderr line per GPU call or fallback.
 
-Add a GPU path only after the CPU codec is correct and measured, and only for stages where profiling shows the GPU wins including transfers. The [compute chapter](/handbook/compute/) and `research/README.md` describe how the existing CUDA work was measured.
+Add a GPU path only after the CPU codec is correct and measured, and only for stages where profiling shows the GPU wins including transfers. The [compute chapter](/handbook/compute/) and `research/README.md` describe how the CUDA and Vulkan work was measured.
 
 ## Geometry diffs
 

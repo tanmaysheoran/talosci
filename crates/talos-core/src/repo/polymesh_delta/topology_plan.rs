@@ -66,7 +66,7 @@ impl TalosRepo {
             &points_patch,
             Some(&pairing),
             scratch,
-            self.chunks.gpu,
+            self.chunks.cuda_preference(),
         ) {
             let err: TalosError = err.into();
             if is_benign_codec_rejection(&err) {
@@ -88,7 +88,7 @@ impl TalosRepo {
             &topo_patch,
             scratch,
             None,
-            self.chunks.gpu,
+            self.chunks.cuda_preference(),
         ) {
             let err: TalosError = err.into();
             if is_benign_codec_rejection(&err) {

@@ -266,7 +266,7 @@ def mcp_serve(
         None, "--repo", help="Path to Talos repository (defaults to cwd)."
     ),
     server_repo: str | None = typer.Option(
-        None, "--server-repo", help="Authenticated Talos project URL."
+        None, "--server-repo", help="Authenticated Talos project URL (stdio only; replaces --repo)."
     ),
     server_ref: str = typer.Option(
         "HEAD", "--server-ref", help="Revision for hosted pipeline runs."

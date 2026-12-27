@@ -2,6 +2,10 @@ schema_version: 1
 subsystem: bindings
 purpose: Expose the Rust repository through NativeRepo and TalosRepository.
 invariants:
+- NativeRepo::local_gpu_backend exposes the raw nullable override. TalosRepository.configure_mesh_backend
+  forwards all four fields under one guard. Legacy configure_mesh preserves the backend. global_config_list_json
+  includes explicitly set compute.backend and history.record_offset keys. gpu_usage returns process totals
+  for UGRID, OpenFOAM, ranked STL and retries; cuda_usage retains its original three CUDA counters.
 - A MeshPreview owns decoded arrays. Release the repository guard before serializing them. The binary
   response carries a little-endian u32 metadata length, UTF-8 talos.mesh-preview.v1 JSON padded to four-byte alignment, then
   float32 positions and normals, u32 indices and optional float32 sRGB colors. Bound counts against the

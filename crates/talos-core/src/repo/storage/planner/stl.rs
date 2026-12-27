@@ -38,12 +38,13 @@ struct Capture {
     exceeded: bool,
 }
 
-struct Candidate {
+struct Candidate<'a> {
+    source: &'a FsChunkStore,
     limits: CaptureLimits,
     capture: Mutex<Capture>,
 }
 
-impl ChunkSink for Candidate {
+impl ChunkSink for Candidate<'_> {
     fn put(&self, bytes: &[u8]) -> Result<ChunkRef> {
         let hash = Hash::of_bytes(bytes);
         let mut capture = self.capture.lock().expect("STL candidate lock poisoned");
@@ -72,7 +73,15 @@ impl ChunkSink for Candidate {
     }
 }
 
-impl ChunkSource for Candidate {
+impl ChunkSource for Candidate<'_> {
+    fn gpu_preference(&self) -> Option<bool> {
+        self.source.gpu_preference()
+    }
+
+    fn gpu_backend(&self) -> crate::repo::config::GpuBackend {
+        self.source.gpu_backend()
+    }
+
     fn get(&self, hash: &Hash) -> Result<Vec<u8>> {
         self.capture
             .lock()
@@ -101,6 +110,7 @@ pub(super) fn encode(
     limits: CaptureLimits,
 ) -> Result<EncodeOutcome> {
     let candidate = Candidate {
+        source: store,
         limits,
         capture: Mutex::default(),
     };

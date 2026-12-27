@@ -52,7 +52,7 @@ def commit(
 @app.command()
 def log(
     ctx: typer.Context,
-    start: str | None = typer.Argument(None),
+    start: str | None = typer.Argument(None, help="Starting revision or A..B range (default: HEAD)."),
     author: str | None = typer.Option(None, "--author"),
     since: str | None = typer.Option(
         None,
@@ -60,7 +60,7 @@ def log(
         help="Earliest snapshot time. A date or a time without an offset is UTC.",
     ),
     grep: str | None = typer.Option(None, "--grep"),
-    rev: str | None = typer.Option(None, "--rev", help="Starting branch, tag, or snapshot hash."),
+    rev: str | None = typer.Option(None, "--rev", help="Starting revision or range if START is omitted."),
     limit: int = typer.Option(20, "--limit", "-n", help="Maximum snapshots to display."),
     graph: bool = typer.Option(False, "--graph", help="Show parent links."),
     time: TimeZoneView = typer.Option(
@@ -70,7 +70,7 @@ def log(
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Display Snapshot DAG history."""
+    """Display snapshot history. Add -- PATH... to show only commits affecting those paths."""
     repo = _open_repo()
     entries = repo.log(
         rev=start or rev,
@@ -109,7 +109,10 @@ def diff(
     heatmap: bool = typer.Option(False, "--heatmap", help="Include 3D deviation heatmap samples."),
     as_json: bool = typer.Option(False, "--json", help="Emit structured JSON diff."),
 ) -> None:
-    """Compute semantic YAML numeric diff and Rust 3D STL geometry diff."""
+    """Compare workspace changes or revisions, with text, parameter and STL geometry diffs.
+
+    Add -- PATH... to filter. Use --staged to compare HEAD or a revision to the index.
+    """
     repo = _open_repo()
     rep = repo.diff(
         rev_a, rev_b, staged=staged, paths=ctx.meta.get("paths"), include_heatmap=heatmap

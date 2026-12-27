@@ -133,7 +133,7 @@ def report(
         "markdown",
         "--format",
         "-f",
-        help="Report format: 'markdown', or one from a plugin such as 'fsae_design' (motorsport).",
+        help="Report format: 'markdown', or one from a plugin such as 'fsae_design' (aero extra).",
     ),
     fsae_design: bool = typer.Option(
         False,
@@ -143,7 +143,7 @@ def report(
     as_html: bool = typer.Option(
         False,
         "--html",
-        help="Emit a self-contained printable HTML/PDF FSAE Design Event evidence pack.",
+        help="Emit a printable FSAE Design Event HTML pack (aero extra). Also used for .html or .htm output.",
     ),
     out: Path | None = typer.Option(
         None, "--out", "-o", help="Write report to file instead of stdout."

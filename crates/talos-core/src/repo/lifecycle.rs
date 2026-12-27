@@ -24,8 +24,7 @@ impl TalosRepo {
             atomic_write(&talosignore_path, DEFAULT_TALOSIGNORE.as_bytes())?;
         }
 
-        let (mut chunks, objects) = open_stores(&talos_dir)?;
-        chunks.gpu = config.gpu_preference();
+        let (chunks, objects) = open_stores(&talos_dir, &config)?;
         let index = SqliteIndex::open(&talos_dir.join(INDEX_FILE))?;
         let audit = AuditLedger::open(&talos_dir.join(AUDIT_FILE))?;
         durability::sync_parent_chain(&talos_dir.join(AUDIT_FILE), &root)?;
@@ -116,8 +115,7 @@ impl TalosRepo {
         }
         let audit = AuditLedger::open(&common_dir.join(AUDIT_FILE))?;
         let config = RepoConfig::load(&common_dir.join(CONFIG_FILE))?;
-        let (mut chunks, objects) = open_stores(&common_dir)?;
-        chunks.gpu = config.gpu_preference();
+        let (chunks, objects) = open_stores(&common_dir, &config)?;
         Ok(Self {
             root,
             talos_dir,
@@ -160,7 +158,7 @@ impl TalosRepo {
     }
 }
 
-fn open_stores(common_dir: &Path) -> Result<(FsChunkStore, FsObjectStore)> {
+fn open_stores(common_dir: &Path, config: &RepoConfig) -> Result<(FsChunkStore, FsObjectStore)> {
     let store = common_dir.join("store");
     durability::ensure_directory(&store)?;
     let physical = store.canonicalize()?;
@@ -170,8 +168,9 @@ fn open_stores(common_dir: &Path) -> Result<(FsChunkStore, FsObjectStore)> {
         .filter(|name| *name == TALOS_DIR)
         .and_then(|_| container.parent())
         .unwrap_or(container);
-    Ok((
-        FsChunkStore::owned_by(store.join("chunks"), owner.to_path_buf())?,
-        FsObjectStore::owned_by(store.join("objects"), owner.to_path_buf())?,
-    ))
+    let mut chunks = FsChunkStore::owned_by(store.join("chunks"), owner.to_path_buf())?;
+    (chunks.gpu, chunks.backend) =
+        config.compute_preferences(&GlobalConfig::load().unwrap_or_default());
+    let objects = FsObjectStore::owned_by(store.join("objects"), owner.to_path_buf())?;
+    Ok((chunks, objects))
 }

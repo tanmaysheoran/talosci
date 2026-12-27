@@ -15,6 +15,7 @@ use crate::cas::durability::{self, checkpoint, Event};
 use crate::cas::hash::Hash;
 use crate::cas::immutable::ImmutableRoot;
 use crate::error::{Result, TalosError};
+use crate::repo::config::GpuBackend;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +76,19 @@ pub trait ChunkSource: Send + Sync {
     /// Per-repository compute preference. None leaves explicit plugin overrides in effect.
     fn gpu_preference(&self) -> Option<bool> {
         None
+    }
+
+    /// Backend selected independently of whether GPU acceleration is enabled.
+    fn gpu_backend(&self) -> GpuBackend {
+        GpuBackend::Cuda
+    }
+
+    /// Preference for CUDA-only paths, including when the selected backend is unavailable.
+    fn cuda_preference(&self) -> Option<bool> {
+        match self.gpu_backend() {
+            GpuBackend::Cuda => self.gpu_preference(),
+            GpuBackend::Vulkan => Some(false),
+        }
     }
 
     /// Directory for disk-backed scratch files used by file-oriented codecs.
@@ -194,6 +208,8 @@ impl ChunkSource for InMemoryChunkStore {
 pub struct FsChunkStore {
     root: ImmutableRoot,
     pub(crate) gpu: Option<bool>,
+    pub(crate) backend: GpuBackend,
+    pub(crate) gpu_override: Option<bool>,
 }
 
 impl FsChunkStore {
@@ -201,6 +217,8 @@ impl FsChunkStore {
         Self {
             root: ImmutableRoot::new(root),
             gpu: Some(false),
+            backend: GpuBackend::Cuda,
+            gpu_override: None,
         }
     }
 
@@ -208,6 +226,8 @@ impl FsChunkStore {
         Ok(Self {
             root: ImmutableRoot::create(chunks_root.into())?,
             gpu: None,
+            backend: GpuBackend::Cuda,
+            gpu_override: None,
         })
     }
 
@@ -215,7 +235,13 @@ impl FsChunkStore {
         Ok(Self {
             root: ImmutableRoot::owned_by(root, owner)?,
             gpu: None,
+            backend: GpuBackend::Cuda,
+            gpu_override: None,
         })
+    }
+
+    pub(crate) fn cuda_preference(&self) -> Option<bool> {
+        ChunkSource::cuda_preference(self)
     }
 
     pub fn root(&self) -> &Path {
@@ -458,7 +484,11 @@ impl ChunkSink for FsChunkStore {
 
 impl ChunkSource for FsChunkStore {
     fn gpu_preference(&self) -> Option<bool> {
-        self.gpu
+        self.gpu_override.or(self.gpu)
+    }
+
+    fn gpu_backend(&self) -> GpuBackend {
+        self.backend
     }
 
     fn get(&self, hash: &Hash) -> Result<Vec<u8>> {

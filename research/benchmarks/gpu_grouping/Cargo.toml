@@ -6,6 +6,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[lib]
+name = "talos_stl_vulkan"
+crate-type = ["cdylib"]
+
 [dependencies]
 blake3 = "1"
 bytemuck = "1"

@@ -2,6 +2,10 @@ schema_version: 1
 subsystem: server
 purpose: Serve authenticated workspaces, review decisions, transfers and job status.
 invariants:
+- GET and PUT settings/compute require repository admin permission. MeshSettings.backend accepts cuda,
+  vulkan or null. save_mesh_settings preserves an omitted backend for old clients, clears it on null and
+  updates all supplied preferences under the repository lock. Return the nullable project backend and the
+  effective machine_backend separately. Never accept a path to executable code in a request.
 - Let StorageDurabilityError pass every handler that maps errors to conflicts or missing content. The response
   is a 500 with a generated reference. The path, phase and operating system error go only to the server log
   under that reference.
@@ -249,7 +253,7 @@ sources:
   tests/integration/test_hosted_mesh_merge.py: Verify hosted PR mesh review persistence across restarts, RBAC enforcement, upload security, and lock modes.
   tests/integration/test_models.py: Verify 3D model analysis, unit normalization, and ruleset legality routes.
   tests/integration/test_pulls_and_webhooks.py: Verify pull request lifecycle, branch policy, 3D pins, auto-CI, and signed webhooks.
-  tests/integration/test_rules_tracks_gc_sso.py: Verify custom regulation rules, track imports, retention GC, and SSO routes.
+  tests/integration/test_rules_tracks_gc_sso.py: Verify compute settings, compatibility, track imports, retention GC and SSO routes.
   tests/integration/test_batch_reservation.py: Verify batch reads reserve page memory before loading blobs, wait while
     it is full and release it afterwards.
   tests/integration/test_run_history.py: Verify persistent run history, log pagination, cancellation, and worker event replay.

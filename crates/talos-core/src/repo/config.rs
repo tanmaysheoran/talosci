@@ -14,6 +14,7 @@ use crate::mesh::MeshCodecConfig;
 pub const DEFAULT_LAZY_THRESHOLD_BYTES: u64 = 50 * 1024 * 1024;
 
 mod codec;
+mod compute;
 mod global;
 mod identity;
 mod mesh_merge;
@@ -22,21 +23,10 @@ mod mesh_merge;
 mod tests;
 
 pub use codec::{AdaptiveScope, CodecSection, MeshCodecSection};
+pub use compute::{ComputeSection, GpuBackend};
 pub use global::{global_config_dir, global_config_path, GlobalConfig};
 pub use identity::{format_author, validate_user_email, validate_user_name, UserSection};
 pub use mesh_merge::{MergeMeshSection, MergeSection, MeshRecipePolicy};
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ComputeSection {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gpu: Option<bool>,
-}
-
-impl ComputeSection {
-    fn is_empty(&self) -> bool {
-        self.gpu.is_none()
-    }
-}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HistorySection {
@@ -167,10 +157,14 @@ impl RepoConfig {
         }
     }
 
-    pub(crate) fn gpu_preference(&self) -> Option<bool> {
-        self.compute
-            .gpu
-            .or_else(|| GlobalConfig::load().ok()?.compute.gpu)
+    pub(crate) fn compute_preferences(&self, global: &GlobalConfig) -> (Option<bool>, GpuBackend) {
+        (
+            self.compute.gpu.or(global.compute.gpu),
+            self.compute
+                .backend
+                .or(global.compute.backend)
+                .unwrap_or_default(),
+        )
     }
 
     pub fn load(path: &Path) -> Result<Self> {

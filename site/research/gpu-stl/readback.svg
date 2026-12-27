@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="382" viewBox="0 0 840 382" font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+  <title>What changed when the GPU returned fewer bytes</title>
+  <desc>The compact version cut readback from 39.32 to 3.93 MB. Total encoding time rose from 706.68 to 739.79 ms.</desc>
+  <rect x="0" y="0" width="840" height="382" fill="#f9fafc"/>
+  <text x="32" y="52" font-size="26" fill="#47576c" font-weight="600" text-anchor="start">Readback · MB</text>
+  <text x="32" y="108" font-size="25" fill="#172333" font-weight="500" text-anchor="start">Full</text>
+  <rect x="148" y="87" width="143.52" height="21" fill="#536681"/>
+  <text x="398" y="108" font-size="25" fill="#172333" font-weight="600" text-anchor="end">39.32</text>
+  <text x="32" y="168" font-size="25" fill="#172333" font-weight="500" text-anchor="start">Compact</text>
+  <rect x="148" y="147" width="14.35" height="21" fill="#1150c6"/>
+  <text x="398" y="168" font-size="25" fill="#172333" font-weight="600" text-anchor="end">3.93</text>
+  <text x="438" y="52" font-size="26" fill="#47576c" font-weight="600" text-anchor="start">Device readback · ms</text>
+  <text x="438" y="108" font-size="25" fill="#172333" font-weight="500" text-anchor="start">Full</text>
+  <rect x="554" y="87" width="141.81" height="21" fill="#536681"/>
+  <text x="806" y="108" font-size="25" fill="#172333" font-weight="600" text-anchor="end">13.41</text>
+  <text x="438" y="168" font-size="25" fill="#172333" font-weight="500" text-anchor="start">Compact</text>
+  <rect x="554" y="147" width="14.35" height="21" fill="#1150c6"/>
+  <text x="806" y="168" font-size="25" fill="#172333" font-weight="600" text-anchor="end">1.36</text>
+  <path d="M32 206H808" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="32" y="252" font-size="28" fill="#172333" font-weight="600" text-anchor="start">Full encode, including CPU compression · ms</text>
+  <text x="32" y="302" font-size="26" fill="#172333" font-weight="400" text-anchor="start">Full</text>
+  <rect x="148" y="280" width="473.47" height="22" fill="#536681"/>
+  <text x="804" y="302" font-size="26" fill="#172333" font-weight="600" text-anchor="end">706.68</text>
+  <text x="32" y="353" font-size="26" fill="#172333" font-weight="400" text-anchor="start">Compact</text>
+  <rect x="148" y="331" width="495.66" height="22" fill="#1150c6"/>
+  <text x="804" y="353" font-size="26" fill="#172333" font-weight="600" text-anchor="end">739.79</text>
+</svg>

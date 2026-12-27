@@ -91,6 +91,10 @@ def test_hosted_auth_roles_and_project_scope(tmp_path: Path):
     assert client.get("/api/repos/secret/status").status_code == 403
     assert client.get("/api/admin/users").status_code == 403
     assert client.post("/api/repos/wing/runs", json={}, headers=WRITE).status_code == 403
+    compute = "/api/repos/wing/settings/compute"
+    assert client.get(compute).status_code == 403
+    settings = {"gpu": True, "ugrid": True, "polymesh_delta": False, "backend": "vulkan"}
+    assert client.put(compute, json=settings, headers=WRITE).status_code == 403
 
 
 def test_http_sync_round_trip_and_compare_and_swap(tmp_path: Path, monkeypatch):

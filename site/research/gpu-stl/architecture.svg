@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="732" viewBox="0 0 840 732" font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+  <title>Two ways to split work between the GPU and the CPU</title>
+  <desc>Each path uploads 35.39 MB of wing coordinates. The second returns more data so the CPU can use ranks directly. Payloads exclude timestamp queries.</desc>
+  <rect x="0" y="0" width="840" height="732" fill="#f9fafc"/>
+  <rect x="28" y="25" width="380" height="70" fill="#e5ebf1"/>
+  <rect x="432" y="25" width="380" height="70" fill="#dce8ff"/>
+  <text x="218" y="70" font-size="30" fill="#172333" font-weight="650" text-anchor="middle">Prefix grouping</text>
+  <text x="622" y="70" font-size="30" fill="#1150c6" font-weight="650" text-anchor="middle">Vertex ranking</text>
+  <text x="218" y="142" font-size="23" fill="#1150c6" font-weight="700" text-anchor="middle">GPU</text>
+  <text x="218" y="183" font-size="26" fill="#172333" font-weight="600" text-anchor="middle">Group on 48 bits</text>
+  <text x="218" y="218" font-size="26" fill="#172333" font-weight="400" text-anchor="middle">of the rotated first key</text>
+  <path d="M218 237v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <rect x="28" y="288" width="380" height="102" fill="#132238"/>
+  <text x="218" y="329" font-size="26" fill="#ffffff" font-weight="600" text-anchor="middle">Index + rotation</text>
+  <text x="218" y="367" font-size="26" fill="#9ed4ff" font-weight="500" text-anchor="middle">3.93 MB</text>
+  <path d="M218 404v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <text x="218" y="482" font-size="23" fill="#116450" font-weight="700" text-anchor="middle">CPU</text>
+  <text x="218" y="523" font-size="26" fill="#172333" font-weight="600" text-anchor="middle">Rebuild keys, sort ties</text>
+  <text x="218" y="562" font-size="26" fill="#172333" font-weight="400" text-anchor="middle">Sort and search per cell</text>
+  <path d="M218 583v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <text x="622" y="142" font-size="23" fill="#1150c6" font-weight="700" text-anchor="middle">GPU</text>
+  <text x="622" y="183" font-size="26" fill="#172333" font-weight="600" text-anchor="middle">Rank exact vertices</text>
+  <text x="622" y="218" font-size="26" fill="#172333" font-weight="400" text-anchor="middle">Sort complete faces</text>
+  <path d="M622 237v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <rect x="432" y="288" width="380" height="102" fill="#132238"/>
+  <text x="622" y="329" font-size="26" fill="#ffffff" font-weight="600" text-anchor="middle">Ranks + dictionary</text>
+  <text x="622" y="367" font-size="26" fill="#9ed4ff" font-weight="500" text-anchor="middle">17.69 MB</text>
+  <path d="M622 404v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <text x="622" y="482" font-size="23" fill="#116450" font-weight="700" text-anchor="middle">CPU</text>
+  <text x="622" y="523" font-size="26" fill="#172333" font-weight="600" text-anchor="middle">Mark ranks in a bitmap</text>
+  <text x="622" y="562" font-size="26" fill="#172333" font-weight="400" text-anchor="middle">Count bits for local IDs</text>
+  <path d="M622 583v35m-8 -8l8 8 8 -8" stroke="#536681" stroke-width="3" fill="none"/>
+  <rect x="28" y="634" width="784" height="72" fill="#d6eee7"/>
+  <text x="420" y="680" font-size="28" fill="#116450" font-weight="650" text-anchor="middle">Same cell bytes and CPU compression</text>
+</svg>

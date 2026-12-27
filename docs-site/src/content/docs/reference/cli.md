@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Run `talos <command> --help` for the complete option list of any command. Commands that depend on an optional component say which extra they need.
+Run `talos help` or `talos --help` to list commands. For a nested command, `talos help mesh verify` and `talos mesh verify --help` show the same options. Commands that depend on an optional component say which extra they need.
 
 ## Install and inspect the installation
 
@@ -13,9 +13,9 @@ Run `talos <command> --help` for the complete option list of any command. Comman
 | --- | --- |
 | `talos version` | Print TalosCI and Rust core versions |
 | `talos install [components...]` | List optional components or add them to an installed copy |
-| `talos update` | Update TalosCI and keep the installed components |
-| `talos gpu [--build]` | Show GPU preference, compiler and CUDA cache status |
-| `talos config` | Manage identity, GPU preferences and repository mesh codecs |
+| `talos update [--check]` | Update TalosCI and keep the installed components, or check for an update |
+| `talos gpu [--build]` | Show GPU permission, the selected backend and plugin status. `--build` rebuilds the CUDA plugin only |
+| `talos config [--global] [KEY [VALUE]]` | Manage identity, GPU settings and repository codecs. Use `--list` to show configured keys or `--unset KEY` to remove one |
 
 ```bash
 talos install
@@ -23,6 +23,10 @@ talos install cad mcp
 talos update
 talos gpu
 ```
+
+`compute.backend` selects `cuda` (the default) or `vulkan`; the project value overrides the global value. GPU permission is separate: `compute.gpu` defaults to off, and `--gpu` or `--no-gpu` overrides it for commands that accept those flags. To select Vulkan for the current project, run `talos config compute.backend vulkan`; add `--global` to set the machine-wide preference.
+
+CUDA can build its UGRID and OpenFOAM plugin automatically with `nvcc`; `talos gpu --build` rebuilds it. Set `TALOS_STL_CUDA` to an absolute plugin path to enable optional binary STL ranking. For Vulkan, build the plugins separately and point `TALOS_UGRID_VULKAN` or `TALOS_STL_VULKAN` to an absolute plugin path. OpenFOAM uses the CPU when Vulkan is selected. Missing or unavailable plugins fall back to CPU without switching GPU backends. See [Compute](/handbook/compute/) for build instructions.
 
 ## Repository history
 
@@ -35,8 +39,8 @@ talos gpu
 | `talos log` | Display snapshot history |
 | `talos branch` | List, create or delete branches |
 | `talos checkout <revision>` | Materialize a snapshot into the workspace |
-| `talos hydrate <paths...>` | Materialize lazy artifacts on demand |
-| `talos diff <rev_a> <rev_b> [--heatmap] [--json]` | Compare YAML values and geometry between snapshots |
+| `talos hydrate [paths...]` | Materialize exact lazy paths, or all included paths when omitted |
+| `talos diff [rev_a] [rev_b] [--heatmap] [--json]` | Compare workspace changes or revisions, with text, parameter and STL geometry diffs |
 | `talos merge <branch>` | Three-way merge for YAML/JSON, CAD, and grouped OpenFOAM `polyMesh` directories (`--preview`, `--accept-auto`, `--export-inputs`, `--regenerate`) |
 | `talos resolve <path>` | Resolve a file conflict or a grouped `polyMesh` conflict (`--region`, `--whole-mesh`, `--from-dir`, `--manual`) |
 | `talos lock <path>` / `talos unlock <path>` | Coordinate edits to a shared binary CAD file |
@@ -48,7 +52,7 @@ Useful `add` options:
 | --- | --- |
 | `--encoding auto\|raw-cdc` | Use eligible specialized codecs, or force the raw chunking path |
 | `--lazy` | Mark the staged artifact for lazy hydration |
-| `--gpu` / `--no-gpu` | Override `compute.gpu` for this command |
+| `--gpu` / `--no-gpu` | Override `compute.gpu` for this command; eligible work uses `compute.backend` |
 | `--json` | Emit structured output |
 
 ```bash
@@ -64,7 +68,7 @@ talos gc --dry-run
 | `talos add -A` / `talos add -u` | Include new files and deletions, or update only tracked paths |
 | `talos add -p PATH` | Choose UTF-8 hunks on files up to 8 MiB. Use y/n for one, s to split, a/d for the rest or q to stop. Stage CAD and meshes whole. |
 | `talos unstage PATH` / `talos unstage --all` | Keep working files and undo selections |
-| `talos diff` / `talos diff --staged` | Compare index to disk or HEAD to index |
+| `talos diff` / `talos diff --staged [REV]` | Compare index to disk, or compare HEAD (or REV) to the index |
 | `talos diff HEAD` / `talos diff A B` | Compare against disk or another snapshot. Use `--stat`, `--name-only`, `--json` or `-- PATH`. |
 | `talos restore PATH` | Replace working bytes with staged content. Use `--source REV` to choose another snapshot or `--staged` to update only staging. |
 | `talos reset REV` | Move HEAD and reset staging. `--soft` preserves the index. `--hard` also restores tracked files and records a private recovery snapshot in `talos reflog`. |
@@ -125,7 +129,7 @@ List live tags with `talos tag --list`, create a lightweight tag with `talos tag
 | --- | --- |
 | `talos fsck [--repo PATH] [--json]` | Check refs, objects, layouts and chunks without modifying the repository. It reports what is present now and does not sync files to disk |
 | `talos git import SOURCE DEST` / `talos git export DEST` | Convert complete local Git history, preserve safe symlinks and report mappings and losses |
-| `talos clone SOURCE DEST --depth N --filter blob:none` | Select history on filesystem, SSH or [opted-in hosted remotes](/handbook/interchange/#hosted-transfers) |
+| `talos clone SOURCE [DEST] [--depth N] [--filter blob:none]` | Select history on filesystem, SSH or [opted-in hosted remotes](/handbook/interchange/#hosted-transfers); omit both flags for a full clone |
 | `talos fetch --deepen N` / `talos fetch --unshallow` | Extend or complete the recorded history without changing snapshot IDs |
 | `talos archive REV OUTPUT` / `talos bundle create\|verify\|restore` | Export historical files or move a verifiable release offline |
 | `talos signature sign\|verify\|trust\|untrust` | Sign snapshot or tag IDs and verify them against local trust |
@@ -140,13 +144,13 @@ See [Moving and verifying releases](/handbook/interchange/) for examples, compat
 | Command | Purpose |
 | --- | --- |
 | `talos inspect <path> [--rev REV] [--json]` | Read format evidence, units, references and warnings from a committed file. Defaults to `HEAD`. |
-| `talos mesh inspect <path>` | Show the stored layout for a mesh artifact |
-| `talos mesh verify <path>` | Verify recovery of the stored artifact |
+| `talos mesh inspect TARGET` | Show stored codec details for a workspace path or content hash |
+| `talos mesh verify TARGET` | Decode a stored mesh by path or content hash and verify its content hash |
 | `talos mesh canonicalize <in_stl> <out_stl>` | Write a canonicalized STL representation |
-| `talos mesh preview <path> --out <file>` | Produce a boundary preview without replacing the committed mesh |
-| `talos mesh bench <path>` | Benchmark mesh codec paths |
+| `talos mesh preview TARGET [--out FILE]` | Decode an STL or UGRID boundary preview; optionally write it as JSON |
+| `talos mesh bench [in_stl]` | Compare `mesh-cells-v1` and `raw-cdc` on a binary STL or the built-in sample |
 
-`mesh verify` and the mesh commands accept `--gpu` / `--no-gpu` where applicable. See [Models and formats](/modelling/models-and-formats/) and the codec chapters in the [Engineering handbook](/handbook/).
+`add`, `checkout`, `hydrate` and `mesh verify` accept `--gpu` / `--no-gpu`. See [Models and formats](/modelling/models-and-formats/) and the codec chapters in the [Engineering handbook](/handbook/).
 
 ## Pipelines, solvers and provenance
 
@@ -180,7 +184,7 @@ talos audit verify
 | `talos login` / `talos logout` / `talos whoami` | Manage saved server tokens and commit identity |
 | `talos ui [--open]` | Launch the local Workbench |
 | `talos serve --data <dir>` | Host multiple projects with the server API |
-| `talos worker start --server <url>` | Run a Docker or Slurm compute worker |
+| `talos worker start [--server URL] [--executor docker\|slurm\|local]` | Run a remote compute worker. Supply the server with `--server` or `TALOS_SERVER_URL` |
 | `talos server user add <name>` | Create a hosted server user |
 
 Workbench, `serve`, `export-demo` and host user management require the `server` extra. `worker start` requires `ci` and the plugins its jobs use. See [Distributed compute](/modelling/distributed-compute/) and [Workbench & API](/development/workbench-and-api/).
@@ -189,6 +193,7 @@ Workbench, `serve`, `export-demo` and host user management require the `server` 
 
 | Command | Purpose |
 | --- | --- |
-| `talos mcp serve [--transport stdio\|http] --repo <path>` | Start the guarded Model Context Protocol server |
+| `talos mcp serve [--transport stdio\|http] [--repo PATH]` | Start the Model Context Protocol server for a local repository (defaults to the current directory) |
+| `talos mcp serve --server-repo URL [--server-ref REV]` | Start the stdio MCP server for an authenticated hosted project |
 
 The MCP server requires the `mcp` extra. See [Plugins and MCP](/development/plugins-and-mcp/) and [Audit & agents](/handbook/audit/).

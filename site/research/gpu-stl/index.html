@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0f3">
+  <title>What should the GPU send back? · TalosCI</title>
+  <meta name="description" content="Cutting GPU readback by 90% left a wing slower to encode. See what changed when CUDA and Vulkan ranked vertices for the CPU, and compare 23 STL revision tests.">
+  <meta name="author" content="Tanmay Sheoran">
+  <link rel="canonical" href="https://talosci.com/research/gpu-stl/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="What should the GPU send back?">
+  <meta property="og:url" content="https://talosci.com/research/gpu-stl/">
+  <meta property="og:image" content="https://talosci.com/research/gpu-stl/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DrivAer mesh projection. What should the GPU send back? Lossless STL encoding on a Tesla T4.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+  <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main id="top">
+    <article class="article">
+      <header class="wide intro intro--split">
+        <div>
+          <a class="back" href="../">All research</a>
+          <p class="byline">Tanmay Sheoran · <time datetime="2026-12-28">28 December 2026</time></p>
+          <h1>What should the GPU send back?</h1>
+          <p class="lead">I cut the amount of data coming back from the GPU by 90%. Encoding the wing took <strong>33 ms longer</strong>.</p>
+          <p class="lead">The faster design sent back more data. It gave each distinct vertex a number that the CPU could use straight away. I tested it on a wing, two DrivAer cars and a part small enough to make the GPU a poor choice.</p>
+          <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/gpu-stl/">Read the full paper</a><a href="paper.pdf" download>Download PDF</a></div>
+        </div>
+        <figure>
+          <img src="drivaer.png" width="1200" height="920" fetchpriority="high" alt="DrivAer 2b, 11,100,106 triangles. Ranked CPU took 6.32 seconds, CUDA 4.96 seconds and Vulkan 4.92 seconds.">
+          <figcaption>Time to encode the six STL parts of the DrivAer 2b surface, including transfers and compression. Orange marks unpaired points in the <a href="../mesh-revision/">original OpenFOAM comparison</a>.</figcaption>
+        </figure>
+      </header>
+      <div class="prose">
+        <h2>The copy got faster. Where did the time go?</h2>
+        <p>In an STL file, two triangles that share an edge each carry their own copy of its endpoints. My test wing has 983,040 triangles. That gives the encoder almost three million corners to process, but only 491,524 distinct vertices.</p>
+        <p>I started with a Vulkan program that grouped nearby triangles. Both versions uploaded 35.39 MB of coordinates. The first returned the spatial keys for every corner along with each triangle’s file position and rotation. The second returned just the position and rotation.</p>
+        <figure>
+          <a href="readback.svg" title="Open the full-size figure"><img src="readback.svg" width="840" height="382" alt="Full versus compact result: 39.32 versus 3.93 MB returned. Readback took 13.41 versus 1.36 ms. The whole encode took 706.68 versus 739.79 ms."></a>
+          <figcaption>Five timed rounds per method on the same Tesla T4. Each bar shows a median. The total covers the work from parsed triangles through zstd compression on the CPU. <a href="grouping.csv" download>Readback data (CSV)</a></figcaption>
+        </figure>
+        <p>The smaller result saved about 12 ms on the device copy. Then the CPU had to rebuild the missing keys. Reconstructing the triangles and resolving ties took 96 ms. Encoding the cells and related streams took another 481 ms, before compression. There was much more time to save there.</p>
+        <h2>Give each vertex a rank</h2>
+        <p>TalosCI divides a mesh into groups of triangles called cells. Each cell has its own table of vertices. The original encoder sorts the corners in a cell and searches its table three times for every triangle.</p>
+        <p>In the prototype, the GPU sorts all distinct vertices for the file and gives each one a number, its rank. It sends that table and the ordered faces back to the CPU. The CPU can now mark which ranks appear in each cell and count the marks to get local numbers.</p>
+        <figure class="flow">
+          <a href="architecture.svg" title="Open the full-size figure"><img src="architecture.svg" width="840" height="732" loading="lazy" alt="The first GPU path returned 3.93 MB and left the CPU to reconstruct keys, sort ties and search each cell. The ranked GPU path returned 17.69 MB so the CPU could assign local indices with a bitmap."></a>
+          <figcaption>The same wing, two ways to split the work. Both produce the same bytes. The dictionary exists only during encoding.</figcaption>
+        </figure>
+        <p>For example, a cell that uses ranks 2, 5 and 9 stores them as 0, 1 and 2. If a new vertex elsewhere shifts those ranks to 3, 6 and 10, the local numbers stay the same. The cell can still match its earlier version.</p>
+        <h2>How much did the GPU contribute?</h2>
+        <p>I also implemented ranking on the CPU to separate the value of the idea from the value of the hardware. On the wing, the CPU change alone cut median time from <strong>731 to 425 ms</strong>. Starting from that faster CPU result, CUDA saved a further 163 ms and Vulkan saved 107 ms.</p>
+        <figure>
+          <a href="ranked.svg" title="Open the full-size figure"><img src="ranked.svg" width="840" height="454" loading="lazy" alt="Wing encode times in two T4 sessions. Ranked CPU: 425 and 390 ms. CUDA: 262 and 248 ms. Vulkan: 318 and 296 ms. Both GPU paths beat all four CPU controls."></a>
+          <figcaption>Six warm rounds per method in each session. Index sorts smaller records; scatter assigns indices as it removes duplicates. Both GPU paths include fresh uploads, allocation, synchronization and readback. <a href="ranked.csv" download>All four inputs (CSV)</a></figcaption>
+        </figure>
+        <p>These runs started with parsed triangles. I also wanted to know what happens on a second save, when TalosCI can recognize chunks it has seen before and skip compressing them.</p>
+        <h2>Two cars, six parts each</h2>
+        <p>The AutoCFD5 workshop supplies a baseline DrivAer and a second car with front-wheel deflectors. I exported the vehicle surfaces to binary STL, leaving out the road and the simulation domain. Each car exceeded the prototype’s single-file limits, so I split both into six matching parts.</p>
+        <p>For this test the clock started with the file bytes and stopped when the new compressed or raw chunks were ready in memory. Each time below sums the six part medians. Ranked CPU was the fastest of four CPU methods on every part.</p>
+        <table class="cars">
+          <caption>DrivAer surface encoding, seconds</caption>
+          <thead><tr><th scope="col">Revision</th><th scope="col">Ranked CPU</th><th scope="col">CUDA</th><th scope="col">Vulkan</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">2a · Baseline</th><td>6.381</td><td>4.379</td><td>5.303</td></tr>
+            <tr><th scope="row">2b · Deflectors</th><td>6.321</td><td>4.958</td><td>4.915</td></tr>
+          </tbody>
+        </table>
+        <p>CUDA beat Vulkan on five of the six parts of 2b. The notchback and underbody reversed the result for the whole car. Here are all six rounds on that part.</p>
+        <figure>
+          <a href="trials.svg" title="Open the full-size figure"><img src="trials.svg" width="840" height="486" loading="lazy" alt="CUDA varied from 974 to 1,641 ms on the 2b notchback and underbody. The six Vulkan results were between 1,071 and 1,114 ms."></a>
+          <figcaption>The 43 ms gap between the GPU totals on 2b is small compared with the variation on this one part.</figcaption>
+        </figure>
+        <p>The separate deflector file has only 14,746 triangles. On its first binary save the ranked CPU took 10.29 ms, CUDA 10.16 ms and Vulkan 40.88 ms. Vulkan was slower than the CPU on all five revisions. The original ASCII file went through a separate CPU test.</p>
+      </div>
+      <section class="band explorer" id="measurements" aria-labelledby="explorer-title" hidden>
+        <div class="wide">
+          <h2 id="explorer-title">Compare the 23 revision tests</h2>
+          <div class="columns">
+            <div>
+              <label for="input-case">Surface and revision</label>
+              <select id="input-case"></select>
+              <div aria-live="polite" aria-atomic="true">
+                <p id="case-note"></p>
+                <p id="case-storage"></p>
+              </div>
+              <small>Six timed rounds per method. Bars start at zero and rescale for each input.</small>
+            </div>
+            <table id="method-times">
+              <caption>Median encode time, milliseconds</caption>
+              <thead class="visually-hidden"><tr><th scope="col">Method</th><th scope="col">Time in ms</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <div class="prose">
+        <h2>Reusing every cell still cost 2.93 MB</h2>
+        <p>Within each of the six part histories we checked for matches. <strong>None of the 2,064 geometry cells</strong> in the second export matched the first. All six parts changed when the mesh was regenerated. The second car added 144,991,596 bytes.</p>
+        <p>The wing was more predictable. Changing the flap angle left roughly half the geometry cells intact. Shuffling the triangles in the 16° file kept all 211 cells. To reproduce the new file byte for byte, the encoder still had to record that new order.</p>
+        <figure>
+          <a href="wing.svg" title="Open the full-size figure"><img src="wing.svg" width="840" height="431" loading="lazy" alt="Each small angle change added about 1.2 MB. Shuffling the wing added 2.934 MB and reused every cell. Reverting to 10 degrees added zero bytes."></a>
+          <figcaption>New bytes include each distinct chunk and a one-byte tag. Geometry is one part of the file. Header, order, normals and attributes matter too.</figcaption>
+        </figure>
+        <p>All six saves together took 8.54 MB of frame storage, <strong>43.3% less</strong> than encoding them separately. Reverting to the first wing added zero bytes. The encoder still had to do the work to discover that.</p>
+        <h2>What the measurements cover</h2>
+        <p>This research prototype always uses the mesh cell codec. It skips the size checks that normally decide whether to use it. The 23 binary inputs each went through six methods, one warmup and six timed rounds. All 966 encodes restored the original bytes. Each method saw the same prior chunks, so running first gave the next method no extra reuse.</p>
+        <p>Colab provided two logical Xeon CPUs and a Tesla T4. The timings exclude startup, conversion, verification, disk I/O and repository updates. They measure the encoder in memory. They cannot predict a full <code>talos add</code> or checkout on another machine. The storage format is unchanged. The <a href="https://docs.talosci.com/handbook/compute/">optional ranking plugins</a> run inside the repository encoder with additional checks.</p>
+        <p>For a large mesh I’d start with the ranked CPU path as the comparison. For the small deflector, the best CUDA gain across all five saves was less than a millisecond. The file size and the work left on the CPU both matter.</p>
+        <small><a href="history.csv" download>All 23 revisions (CSV)</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/11130b3f157ff626231d187bf9012658b637101899a50e87c7978d908acf09a5/research/benchmarks/gpu_grouping/results">Raw measurements</a> · <a href="https://github.com/tanmaysheoran/talosci/tree/11130b3f157ff626231d187bf9012658b637101899a50e87c7978d908acf09a5/research/benchmarks/gpu_grouping">Reproduce the runs</a> · <a href="../openfoam-cuda/">The separate OpenFOAM test</a></small>
+        <footer class="paper-links">
+          <a href="https://lackofabetter.work/technical-papers/gpu-stl/">Full paper and references</a>
+          <a href="paper.pdf" download>Download PDF</a>
+          <a href="../">All research</a>
+        </footer>
+      </div>
+    </article>
+  </main>  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+      </nav>
+      <p>© 2026 TalosCI. <a href="https://github.com/tanmaysheoran/talosci/blob/main/LICENSE">GNU AGPLv3</a>. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
+</body>
+</html>

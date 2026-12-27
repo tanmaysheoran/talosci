@@ -44,6 +44,7 @@ impl Shared<'_> {
         match key {
             "core.editor" => Some(self.editor.clone()),
             "compute.gpu" => Some(self.compute.gpu.map(|v| v.to_string())),
+            "compute.backend" => Some(self.compute.backend.map(|v| v.as_str().to_owned())),
             "history.record_offset" => Some(self.history.record_offset.map(|v| v.to_string())),
             "user.name" => Some(self.user.as_ref().and_then(|u| u.name.clone())),
             "user.email" => Some(self.user.as_ref().and_then(|u| u.email.clone())),
@@ -64,6 +65,7 @@ impl SharedMut<'_> {
         match key {
             "core.editor" => *self.editor = Some(value.to_owned()),
             "compute.gpu" => self.compute.gpu = Some(boolean(key, value)?),
+            "compute.backend" => self.compute.backend = Some(GpuBackend::parse(value)?),
             "history.record_offset" => self.history.record_offset = Some(boolean(key, value)?),
             "user.name" => {
                 self.user.get_or_insert_with(UserSection::default).name =
@@ -82,6 +84,7 @@ impl SharedMut<'_> {
         let changed = match key {
             "core.editor" => self.editor.take().is_some(),
             "compute.gpu" => self.compute.gpu.take().is_some(),
+            "compute.backend" => self.compute.backend.take().is_some(),
             "history.record_offset" => self.history.record_offset.take().is_some(),
             "user.name" => self.user.as_mut().and_then(|u| u.name.take()).is_some(),
             "user.email" => self.user.as_mut().and_then(|u| u.email.take()).is_some(),
@@ -96,7 +99,7 @@ impl SharedMut<'_> {
 
 fn unsupported_global(key: &str) -> TalosError {
     TalosError::InvalidOperation(format!(
-        "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu, core.editor, history.record_offset)"
+        "unsupported config key '{key}' (supported: user.name, user.email, compute.gpu, compute.backend, core.editor, history.record_offset)"
     ))
 }
 

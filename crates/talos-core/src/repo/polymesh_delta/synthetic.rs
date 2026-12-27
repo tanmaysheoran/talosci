@@ -78,7 +78,7 @@ impl TalosRepo {
                 &patch_path,
                 None,
                 scratch.path(),
-                self.chunks.gpu,
+                self.chunks.cuda_preference(),
             )
             .is_err()
             {

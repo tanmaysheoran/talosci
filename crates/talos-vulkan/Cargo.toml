@@ -1,0 +1,19 @@
+[package]
+name = "talos-vulkan"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[lib]
+name = "talos_vulkan"
+crate-type = ["cdylib"]
+
+[dependencies]
+bytemuck = "1.25"
+pollster = "0.4"
+wgpu = { version = "27", default-features = false, features = ["std", "vulkan", "wgsl"] }

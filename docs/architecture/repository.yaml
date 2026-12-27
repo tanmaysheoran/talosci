@@ -2,6 +2,11 @@ schema_version: 1
 subsystem: repository
 purpose: Open a Talos repository and coordinate its typed services.
 invariants:
+- Resolve compute.backend independently of compute.gpu. Both inherit per-user defaults; an absent backend
+  dispatches as CUDA without writing a key. Parse only CUDA or Vulkan case-insensitively and store lowercase.
+  open_stores and successful settings writes resolve both values. A handle-local permission override survives
+  unrelated writes. Under the repository writer lock, configure_mesh preserves the backend; configure_mesh_backend
+  saves both preferences and codec flags together, with None clearing the backend override.
 - codec.adaptive is a repository preference of auto, true or false. Unset reads as auto and is not listed. An
   explicit value is kept and listed, so an opt-out outlives new defaults. The preference is not shared with
   clones and does not change which layouts a client may restore.
@@ -35,6 +40,9 @@ modules:
   - name: TalosRepo::effective_author
     visibility: public
     purpose: Resolve commit attribution from TALOS_AUTHOR, merged user config, legacy default_author, and USER.
+  - name: TalosRepo::configure_mesh_backend
+    visibility: public
+    purpose: Persist project mesh and backend choices in a single locked operation.
   - name: TalosRepo::config_set
     visibility: public
     purpose: Validate and atomically persist a local or global configuration setting and refresh GPU preference.
@@ -77,6 +85,9 @@ modules:
     - Only explicit partial-transfer promises or lazy-only history reachable from a configured, permitted legacy tracking remote can defer a missing chunk. Staging, hydrated worktrees, and newly introduced local lazy artifacts require their bytes even when a remote contains the history.
     - A symbolic HEAD must name a valid local branch. A primary HEAD without any local branch or recorded HEAD movement may be unborn, including during bundle validation before refs are published.
 tests:
+- path: crates/talos-core/src/repo/config/tests.rs
+  scenarios:
+  - Reject invalid backends; test TOML round trips, per-key precedence, command-only permission and legacy settings writes.
 - path: crates/talos-core/tests/vcs_integration.rs
 - path: tests/test_cli_workspace_regressions.py
 - path: tests/integration/test_interchange_cli.py
@@ -90,6 +101,7 @@ tests:
   scenarios:
   - Exercise raw verification under a scratch limit, topology against a read-only store, scratch failure cleanup, protected worktrees and partial-transfer promises.
 sources:
+  crates/talos-core/src/repo/config/compute.rs: Validate backend names and serialize only explicitly configured compute preferences.
   tests/integration/test_mesh_scratch.py: Exercise raw verification under a scratch limit, topology against a read-only store, scratch failure cleanup, protected worktrees and partial-transfer promises.
   crates/talos-core/src/error.rs: Define recoverable repository, storage, merge and transport error variants.
   crates/talos-core/src/lib.rs: Export repository, storage, index and solver-independent codec APIs.

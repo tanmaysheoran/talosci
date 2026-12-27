@@ -12,7 +12,7 @@ import typer
 
 PACKAGE = __name__.rpartition(".")[0]
 COMMANDS = {
-    "application": ("version", "gpu"),
+    "application": ("version", "help", "gpu"),
     "audit": ("lineage", "gc"),
     "changes": ("unstage", "restore", "reset", "rm", "mv", "show", "stash"),
     "history": ("commit", "log", "diff", "merge", "resolve"),

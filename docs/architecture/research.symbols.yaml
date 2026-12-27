@@ -31,21 +31,24 @@ modules:
   research/benchmarks/geometry.py: {"symbols": ["file_info", "main", "measure", "run", "sha256", "stored_files", "trial"]}
   research/benchmarks/gpu_grouping/colab.sh: {"symbols": ["cleanup"]}
   research/benchmarks/gpu_grouping/drivaer.py: {"symbols": ["binary_list", "component", "deflectors", "export", "export.vertex", "extract", "fetch", "prepare", "prepare.prepare_mesh", "sha", "triangle", "vehicle"]}
+  research/benchmarks/gpu_grouping/publication.py: {"symbols": ["grouping_rows", "history_rows", "load_report", "main", "ranked_medians", "ranked_session_rows", "require_cases"]}
   research/benchmarks/gpu_grouping/rank.cu: {"symbols": ["distinct", "gather", "interleave", "invert", "morton", "ordered", "packed", "rank_mesh_v1", "rotate_faces", "spread", "~Arena"]}
   research/benchmarks/gpu_grouping/remote.py: {"symbols": ["benchmark", "compile_cuda", "fetch", "history_inputs", "timed_process"]}
   research/benchmarks/gpu_grouping/src/codec.rs: {"symbols": ["Cell", "Oracle", "Oracle::new", "Oracle::verify", "Payload", "assemble", "compress", "compress_chunk", "encode", "present"]}
-  research/benchmarks/gpu_grouping/src/device.rs: {"symbols": ["Batch", "Batch<'a>::execute", "Batch<'a>::new", "Batch<'a>::replace_input", "Gpu", "Gpu::open", "Transfer"]}
+  research/benchmarks/gpu_grouping/src/device.rs: {"symbols": ["Batch", "Batch<'a>::execute", "Batch<'a>::new", "Batch<'a>::replace_input", "Gpu", "Gpu::open", "Gpu::try_open", "Transfer"]}
   research/benchmarks/gpu_grouping/src/grouping.rs: {"symbols": ["check_ranks", "cpu_index", "prefix", "refine", "unpack"]}
   research/benchmarks/gpu_grouping/src/history.rs: {"symbols": ["Frame", "Frame::new", "Frame::size", "History", "History::advance", "History::frames", "History::stage", "Revision", "raw_control", "tests", "tests::non_binary_source_uses_raw_chunks", "tests::repeats_do_not_prime_other_trials_or_charge_a_revert"]}
+  research/benchmarks/gpu_grouping/src/lib.rs: {"symbols": ["device", "rank_vulkan", "ranked", "talos_stl_vulkan_v1", "tests", "tests::software_ranking_matches_cpu_across_workgroups"]}
   research/benchmarks/gpu_grouping/src/main.rs: {"symbols": ["codec", "device", "grouping", "history", "main", "pipeline", "rank_cells", "rank_study", "rank_vulkan", "ranked", "stream"]}
   research/benchmarks/gpu_grouping/src/pipeline.rs: {"symbols": ["edges", "ms", "preflight", "run", "shuffled_mesh", "tests", "tests::exact_ties_and_codec", "tests::shuffled_geometry", "trial"]}
   research/benchmarks/gpu_grouping/src/rank_cells.rs: {"symbols": ["Bitmap", "Bitmap::cell", "Bitmap::new", "View", "View<'_>::anchor", "View<'_>::encode", "View<'_>::geometry_hash", "View<'_>::id", "View<'_>::ranges", "geometry", "scatter"]}
   research/benchmarks/gpu_grouping/src/rank_study.rs: {"symbols": ["check", "histories", "ms", "run", "study", "tests", "tests::distinct_vertices_and_partial_bitmap_words", "tests::history_restores_new_and_reused_frames", "tests::ranked_matches_original_cells"]}
-  research/benchmarks/gpu_grouping/src/rank_vulkan.rs: {"symbols": ["Vulkan", "Vulkan::buffer", "Vulkan::compute", "Vulkan::dispatch", "Vulkan::open", "Vulkan::sort", "Vulkan::submit"]}
+  research/benchmarks/gpu_grouping/src/rank_vulkan.rs: {"symbols": ["Vulkan", "Vulkan::buffer", "Vulkan::compute", "Vulkan::dispatch", "Vulkan::open", "Vulkan::rank", "Vulkan::sort", "Vulkan::submit", "Vulkan::try_open"]}
   research/benchmarks/gpu_grouping/src/ranked.rs: {"symbols": ["Cuda", "Cuda::compute", "Cuda::open", "Rank", "Ranks", "Ranks::cpu", "Ranks::verify", "Vertex", "corners", "pack", "tests", "tests::packed_ranks_preserve_all_63_bits"]}
   research/benchmarks/gpu_grouping/src/stream.rs: {"symbols": ["Dispatch", "Input", "Input::wing", "Output", "dispatch", "finish", "measure", "run", "verify"]}
   research/benchmarks/gpu_grouping/summary.py: {"symbols": ["history_summary", "measurements", "ranked_rows", "ranked_summary", "stream_summary", "summarize", "vehicle_totals"]}
   research/benchmarks/gpu_grouping/test_drivaer.py: {"symbols": ["SurfaceTests", "SurfaceTests.setUp", "SurfaceTests.test_fan_preserves_face_order_and_winding", "SurfaceTests.test_invalid_lists_and_indices", "SurfaceTests.test_pinned_members_only", "binary_list"]}
+  research/benchmarks/gpu_grouping/test_publication.py: {"symbols": ["PublicationTests", "PublicationTests.assert_method_medians", "PublicationTests.test_exports_reject_incomplete_cases_and_trial_sets", "PublicationTests.test_grouping_csv_matches_all_arms", "PublicationTests.test_history_csv_matches_revisions", "PublicationTests.test_history_csv_reproduces_vehicle_totals", "PublicationTests.test_ranked_csv_keeps_both_sessions", "download", "evidence", "warm_trials"]}
   research/benchmarks/gpu_grouping/test_summary.py: {"symbols": ["ReportTests", "ReportTests.setUp", "ReportTests.test_incomplete_or_mislabeled", "ReportTests.test_paired_hardware_trials", "ReportTests.test_ranked_dictionary_and_outputs", "ReportTests.test_stream_cannot_reuse_an_upload", "ReportTests.test_vehicle_history"]}
   research/benchmarks/hosted_pairs/__init__.py: {"symbols": []}
   research/benchmarks/hosted_pairs/history.py: {"symbols": ["Team", "Team.__init__", "Team._reply", "Team._stop", "Team.ask", "_check_tips", "_environment", "compare", "main"]}
@@ -102,6 +105,9 @@ modules:
   site/research/codecs/study.js: {"symbols": ["CODECS", "MUTATIONS", "codecGroup", "mutationGroup", "renderCodec", "renderMutation"]}
   site/research/compare.css: {"symbols": []}
   site/research/compare.js: {"symbols": ["bytes", "labelCosts", "meter", "plot", "plotRates", "size", "storageRow"]}
+  site/research/gpu-stl/index.html: {"symbols": []}
+  site/research/gpu-stl/study.css: {"symbols": []}
+  site/research/gpu-stl/study.js: {"symbols": ["historyExplorer", "historyExplorer.update", "methods", "parts", "revisionLabel", "showRevision", "showRevision.ms", "showRevision.number"]}
   site/research/index.html: {"symbols": []}
   site/research/listing.css: {"symbols": []}
   site/research/lossless-ugrid/index.html: {"symbols": []}

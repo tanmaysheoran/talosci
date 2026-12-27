@@ -12,6 +12,7 @@ pub mod meta;
 pub mod normals;
 pub mod ord;
 pub mod preview;
+mod ranked;
 pub mod segment;
 pub mod stl;
 pub(crate) mod ugrid;

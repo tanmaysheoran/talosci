@@ -215,19 +215,49 @@ def test_project_mesh_settings_persist_and_inherit(fixture_plugin, tmp_path, mon
         repo.config_set("compute.gpu", "true", global_=True)
         path = "/api/repos/mesh-car/settings/compute"
         assert client.get(path).json() == {
-            "gpu": None, "machine_gpu": True, "ugrid": False, "polymesh_delta": False,
+            "gpu": None, "machine_gpu": True, "backend": None, "machine_backend": "cuda",
+            "ugrid": False, "polymesh_delta": False,
         }
-        settings = {"gpu": False, "ugrid": True, "polymesh_delta": True}
-        assert client.put(path, json=settings, headers=WRITE_HEADERS).status_code == 200
-        assert client.get(path).json() == {**settings, "machine_gpu": True}
+        settings = {"gpu": False, "ugrid": True, "polymesh_delta": True, "backend": "vulkan"}
+        saved = client.put(path, json=settings, headers=WRITE_HEADERS)
+        assert saved.status_code == 200, saved.text
+        assert saved.json() == {**settings, "machine_gpu": True, "machine_backend": "cuda"}
+        assert TalosRepository.open(repo_dir).local_gpu_backend() == "vulkan"
+        assert repo.config_get("compute.backend") == "vulkan"
         assert repo.config_get("compute.gpu") == "false"
         assert repo.config_get("codec.polymesh_delta") == "true"
+
+        legacy = {"gpu": True, "ugrid": False, "polymesh_delta": False}
+        saved = client.put(path, json=legacy, headers=WRITE_HEADERS)
+        assert saved.status_code == 200, saved.text
+        assert saved.json() == {
+            **legacy, "backend": "vulkan", "machine_gpu": True, "machine_backend": "cuda",
+        }
+        repo.configure_mesh(gpu=False, ugrid=True, polymesh_delta=True)
+        assert client.get(path).json() == {**settings, "machine_gpu": True, "machine_backend": "cuda"}
+
         invalid = settings | {"gpu": "some-library.so"}
         assert client.put(path, json=invalid, headers=WRITE_HEADERS).status_code == 422
-        settings["gpu"] = None
-        assert client.put(path, json=settings, headers=WRITE_HEADERS).status_code == 200
+        for backend in ("VULKAN", "auto", "some-library.so", False):
+            invalid = legacy | {"backend": backend}
+            assert client.put(path, json=invalid, headers=WRITE_HEADERS).status_code == 422
+        assert client.get(path).json() == {**settings, "machine_gpu": True, "machine_backend": "cuda"}
+
+        repo.config_set("compute.backend", "vulkan", global_=True)
+        saved = client.put(path, json=settings | {"backend": "cuda"}, headers=WRITE_HEADERS)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["backend"] == "cuda"
+        assert saved.json()["machine_backend"] == "vulkan"
+        assert repo.config_get("compute.backend") == "cuda"
+        inherited = settings | {"gpu": None, "backend": None}
+        saved = client.put(path, json=inherited, headers=WRITE_HEADERS)
+        assert saved.status_code == 200, saved.text
+        assert saved.json() == {**inherited, "machine_gpu": True, "machine_backend": "vulkan"}
+        assert repo.config_get("compute.backend") == "vulkan"
         assert repo.config_get("compute.gpu") == "true"
-        assert TalosRepository.open(repo_dir).local_gpu_preference() is None
+        reloaded = TalosRepository.open(repo_dir)
+        assert reloaded.local_gpu_preference() is None
+        assert reloaded.local_gpu_backend() is None
 
 
 def test_storage_gc_protects_open_pr_snapshots_and_prunes_runs(

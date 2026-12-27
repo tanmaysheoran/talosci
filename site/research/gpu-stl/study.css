@@ -1,0 +1,47 @@
+.article h1 { letter-spacing: -.04em; }
+.article .intro { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
+.flow { max-width: 590px; }
+.prose .flow { margin-inline: auto; }
+.prose figure img { cursor: pointer; }
+.prose figure a { display: block; }
+.article table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 16px; }
+.article caption { text-align: left; font-size: 15px; padding-bottom: 12px; }
+.article th, .article td { padding: 12px 0; text-align: right; border-bottom: 1px solid var(--line); }
+.article th { font-weight: 500; }
+.article th:first-child { text-align: left; }
+.cars { margin: 28px 0; }
+.cars thead, .cars tr:last-child { border-bottom: 1px solid var(--line-strong); }
+.explorer { margin-top: 56px; }
+.explorer .columns { margin-top: 28px; }
+.explorer label { font-weight: 500; display: block; color: var(--ink); }
+.explorer select { width: 100%; margin: 10px 0 22px; }
+.explorer p { font-size: 17px; }
+.explorer small { max-width: 44ch; }
+#method-times th { width: 124px; }
+#method-times td { font: 16px var(--mono); }
+#method-times td > span { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 94px; }
+#method-times i { background: #536681; height: 15px; }
+#method-times .cpu_rank { background: var(--good); }
+#method-times .cuda { background: #b6460c; }
+#method-times .vulkan { background: var(--accent); }
+@media (max-width: 860px) {
+  .article .intro { grid-template-columns: minmax(0, 1fr); }
+  .article .intro figure { max-width: 590px; }
+}
+@media (max-width: 540px) {
+  .article .cars { font-size: 14px; line-height: 1.35; }
+  .cars th { max-width: 11ch; }
+  .cars th:nth-child(2) { max-width: 7ch; }
+  #method-times th { width: 105px; }
+  #method-times td > span { grid-template-columns: minmax(0, 1fr) 78px; }
+  #method-times th, #method-times td { font-size: 14px; }
+  .explorer select { padding-inline: 6px; }
+}
+@media print {
+  .explorer, .paper-links { display: none; }
+  .article .intro { display: block; }
+  .intro img { max-height: 78mm; object-fit: contain; }
+  .prose img { max-height: 95mm; object-fit: contain; }
+  .prose h2 { margin-top: 28px; break-after: avoid; }
+  .article table { break-inside: avoid; }
+}

@@ -286,7 +286,7 @@ impl PolyMeshDecoder {
                 &patch_path,
                 &decoded,
                 None,
-                source.gpu_preference(),
+                source.cuda_preference(),
             )?;
             timing.lap("restore.topology");
             fs::rename(base_dir.join("points"), scratch.path().join(BASE_POINTS))?;
@@ -304,7 +304,12 @@ impl PolyMeshDecoder {
             Ok(result)
         } else {
             let base_points = cached_points.unwrap_or_else(|| base_dir.join("points"));
-            points::decode_with_gpu(&base_points, &patch_path, &decoded, source.gpu_preference())?;
+            points::decode_with_gpu(
+                &base_points,
+                &patch_path,
+                &decoded,
+                source.cuda_preference(),
+            )?;
             timing.lap("restore.points");
             inputs.close()?;
             timing.lap("restore.clean_inputs");

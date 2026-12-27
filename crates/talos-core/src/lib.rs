@@ -15,6 +15,7 @@ pub mod diff;
 pub mod error;
 pub mod formats;
 pub mod geom;
+pub mod gpu;
 pub mod index;
 pub mod mesh;
 pub mod objects;

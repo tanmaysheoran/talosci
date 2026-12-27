@@ -25,6 +25,6 @@ LapSim can also run independently with built-in circuits or imported XY, GPS, GP
 
 ## Where does the solver run?
 
-A local workstation can run the pipeline. A hosted Workbench can dispatch jobs to connected remote workers. A Docker executor runs containerized work, while a Slurm executor submits to a cluster with its own scheduler and runtime. These are separate from the CUDA kernels that encode files. Turning on GPU storage does not change the CFD solver.
+A local workstation can run the pipeline. A hosted Workbench can dispatch jobs to connected remote workers. A Docker executor runs containerized work, while a Slurm executor submits to a cluster with its own scheduler and runtime. Storage plugins can use CUDA or Vulkan on the host encoding files. Turning on GPU storage does not change the CFD solver.
 
 <span class="source-note">python/talos_ci/{plugins,worker_agent}.py · talosci-motorsports: python/talos_motorsport/ · talosci-openfoam: python/talos_openfoam/ · talosci-lapsim: crates/talos-lapsim/src/solver.rs</span>

@@ -1,4 +1,10 @@
-# CUDA Acceleration for Lossless OpenFOAM Mesh Versioning
+# What should the GPU send back?
+
+Tanmay Sheoran · 28 December 2026 · [Full paper](https://lackofabetter.work/technical-papers/gpu-stl/) · [Interactive timings](https://talosci.com/research/gpu-stl/) · [STL benchmark and recorded trials](benchmarks/gpu_grouping/README.md)
+
+The [STL revision experiment](benchmarks/gpu_grouping/README.md#revision-histories) compares four CPU paths, CUDA and Vulkan. It starts with surface files in memory. The OpenFOAM experiment below measures repository operations on volume meshes.
+
+## CUDA Acceleration for Lossless OpenFOAM Mesh Versioning
 
 Tanmay Sheoran · 19 December 2026 · Technical paper v6 · [Full paper](https://lackofabetter.work/technical-papers/openfoam-cuda/) · [Interactive timings](https://talosci.com/research/openfoam-cuda/) · [Release](https://github.com/tanmaysheoran/talosci/releases/tag/research-v6)
 

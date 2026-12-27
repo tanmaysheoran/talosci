@@ -36,7 +36,7 @@ STL and STEP storage are on by default. UGRID, OpenFOAM deltas and adaptive stor
 - [AFLR3 · UGRID](/handbook/ugrid/)
 - [OpenFOAM · polyMesh](/handbook/foam/)
 - [Adaptive storage](/handbook/raw/#let-file-structure-guide-the-cuts)
-- [CPU & CUDA](/handbook/compute/)
+- [CPU, CUDA and Vulkan](/handbook/compute/)
 
 ## Geometry is not the same as bytes
 

@@ -14,7 +14,18 @@ gpu_grouping:
   ranked_shader: ../../research/benchmarks/gpu_grouping/src/rank.wgsl
   cub: ../../research/benchmarks/gpu_grouping/rank.cu
   scope: Isolated CUDA/CUB and wgpu Vulkan study of STL canonical order, transfer cost and CPU compression.
-    The base workspace, CUDA plugins, storage formats and production dispatch do not depend on this crate.
+    The benchmark runs independently. Optional plugins share its rank.cu and rank_vulkan.rs paths.
+    No wgpu or CUDA toolkit dependency is part of the base installation.
+  publication:
+    article: ../../site/research/gpu-stl/index.html
+    paper: ../../site/research/gpu-stl/paper.pdf
+    author_edition: https://lackofabetter.work/technical-papers/gpu-stl/
+    exporter: ../../research/benchmarks/gpu_grouping/publication.py
+    scope: Use 11130b3 for the study. State the forced cell codec, warm in-memory scope, allocation boundaries,
+      paired CPU controls and six separate histories per vehicle. The older volume projection illustrates 2b;
+      its orange points identify unmatched positions, not encoding performance or reused STL cells.
+    verification: Export grouping.csv, ranked.csv and history.csv from verified trials. Compare both PDF copies,
+      the architecture diagram and timing figures, all 23 selector cases, the static article and direct downloads.
   verification:
   - Compare the original Rayon sort and a CPU index control with two one-upload variants and a resident-input
     control. Keep warmups and adapter setup separate. Each prefix sort returns one mapped range including
@@ -348,6 +359,12 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: research/benchmarks/gpu_grouping/test_publication.py
+  scenarios:
+  - Recompute warm medians and history fields from recorded evidence and reject incomplete inputs.
+- path: research/benchmarks/gpu_grouping/src/lib.rs
+  scenarios:
+  - Explicitly test ranked Vulkan parity on a software adapter with duplicate faces and special coordinate bits.
 - path: research/benchmarks/gpu_grouping/test_drivaer.py
   verifies: Check pinned archive members, selected face ranges, polygon winding and invalid points or truncated lists.
 - path: research/benchmarks/gpu_grouping/src/history.rs
@@ -376,6 +393,12 @@ tests:
   verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
+  site/research/gpu-stl/index.html: Present the comparison, limitations, references, full paper and static data downloads.
+  site/research/gpu-stl/study.css: Lay out the six-method comparison and scale figures for phones and print.
+  site/research/gpu-stl/study.js: Group the history CSV by surface and show median timings, added bytes and cell reuse.
+  research/benchmarks/gpu_grouping/publication.py: Regenerate measured CSV summaries for both editions without running a GPU.
+  research/benchmarks/gpu_grouping/test_publication.py: Verify coverage, warm trial selection, speed controls and frame accounting.
+  research/benchmarks/gpu_grouping/src/lib.rs: Export the hardware-only Vulkan STL ranker as an optional synchronous cdylib.
   research/benchmarks/gpu_grouping/colab.sh: Build a locked standalone binary and run it in an isolated disposable Colab session.
   research/benchmarks/gpu_grouping/drivaer.py: Verify workshop sources and prepare binary surface histories for measurement.
   research/benchmarks/gpu_grouping/test_drivaer.py: Exercise surface extraction and conversion using small private fixtures.
@@ -523,6 +546,11 @@ sources:
     replay.
   tests/test_hosted_pairs.py: Exercise the paired transfer comparisons on small loopback histories.
 safety:
+  research/benchmarks/gpu_grouping/src/lib.rs:
+    talos_stl_vulkan_v1:
+    - The caller provides aligned disjoint live storage. Bound n before viewing the immutable input as n triples of vertices.
+    - Copy only complete checked output arrays to exclusive buffers sized for 3n vertices, n keys, n IDs, a count and four timings.
+      A mutex serializes device calls. The plugin catches unwinds and retains no caller pointers across the ABI.
   research/benchmarks/gpu_grouping/src/ranked.rs:
     Rank:
     - The synchronous C ABI borrows contiguous triples of u32 and receives exclusive buffers sized for three
@@ -560,6 +588,7 @@ design_notes:
     The arena reserves sixteen stride-sized word arrays. Four hold 64-bit key pairs, five hold IDs,
     flags and ranks, six hold input and output vertex triples and one is spare. Drain work before release.
   research/benchmarks/gpu_grouping/src/rank_vulkan.rs:
+  - Reject over-limit vertex and weld bindings before device allocation. Each map waits for its own submission with a bounded timeout. GPU buffers own their data even when readback fails.
   - The weld shader claims a bucket with a nonzero original slot plus one. Compare all three immutable
     raw words on collisions. Linear probing has a load factor at most one half. A separate compact ID
     allocation lets the subsequent stable 24-pass radix sort process only unique vertices. The inverse

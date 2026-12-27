@@ -16,7 +16,11 @@ pub struct Vulkan {
 
 impl Vulkan {
     pub fn open(software: bool) -> Self {
-        let gpu = Gpu::open(software);
+        Self::try_open(software).expect("No suitable Vulkan device for ranking")
+    }
+
+    pub fn try_open(software: bool) -> Option<Self> {
+        let gpu = Gpu::try_open(software)?;
         let device = &gpu.device;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: None,
@@ -45,14 +49,14 @@ impl Vulkan {
                 })
             })
             .collect();
-        Self {
+        Some(Self {
             weld: pipeline("weld"),
             invert: pipeline("invert"),
             rotate: pipeline("rotate_faces"),
             gather: pipeline("gather_faces"),
             gpu,
             shifts,
-        }
+        })
     }
 
     fn buffer(&self, size: u64, usage: Usage) -> Buffer {
@@ -141,25 +145,43 @@ impl Vulkan {
         }
     }
 
-    fn submit(&self, cmd: CommandEncoder, staging: &Buffer) {
-        self.gpu.queue.submit([cmd.finish()]);
+    fn submit(&self, cmd: CommandEncoder, staging: &Buffer) -> Option<()> {
+        let submission = self.gpu.queue.submit([cmd.finish()]);
+        let (send, recv) = std::sync::mpsc::channel();
         staging
             .slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
+            .map_async(wgpu::MapMode::Read, move |status| {
+                let _ = send.send(status);
+            });
         self.gpu
             .device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .unwrap();
+            .poll(wgpu::PollType::Wait {
+                submission_index: Some(submission),
+                timeout: Some(std::time::Duration::from_secs(60)),
+            })
+            .ok()?;
+        recv.try_recv().ok()?.ok()
     }
 
     pub fn compute(&self, mesh: &BinaryStl) -> (Ranks, [f32; 4]) {
-        let n = mesh.triangle_count() as u64;
+        self.rank(&mesh.vertices)
+            .expect("Unsupported vertex or triangle count")
+    }
+
+    pub fn rank(&self, triangles: &[[[u32; 3]; 3]]) -> Option<(Ranks, [f32; 4])> {
+        let n = triangles.len() as u64;
         let device = &self.gpu.device;
-        assert!(n > 0 && 36 * n <= u64::from(device.limits().max_storage_buffer_binding_size));
+        let limit = u64::from(device.limits().max_storage_buffer_binding_size);
+        if !(1..=4_000_000).contains(&n)
+            || 36 * n > limit
+            || 4 * ((6 * n).next_power_of_two() + 1) > limit
+        {
+            return None;
+        }
         let upload = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             usage: Usage::COPY_SRC,
-            contents: bytemuck::cast_slice(&mesh.vertices),
+            contents: bytemuck::cast_slice(triangles),
         });
         let verts = self.buffer(36 * n, Usage::STORAGE | Usage::COPY_DST);
         let keys = self.buffer(36 * n, Usage::STORAGE | Usage::COPY_SRC);
@@ -195,12 +217,14 @@ impl Vulkan {
         );
         cmd.copy_buffer_to_buffer(&table, 0, &counter, 0, 4);
         cmd.write_timestamp(&times, 2);
-        self.submit(cmd, &counter);
+        self.submit(cmd, &counter)?;
         let count = u64::from(bytemuck::pod_read_unaligned::<u32>(
             &counter.slice(..).get_mapped_range(),
         ));
         counter.unmap();
-        assert!((1..=(3 * n).min(1 << 21)).contains(&count));
+        if !(1..=(3 * n).min(1 << 21)).contains(&count) {
+            return None;
+        }
         let ids = self.buffer(4 * count, Usage::STORAGE | Usage::COPY_DST);
         let inverse = self.buffer(12 * n, Usage::STORAGE);
         let face_keys = self.buffer(8 * n, Usage::STORAGE);
@@ -244,7 +268,7 @@ impl Vulkan {
         cmd.write_timestamp(&times, 5);
         cmd.resolve_query_set(&times, 0..6, &resolved, 0);
         cmd.copy_buffer_to_buffer(&resolved, 0, &output, 0, 48);
-        self.submit(cmd, &output);
+        self.submit(cmd, &output)?;
         let data = output.slice(..).get_mapped_range();
         let (stamp, raw) = data.split_at(48);
         let stamp: [u64; 6] = bytemuck::pod_read_unaligned(stamp);
@@ -258,8 +282,8 @@ impl Vulkan {
         drop(data);
         output.unmap();
         let ms = |a: usize, b: usize| {
-            (stamp[b] - stamp[a]) as f32 * self.gpu.queue.get_timestamp_period() / 1e6
+            stamp[b].wrapping_sub(stamp[a]) as f32 * self.gpu.queue.get_timestamp_period() / 1e6
         };
-        (ranks, [ms(0, 1), ms(1, 3), ms(3, 4), ms(4, 5)])
+        Some((ranks, [ms(0, 1), ms(1, 3), ms(3, 4), ms(4, 5)]))
     }
 }

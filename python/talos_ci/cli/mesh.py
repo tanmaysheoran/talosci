@@ -25,7 +25,7 @@ def mesh_inspect(
     target: str = typer.Argument(..., help="Workspace path or content hash."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Inspect storage encoding, cell count, stream sizes, predictor, and fallback reason."""
+    """Show a stored encoding, its available codec details, and any fallback reason."""
     repo = _open_repo()
     rep = repo.mesh_inspect(target)
     if as_json:
@@ -87,7 +87,7 @@ def mesh_verify(
     gpu: bool | None = typer.Option(None, "--gpu/--no-gpu", help=_GPU_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
-    """Decode a stored mesh layout and verify exact content_hash match."""
+    """Decode a stored mesh and check that its content hash matches exactly."""
     repo = _mesh_repo(ctx, gpu)
     rep = repo.mesh_verify(target)
     if as_json:

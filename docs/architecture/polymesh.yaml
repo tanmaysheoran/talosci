@@ -2,6 +2,8 @@ schema_version: 1
 subsystem: polymesh
 purpose: Store reversible OpenFOAM point and connectivity deltas.
 invariants:
+- Selection, synthetic bases, topology planning and delta reconstruction use cuda_preference for every
+  accelerated path. Selecting Vulkan runs these stages on the CPU without loading CUDA or invoking nvcc.
 - Confirm the raw base streams and the patch chunks of a delta before its layout is selected. Cost estimates
   never write or synchronize files in the repository store.
 - Coordinate composition preserves exact XYZ triples and carries non-conflicting framing from stable topology.

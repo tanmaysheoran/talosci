@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="454" viewBox="0 0 840 454" font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+  <title>Warm single-mesh encoding times for the wing</title>
+  <desc>All six methods use the same compressor. Both GPU implementations beat all CPU implementations in the two separate sessions.</desc>
+  <rect x="0" y="0" width="840" height="454" fill="#f9fafc"/>
+  <text x="32" y="51" font-size="30" fill="#172333" font-weight="600" text-anchor="start">Wing encode time · ms</text>
+  <text x="808" y="51" font-size="24" fill="#47576c" font-weight="400" text-anchor="end">Lower is faster</text>
+  <text x="228" y="108" font-size="25" fill="#47576c" font-weight="600" text-anchor="start">First T4 session</text>
+  <text x="32" y="161" font-size="26" fill="#172333" font-weight="400" text-anchor="start">Original CPU</text>
+  <rect x="228" y="140" width="173.4" height="21" fill="#536681"/>
+  <text x="503" y="161" font-size="25" fill="#172333" font-weight="500" text-anchor="end">730.64</text>
+  <text x="32" y="211" font-size="26" fill="#172333" font-weight="400" text-anchor="start">CPU index</text>
+  <rect x="228" y="190" width="170.56" height="21" fill="#536681"/>
+  <text x="503" y="211" font-size="25" fill="#172333" font-weight="500" text-anchor="end">718.64</text>
+  <text x="32" y="261" font-size="26" fill="#172333" font-weight="400" text-anchor="start">CPU scatter</text>
+  <rect x="228" y="240" width="123.84" height="21" fill="#536681"/>
+  <text x="503" y="261" font-size="25" fill="#172333" font-weight="500" text-anchor="end">521.80</text>
+  <text x="32" y="311" font-size="26" fill="#172333" font-weight="600" text-anchor="start">Ranked CPU</text>
+  <rect x="228" y="290" width="100.96" height="21" fill="#116450"/>
+  <text x="503" y="311" font-size="25" fill="#172333" font-weight="500" text-anchor="end">425.41</text>
+  <text x="32" y="361" font-size="26" fill="#172333" font-weight="600" text-anchor="start">CUDA</text>
+  <rect x="228" y="340" width="62.19" height="21" fill="#b6460c"/>
+  <text x="503" y="361" font-size="25" fill="#172333" font-weight="500" text-anchor="end">262.03</text>
+  <text x="32" y="411" font-size="26" fill="#172333" font-weight="600" text-anchor="start">Vulkan</text>
+  <rect x="228" y="390" width="75.5" height="21" fill="#1150c6"/>
+  <text x="503" y="411" font-size="25" fill="#172333" font-weight="500" text-anchor="end">318.12</text>
+  <text x="529" y="108" font-size="25" fill="#47576c" font-weight="600" text-anchor="start">Second T4 session</text>
+  <rect x="529" y="140" width="161.53" height="21" fill="#536681"/>
+  <text x="804" y="161" font-size="25" fill="#172333" font-weight="500" text-anchor="end">680.59</text>
+  <rect x="529" y="190" width="175.92" height="21" fill="#536681"/>
+  <text x="804" y="211" font-size="25" fill="#172333" font-weight="500" text-anchor="end">741.25</text>
+  <rect x="529" y="240" width="114.72" height="21" fill="#536681"/>
+  <text x="804" y="261" font-size="25" fill="#172333" font-weight="500" text-anchor="end">483.35</text>
+  <rect x="529" y="290" width="92.68" height="21" fill="#116450"/>
+  <text x="804" y="311" font-size="25" fill="#172333" font-weight="500" text-anchor="end">390.50</text>
+  <rect x="529" y="340" width="58.75" height="21" fill="#b6460c"/>
+  <text x="804" y="361" font-size="25" fill="#172333" font-weight="500" text-anchor="end">247.52</text>
+  <rect x="529" y="390" width="70.17" height="21" fill="#1150c6"/>
+  <text x="804" y="411" font-size="25" fill="#172333" font-weight="500" text-anchor="end">295.64</text>
+</svg>

@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: cli
 purpose: Parse commands, render human and JSON results and report failures.
 invariants:
+- gpu_status reads effective config, inspects only selected plugin paths and limits --build to embedded CUDA.
+  _mesh_repo measures gpu_usage deltas per command and writes dispatch counts to stderr. Help distinguishes
+  the backend from permission and describes the supported filters, executors, formats and server options.
 - Mesh previews include usable region IDs and structured pages. Explain unavailable mandatory external validation.
 - Resolve installed templates, workers and report formats lazily. Bare repository operations remain offline.
 - The serve and worker start commands require matching pipeline plugins. Worker registration and project
@@ -12,6 +15,19 @@ invariants:
 modules:
 - path: python/talos_ci/cli/application.py
   responsibility: Host the shared Typer app, deferred root group, error and argument handling, JSON helpers, and update notices.
+  functions:
+  - name: command_help
+    visibility: public
+    purpose: Walk the registered command names and render Typer help for the resulting context without invoking its callback.
+  - name: gpu_status
+    visibility: public
+    purpose: Report the effective backend, GPU permission and optional plugin configuration.
+  - name: _show_gpu_plugin
+    visibility: private
+    purpose: Check configured plugin paths without loading native code.
+  - name: _mesh_repo
+    visibility: private
+    purpose: Override permission for one command and report completed work.
   types:
   - name: TalosGroup
     kind: class
@@ -165,6 +181,9 @@ modules:
     visibility: public
     purpose: Clear an active bisect state and release its probe lock.
 tests:
+- path: tests/test_gpu_preferences.py
+  scenarios:
+  - Cover CLI help, machine and project overrides, missing libraries, Vulkan diagnostics and CPU fallback.
 - path: tests/integration/test_unchanged_fetch.py
 - path: tests/test_format_inspection.py
 - path: tests/test_polymesh_merge_cli.py
@@ -175,7 +194,7 @@ tests:
 - path: tests/integration/test_interchange_cli.py
 - path: tests/test_command_startup.py
   scenarios:
-  - Compare deferred help, command ordering, imports, completion and argument handling with eager Typer registration, including custom commands and mapping changes.
+  - Compare talos help and --help for every registered path and check deferred help, command ordering, imports, completion and argument handling with eager Typer registration, including custom commands and mapping changes.
 sources:
   tests/test_command_startup.py: Compare deferred help, command ordering, imports, completion and argument handling with eager Typer registration, including custom commands and mapping changes.
   python/talos_ci/cli/dispatch.py: Map names to module families, preserve registration order and apply version-gated scalar parameter handling.

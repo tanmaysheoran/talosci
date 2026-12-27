@@ -77,7 +77,8 @@ pub fn encode_file<S: ChunkSink + ChunkSource + ?Sized>(
         Err(_) => return fallback_raw(FallbackReason::NotBinaryStl, None),
     };
 
-    match encode_binary_stl_inner(&stl, content_hash, bytes.len(), cfg, sink) {
+    let ranked = ranked::rank(sink, &stl);
+    match encode_binary_stl_inner(&stl, content_hash, bytes.len(), cfg, sink, ranked) {
         Ok(outcome) => Ok(outcome),
         Err(err @ TalosError::MeshCodec(_)) => {
             warn!("mesh-cells-v1 encoder error on {rel_path}, falling back to raw-cdc: {err}");
@@ -96,7 +97,7 @@ pub fn encode_binary_stl<S: ChunkSink + ?Sized>(
 ) -> Result<EncodeOutcome> {
     let raw = stl.to_bytes();
     let content_hash = Hash::of_bytes(&raw);
-    encode_binary_stl_inner(stl, content_hash, raw.len(), cfg, sink)
+    encode_binary_stl_inner(stl, content_hash, raw.len(), cfg, sink, None)
 }
 
 struct EncodedCellBundle {
@@ -117,6 +118,7 @@ fn encode_binary_stl_inner<S: ChunkSink + ?Sized>(
     original_len: usize,
     cfg: &MeshCodecConfig,
     sink: &S,
+    ranked: Option<(Vec<canon::CanonicalTriangle>, ranked::Ranks)>,
 ) -> Result<EncodeOutcome> {
     if stl.declared_count == 0 {
         let raw = stl.to_bytes();
@@ -128,7 +130,10 @@ fn encode_binary_stl_inner<S: ChunkSink + ?Sized>(
         });
     }
 
-    let sorted = canonicalize_and_sort(stl);
+    let (sorted, ranks) = match ranked {
+        Some((sorted, ranks)) => (sorted, Some(ranks)),
+        None => (canonicalize_and_sort(stl), None),
+    };
     let geom_hash = compute_geom_hash(&sorted);
     let predictor = choose_best_predictor(stl);
     let semantic_meta = compute_semantic_meta_from_canonical(&sorted);
@@ -137,56 +142,62 @@ fn encode_binary_stl_inner<S: ChunkSink + ?Sized>(
 
     let bundles: Result<Vec<EncodedCellBundle>> = cell_ranges
         .par_iter()
-        .map(|range| {
-            let cell_tris = &sorted[range.clone()];
-            let geom = encode_cell_geom(cell_tris)?;
+        .map_init(
+            || ranks.as_ref().map(|r| (r, r.bitmap())),
+            |local, range| {
+                let cell_tris = &sorted[range.clone()];
+                let geom = match local {
+                    Some((ranks, bitmap)) => bitmap.cell(ranks, range.clone()),
+                    None => encode_cell_geom(cell_tris)?,
+                };
 
-            let mut rots = Vec::with_capacity(cell_tris.len());
-            let mut normal_residuals = Vec::with_capacity(cell_tris.len());
-            let mut attrs = Vec::with_capacity(cell_tris.len());
-            let mut dests = Vec::with_capacity(cell_tris.len());
-            let mut ord_identity = true;
+                let mut rots = Vec::with_capacity(cell_tris.len());
+                let mut normal_residuals = Vec::with_capacity(cell_tris.len());
+                let mut attrs = Vec::with_capacity(cell_tris.len());
+                let mut dests = Vec::with_capacity(cell_tris.len());
+                let mut ord_identity = true;
 
-            for (local_idx, t) in cell_tris.iter().enumerate() {
-                let canon_idx = (range.start + local_idx) as u32;
-                let fidx = t.file_idx as usize;
-                if t.file_idx != canon_idx {
-                    ord_identity = false;
+                for (local_idx, t) in cell_tris.iter().enumerate() {
+                    let canon_idx = (range.start + local_idx) as u32;
+                    let fidx = t.file_idx as usize;
+                    if t.file_idx != canon_idx {
+                        ord_identity = false;
+                    }
+                    rots.push(t.rot);
+                    let orig_verts = stl.vertices[fidx];
+                    let pred = predict_normal(predictor, orig_verts)?;
+                    let stored = stl.normals[fidx];
+                    normal_residuals.push([
+                        stored[0] ^ pred[0],
+                        stored[1] ^ pred[1],
+                        stored[2] ^ pred[2],
+                    ]);
+                    attrs.push(stl.attrs[fidx]);
+                    dests.push(t.file_idx);
                 }
-                rots.push(t.rot);
-                let orig_verts = stl.vertices[fidx];
-                let pred = predict_normal(predictor, orig_verts)?;
-                let stored = stl.normals[fidx];
-                normal_residuals.push([
-                    stored[0] ^ pred[0],
-                    stored[1] ^ pred[1],
-                    stored[2] ^ pred[2],
-                ]);
-                attrs.push(stl.attrs[fidx]);
-                dests.push(t.file_idx);
-            }
 
-            let aux_data = CellAuxData {
-                rots,
-                normal_residuals,
-                attrs,
-            };
-            let aux_trivial = aux_data.is_trivial();
-            let aux_bytes = encode_aux_section(&aux_data)?;
-            let ord_bytes = encode_ord_section(&dests)?;
+                let aux_data = CellAuxData {
+                    rots,
+                    normal_residuals,
+                    attrs,
+                };
+                let aux_trivial = aux_data.is_trivial();
+                let aux_bytes = encode_aux_section(&aux_data)?;
+                let ord_bytes = encode_ord_section(&dests)?;
 
-            Ok(EncodedCellBundle {
-                geom_bytes: geom.bytes,
-                tri_count: geom.tri_count,
-                vert_count: geom.vert_count,
-                bbox_min: geom.bbox_min,
-                bbox_max: geom.bbox_max,
-                aux_bytes,
-                aux_trivial,
-                ord_bytes,
-                ord_identity,
-            })
-        })
+                Ok(EncodedCellBundle {
+                    geom_bytes: geom.bytes,
+                    tri_count: geom.tri_count,
+                    vert_count: geom.vert_count,
+                    bbox_min: geom.bbox_min,
+                    bbox_max: geom.bbox_max,
+                    aux_bytes,
+                    aux_trivial,
+                    ord_bytes,
+                    ord_identity,
+                })
+            },
+        )
         .collect();
     let bundles = bundles?;
 

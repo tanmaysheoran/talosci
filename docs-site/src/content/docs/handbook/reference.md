@@ -27,7 +27,7 @@ talos audit verify
 
 **Where is it?** — `talos hydrate PATH` materializes a lazy file. `talos remote --help` lists remote options.
 
-**What ran?** — `talos gpu` reports CUDA configuration. Use an explicit `--gpu` request for actual dispatch counts. `talos lineage PATH` explains an output’s dependencies.
+**What ran?** — `talos gpu` reports GPU permission, backend and plugin configuration. Use an explicit `--gpu` request for actual dispatch counts. `talos lineage PATH` explains an output’s dependencies.
 
 **What can I remove?** — `talos gc --dry-run` previews unreachable data before collection.
 

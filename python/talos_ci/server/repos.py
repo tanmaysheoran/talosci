@@ -3,7 +3,7 @@
 import shutil
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -209,12 +209,15 @@ class MeshSettings(BaseModel, extra="forbid", strict=True):
     gpu: bool | None
     ugrid: bool
     polymesh_delta: bool
+    backend: Literal["cuda", "vulkan"] | None = None
 
 
-def _mesh_settings(repository: TalosRepository) -> dict[str, bool | None]:
+def _mesh_settings(repository: TalosRepository) -> dict[str, bool | str | None]:
     return {
         "gpu": repository.local_gpu_preference(),
         "machine_gpu": repository.config_get("compute.gpu", global_only=True) == "true",
+        "backend": repository.local_gpu_backend(),
+        "machine_backend": repository.config_get("compute.backend", global_only=True) or "cuda",
         "ugrid": repository.config_get("codec.ugrid") == "true",
         "polymesh_delta": repository.config_get("codec.polymesh_delta") == "true",
     }
@@ -223,7 +226,7 @@ def _mesh_settings(repository: TalosRepository) -> dict[str, bool | None]:
 @router.get("/settings/compute")
 def get_mesh_settings(
     repo: str, repository: Repository, request: Request, user: CurrentUser
-) -> dict[str, bool | None]:
+) -> dict[str, bool | str | None]:
     require_repo_role(request, user, repo, "admin")
     return _mesh_settings(repository)
 
@@ -231,10 +234,14 @@ def get_mesh_settings(
 @router.put("/settings/compute")
 def save_mesh_settings(
     repo: str, body: MeshSettings, repository: Repository, request: Request, user: CurrentUser
-) -> dict[str, bool | None]:
+) -> dict[str, bool | str | None]:
     require_repo_role(request, user, repo, "admin")
     with repo_lock(repository):
-        repository.configure_mesh(**body.model_dump())
+        settings = body.model_dump(exclude_unset=True)
+        if "backend" in settings:
+            repository.configure_mesh_backend(**settings)
+        else:
+            repository.configure_mesh(**settings)
         return _mesh_settings(repository)
 
 

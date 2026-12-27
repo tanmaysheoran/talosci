@@ -27,4 +27,4 @@ If you already know the basics:
 
 - [CFD & 3D modelling guides](/modelling/) for model files, geometry review, OpenFOAM and lap-time workflows.
 - [Software development guides](/development/) for setting up the codebase and extending it.
-- [Engineering handbook](/handbook/) for how storage, codecs, CUDA and caching work underneath.
+- [Engineering handbook](/handbook/) for how storage, codecs, GPU acceleration and caching work underneath.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::repo::config::GpuBackend;
 
 impl TalosRepo {
     pub(in crate::repo) fn live_config(&self) -> RepoConfig {
@@ -62,58 +63,80 @@ impl TalosRepo {
 
     /// Override the preference for this handle only. Never affects other projects.
     pub fn set_gpu_preference(&mut self, gpu: bool) {
-        self.chunks.gpu = Some(gpu);
+        self.chunks.gpu_override = Some(gpu);
     }
 
     /// Save the project's mesh settings together using the normal atomic config write.
     pub fn configure_mesh(&mut self, gpu: Option<bool>, ugrid: bool, polymesh: bool) -> Result<()> {
+        self.configure_mesh_settings(gpu, ugrid, polymesh, None)
+    }
+
+    /// Save the project's mesh settings together. An absent backend inherits the machine setting.
+    pub fn configure_mesh_backend(
+        &mut self,
+        gpu: Option<bool>,
+        ugrid: bool,
+        polymesh: bool,
+        backend: Option<GpuBackend>,
+    ) -> Result<()> {
+        self.configure_mesh_settings(gpu, ugrid, polymesh, Some(backend))
+    }
+
+    fn configure_mesh_settings(
+        &mut self,
+        gpu: Option<bool>,
+        ugrid: bool,
+        polymesh: bool,
+        backend_update: Option<Option<GpuBackend>>,
+    ) -> Result<()> {
+        self.mutate_local_config(|config| {
+            config.compute.gpu = gpu;
+            config.codec.ugrid = ugrid;
+            config.codec.polymesh_delta = polymesh;
+            if let Some(backend) = backend_update {
+                config.compute.backend = backend;
+            }
+            Ok(())
+        })
+    }
+
+    fn mutate_local_config<T>(
+        &mut self,
+        edit: impl FnOnce(&mut RepoConfig) -> Result<T>,
+    ) -> Result<T> {
         let _guard = self.write_lock()?;
         let mut config = self.live_config();
-        config.compute.gpu = gpu;
-        config.codec.ugrid = ugrid;
-        config.codec.polymesh_delta = polymesh;
+        let out = edit(&mut config)?;
         config.save(&self.common_dir.join(CONFIG_FILE))?;
-        self.chunks.gpu = config.gpu_preference();
+        (self.chunks.gpu, self.chunks.backend) =
+            config.compute_preferences(&GlobalConfig::load().unwrap_or_default());
         self.config = config;
-        Ok(())
+        Ok(out)
     }
 
     fn mutate_config<T>(
         &mut self,
-        key: &str,
         global: bool,
         edit_global: impl FnOnce(&mut GlobalConfig) -> Result<T>,
         edit_local: impl FnOnce(&mut RepoConfig) -> Result<T>,
     ) -> Result<T> {
-        let out = if global {
+        if global {
             let mut g = GlobalConfig::load()?;
             let out = edit_global(&mut g)?;
             g.save()?;
-            out
+            (self.chunks.gpu, self.chunks.backend) = self.live_config().compute_preferences(&g);
+            Ok(out)
         } else {
-            let _guard = self.write_lock()?;
-            self.config = self.live_config();
-            let out = edit_local(&mut self.config)?;
-            self.config.save(&self.common_dir.join(CONFIG_FILE))?;
-            out
-        };
-        if key == "compute.gpu" {
-            self.chunks.gpu = self.config.gpu_preference();
+            self.mutate_local_config(edit_local)
         }
-        Ok(out)
     }
 
     pub fn config_set(&mut self, key: &str, value: &str, global: bool) -> Result<()> {
-        self.mutate_config(
-            key,
-            global,
-            |g| g.set_key(key, value),
-            |c| c.set_key(key, value),
-        )
+        self.mutate_config(global, |g| g.set_key(key, value), |c| c.set_key(key, value))
     }
 
     pub fn config_unset(&mut self, key: &str, global: bool) -> Result<bool> {
-        self.mutate_config(key, global, |g| g.unset_key(key), |c| c.unset_key(key))
+        self.mutate_config(global, |g| g.unset_key(key), |c| c.unset_key(key))
     }
 
     pub fn config_list(&self, global_only: bool) -> Result<BTreeMap<String, String>> {
@@ -122,6 +145,7 @@ impl TalosRepo {
         let local = (!global_only).then(|| self.live_config());
         for key in [
             "compute.gpu",
+            "compute.backend",
             "user.name",
             "user.email",
             "core.editor",

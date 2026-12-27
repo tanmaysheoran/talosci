@@ -180,3 +180,30 @@ test("admin can run storage GC and confirmed immediate prune from settings", asy
   await confirmDialog.getByRole("button", { name: /Prune|Confirm|Delete/i }).click();
   await expect(page.locator(".form-notice")).toContainText(/GC reclaimed/i);
 });
+
+test("admin can set and inherit the mesh GPU backend independently of GPU use", async ({ page }) => {
+  await signIn(page);
+  const project = await createProject(page);
+  await page.goto(`${server}/${project}/settings`);
+
+  const hardware = page.getByRole("combobox", { name: "Hardware for adding and restoring meshes" });
+  const backend = page.getByRole("combobox", { name: "GPU backend", exact: true });
+  const save = page.getByRole("button", { name: "Save mesh settings" });
+  await expect(backend).toHaveValue("inherit");
+  await expect(backend.locator('option[value="inherit"]')).toHaveText(/Machine default \((CUDA|Vulkan)\)/);
+  await hardware.selectOption("false");
+  await backend.selectOption({ label: "Vulkan" });
+  await save.click();
+  await expect(page.getByText("Mesh settings saved.")).toBeVisible();
+
+  await page.reload();
+  await expect(hardware).toHaveValue("false");
+  await expect(backend).toHaveValue("vulkan");
+  await backend.selectOption("inherit");
+  await save.click();
+  await expect(page.getByText("Mesh settings saved.")).toBeVisible();
+
+  await page.reload();
+  await expect(backend).toHaveValue("inherit");
+  await expect(hardware).toHaveValue("false");
+});

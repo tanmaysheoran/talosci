@@ -25,6 +25,10 @@ It sorts the triangles, then cuts spatial cells at content-defined boundaries, n
 
 The decoder reverses those transformations and checks the original hash. The default encoder falls back to raw when the uncompressed codec payload isn’t smaller or the trial fails. The viewer reads the surface and any supported face colors without reconstructing the original triangle order.
 
+## Optional GPU ranking
+
+An enabled [CUDA or Vulkan plugin](/handbook/compute/) can sort distinct vertices and return ranked faces. Talos checks every face against its original coordinates and rotation. It numbers the vertices again inside each cell, so a change elsewhere in the file can shift every global rank without changing that cell’s bytes. Read the [paper and diagrams](https://lackofabetter.work/technical-papers/gpu-stl/) or [compare 23 revisions](https://talosci.com/research/gpu-stl/).
+
 ## Inspect a large model
 
 In a live Workbench, **Auto** requests a small preview first and adds detail while you look around. Targets are 50,000, 250,000 and one million triangles, followed by the full surface when it fits. Changing the detail keeps the current camera. **Standard** and **High** stop at the corresponding intermediate targets. Choose **Original** to request all triangles. The server limit is two million triangles per binary preview, and devices can set a lower budget shared between comparison views.

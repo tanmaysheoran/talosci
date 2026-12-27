@@ -9,7 +9,7 @@ from talos_ci.cli import main as entry
 from talos_ci.cli.dispatch import MODULES
 
 INVENTORY = [
-    *("version", "gpu", "lineage", "gc", "unstage", "restore", "reset", "rm"),
+    *("version", "help", "gpu", "lineage", "gc", "unstage", "restore", "reset", "rm"),
     *("mv", "show", "stash", "commit", "log", "diff", "merge", "resolve"),
     *("config", "whoami", "logout", "login", "install", "update", "fsck"),
     *("archive", "branch", "switch", "reflog", "tag", "push", "pull"),
@@ -87,7 +87,7 @@ def test_inventory_and_order():
         assert list(root.commands[name].commands) == children.split()
     assert list(root.commands["server"].commands["user"].commands) == ["add"]
     assert root.commands["remote"].commands["ssh-serve"].hidden
-    assert sum(1 for _ in walk(root)) == 110
+    assert sum(1 for _ in walk(root)) == 111
 
 
 def test_deferred_help_matches_eager_registration(script):
@@ -112,12 +112,13 @@ def walk(command, path):
     b = runner.invoke(plain, [*path, "--help"], prog_name="talos")
     assert a.exit_code == b.exit_code == 0, (path, a.output, b.output)
     assert a.output == b.output, path
+    assert runner.invoke(app, ["help", *path], prog_name="talos").output == a.output, path
     if len(path) < 2:
         assert deferred[" ".join(path)] == b.output, path
     return 1 + sum(walk(c, [*path, n]) for n, c in getattr(command, "commands", {}).items())
 print(walk(root, []))
 """)
-    assert output.strip() == "110"
+    assert output.strip() == "111"
 
 
 @pytest.mark.parametrize(

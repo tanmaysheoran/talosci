@@ -157,14 +157,15 @@ Large archives can take several times longer to restore. Check [what it saves an
 
 ## GPU for storage work
 
-On Linux with an NVIDIA GPU, driver and CUDA Toolkit, the UGRID and OpenFOAM codecs can use CUDA. GPU use is off by default and falls back to the CPU. It never changes what is stored, and it does not affect the CFD solver ([why](/modelling/distributed-compute/#storage-gpu-versus-solver-compute)).
+CUDA supports UGRID and OpenFOAM. Vulkan supports UGRID. Both can rank binary STL vertices with optional plugins. GPU use is off by default and falls back to the CPU. It never changes what is stored, and it does not affect the CFD solver ([why](/modelling/distributed-compute/#storage-gpu-versus-solver-compute)).
 
 ```bash
 talos config --global compute.gpu true   # default for this user on this machine
-talos gpu                                # preference, enabled codecs, nvcc, cached backend
+talos config compute.backend vulkan      # or cuda (default)
+talos gpu                                # inspect settings and plugin paths
 ```
 
-`add`, `checkout`, `hydrate` and `mesh verify` accept `--gpu` or `--no-gpu` for one command. See [CPU & CUDA](/handbook/compute/).
+`add`, `checkout`, `hydrate` and `mesh verify` accept `--gpu` or `--no-gpu` for one command. See [CPU, CUDA and Vulkan](/handbook/compute/).
 
 ## Units, axes and geometry checks
 

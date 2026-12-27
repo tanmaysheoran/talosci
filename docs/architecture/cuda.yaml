@@ -1,7 +1,20 @@
 schema_version: 1
 subsystem: cuda
-purpose: Accelerate eligible reversible transforms through an optional native library.
+purpose: Select optional CUDA and Vulkan libraries for byte-exact mesh transforms.
+vulkan:
+  ugrid: ../../crates/talos-vulkan/Cargo.toml
+  shader: ../../crates/talos-vulkan/src/ugrid.wgsl
+  stl: ../../research/benchmarks/gpu_grouping/src/lib.rs
+  guide: ../../docs-site/src/content/docs/handbook/compute.md
 invariants:
+- Backend choice precedes library lookup. Only CUDA may consult nvcc or TALOS_POLYMESH_CUDA. Existing CUDA
+  overrides still work when permission is unset. A false permission suppresses every plugin. New STL and
+  Vulkan paths require explicit permission and trusted absolute paths set by the process. Do not switch
+  to an unselected backend. Cache library handles separately per operation and backend for process lifetime.
+- The optional Vulkan workspaces have independent lockfiles and select discrete or integrated adapters.
+  Software adapters are only for explicit parity tests. UGRID encodes and decodes fixed-width planes using
+  tile scans in file byte order. It checks connectivity on encode. Failed readback retires the context;
+  any outstanding work owns only plugin buffers. The CPU checks trial blocks and the final restore hash.
 - The embedded sources participate in build cache identity. Only use a trusted library. Each call leases private
   buffers, drains outstanding work before returning and releases the slot. CPU fallback must preserve encoded
   identities and discard partial GPU outputs.
@@ -16,11 +29,11 @@ modules:
     visibility: public
     purpose: Derive the deterministic shared-library path from embedded CUDA kernel source digests.
 - path: crates/talos-core/src/mesh/ugrid/cuda.rs
-  responsibility: Load and invoke the optional CUDA shared library for fixed-width UGRID block shuffle and delta transforms.
+  responsibility: Load and invoke the selected CUDA or Vulkan shared library for fixed-width UGRID block shuffle and delta transforms.
   types:
   - name: Plugin
     kind: struct
-    purpose: Retain the loaded CUDA library handle and typed v1 block-transform entry point safely.
+    purpose: Retain the selected library handle and typed v1 block-transform entry point safely.
     methods:
     - name: call
       visibility: crate
@@ -53,7 +66,18 @@ modules:
       purpose: Decode residual coordinate planes into exclusive output slices after validating predictor bounds.
 tests:
 - path: tests/test_gpu_preferences.py
+  scenarios:
+  - Check rendered help, status, config inheritance, unavailability, command overrides and Vulkan isolation from nvcc.
+  - Load separate STL ABI fixtures and compare accepted and rejected rankings with CPU chunk identities and exact restores.
+- path: crates/talos-vulkan/src/tests.rs
+  scenarios:
+  - Validate ABI requests without a device. Explicit lavapipe tests compare both directions with the CPU oracle for both byte orders.
 sources:
+  crates/talos-core/src/gpu.rs: Load absolute trusted plugin paths and report process-wide successes and rejected calls.
+  crates/talos-vulkan/src/lib.rs: Enforce the synchronous UGRID block ABI and hardware-only adapter policy.
+  crates/talos-vulkan/src/gpu.rs: Manage the Vulkan device, staging buffers, compute pipelines, readback and failure state.
+  crates/talos-vulkan/src/tests.rs: Check admission, invalid requests, device failure, concurrent calls and both transformation directions.
+  crates/talos-vulkan/src/tests/oracle.rs: Preserve the CPU UGRID reference transforms for independent software Vulkan parity checks.
   crates/talos-core/cuda/polymesh.cu: Find nearest point predictors and encode or restore the exact residual
     bit planes.
   crates/talos-core/cuda/quads.cu: Match canonical quadrilateral cycles with collision and ambiguity detection
@@ -67,14 +91,28 @@ sources:
   crates/talos-core/src/polymesh/cuda.rs: Load topology entry points and own concurrent replay contexts for
     connectivity decoding.
   crates/talos-core/src/polymesh/points/cuda.rs: Optional GPU plugin for OpenFOAM point matching and decoding.
-  tests/test_gpu_preferences.py: Check cli fallback and per command override and related cuda behavior.
+  tests/test_gpu_preferences.py: Verify backend preferences, plugin selection, GPU help and CPU retries through the CLI.
 safety:
+  crates/talos-core/src/gpu.rs:
+    load:
+    - Unix constructors may run during eager local loading. Only trusted process-selected absolute files are eligible.
+    - Other platforms require equally trusted native code; the caller retains the handle with the symbol.
+  crates/talos-vulkan/src/lib.rs:
+    talos_ugrid_vulkan_v1:
+    - Forward the caller’s bounded, disjoint live buffers unchanged to run. The library and device outlive all calls.
+    run:
+    - The ABI caller owns both allocations for the duration. Reject invalid dimensions, overlap and address overflow before access.
+    - Read only initialized input within the specified length. Copy to plugin-owned buffers before queue submission.
+    - The destination is exclusive and disjoint from the returned owned vector. Publish exactly one successful block.
+  crates/talos-vulkan/src/tests.rs:
+    Entry:
+    - The fixture checks the same argument widths and return ABI as the loader.
+    call_software:
+    - Keep separate input and output slices live through the synchronous test dispatch and validate output lengths.
   crates/talos-core/src/mesh/ugrid/cuda.rs:
     Entry:
     - The v1 transform borrows separate input and output arrays for one complete block.
     load:
-    - Only trusted shared objects may run initializers during eager Unix loading.
-    - The alternative platform loader also requires a trusted build and persistent handle.
     - Resolve the exact v1 symbol and retain its library with the copied pointer.
     Plugin::call:
     - Validate equal buffer sizes, whole records and width before entering the synchronous block transform.

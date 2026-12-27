@@ -37,7 +37,8 @@ Repository settings override the global default where both exist. For `compute.g
 | `user.name` | `talos config` | Global or repository | Author name recorded in commits |
 | `user.email` | `talos config` | Global or repository | Author email recorded in commits |
 | `history.record_offset` | `talos config` | Global or repository | Record your UTC offset in new commits, on by default |
-| `compute.gpu` | `talos config` | Global or repository | Prefer CUDA for eligible operations when available |
+| `compute.gpu` | `talos config` | Global or repository | Allow GPU processing for eligible operations, off by default |
+| `compute.backend` | `talos config` | Global or repository | Select `cuda` (default) or `vulkan` independently of GPU permission |
 | `codec.ugrid` | `talos config` | Repository | Opt in to `ugrid-v1` for eligible AFLR3 volume meshes |
 | `codec.adaptive` | `talos config` | Repository | Files that get structure-aware storage: `auto` (STEP, the default), `true` (every file) or `false` (none) |
 | `codec.polymesh_delta` | `talos config` | Repository | Opt in to `polymesh-delta-v1` for eligible OpenFOAM meshes |
@@ -70,9 +71,18 @@ In the Workbench, commits, uploads and merges use your browser's offset. Untick 
 
 ## GPU preference and codec switches are separate
 
-`compute.gpu` only controls whether eligible operations may use CUDA when it is available. It does not enable a codec. To use OpenFOAM deltas or UGRID transforms on a repository, enable `codec.polymesh_delta` or `codec.ugrid` as well. If CUDA is unavailable or a stage fails on the device, Talos can fall back to the CPU path, and the same committed data remains readable on CPU-only machines.
+Use `talos config compute.backend vulkan` or `talos config compute.backend cuda` for this project. Use `--global` for the user’s machine default. Run `talos config --unset compute.backend` to inherit again. The equivalent TOML is:
+
+```toml
+[compute]
+gpu = true
+backend = "vulkan"
+```
+
+CUDA supports UGRID and OpenFOAM. Vulkan supports UGRID. Both have optional binary STL ranking libraries. GPU permission leaves the codec switches alone. Missing libraries and unsupported work use the CPU, with no automatic backend switch. See [plugin builds and troubleshooting](/handbook/compute/).
 
 ```bash
+talos config compute.backend cuda
 talos config --global compute.gpu true
 talos config codec.polymesh_delta true
 RAYON_NUM_THREADS=4 talos add --gpu case/constant/polyMesh

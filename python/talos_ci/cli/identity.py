@@ -15,20 +15,28 @@ from .application import _emit_json, _open_repo, app, err_console
 def config_cmd(
     key: str | None = typer.Argument(
         None,
-        help="Identity, core.editor, history.record_offset, gc.retention_days, compute.gpu "
-        "or codec preferences. codec.adaptive takes auto, true or false: auto compares storage costs "
-        "for STEP files, and true does so for every file.",
+        help="Identity, core.editor, history.record_offset, gc.retention_days, compute.gpu, "
+        "compute.backend or codec preferences. codec.adaptive takes auto, true or false: "
+        "auto compares storage costs for STEP files, and true does so for every file.",
     ),
     value: str | None = typer.Argument(None, help="Value to set."),
     global_scope: bool = typer.Option(
-        False, "--global", "-g", help="Read/write global ~/.config/talos/config.toml."
+        False,
+        "--global",
+        "-g",
+        help="Use ~/.config/talos/config.toml or config.toml in TALOS_CONFIG_DIR.",
     ),
     list_all: bool = typer.Option(False, "--list", "-l", help="List configured keys."),
     unset: bool = typer.Option(False, "--unset", help="Remove the key from config."),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON output."),
     repo_path: Path | None = typer.Option(None, "--repo", help="Path to Talos repository."),
 ) -> None:
-    """Manage identity, editor, recovery, GPU and repository codec settings."""
+    """Manage identity, editor, recovery, GPU and repository codec settings.
+
+    Set compute.backend to cuda (default) or vulkan globally or per project.
+    The project value overrides the global value. compute.gpu independently
+    allows GPU use (off by default).
+    """
     from talos_ci.vcs import (
         global_config_get,
         global_config_list,

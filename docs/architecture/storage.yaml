@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: storage
 purpose: Identify immutable bytes, store compressed chunks and encode typed objects.
 invariants:
+- FsChunkStore exposes the resolved backend and handle-local permission through ChunkSource. The adaptive
+  STL Candidate and verification ScratchSource forward the original selection. Every CUDA-only polyMesh
+  reconstruction uses cuda_preference, which disables CUDA under Vulkan even with an environment override.
 - A content hash identifies original bytes independently of encoding. A layout names every dependency needed
   for reconstruction. Keep object serialization stable and verify framed input before storing it. A missing
   dependency is a read failure.

@@ -163,7 +163,12 @@ subsystems:
   cuda:
     document: architecture/cuda.yaml
     inventory: architecture/cuda.symbols.yaml
-    dependencies: []
+    preferences: ../crates/talos-core/src/repo/config/compute.rs
+    dispatch: ../crates/talos-core/src/gpu.rs
+    stl: ../crates/talos-core/src/mesh/ranked.rs
+    vulkan_ugrid: ../crates/talos-vulkan/Cargo.toml
+    handbook: ../docs-site/src/content/docs/handbook/compute.md
+    dependencies: [repository]
   formats:
     document: architecture/formats.yaml
     inventory: architecture/formats.symbols.yaml
@@ -181,6 +186,8 @@ subsystems:
   cli:
     document: architecture/cli.yaml
     inventory: architecture/cli.symbols.yaml
+    help: ../python/talos_ci/cli/application.py
+    reference: ../docs-site/src/content/docs/reference/cli.md
     dependencies:
     - bindings
     - remotes
@@ -221,6 +228,9 @@ subsystems:
   research:
     document: architecture/research.yaml
     inventory: architecture/research.symbols.yaml
+    gpu_paper: ../site/research/gpu-stl/index.html
+    gpu_publication: ../research/benchmarks/gpu_grouping/publication.py
+    vulkan_stl: ../research/benchmarks/gpu_grouping/src/lib.rs
     gpu_grouping: ../research/benchmarks/gpu_grouping/README.md
     gpu_overlap: ../research/benchmarks/gpu_grouping/src/stream.rs
     ranked_stl: ../research/benchmarks/gpu_grouping/src/rank_study.rs
@@ -440,6 +450,8 @@ flows:
   - server
   - workspace
   - repository
+  gpu_backend_selection: [cli, workbench, server, bindings, repository, storage, mesh, polymesh, cuda, research, tooling]
+  gpu_stl_publication: [research, mesh, tooling]
   accelerated_reconstruction:
   - storage
   - polymesh

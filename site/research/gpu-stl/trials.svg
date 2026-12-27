@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="486" viewBox="0 0 840 486" font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+  <title>Six rounds on the same DrivAer surface</title>
+  <desc>CUDA varied from 974 to 1,641 ms. Vulkan ran from 1,071 to 1,114 ms. Lines connect consecutive rounds.</desc>
+  <rect x="0" y="0" width="840" height="486" fill="#f9fafc"/>
+  <text x="32" y="47" font-size="30" fill="#172333" font-weight="600" text-anchor="start">DrivAer 2b · notchback and underbody</text>
+  <text x="34" y="90" font-size="23" fill="#47576c" font-weight="400" text-anchor="start">Time per encode · ms</text>
+  <text x="92" y="409" font-size="23" fill="#47576c" font-weight="400" text-anchor="end">900</text>
+  <path d="M110 401H799" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="92" y="349" font-size="23" fill="#47576c" font-weight="400" text-anchor="end">1100</text>
+  <path d="M110 341H799" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="92" y="289" font-size="23" fill="#47576c" font-weight="400" text-anchor="end">1300</text>
+  <path d="M110 281H799" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="92" y="229" font-size="23" fill="#47576c" font-weight="400" text-anchor="end">1500</text>
+  <path d="M110 221H799" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="92" y="169" font-size="23" fill="#47576c" font-weight="400" text-anchor="end">1700</text>
+  <path d="M110 161H799" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <circle cx="353" cy="83" r="8" fill="#116450"/>
+  <text x="370" y="91" font-size="24" fill="#116450" font-weight="600" text-anchor="start">Ranked CPU</text>
+  <path d="M127 225.15L253 228.82L379 235.76L505 247.08L631 246.55L757 247.13" stroke="#116450" stroke-width="3.5" fill="none"/>
+  <circle cx="127" cy="225.15" r="8" fill="#116450"/>
+  <circle cx="253" cy="228.82" r="8" fill="#116450"/>
+  <circle cx="379" cy="235.76" r="8" fill="#116450"/>
+  <circle cx="505" cy="247.08" r="8" fill="#116450"/>
+  <circle cx="631" cy="246.55" r="8" fill="#116450"/>
+  <circle cx="757" cy="247.13" r="8" fill="#116450"/>
+  <circle cx="552" cy="83" r="8" fill="#b6460c"/>
+  <text x="569" y="91" font-size="24" fill="#b6460c" font-weight="600" text-anchor="start">CUDA</text>
+  <path d="M127 178.78L253 378.91L379 307.97L505 195.35L631 225.6L757 193.88" stroke="#b6460c" stroke-width="3.5" fill="none"/>
+  <circle cx="127" cy="178.78" r="8" fill="#b6460c"/>
+  <circle cx="253" cy="378.91" r="8" fill="#b6460c"/>
+  <circle cx="379" cy="307.97" r="8" fill="#b6460c"/>
+  <circle cx="505" cy="195.35" r="8" fill="#b6460c"/>
+  <circle cx="631" cy="225.6" r="8" fill="#b6460c"/>
+  <circle cx="757" cy="193.88" r="8" fill="#b6460c"/>
+  <circle cx="677" cy="83" r="8" fill="#1150c6"/>
+  <text x="694" y="91" font-size="24" fill="#1150c6" font-weight="600" text-anchor="start">Vulkan</text>
+  <path d="M127 344.69L253 338.59L379 340.73L505 349.69L631 336.66L757 340.35" stroke="#1150c6" stroke-width="3.5" fill="none"/>
+  <circle cx="127" cy="344.69" r="8" fill="#1150c6"/>
+  <circle cx="253" cy="338.59" r="8" fill="#1150c6"/>
+  <circle cx="379" cy="340.73" r="8" fill="#1150c6"/>
+  <circle cx="505" cy="349.69" r="8" fill="#1150c6"/>
+  <circle cx="631" cy="336.66" r="8" fill="#1150c6"/>
+  <circle cx="757" cy="340.35" r="8" fill="#1150c6"/>
+  <text x="94" y="455" font-size="22" fill="#47576c" font-weight="400" text-anchor="end">Round</text>
+  <text x="127" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">1</text>
+  <text x="253" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">2</text>
+  <text x="379" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">3</text>
+  <text x="505" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">4</text>
+  <text x="631" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">5</text>
+  <text x="757" y="455" font-size="24" fill="#172333" font-weight="500" text-anchor="middle">6</text>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="431" viewBox="0 0 840 431" font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+  <title>File order still costs bytes</title>
+  <desc>All 211 cells survive a shuffle but the file still adds 2.934 MB. Reverting to the first version adds no frames.</desc>
+  <rect x="0" y="0" width="840" height="431" fill="#f9fafc"/>
+  <text x="32" y="53" font-size="25" fill="#47576c" font-weight="600" text-anchor="start">Revision</text>
+  <text x="202" y="53" font-size="25" fill="#47576c" font-weight="600" text-anchor="start">New storage · MB</text>
+  <text x="805" y="53" font-size="25" fill="#47576c" font-weight="600" text-anchor="end">Cells reused</text>
+  <path d="M32 76H808" stroke="#cfdae6" stroke-width="2" fill="none"/>
+  <text x="32" y="128" font-size="28" fill="#172333" font-weight="400" text-anchor="start">10°</text>
+  <rect x="202" y="105" width="191.98" height="23" fill="#1150c6"/>
+  <text x="580" y="128" font-size="27" fill="#172333" font-weight="600" text-anchor="end">2.021</text>
+  <text x="803" y="128" font-size="27" fill="#172333" font-weight="500" text-anchor="end">0 / 195</text>
+  <text x="32" y="180" font-size="28" fill="#172333" font-weight="400" text-anchor="start">12°</text>
+  <rect x="202" y="157" width="114.49" height="23" fill="#1150c6"/>
+  <text x="580" y="180" font-size="27" fill="#172333" font-weight="600" text-anchor="end">1.205</text>
+  <text x="803" y="180" font-size="27" fill="#172333" font-weight="500" text-anchor="end">97 / 203</text>
+  <text x="32" y="232" font-size="28" fill="#172333" font-weight="400" text-anchor="start">14°</text>
+  <rect x="202" y="209" width="112.32" height="23" fill="#1150c6"/>
+  <text x="580" y="232" font-size="27" fill="#172333" font-weight="600" text-anchor="end">1.182</text>
+  <text x="803" y="232" font-size="27" fill="#172333" font-weight="500" text-anchor="end">98 / 203</text>
+  <text x="32" y="284" font-size="28" fill="#172333" font-weight="400" text-anchor="start">16°</text>
+  <rect x="202" y="261" width="113.37" height="23" fill="#1150c6"/>
+  <text x="580" y="284" font-size="27" fill="#172333" font-weight="600" text-anchor="end">1.193</text>
+  <text x="803" y="284" font-size="27" fill="#172333" font-weight="500" text-anchor="end">98 / 211</text>
+  <text x="32" y="336" font-size="28" fill="#172333" font-weight="400" text-anchor="start">Shuffle</text>
+  <rect x="202" y="313" width="278.69" height="23" fill="#b6460c"/>
+  <text x="580" y="336" font-size="27" fill="#172333" font-weight="600" text-anchor="end">2.934</text>
+  <text x="803" y="336" font-size="27" fill="#172333" font-weight="500" text-anchor="end">211 / 211</text>
+  <text x="32" y="388" font-size="28" fill="#172333" font-weight="400" text-anchor="start">Revert</text>
+  <rect x="202" y="365" width="0" height="23" fill="#1150c6"/>
+  <text x="580" y="388" font-size="27" fill="#172333" font-weight="600" text-anchor="end">0.000</text>
+  <text x="803" y="388" font-size="27" fill="#172333" font-weight="500" text-anchor="end">195 / 195</text>
+</svg>

@@ -45,6 +45,8 @@ interface StorageStats {
 interface MeshSettings {
   gpu: boolean | null;
   machine_gpu: boolean;
+  backend: "cuda" | "vulkan" | null;
+  machine_backend: "cuda" | "vulkan";
   ugrid: boolean;
   polymesh_delta: boolean;
 }
@@ -65,12 +67,14 @@ function MeshSettingsForm({ repo }: { repo: string }) {
     if (busy || !client.mutate) return;
     const fields = new FormData(event.currentTarget);
     const gpu = fields.get("gpu");
+    const backend = fields.get("backend");
     setBusy(true);
     setFailure("");
     setSaved(false);
     try {
       await client.mutate(repo, "settings/compute", {
         gpu: gpu === "inherit" ? null : gpu === "true",
+        backend: backend === "inherit" ? null : backend,
         ugrid: fields.has("ugrid"),
         polymesh_delta: fields.has("polymesh_delta"),
       }, "PUT");
@@ -102,9 +106,29 @@ function MeshSettingsForm({ repo }: { repo: string }) {
               <option value="false">CPU only</option>
             </select>
           </label>
+          <label className="form-field">
+            <span>GPU backend</span>
+            <select
+              name="backend"
+              className="ref-select form-select"
+              defaultValue={data.backend ?? "inherit"}
+              aria-describedby="mesh-gpu-backend-help"
+              disabled={busy}
+            >
+              <option value="inherit">
+                Machine default ({data.machine_backend === "vulkan" ? "Vulkan" : "CUDA"})
+              </option>
+              <option value="cuda">CUDA</option>
+              <option value="vulkan">Vulkan</option>
+            </select>
+          </label>
+          <p className="gh-page-subtitle" id="mesh-gpu-backend-help">
+            When GPU use is enabled, CUDA supports UGRID and OpenFOAM polyMesh, and Vulkan supports UGRID.
+            Both can use optional binary STL ranking plugins. If the selected backend or plugin is unavailable,
+            or the operation is unsupported, Talos uses the CPU.
+          </p>
           <p className="gh-page-subtitle">
-            Talos uses the NVIDIA GPU on the machine running the operation. If CUDA is unavailable,
-            it uses the CPU. Choose which formats to optimize for new revisions.
+            Choose which formats to optimize for new revisions.
           </p>
           <label className="form-checkbox">
             <input type="checkbox" name="ugrid" defaultChecked={data.ugrid} disabled={busy} />

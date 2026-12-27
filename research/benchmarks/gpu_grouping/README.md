@@ -6,6 +6,15 @@ dictionary across all cells while encoding. They write the existing Talos
 cell format. The experiment leaves Talos installations and stored files
 unchanged.
 
+[Read the paper](https://lackofabetter.work/technical-papers/gpu-stl/) · [Explore the 23 revision tests](https://talosci.com/research/gpu-stl/) · [Download the PDF](https://talosci.com/research/gpu-stl/paper.pdf)
+
+The paper pins the experimental sources at `11130b3`. From the current
+repository root, `python research/benchmarks/gpu_grouping/publication.py`
+regenerates the three public CSVs from recorded trials without a GPU.
+The [optional plugin builds](https://docs.talosci.com/handbook/compute/)
+let the repository encoder use the rankers with its own validation, codec
+gates and storage costs. Time that path separately.
+
 ## Revision histories
 
 [The T4 history run](results/history-t4.json) verified 966 binary encodes

@@ -21,6 +21,10 @@ pub struct Gpu {
 
 impl Gpu {
     pub fn open(software: bool) -> Self {
+        Self::try_open(software).expect("No matching Vulkan device with subgroups and timestamps")
+    }
+
+    pub fn try_open(software: bool) -> Option<Self> {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -42,13 +46,12 @@ impl Gpu {
                     )
                 };
                 allowed && a.features().contains(required)
-            })
-            .expect("No matching Vulkan adapter with subgroups and timestamps");
+            })?;
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             required_features: required,
             ..Default::default()
         }))
-        .unwrap();
+        .ok()?;
         let shader = device.create_shader_module(wgpu::include_wgsl!("group.wgsl"));
         let entries = std::array::from_fn::<_, 7, _>(|i| wgpu::BindGroupLayoutEntry {
             binding: i as u32,
@@ -83,7 +86,7 @@ impl Gpu {
                 cache: None,
             })
         };
-        Self {
+        Some(Self {
             info: adapter.get_info(),
             canonical: pipeline("canonical"),
             histogram: pipeline("histogram"),
@@ -92,7 +95,7 @@ impl Gpu {
             layout,
             device,
             queue,
-        }
+        })
     }
 }
 

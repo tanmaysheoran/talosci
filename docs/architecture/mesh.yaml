@@ -2,6 +2,13 @@ schema_version: 1
 subsystem: mesh
 purpose: Encode and reconstruct STL and UGRID meshes, measure geometry changes, and read static design and solver surfaces.
 invariants:
+- mesh::ranked::rank may run only after ordinary binary STL admission. Require a strictly Morton-ordered
+  dictionary, bounded 21-bit references, a permutation of file indices, least cyclic rotations with ties
+  resolved at zero, original coordinate bits and strictly sorted (face key, file index) pairs. Reject
+  the entire result before writing any chunks on failure and use canonicalize_and_sort on CPU.
+- Bitmap::cell numbers occupied ranks by counting prior set bits in ordered words and resets only touched
+  words between cells. Both paths use cell::encode_indexed and the original segmentation, metadata,
+  presentation streams, layout selection and verification. A global rank is never persisted.
 - Ineligible or unprofitable candidates and codec failures can use raw storage. The adaptive planner
   records candidate_limit for an STL that exhausts its temporary capture budget. Keep the canonical
   metadata when reusing that layout. See docs/spec/mesh-cells-v1.md and docs/architecture/storage.yaml.
@@ -111,6 +118,10 @@ modules:
     visibility: public
     purpose: Build the same preview from standalone binary STL bytes.
 tests:
+- path: crates/talos-core/src/mesh/ranked.rs
+  scenarios:
+  - Reject malformed ranks, file order, rotation ties, dictionary order and out-of-bounds references.
+  - Check byte and bound parity across word and cell boundaries, including non-finite and signed-zero coordinates.
 - path: crates/talos-core/tests/design_mesh/main.rs
   scenarios:
   - Check static placement, endianness, object material overrides, color seams, and malformed or unsupported Blender layouts.
@@ -132,6 +143,7 @@ tests:
   scenarios:
   - Verify every layout representation without repository writes, reject incorrect raw order, length and final hash, and report corrupt topology siblings.
 sources:
+  crates/talos-core/src/mesh/ranked.rs: Validate optional GPU vertex ranks and derive local cell indices with reusable bitmaps.
   crates/talos-core/src/design_mesh/mod.rs: Build indexed provider scenes with disjoint object ranges, color checks, up-axis tags, and bounded JSON serialization.
   crates/talos-core/src/design_mesh/geom.rs: Provide shared matrix math, quaternions, TRS composition, and linear-to-sRGB conversion for native readers.
   crates/talos-core/src/design_mesh/geom/primitives.rs: Generate bounded box, cylinder, cone, sphere, torus, and plane triangle meshes.
@@ -255,6 +267,15 @@ sources:
   crates/talos-core/tests/engineering_formats.rs: Verify classification and round-trip storage across CAD, mesh, and solver file formats.
   crates/talos-core/tests/mesh_golden.rs: Verify historical mesh-cells-v1 golden codec fixtures remain byte-compatible across upgrades.
   crates/talos-core/tests/ugrid.rs: Verify UGRID repository ingestion, checkout reconstruction, and fallback storage paths.
+safety:
+  crates/talos-core/src/mesh/ranked.rs:
+    Rank:
+    - The synchronous ABI accepts exactly three vertices per face, a maximum-size dictionary, n keys, n packed IDs, one count and four durations.
+    Plugin::open:
+    - Resolve only the backend-specific v1 symbol in an explicitly trusted plugin. Retain the library with the pointer.
+    Plugin::compute:
+    - Bound n to four million. Keep disjoint initialized arrays alive through the call and discard partial results.
+      Validate counts before truncation and every index before expanding the output into canonical geometry.
 length_exceptions:
   crates/talos-core/tests/verify_streams.rs: All representation, stream corruption and scratch refusal cases share one fixture for constructing and checking stored layouts.
   crates/talos-core/src/geom/mod.rs: Lazy cell traversal and distance bounds share cached geometry and spatial

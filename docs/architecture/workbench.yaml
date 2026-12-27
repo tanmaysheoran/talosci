@@ -2,6 +2,9 @@ schema_version: 1
 subsystem: workbench
 purpose: Render repository history, review, comparisons, artifacts and run telemetry.
 invariants:
+- RepoSettingsPage exposes independent GPU permission and backend controls to administrators. Render
+  machine defaults separately, serialize inheritance as null, and preserve an explicit choice while GPU
+  use is disabled. web/e2e/hosted.spec.ts saves, reloads and clears the backend with CPU-only selected.
 - Mesh review pages use operation and generation checks and discard obsolete region or preview responses.
   Require a matching pull request and operation. Show retry actions for a prepared snapshot and only
   completion of the receipt after publication. Color triangles by the associated region, keeping original face identifiers separate from display categories.
@@ -365,7 +368,7 @@ sources:
   web/src/pages/ReleaseHistory.tsx: Render sortable release tags and collapsed recovery history for the selected project.
   web/src/pages/RepoAuditPage.tsx: Display per-repository audit receipt chains, verification state, and ATR budgets.
   web/src/pages/RepoBranchesPage.tsx: Load merge state and supply branch operations, tags, locks and recovery sections.
-  web/src/pages/RepoSettingsPage.tsx: Manage branch protection policies, members, mesh codecs, webhooks, and storage GC.
+  web/src/pages/RepoSettingsPage.tsx: Manage branch protection, members, GPU backend, mesh codecs, webhooks and storage GC.
   web/src/pages/RunPage.tsx: Inspect live DAG progress, streaming logs and outputs and mount optional run results.
   web/src/pages/code/AddFileMenu.tsx: Present file creation, upload, and ad-hoc CFD study actions in the repository browser.
   web/src/pages/code/BlobPage.tsx: Show one snapshot file with its viewer, history link and file menu.
