@@ -221,7 +221,9 @@ subsystems:
   research:
     document: architecture/research.yaml
     inventory: architecture/research.symbols.yaml
+    gpu_grouping: ../research/benchmarks/gpu_grouping/README.md
     dependencies:
+    - storage
     - mesh
     - polymesh
     - cli
@@ -438,3 +440,7 @@ flows:
   - storage
   - polymesh
   - cuda
+  stl_grouping_experiment:
+  - research
+  - mesh
+  - storage

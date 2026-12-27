@@ -29,6 +29,15 @@ modules:
   research/benchmarks/formats.py: {"symbols": ["main", "roundtrip", "unpack"]}
   research/benchmarks/full.py: {"symbols": ["inspect", "main"]}
   research/benchmarks/geometry.py: {"symbols": ["file_info", "main", "measure", "run", "sha256", "stored_files", "trial"]}
+  research/benchmarks/gpu_grouping/colab.sh: {"symbols": ["cleanup"]}
+  research/benchmarks/gpu_grouping/remote.py: {"symbols": ["benchmark", "fetch"]}
+  research/benchmarks/gpu_grouping/src/codec.rs: {"symbols": ["Cell", "Oracle", "Oracle::new", "Oracle::verify", "Payload", "compress", "encode"]}
+  research/benchmarks/gpu_grouping/src/device.rs: {"symbols": ["Batch", "Batch<'a>::execute", "Batch<'a>::new", "Gpu", "Gpu::open", "Transfer"]}
+  research/benchmarks/gpu_grouping/src/grouping.rs: {"symbols": ["check_ranks", "cpu_index", "prefix", "refine", "unpack"]}
+  research/benchmarks/gpu_grouping/src/main.rs: {"symbols": ["codec", "device", "grouping", "main", "pipeline"]}
+  research/benchmarks/gpu_grouping/src/pipeline.rs: {"symbols": ["edges", "ms", "preflight", "run", "shuffled_mesh", "tests", "tests::exact_ties_and_codec", "tests::shuffled_geometry", "trial"]}
+  research/benchmarks/gpu_grouping/summary.py: {"symbols": ["measurements", "summarize"]}
+  research/benchmarks/gpu_grouping/test_summary.py: {"symbols": ["ReportTests", "ReportTests.setUp", "ReportTests.test_incomplete_or_mislabeled", "ReportTests.test_paired_hardware_trials"]}
   research/benchmarks/hosted_pairs/__init__.py: {"symbols": []}
   research/benchmarks/hosted_pairs/history.py: {"symbols": ["Team", "Team.__init__", "Team._reply", "Team._stop", "Team.ask", "_check_tips", "_environment", "compare", "main"]}
   research/benchmarks/hosted_pairs/pairs.py: {"symbols": ["compare_fetch", "compare_push", "compare_push.push", "credentials", "fill", "main", "serving", "summarize", "timed", "transfer_mode"]}

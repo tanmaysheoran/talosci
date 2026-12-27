@@ -1,6 +1,22 @@
 schema_version: 1
 subsystem: research
 purpose: Reproduce storage and simulation experiments and present measured results.
+gpu_grouping:
+  guide: ../../research/benchmarks/gpu_grouping/README.md
+  measurements: ../../research/benchmarks/gpu_grouping/results/t4.json
+  crate: ../../research/benchmarks/gpu_grouping/Cargo.toml
+  shader: ../../research/benchmarks/gpu_grouping/src/group.wgsl
+  scope: Isolated wgpu Vulkan study of binary STL canonical order, transfer cost and CPU chunk compression.
+    The base workspace, CUDA plugins, storage formats and production dispatch do not depend on this crate.
+  verification:
+  - Compare the original Rayon sort and a CPU index control with two one-upload variants and a resident-input
+    control. Keep warmups and adapter setup separate. Each GPU dispatch returns one mapped range including
+    five timestamps. Payload sizes exclude these 40 bytes and the constant radix parameters.
+  - Reject software adapters for measurements. The explicit software check is only for functional testing.
+    Use the T4 headless EGL Vulkan driver and pinned inputs from research/benchmarks/engineering/sources.json.
+  - Require stable prefix order, exact rotations and canonical triangles, the production geometry hash and
+    cell count, equal reconstructed chunk bytes and a byte-exact decode through the production layout.
+    Report in-memory encode times separately from the untimed oracle, disk I/O and repository operations.
 planning_references:
   backlog: ../FUTURE_ENHANCEMENTS.md
   qualification: P4-17 requires matched datasets, repeated sessions, shaped links and multiple hosts.
@@ -311,6 +327,11 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: research/benchmarks/gpu_grouping/test_summary.py
+  verifies: Require paired hardware records, equal wing geometry and exact transfer sizes. Reject missing or mislabeled data.
+- path: research/benchmarks/gpu_grouping/src/pipeline.rs
+  verifies: Check unusual float bits, duplicated and rotated triangles, partial workgroups, large equal-key
+    groups, shuffled input, transfer sizes and reconstruction. The device preflight runs before every measurement.
 - path: research/benchmarks/engineering/test_corpus.py
 - path: research/benchmarks/adaptive_history/test_gate.py
 - path: tests/test_hosted_pairs.py
@@ -323,6 +344,15 @@ tests:
   verifies: Run filesystem and loopback HTTP workflows, verify restored trees and lock outcomes, check interruption
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
+  research/benchmarks/gpu_grouping/colab.sh: Build a locked standalone binary and run it in an isolated disposable Colab session.
+  research/benchmarks/gpu_grouping/remote.py: Verify the uploaded executable and downloaded inputs and record T4 runtime details.
+  research/benchmarks/gpu_grouping/summary.py: Check the complete transfer schedule and summarize paired trials after warmup.
+  research/benchmarks/gpu_grouping/test_summary.py: Validate recorded evidence and the rejection of incomplete measurement sets.
+  research/benchmarks/gpu_grouping/src/main.rs: Enter the independent Vulkan grouping study.
+  research/benchmarks/gpu_grouping/src/device.rs: Select Vulkan devices and manage mapped staging, GPU passes and timestamp queries.
+  research/benchmarks/gpu_grouping/src/grouping.rs: Materialize full canonical triangles, refine equal prefixes and check stable ranks.
+  research/benchmarks/gpu_grouping/src/codec.rs: Produce STL chunks with Talos encoders and verify CPU zstd frames against an independent production encode.
+  research/benchmarks/gpu_grouping/src/pipeline.rs: Exercise edge cases and rotate timed arms on identical immutable meshes.
   research/benchmarks/engineering/wing_screen_space.py: Compare native preview silhouettes with the original binary STL in two fixed orthographic views.
   research/benchmarks/engineering/test_corpus.py: Validate input provenance and replay both storage policies against pinned engineering files.
   research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
@@ -465,6 +495,22 @@ length_exceptions:
   scripts/benchmark_polymesh_delta.py: The benchmark checks reconstructed output identity and measures time
     in one controlled execution.
 design_notes:
+  research/benchmarks/gpu_grouping/src/device.rs:
+  - group.wgsl interleaves the three ordered IEEE words using integer operations. The least cyclic rotation
+    of a triple is determined by its first two vertices because equal pairs imply equal remaining vertices.
+    The packed ID uses the high two bits for rotation. Check binding, dispatch and ID limits before allocating.
+  - Twelve stable four-bit passes sort the top 48 bits of the anchor Morton key. A workgroup accumulates
+    16 masks of 256 bits. Population counts give the rank within a digit. A separate scan assigns consecutive
+    spans to subgroup lanes and combines exclusive sums across subgroups. Scatter adds preceding digit totals.
+    The passes alternate buffers without a host fence until the final copy. The resident case requires an
+    earlier upload of the same immutable input. Full readback includes all nine key words in file order.
+  research/benchmarks/gpu_grouping/src/grouping.rs:
+  - The prefix only partitions work. Use all three 96-bit keys and the original index for ties. Compact
+    readback recovers the keys from the host vertices, trading CPU computation for fewer transferred bytes.
+  research/benchmarks/gpu_grouping/src/codec.rs:
+  - Reuse the public GEOM, AUX, ORD, HEAD, segmentation, predictor and chunking interfaces. Model the
+    128-byte minimum, level 3 and strict 95 percent cutoff from crates/talos-core/src/cas/store.rs.
+    Compression runs serially across chunks in every arm. Frame sizes count occurrences before deduplication.
   research/benchmarks/engineering/wing_screen_space.py:
   - Verify the local wing digest and record count before decoding the original STL independently. Use
     the source bounding box to fit each view once and apply exactly the same projection to both tiers.
