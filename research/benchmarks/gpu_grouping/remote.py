@@ -6,6 +6,7 @@ import platform
 import subprocess
 import tempfile
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 
@@ -22,6 +23,61 @@ def fetch(directory):
         path.write_bytes(data)
         paths.append(path)
     return paths
+
+
+def history_inputs():
+    root = Path("/content/histories")
+    provenance = json.loads((root / "sources.json").read_text())
+    paths = []
+    for name, expected in provenance["inputs"].items():
+        folder = root / name
+        if folder.is_file():
+            actual = hashlib.sha256(folder.read_bytes()).hexdigest()
+        else:
+            actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir()}
+        if actual != expected:
+            raise ValueError(f"Changed history input: {name}")
+        paths.append(folder)
+    return paths, {"drivaer": provenance}
+
+
+def compile_cuda(directory):
+    source = Path("/content/rank.cu")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    if digest != os.environ["TALOS_GROUPING_CUDA_SHA256"]:
+        raise ValueError("Wrong CUDA source")
+    library = directory / "rank.so"
+    args = ["nvcc", "-O3", "-std=c++17", "-arch=sm_75", "-Xcompiler=-fPIC", "--shared"]
+    subprocess.run([*args, source, "-o", library], check=True, timeout=180)
+    version = subprocess.check_output(["nvcc", "--version"], text=True).strip()
+    return library, {"nvcc": version, "cuda_source_sha256": digest}
+
+
+def timed_process(directory, binary, args, env):
+    log = directory / "gpu.csv"
+    monitor = [
+        "nvidia-smi",
+        "--query-gpu=pstate,clocks.mem,clocks.sm,pcie.link.gen.current",
+        "--format=csv,noheader,nounits",
+        "--loop-ms=500",
+    ]
+    with log.open("w") as output, subprocess.Popen(monitor, stdout=output) as telemetry:
+        try:
+            process = subprocess.run(
+                [binary, *args],
+                check=False,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=3000 if "--history" in args else 900,
+            )
+        finally:
+            telemetry.terminate()
+    if process.returncode:
+        raise RuntimeError(process.stderr[-4000:])
+    report = json.loads(process.stdout)
+    report["state_memory_sm_pcie"] = dict(Counter(log.read_text().splitlines()))
+    return report
 
 
 def benchmark(directory):
@@ -45,17 +101,20 @@ def benchmark(directory):
             )
         )
         env["VK_ICD_FILENAMES"] = str(icd)
-    process = subprocess.run(
-        [binary, *fetch(directory)],
-        check=False,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=900,
-    )
-    if process.returncode:
-        raise RuntimeError(process.stderr[-4000:])
-    report = json.loads(process.stdout)
+    mode = env.get("TALOS_GROUPING_MODE", "single")
+    extra = {}
+    if mode == "history":
+        args, extra = history_inputs()
+    elif mode == "stream":
+        args = ["--stream"]
+    else:
+        args = fetch(directory)
+    if mode in ("rank", "history"):
+        library, cuda = compile_cuda(directory)
+        extra.update(cuda)
+        args = [f"--{mode}", library, *args]
+    report = timed_process(directory, binary, args, env)
+    report.update(extra)
     if (
         report["device"] != "DiscreteGpu"
         or report["backend"] != "Vulkan"

@@ -14,7 +14,7 @@ fn ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1e3
 }
 
-fn edges(n: usize) -> BinaryStl {
+pub fn edges(n: usize) -> BinaryStl {
     let a = [0u32, 0x80000000, 1];
     let b = [0x7fc01234, 0xff800000, 0x7f800000];
     let c = [0x7fc01235, 0x80000001, 0xffffffff];
@@ -113,7 +113,7 @@ fn trial(gpu: &Gpu, name: &str, raw: &[u8], repeats: usize) -> Value {
     })
 }
 
-fn shuffled_mesh(raw: &[u8]) -> Vec<u8> {
+pub fn shuffled_mesh(raw: &[u8]) -> Vec<u8> {
     let mut mesh = parse_binary_stl(raw).unwrap();
     let mut state = 777u64;
     for i in (1..mesh.triangle_count()).rev() {
@@ -130,7 +130,8 @@ fn shuffled_mesh(raw: &[u8]) -> Vec<u8> {
 
 pub fn run() {
     let paths: Vec<_> = std::env::args().skip(1).collect();
-    let software = paths == ["--software-check"];
+    let stream = paths == ["--stream"] || paths == ["--software-stream-check"];
+    let software = paths == ["--software-check"] || paths == ["--software-stream-check"];
     let check = software || paths == ["--check"];
     let start = Instant::now();
     let gpu = Gpu::open(software);
@@ -139,7 +140,9 @@ pub fn run() {
     preflight(&gpu);
     let preflight_ms = ms(start);
     let mut results = Vec::new();
-    if check {
+    if stream {
+        results.push(crate::stream::measure(&gpu, software));
+    } else if check {
         let wing = generate_parametric_wing_stl(1500., 300., 14., 47, 54, false);
         results.push(trial(&gpu, "smoke", &wing, 1));
     } else {
@@ -160,7 +163,8 @@ pub fn run() {
         assert_eq!(results[last]["geometry"], results[last - 1]["geometry"]);
     }
     let report = json!({
-        "schema": "talos.gpu-grouping.v1", "check_only": check,
+        "schema": if stream { "talos.gpu-stream.v1" } else { "talos.gpu-grouping.v1" },
+        "check_only": check,
         "gpu": gpu.info.name, "driver": gpu.info.driver_info,
         "device": format!("{:?}", gpu.info.device_type),
         "backend": format!("{:?}", gpu.info.backend),

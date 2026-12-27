@@ -30,14 +30,23 @@ modules:
   research/benchmarks/full.py: {"symbols": ["inspect", "main"]}
   research/benchmarks/geometry.py: {"symbols": ["file_info", "main", "measure", "run", "sha256", "stored_files", "trial"]}
   research/benchmarks/gpu_grouping/colab.sh: {"symbols": ["cleanup"]}
-  research/benchmarks/gpu_grouping/remote.py: {"symbols": ["benchmark", "fetch"]}
-  research/benchmarks/gpu_grouping/src/codec.rs: {"symbols": ["Cell", "Oracle", "Oracle::new", "Oracle::verify", "Payload", "compress", "encode"]}
-  research/benchmarks/gpu_grouping/src/device.rs: {"symbols": ["Batch", "Batch<'a>::execute", "Batch<'a>::new", "Gpu", "Gpu::open", "Transfer"]}
+  research/benchmarks/gpu_grouping/drivaer.py: {"symbols": ["binary_list", "component", "deflectors", "export", "export.vertex", "extract", "fetch", "prepare", "prepare.prepare_mesh", "sha", "triangle", "vehicle"]}
+  research/benchmarks/gpu_grouping/rank.cu: {"symbols": ["distinct", "gather", "interleave", "invert", "morton", "ordered", "packed", "rank_mesh_v1", "rotate_faces", "spread", "~Arena"]}
+  research/benchmarks/gpu_grouping/remote.py: {"symbols": ["benchmark", "compile_cuda", "fetch", "history_inputs", "timed_process"]}
+  research/benchmarks/gpu_grouping/src/codec.rs: {"symbols": ["Cell", "Oracle", "Oracle::new", "Oracle::verify", "Payload", "assemble", "compress", "compress_chunk", "encode", "present"]}
+  research/benchmarks/gpu_grouping/src/device.rs: {"symbols": ["Batch", "Batch<'a>::execute", "Batch<'a>::new", "Batch<'a>::replace_input", "Gpu", "Gpu::open", "Transfer"]}
   research/benchmarks/gpu_grouping/src/grouping.rs: {"symbols": ["check_ranks", "cpu_index", "prefix", "refine", "unpack"]}
-  research/benchmarks/gpu_grouping/src/main.rs: {"symbols": ["codec", "device", "grouping", "main", "pipeline"]}
+  research/benchmarks/gpu_grouping/src/history.rs: {"symbols": ["Frame", "Frame::new", "Frame::size", "History", "History::advance", "History::frames", "History::stage", "Revision", "raw_control", "tests", "tests::non_binary_source_uses_raw_chunks", "tests::repeats_do_not_prime_other_trials_or_charge_a_revert"]}
+  research/benchmarks/gpu_grouping/src/main.rs: {"symbols": ["codec", "device", "grouping", "history", "main", "pipeline", "rank_cells", "rank_study", "rank_vulkan", "ranked", "stream"]}
   research/benchmarks/gpu_grouping/src/pipeline.rs: {"symbols": ["edges", "ms", "preflight", "run", "shuffled_mesh", "tests", "tests::exact_ties_and_codec", "tests::shuffled_geometry", "trial"]}
-  research/benchmarks/gpu_grouping/summary.py: {"symbols": ["measurements", "summarize"]}
-  research/benchmarks/gpu_grouping/test_summary.py: {"symbols": ["ReportTests", "ReportTests.setUp", "ReportTests.test_incomplete_or_mislabeled", "ReportTests.test_paired_hardware_trials"]}
+  research/benchmarks/gpu_grouping/src/rank_cells.rs: {"symbols": ["Bitmap", "Bitmap::cell", "Bitmap::new", "View", "View<'_>::anchor", "View<'_>::encode", "View<'_>::geometry_hash", "View<'_>::id", "View<'_>::ranges", "geometry", "scatter"]}
+  research/benchmarks/gpu_grouping/src/rank_study.rs: {"symbols": ["check", "histories", "ms", "run", "study", "tests", "tests::distinct_vertices_and_partial_bitmap_words", "tests::history_restores_new_and_reused_frames", "tests::ranked_matches_original_cells"]}
+  research/benchmarks/gpu_grouping/src/rank_vulkan.rs: {"symbols": ["Vulkan", "Vulkan::buffer", "Vulkan::compute", "Vulkan::dispatch", "Vulkan::open", "Vulkan::sort", "Vulkan::submit"]}
+  research/benchmarks/gpu_grouping/src/ranked.rs: {"symbols": ["Cuda", "Cuda::compute", "Cuda::open", "Rank", "Ranks", "Ranks::cpu", "Ranks::verify", "Vertex", "corners", "pack", "tests", "tests::packed_ranks_preserve_all_63_bits"]}
+  research/benchmarks/gpu_grouping/src/stream.rs: {"symbols": ["Dispatch", "Input", "Input::wing", "Output", "dispatch", "finish", "measure", "run", "verify"]}
+  research/benchmarks/gpu_grouping/summary.py: {"symbols": ["history_summary", "measurements", "ranked_rows", "ranked_summary", "stream_summary", "summarize", "vehicle_totals"]}
+  research/benchmarks/gpu_grouping/test_drivaer.py: {"symbols": ["SurfaceTests", "SurfaceTests.setUp", "SurfaceTests.test_fan_preserves_face_order_and_winding", "SurfaceTests.test_invalid_lists_and_indices", "SurfaceTests.test_pinned_members_only", "binary_list"]}
+  research/benchmarks/gpu_grouping/test_summary.py: {"symbols": ["ReportTests", "ReportTests.setUp", "ReportTests.test_incomplete_or_mislabeled", "ReportTests.test_paired_hardware_trials", "ReportTests.test_ranked_dictionary_and_outputs", "ReportTests.test_stream_cannot_reuse_an_upload", "ReportTests.test_vehicle_history"]}
   research/benchmarks/hosted_pairs/__init__.py: {"symbols": []}
   research/benchmarks/hosted_pairs/history.py: {"symbols": ["Team", "Team.__init__", "Team._reply", "Team._stop", "Team.ask", "_check_tips", "_environment", "compare", "main"]}
   research/benchmarks/hosted_pairs/pairs.py: {"symbols": ["compare_fetch", "compare_push", "compare_push.push", "credentials", "fill", "main", "serving", "summarize", "timed", "transfer_mode"]}

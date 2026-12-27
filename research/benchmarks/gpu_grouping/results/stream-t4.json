@@ -1,0 +1,1096 @@
+{
+  "backend": "Vulkan",
+  "check_only": false,
+  "device": "DiscreteGpu",
+  "driver": "580.82.07",
+  "gpu": "Tesla T4",
+  "preflight_ms": 136.649091,
+  "results": [
+    {
+      "flap_degrees": [
+        10.0,
+        12.0,
+        14.0,
+        16.0
+      ],
+      "input_blake3": [
+        "1159f551362ffc6b60ab72df64c3902a27d03bcd936bce1b392027ed8414e0de",
+        "0e28bcba8dd5ce25bbe899b955081ecee652c2cf8c381909c977518caf9de0a8",
+        "2197c094e5e769bcc4cb813a735a85b800cf759a956ebb9919d71ce148c43174",
+        "7519b2fe084dcbb8b39036ba176189e770ebc0976ec35b59c20b51d0741506f4"
+      ],
+      "name": "wing-series",
+      "trials": [
+        {
+          "arm": "cpu",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 0,
+          "total_ms": 3052.8342620000003
+        },
+        {
+          "arm": "cpu_index",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 0,
+          "total_ms": 3274.8658170000003
+        },
+        {
+          "arm": "compact",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 102.230782,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.727793,
+                  "host_stage_ms": 7.1068299999999995,
+                  "keys_ms": 9.949632,
+                  "radix_ms": 67.600384,
+                  "readback_ms": 1.382432,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.530496
+                },
+                "wait_ms": 102.230782
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 97.320367,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.742512,
+                  "host_stage_ms": 6.821987,
+                  "keys_ms": 10.020576,
+                  "radix_ms": 66.6416,
+                  "readback_ms": 1.360416,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528768
+                },
+                "wait_ms": 97.320367
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 98.453276,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.727704,
+                  "host_stage_ms": 7.80928,
+                  "keys_ms": 10.070016,
+                  "radix_ms": 66.624992,
+                  "readback_ms": 1.352192,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.52752
+                },
+                "wait_ms": 98.453276
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 98.513277,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 1.862598,
+                  "host_stage_ms": 6.943088,
+                  "keys_ms": 10.046752,
+                  "radix_ms": 66.6664,
+                  "readback_ms": 1.342048,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528704
+                },
+                "wait_ms": 98.513277
+              }
+            }
+          ],
+          "round": 0,
+          "total_ms": 2810.423142
+        },
+        {
+          "arm": "overlap",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 98.930994,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 2.157445,
+                  "host_stage_ms": 7.276839,
+                  "keys_ms": 10.00896,
+                  "radix_ms": 66.508832,
+                  "readback_ms": 1.334912,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.5272
+                },
+                "wait_ms": 99.040259
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 65.851122,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 2.5830330000000004,
+                  "host_stage_ms": 7.489629,
+                  "keys_ms": 10.03296,
+                  "radix_ms": 33.66448,
+                  "readback_ms": 0.442432,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528576
+                },
+                "wait_ms": 0.028220000000000002
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 30.331439000000003,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 5.7470669999999995,
+                  "host_stage_ms": 13.392237,
+                  "keys_ms": 0.923648,
+                  "radix_ms": 4.31456,
+                  "readback_ms": 0.424192,
+                  "up_bytes": 35389440,
+                  "upload_ms": 2.873472
+                },
+                "wait_ms": 0.033587
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 30.965814,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 4.9122,
+                  "host_stage_ms": 13.522391,
+                  "keys_ms": 0.923488,
+                  "radix_ms": 4.318112,
+                  "readback_ms": 0.421888,
+                  "up_bytes": 35389440,
+                  "upload_ms": 2.872608
+                },
+                "wait_ms": 0.035122
+              }
+            }
+          ],
+          "round": 0,
+          "total_ms": 2492.1258700000003
+        },
+        {
+          "arm": "cpu_index",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 1,
+          "total_ms": 3876.3237249999997
+        },
+        {
+          "arm": "compact",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 99.16832600000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.760618,
+                  "host_stage_ms": 7.39115,
+                  "keys_ms": 9.95328,
+                  "radix_ms": 67.604224,
+                  "readback_ms": 1.373728,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.533504
+                },
+                "wait_ms": 99.16832600000001
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 98.88238700000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.8478789999999999,
+                  "host_stage_ms": 6.994226,
+                  "keys_ms": 9.9968,
+                  "radix_ms": 67.565952,
+                  "readback_ms": 1.37984,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.53248
+                },
+                "wait_ms": 98.88238700000001
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 97.50524100000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.88703,
+                  "host_stage_ms": 6.844943,
+                  "keys_ms": 10.02432,
+                  "radix_ms": 66.623616,
+                  "readback_ms": 1.360352,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.52672
+                },
+                "wait_ms": 97.50524100000001
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 98.74662400000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 1.8946239999999999,
+                  "host_stage_ms": 6.928915,
+                  "keys_ms": 10.029344,
+                  "radix_ms": 66.735904,
+                  "readback_ms": 1.347808,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528544
+                },
+                "wait_ms": 98.74662400000001
+              }
+            }
+          ],
+          "round": 1,
+          "total_ms": 2846.914941
+        },
+        {
+          "arm": "overlap",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 98.05032800000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.8479909999999999,
+                  "host_stage_ms": 7.508166999999999,
+                  "keys_ms": 10.017568,
+                  "radix_ms": 66.657728,
+                  "readback_ms": 1.357888,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.532064
+                },
+                "wait_ms": 98.141456
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 106.111934,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7511730000000001,
+                  "host_stage_ms": 15.499701,
+                  "keys_ms": 10.03104,
+                  "radix_ms": 66.691072,
+                  "readback_ms": 1.343552,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.527488
+                },
+                "wait_ms": 0.029805
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 97.980767,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.800903,
+                  "host_stage_ms": 7.498460000000001,
+                  "keys_ms": 10.02832,
+                  "radix_ms": 66.590496,
+                  "readback_ms": 1.337472,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526752
+                },
+                "wait_ms": 0.030682
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 98.239999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.762853,
+                  "host_stage_ms": 7.78846,
+                  "keys_ms": 10.029376,
+                  "radix_ms": 66.583136,
+                  "readback_ms": 1.339168,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.531904
+                },
+                "wait_ms": 0.030463
+              }
+            }
+          ],
+          "round": 1,
+          "total_ms": 2522.266938
+        },
+        {
+          "arm": "cpu",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 1,
+          "total_ms": 4096.525635
+        },
+        {
+          "arm": "compact",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 99.08752299999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.789241,
+                  "host_stage_ms": 7.267122,
+                  "keys_ms": 9.94976,
+                  "radix_ms": 67.575808,
+                  "readback_ms": 1.375744,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.532864
+                },
+                "wait_ms": 99.08752299999999
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 98.744894,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.957064,
+                  "host_stage_ms": 7.875596000000001,
+                  "keys_ms": 10.017888,
+                  "radix_ms": 66.656,
+                  "readback_ms": 1.35376,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528768
+                },
+                "wait_ms": 98.744894
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 97.34533200000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.692859,
+                  "host_stage_ms": 6.760098,
+                  "keys_ms": 10.023968,
+                  "radix_ms": 66.677728,
+                  "readback_ms": 1.353696,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526976
+                },
+                "wait_ms": 97.34533200000001
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 97.32352499999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.741069,
+                  "host_stage_ms": 6.765284,
+                  "keys_ms": 10.00448,
+                  "radix_ms": 66.6808,
+                  "readback_ms": 1.347136,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528768
+                },
+                "wait_ms": 97.32352499999999
+              }
+            }
+          ],
+          "round": 2,
+          "total_ms": 2791.70256
+        },
+        {
+          "arm": "overlap",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 99.237742,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.800452,
+                  "host_stage_ms": 7.267016,
+                  "keys_ms": 10.03264,
+                  "radix_ms": 67.658336,
+                  "readback_ms": 1.379616,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.532768
+                },
+                "wait_ms": 99.335012
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 99.49235300000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.793109,
+                  "host_stage_ms": 7.584639,
+                  "keys_ms": 9.970912,
+                  "radix_ms": 67.559552,
+                  "readback_ms": 1.374048,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.53584
+                },
+                "wait_ms": 0.031219
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 106.513936,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7844049999999999,
+                  "host_stage_ms": 15.780246000000002,
+                  "keys_ms": 9.9776,
+                  "radix_ms": 66.806016,
+                  "readback_ms": 1.35168,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526688
+                },
+                "wait_ms": 0.051195
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 106.153285,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.772714,
+                  "host_stage_ms": 13.456757999999999,
+                  "keys_ms": 10.05568,
+                  "radix_ms": 66.738208,
+                  "readback_ms": 1.345536,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526688
+                },
+                "wait_ms": 0.046625999999999994
+              }
+            }
+          ],
+          "round": 2,
+          "total_ms": 2469.260183
+        },
+        {
+          "arm": "cpu",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 2,
+          "total_ms": 3459.779896
+        },
+        {
+          "arm": "cpu_index",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 2,
+          "total_ms": 2802.52657
+        },
+        {
+          "arm": "overlap",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 99.325891,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7288699999999999,
+                  "host_stage_ms": 7.464536,
+                  "keys_ms": 10.005312,
+                  "radix_ms": 67.606528,
+                  "readback_ms": 1.373664,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.53408
+                },
+                "wait_ms": 99.445665
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 107.463531,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.762227,
+                  "host_stage_ms": 15.545577999999999,
+                  "keys_ms": 9.965568,
+                  "radix_ms": 67.649536,
+                  "readback_ms": 1.38576,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.532864
+                },
+                "wait_ms": 0.035146
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 107.812649,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.786694,
+                  "host_stage_ms": 17.139848,
+                  "keys_ms": 10.000256,
+                  "radix_ms": 66.707616,
+                  "readback_ms": 1.3496,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.527264
+                },
+                "wait_ms": 0.030929999999999996
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 98.26615199999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.794886,
+                  "host_stage_ms": 7.507816,
+                  "keys_ms": 10.07824,
+                  "radix_ms": 66.81616,
+                  "readback_ms": 1.348096,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528064
+                },
+                "wait_ms": 0.023963
+              }
+            }
+          ],
+          "round": 3,
+          "total_ms": 2505.531959
+        },
+        {
+          "arm": "cpu",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 3,
+          "total_ms": 2761.7308949999997
+        },
+        {
+          "arm": "cpu_index",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 3,
+          "total_ms": 3656.1947959999998
+        },
+        {
+          "arm": "compact",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 98.770017,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7612479999999999,
+                  "host_stage_ms": 7.0089749999999995,
+                  "keys_ms": 9.967136,
+                  "radix_ms": 67.584448,
+                  "readback_ms": 1.383968,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.534944
+                },
+                "wait_ms": 98.770017
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 98.71658,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7647860000000001,
+                  "host_stage_ms": 6.963537,
+                  "keys_ms": 9.958944,
+                  "radix_ms": 67.592832,
+                  "readback_ms": 1.380352,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.533376
+                },
+                "wait_ms": 98.71658
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 98.79153000000001,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.732164,
+                  "host_stage_ms": 6.98933,
+                  "keys_ms": 9.972768,
+                  "radix_ms": 67.622656,
+                  "readback_ms": 1.382272,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.533856
+                },
+                "wait_ms": 98.79153000000001
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 99.062656,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.804421,
+                  "host_stage_ms": 7.155677,
+                  "keys_ms": 9.967648,
+                  "radix_ms": 67.64096,
+                  "readback_ms": 1.379904,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.533792
+                },
+                "wait_ms": 99.062656
+              }
+            }
+          ],
+          "round": 3,
+          "total_ms": 2759.895738
+        },
+        {
+          "arm": "cpu",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 4,
+          "total_ms": 2746.09823
+        },
+        {
+          "arm": "cpu_index",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": null
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": null
+            }
+          ],
+          "round": 4,
+          "total_ms": 3956.750957
+        },
+        {
+          "arm": "compact",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 99.069654,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7963790000000001,
+                  "host_stage_ms": 7.281085,
+                  "keys_ms": 9.97168,
+                  "radix_ms": 67.53488,
+                  "readback_ms": 1.384448,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.5336
+                },
+                "wait_ms": 99.069654
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 97.75633499999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.7333869999999999,
+                  "host_stage_ms": 7.1404440000000005,
+                  "keys_ms": 10.029056,
+                  "radix_ms": 66.67824,
+                  "readback_ms": 1.354272,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526752
+                },
+                "wait_ms": 97.75633499999999
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 97.66171999999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.738521,
+                  "host_stage_ms": 6.9819569999999995,
+                  "keys_ms": 10.045856,
+                  "radix_ms": 66.6768,
+                  "readback_ms": 1.355904,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528896
+                },
+                "wait_ms": 97.66171999999999
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 97.155546,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.743774,
+                  "host_stage_ms": 6.734851,
+                  "keys_ms": 10.043392,
+                  "radix_ms": 66.63344,
+                  "readback_ms": 1.345824,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.526752
+                },
+                "wait_ms": 97.155546
+              }
+            }
+          ],
+          "round": 4,
+          "total_ms": 2775.2121709999997
+        },
+        {
+          "arm": "overlap",
+          "meshes": [
+            {
+              "frame_bytes": 2020872,
+              "geometry": "42c954a58c7a3a94ec2c040b961d96168ffcf513e98456a72b3bf9bea2eeebfd",
+              "gpu": {
+                "dispatch_ms": 97.42189699999999,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.772034,
+                  "host_stage_ms": 6.961944,
+                  "keys_ms": 10.031328,
+                  "radix_ms": 66.582624,
+                  "readback_ms": 1.349344,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.52736
+                },
+                "wait_ms": 97.533582
+              }
+            },
+            {
+              "frame_bytes": 2041156,
+              "geometry": "3ef9c52cf2d6ae9f3b069330a5722841515c6fae75d49732c80b1128129cbd1a",
+              "gpu": {
+                "dispatch_ms": 97.946667,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.770637,
+                  "host_stage_ms": 7.46754,
+                  "keys_ms": 10.052704,
+                  "radix_ms": 66.583456,
+                  "readback_ms": 1.343488,
+                  "up_bytes": 35389440,
+                  "upload_ms": 10.528768
+                },
+                "wait_ms": 0.020513
+              }
+            },
+            {
+              "frame_bytes": 2037259,
+              "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+              "gpu": {
+                "dispatch_ms": 24.634866,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.753859,
+                  "host_stage_ms": 13.431789,
+                  "keys_ms": 0.647744,
+                  "radix_ms": 3.856096,
+                  "readback_ms": 0.419744,
+                  "up_bytes": 35389440,
+                  "upload_ms": 2.87072
+                },
+                "wait_ms": 0.049323
+              }
+            },
+            {
+              "frame_bytes": 2048390,
+              "geometry": "52644690cb747da90b22e7965fb284896c515b84d7d237c6fef9746f449ac103",
+              "gpu": {
+                "dispatch_ms": 26.649335,
+                "transfer": {
+                  "down_bytes": 3932160,
+                  "host_copy_ms": 0.846525,
+                  "host_stage_ms": 15.086915,
+                  "keys_ms": 0.64528,
+                  "radix_ms": 3.856384,
+                  "readback_ms": 0.425984,
+                  "up_bytes": 35389440,
+                  "upload_ms": 2.871136
+                },
+                "wait_ms": 0.029522
+              }
+            }
+          ],
+          "round": 4,
+          "total_ms": 2423.71142
+        }
+      ],
+      "triangles_each": 983040,
+      "verified_trials": 20
+    }
+  ],
+  "schema": "talos.gpu-stream.v1",
+  "setup_ms": 333.148736,
+  "threads": 2,
+  "binary_sha256": "a76d103cd64e1c6a6bd0190d573f5e1a1da14ba348ef464f5b1786eab15e6e2a",
+  "cpu_affinity": 2,
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz"
+}

@@ -1,5 +1,5 @@
 @group(0) @binding(0) var<storage, read> vertices: array<u32>;
-@group(0) @binding(1) var<storage, read_write> keys: array<array<u32, 9>>;
+@group(0) @binding(1) var<storage, read_write> keys: array<u32>;
 @group(0) @binding(2) var<storage, read_write> ids: array<u32>;
 @group(0) @binding(3) var<storage, read_write> output_ids: array<u32>;
 @group(0) @binding(4) var<storage, read_write> offsets: array<u32>;
@@ -51,9 +51,9 @@ fn canonical(@builtin(global_invocation_id) gid: vec3u) {
     }
     for (var j = 0u; j < 3u; j++) {
         let k = v[(rot + j) % 3u];
-        keys[i][j*3u] = k.x;
-        keys[i][j*3u + 1u] = k.y;
-        keys[i][j*3u + 2u] = k.z;
+        keys[9u*i + j*3u] = k.x;
+        keys[9u*i + j*3u + 1u] = k.y;
+        keys[9u*i + j*3u + 2u] = k.z;
     }
     ids[i] = i | (rot << 30u);
 }
@@ -71,8 +71,14 @@ fn histogram(@builtin(global_invocation_id) gid: vec3u,
     let word = lane / 32u;
     var digit = 0u;
     if valid {
-        let index = ids[i] & 0x3fffffffu;
-        digit = (keys[index][shift / 32u] >> (shift % 32u)) & 15u;
+        let id = ids[i];
+        var index = 9u * (id & 0x3fffffffu);
+        if shift >= 512u {
+            index = 2u * (id >> 2u);
+        } else if shift >= 256u {
+            index = 3u * id;
+        }
+        digit = (keys[index + (shift % 256u) / 32u] >> (shift % 32u)) & 15u;
         atomicOr(&masks[digit * 8u + word], bit);
     }
     workgroupBarrier();

@@ -10,13 +10,13 @@ const TIMESTAMPS: u64 = 5 * 8;
 
 pub struct Gpu {
     pub info: wgpu::AdapterInfo,
-    device: Device,
-    queue: wgpu::Queue,
-    layout: wgpu::BindGroupLayout,
+    pub device: Device,
+    pub queue: wgpu::Queue,
+    pub layout: wgpu::BindGroupLayout,
     canonical: ComputePipeline,
-    histogram: ComputePipeline,
-    scan: ComputePipeline,
-    scatter: ComputePipeline,
+    pub histogram: ComputePipeline,
+    pub scan: ComputePipeline,
+    pub scatter: ComputePipeline,
 }
 
 impl Gpu {
@@ -190,6 +190,12 @@ impl<'a> Batch<'a> {
             resolved: buffer(TIMESTAMPS, Usage::QUERY_RESOLVE | Usage::COPY_SRC),
             uploaded: false,
         }
+    }
+
+    pub fn replace_input(&mut self, mesh: &'a BinaryStl) {
+        assert_eq!(self.mesh.triangle_count(), mesh.triangle_count());
+        self.mesh = mesh;
+        self.uploaded = false;
     }
 
     pub fn execute(&mut self, full: bool, resident: bool) -> (Vec<u32>, Transfer) {

@@ -1,0 +1,2138 @@
+{
+  "backend": "Vulkan",
+  "check_only": false,
+  "device": "DiscreteGpu",
+  "driver": "580.82.07",
+  "gpu": "Tesla T4",
+  "results": [
+    {
+      "cells": 12,
+      "frame_bytes": 1111572,
+      "geometry": "176579e568b6036c36c2717e09b08a1e69bae88570a6f95df530d0f76dc29ba5",
+      "input_blake3": "d3340400b0d576659a126c16c8bb4863c0e519e576ba767ae180e5f47065eaee",
+      "name": "counter.unitsmm.STL",
+      "trials": [
+        {
+          "arm": "cpu",
+          "encode_ms": 43.252435999999996,
+          "rank_ms": 14.118395000000001,
+          "round": 0,
+          "total_ms": 67.371598,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 9.999535
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 14.510050999999999,
+          "rank_ms": 5.307859,
+          "round": 0,
+          "total_ms": 30.425748,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.42294400930404663,
+            "triangles_ms": 0.17475199699401855,
+            "up_bytes": 3015000,
+            "upload_ms": 2.8019518852233887,
+            "vertices_ms": 0.6483200192451477
+          },
+          "unique": 41837,
+          "zstd_ms": 10.607142
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 47.954675,
+          "rank_ms": 15.35562,
+          "round": 0,
+          "total_ms": 74.351423,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.039947
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 25.091495,
+          "rank_ms": 12.879524,
+          "round": 0,
+          "total_ms": 49.082265,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.110289
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 14.484795,
+          "rank_ms": 10.163001,
+          "round": 0,
+          "total_ms": 34.471016999999996,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.17129600048065186,
+            "triangles_ms": 0.4094400107860565,
+            "up_bytes": 3015000,
+            "upload_ms": 0.04787199944257736,
+            "vertices_ms": 1.9927040338516235
+          },
+          "unique": 41837,
+          "zstd_ms": 9.822716999999999
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 18.303131,
+          "rank_ms": 11.44857,
+          "round": 0,
+          "total_ms": 40.433336,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 10.680754
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 14.069502,
+          "rank_ms": 4.500973,
+          "round": 1,
+          "total_ms": 30.094274000000002,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.4254080057144165,
+            "triangles_ms": 0.1793919950723648,
+            "up_bytes": 3015000,
+            "upload_ms": 0.6968640089035034,
+            "vertices_ms": 0.657696008682251
+          },
+          "unique": 41837,
+          "zstd_ms": 11.523102999999999
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 41.33303,
+          "rank_ms": 15.921006000000002,
+          "round": 1,
+          "total_ms": 67.108429,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 9.853492000000001
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 32.045153,
+          "rank_ms": 12.286002,
+          "round": 1,
+          "total_ms": 61.161507,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 16.829272999999997
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 16.372221999999997,
+          "rank_ms": 11.720669,
+          "round": 1,
+          "total_ms": 37.823518,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.16179199516773224,
+            "triangles_ms": 0.40774399042129517,
+            "up_bytes": 3015000,
+            "upload_ms": 0.04915200173854828,
+            "vertices_ms": 2.158400058746338
+          },
+          "unique": 41837,
+          "zstd_ms": 9.729527
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 16.553887,
+          "rank_ms": 11.581121999999999,
+          "round": 1,
+          "total_ms": 39.040866,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 10.904871
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 43.725316,
+          "rank_ms": 12.249078,
+          "round": 1,
+          "total_ms": 66.95611099999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.980804000000001
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 44.507355,
+          "rank_ms": 14.033253,
+          "round": 2,
+          "total_ms": 70.062436,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.520980999999999
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 24.734585,
+          "rank_ms": 12.683476,
+          "round": 2,
+          "total_ms": 48.844198,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.425098
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 15.591813,
+          "rank_ms": 11.28297,
+          "round": 2,
+          "total_ms": 38.541696,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.17443199455738068,
+            "triangles_ms": 0.7522240281105042,
+            "up_bytes": 3015000,
+            "upload_ms": 0.0809599980711937,
+            "vertices_ms": 2.500607967376709
+          },
+          "unique": 41837,
+          "zstd_ms": 11.666185
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 16.892307,
+          "rank_ms": 12.137742,
+          "round": 2,
+          "total_ms": 40.422117,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 11.391271999999999
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 43.88404,
+          "rank_ms": 13.131507000000001,
+          "round": 2,
+          "total_ms": 67.704813,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.688237999999998
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 16.180644,
+          "rank_ms": 4.6704609999999995,
+          "round": 2,
+          "total_ms": 32.890649,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.4712640047073364,
+            "triangles_ms": 0.3264000117778778,
+            "up_bytes": 3015000,
+            "upload_ms": 0.5601919889450073,
+            "vertices_ms": 1.1138240098953247
+          },
+          "unique": 41837,
+          "zstd_ms": 12.03886
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 25.777369,
+          "rank_ms": 13.158074000000001,
+          "round": 3,
+          "total_ms": 50.339606,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.403121
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 15.279273,
+          "rank_ms": 11.380296,
+          "round": 3,
+          "total_ms": 37.018142,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.1658879965543747,
+            "triangles_ms": 0.7454720139503479,
+            "up_bytes": 3015000,
+            "upload_ms": 0.08006399869918823,
+            "vertices_ms": 2.4145920276641846
+          },
+          "unique": 41837,
+          "zstd_ms": 10.357808
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 15.926277999999998,
+          "rank_ms": 11.460693,
+          "round": 3,
+          "total_ms": 38.170226,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 10.782472
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 40.706415,
+          "rank_ms": 11.553823,
+          "round": 3,
+          "total_ms": 62.291377000000004,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.030335
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 14.866259,
+          "rank_ms": 4.551852,
+          "round": 3,
+          "total_ms": 30.270135,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.47708800435066223,
+            "triangles_ms": 0.32262399792671204,
+            "up_bytes": 3015000,
+            "upload_ms": 0.5807999968528748,
+            "vertices_ms": 1.1016000509262085
+          },
+          "unique": 41837,
+          "zstd_ms": 10.851282
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 43.829874999999994,
+          "rank_ms": 27.841867,
+          "round": 3,
+          "total_ms": 81.852811,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.179730999999999
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 17.754999,
+          "rank_ms": 11.014001,
+          "round": 4,
+          "total_ms": 39.115307,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.17484800517559052,
+            "triangles_ms": 0.7426559925079346,
+            "up_bytes": 3015000,
+            "upload_ms": 0.07983999699354172,
+            "vertices_ms": 2.334752082824707
+          },
+          "unique": 41837,
+          "zstd_ms": 10.345742999999999
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 16.769996,
+          "rank_ms": 11.326882999999999,
+          "round": 4,
+          "total_ms": 39.027944000000005,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 10.930329
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 42.849025999999995,
+          "rank_ms": 12.189413,
+          "round": 4,
+          "total_ms": 65.54930300000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.509946
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 14.418914999999998,
+          "rank_ms": 4.324527,
+          "round": 4,
+          "total_ms": 30.249335,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.43904000520706177,
+            "triangles_ms": 0.32368001341819763,
+            "up_bytes": 3015000,
+            "upload_ms": 0.5498560070991516,
+            "vertices_ms": 1.0981440544128418
+          },
+          "unique": 41837,
+          "zstd_ms": 11.505343
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 43.203138,
+          "rank_ms": 14.734634999999999,
+          "round": 4,
+          "total_ms": 68.99596299999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.057421
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 24.875844,
+          "rank_ms": 13.171278999999998,
+          "round": 4,
+          "total_ms": 50.428921,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 12.380847000000001
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 16.717071,
+          "rank_ms": 13.367698,
+          "round": 5,
+          "total_ms": 40.923519,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 10.837792
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 45.128586999999996,
+          "rank_ms": 11.838154999999999,
+          "round": 5,
+          "total_ms": 67.310882,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 10.343263
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 15.722506000000001,
+          "rank_ms": 4.426819999999999,
+          "round": 5,
+          "total_ms": 33.164391,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.43929600715637207,
+            "triangles_ms": 0.32230401039123535,
+            "up_bytes": 3015000,
+            "upload_ms": 0.8098880052566528,
+            "vertices_ms": 1.092352032661438
+          },
+          "unique": 41837,
+          "zstd_ms": 13.014326
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 41.684857,
+          "rank_ms": 14.938942,
+          "round": 5,
+          "total_ms": 66.03672200000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 9.41178
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 24.60342,
+          "rank_ms": 12.59654,
+          "round": 5,
+          "total_ms": 49.09234,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 11.891495
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 15.958448,
+          "rank_ms": 11.329214,
+          "round": 5,
+          "total_ms": 38.69672,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.16784000396728516,
+            "triangles_ms": 0.7457919716835022,
+            "up_bytes": 3015000,
+            "upload_ms": 0.07926400005817413,
+            "vertices_ms": 2.488640069961548
+          },
+          "unique": 41837,
+          "zstd_ms": 11.408275000000001
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 49.313449000000006,
+          "rank_ms": 12.418447,
+          "round": 6,
+          "total_ms": 79.848492,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 18.115638
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 21.473909,
+          "rank_ms": 12.159941,
+          "round": 6,
+          "total_ms": 56.291412,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.48182401061058044,
+            "triangles_ms": 0.3439359962940216,
+            "up_bytes": 3015000,
+            "upload_ms": 4.7676801681518555,
+            "vertices_ms": 2.731839895248413
+          },
+          "unique": 41837,
+          "zstd_ms": 22.656291
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 75.236073,
+          "rank_ms": 23.381286000000003,
+          "round": 6,
+          "total_ms": 115.55697099999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 16.938426999999997
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 43.92536,
+          "rank_ms": 25.608106,
+          "round": 6,
+          "total_ms": 88.575274,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 19.040277
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 27.101835,
+          "rank_ms": 17.212618,
+          "round": 6,
+          "total_ms": 64.261457,
+          "transfer": {
+            "down_bytes": 1507048,
+            "readback_ms": 0.17158399522304535,
+            "triangles_ms": 0.7452160120010376,
+            "up_bytes": 3015000,
+            "upload_ms": 0.07983999699354172,
+            "vertices_ms": 2.8260159492492676
+          },
+          "unique": 41837,
+          "zstd_ms": 19.946001000000003
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 30.649952000000003,
+          "rank_ms": 19.678499,
+          "round": 6,
+          "total_ms": 68.301467,
+          "transfer": null,
+          "unique": 41837,
+          "zstd_ms": 17.972155
+        }
+      ],
+      "triangles": 83750,
+      "verified_trials": 42
+    },
+    {
+      "cells": 56,
+      "frame_bytes": 2884009,
+      "geometry": "0ab499a83ee577aafec7af5c85a7cfa1e0a5d9551c0b16b05ab963cf66cae4e8",
+      "input_blake3": "334f5a675895e4222b1be21d263620e01c705af9df086709ba4d071714e715e8",
+      "name": "woman.stl",
+      "trials": [
+        {
+          "arm": "cpu",
+          "encode_ms": 258.25271399999997,
+          "rank_ms": 100.862178,
+          "round": 0,
+          "total_ms": 393.227606,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 34.111676
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 104.00326199999999,
+          "rank_ms": 23.293657,
+          "round": 0,
+          "total_ms": 167.197742,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 3.1636159420013428,
+            "triangles_ms": 0.7720320224761963,
+            "up_bytes": 10800000,
+            "upload_ms": 4.323232173919678,
+            "vertices_ms": 10.780832290649414
+          },
+          "unique": 149948,
+          "zstd_ms": 39.899747
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 258.27243599999997,
+          "rank_ms": 109.682265,
+          "round": 0,
+          "total_ms": 403.122278,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 35.166205
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 147.957276,
+          "rank_ms": 111.433852,
+          "round": 0,
+          "total_ms": 302.732931,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.340541
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 60.77961,
+          "rank_ms": 49.13588,
+          "round": 0,
+          "total_ms": 138.292238,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.4628799855709076,
+            "triangles_ms": 1.9793599843978882,
+            "up_bytes": 10800000,
+            "upload_ms": 0.1372479945421219,
+            "vertices_ms": 9.923583984375
+          },
+          "unique": 149948,
+          "zstd_ms": 28.375913
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 66.233705,
+          "rank_ms": 51.197171,
+          "round": 0,
+          "total_ms": 140.905988,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 23.473827
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 54.492728,
+          "rank_ms": 15.657904,
+          "round": 1,
+          "total_ms": 93.029465,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 1.4352960586547852,
+            "triangles_ms": 0.7746880054473877,
+            "up_bytes": 10800000,
+            "upload_ms": 4.383711814880371,
+            "vertices_ms": 3.1974399089813232
+          },
+          "unique": 149948,
+          "zstd_ms": 22.878061000000002
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 146.480762,
+          "rank_ms": 58.418231,
+          "round": 1,
+          "total_ms": 225.528093,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 20.627927
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 97.89753499999999,
+          "rank_ms": 70.33896800000001,
+          "round": 1,
+          "total_ms": 196.244415,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 28.006643
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 58.224605,
+          "rank_ms": 28.753131,
+          "round": 1,
+          "total_ms": 112.424848,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.48076799511909485,
+            "triangles_ms": 1.9804160594940186,
+            "up_bytes": 10800000,
+            "upload_ms": 0.13689599931240082,
+            "vertices_ms": 3.0194239616394043
+          },
+          "unique": 149948,
+          "zstd_ms": 25.446073
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 66.39482,
+          "rank_ms": 55.347657,
+          "round": 1,
+          "total_ms": 147.219178,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 25.475642
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 150.875167,
+          "rank_ms": 52.719699,
+          "round": 1,
+          "total_ms": 224.857147,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 21.261397000000002
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 156.623312,
+          "rank_ms": 66.847904,
+          "round": 2,
+          "total_ms": 244.739542,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 21.267171
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 86.689581,
+          "rank_ms": 53.758049,
+          "round": 2,
+          "total_ms": 164.14363400000002,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 23.694774
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 56.863108000000004,
+          "rank_ms": 23.987912,
+          "round": 2,
+          "total_ms": 105.314808,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.4872319996356964,
+            "triangles_ms": 1.9797760248184204,
+            "up_bytes": 10800000,
+            "upload_ms": 0.13923199474811554,
+            "vertices_ms": 2.9675838947296143
+          },
+          "unique": 149948,
+          "zstd_ms": 24.462756
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 59.957938000000006,
+          "rank_ms": 52.503544,
+          "round": 2,
+          "total_ms": 133.477141,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 21.014567000000003
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 181.455411,
+          "rank_ms": 48.671896,
+          "round": 2,
+          "total_ms": 254.244988,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 24.116545
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 58.204573,
+          "rank_ms": 15.259112,
+          "round": 2,
+          "total_ms": 96.188003,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 2.6869120597839355,
+            "triangles_ms": 0.7772480249404907,
+            "up_bytes": 10800000,
+            "upload_ms": 2.4428799152374268,
+            "vertices_ms": 3.2213759422302246
+          },
+          "unique": 149948,
+          "zstd_ms": 22.723267
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 89.919659,
+          "rank_ms": 52.422799999999995,
+          "round": 3,
+          "total_ms": 166.794631,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 24.451150000000002
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 60.078782999999994,
+          "rank_ms": 23.43021,
+          "round": 3,
+          "total_ms": 110.883364,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.4607680141925812,
+            "triangles_ms": 1.9772800207138062,
+            "up_bytes": 10800000,
+            "upload_ms": 0.1356479972600937,
+            "vertices_ms": 3.105855941772461
+          },
+          "unique": 149948,
+          "zstd_ms": 27.3736
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 64.59327300000001,
+          "rank_ms": 53.364952,
+          "round": 3,
+          "total_ms": 158.670032,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 40.710856
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 160.097253,
+          "rank_ms": 55.730456,
+          "round": 3,
+          "total_ms": 237.382336,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 21.553707
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 61.501031,
+          "rank_ms": 14.881958000000001,
+          "round": 3,
+          "total_ms": 101.69474000000001,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 2.1377599239349365,
+            "triangles_ms": 0.7782080173492432,
+            "up_bytes": 10800000,
+            "upload_ms": 4.347455978393555,
+            "vertices_ms": 3.1946239471435547
+          },
+          "unique": 149948,
+          "zstd_ms": 25.310801
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 161.266976,
+          "rank_ms": 54.212843,
+          "round": 3,
+          "total_ms": 251.30115400000003,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 35.820377
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 61.711531,
+          "rank_ms": 34.937238,
+          "round": 4,
+          "total_ms": 122.022481,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.47753599286079407,
+            "triangles_ms": 1.97980797290802,
+            "up_bytes": 10800000,
+            "upload_ms": 0.1372160017490387,
+            "vertices_ms": 3.5122880935668945
+          },
+          "unique": 149948,
+          "zstd_ms": 25.372901
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 65.464367,
+          "rank_ms": 55.339310000000005,
+          "round": 4,
+          "total_ms": 145.950092,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 25.145259
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 160.081898,
+          "rank_ms": 50.238692,
+          "round": 4,
+          "total_ms": 232.96394700000002,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 22.642304
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 56.504819,
+          "rank_ms": 15.625865999999998,
+          "round": 4,
+          "total_ms": 95.766826,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 2.3559679985046387,
+            "triangles_ms": 0.7785279750823975,
+            "up_bytes": 10800000,
+            "upload_ms": 6.399168014526367,
+            "vertices_ms": 3.9592959880828857
+          },
+          "unique": 149948,
+          "zstd_ms": 23.635052
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 156.426387,
+          "rank_ms": 56.313077,
+          "round": 4,
+          "total_ms": 232.890251,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 20.149819
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 95.321269,
+          "rank_ms": 58.101186,
+          "round": 4,
+          "total_ms": 178.88769299999998,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 25.464129
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 60.608796,
+          "rank_ms": 45.810773,
+          "round": 5,
+          "total_ms": 128.21546899999998,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 21.794956
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 165.602138,
+          "rank_ms": 52.058582,
+          "round": 5,
+          "total_ms": 239.855367,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 22.193647000000002
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 54.335204999999995,
+          "rank_ms": 14.714933,
+          "round": 5,
+          "total_ms": 93.757013,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 2.1376640796661377,
+            "triangles_ms": 0.774944007396698,
+            "up_bytes": 10800000,
+            "upload_ms": 4.6544318199157715,
+            "vertices_ms": 3.194943904876709
+          },
+          "unique": 149948,
+          "zstd_ms": 24.705894999999998
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 148.241767,
+          "rank_ms": 56.786935,
+          "round": 5,
+          "total_ms": 225.119852,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 20.090114
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 88.020711,
+          "rank_ms": 51.289476,
+          "round": 5,
+          "total_ms": 163.167196,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 23.855811000000003
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 59.311628999999996,
+          "rank_ms": 25.583073000000002,
+          "round": 5,
+          "total_ms": 110.623655,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.45337599515914917,
+            "triangles_ms": 1.9822399616241455,
+            "up_bytes": 10800000,
+            "upload_ms": 0.1372160017490387,
+            "vertices_ms": 3.1185600757598877
+          },
+          "unique": 149948,
+          "zstd_ms": 25.727681
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 173.979219,
+          "rank_ms": 50.701858,
+          "round": 6,
+          "total_ms": 246.833659,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 22.151253
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 59.732343,
+          "rank_ms": 14.855604,
+          "round": 6,
+          "total_ms": 97.660774,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 2.2225921154022217,
+            "triangles_ms": 0.783456027507782,
+            "up_bytes": 10800000,
+            "upload_ms": 4.337823867797852,
+            "vertices_ms": 3.1915199756622314
+          },
+          "unique": 149948,
+          "zstd_ms": 23.071723
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 149.212489,
+          "rank_ms": 51.240027,
+          "round": 6,
+          "total_ms": 221.80122699999998,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 21.347778
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 88.497463,
+          "rank_ms": 52.911355,
+          "round": 6,
+          "total_ms": 164.749736,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 23.33955
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 58.08058,
+          "rank_ms": 37.107561,
+          "round": 6,
+          "total_ms": 118.754345,
+          "transfer": {
+            "down_bytes": 5399380,
+            "readback_ms": 0.4543359875679016,
+            "triangles_ms": 1.98089599609375,
+            "up_bytes": 10800000,
+            "upload_ms": 0.13734400272369385,
+            "vertices_ms": 3.696160078048706
+          },
+          "unique": 149948,
+          "zstd_ms": 23.565392
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 63.101409,
+          "rank_ms": 51.192324,
+          "round": 6,
+          "total_ms": 135.132217,
+          "transfer": null,
+          "unique": 149948,
+          "zstd_ms": 20.837421
+        }
+      ],
+      "triangles": 300000,
+      "verified_trials": 42
+    },
+    {
+      "cells": 203,
+      "frame_bytes": 2037259,
+      "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+      "input_blake3": "2197c094e5e769bcc4cb813a735a85b800cf759a956ebb9919d71ce148c43174",
+      "name": "wing",
+      "trials": [
+        {
+          "arm": "cpu",
+          "encode_ms": 573.606642,
+          "rank_ms": 309.730771,
+          "round": 0,
+          "total_ms": 930.514026,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 47.17511
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 173.506561,
+          "rank_ms": 38.053376,
+          "round": 0,
+          "total_ms": 263.041191,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.065983772277832,
+            "triangles_ms": 2.081696033477783,
+            "up_bytes": 35389440,
+            "upload_ms": 7.914368152618408,
+            "vertices_ms": 8.850815773010254
+          },
+          "unique": 491524,
+          "zstd_ms": 51.479813
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 480.51452,
+          "rank_ms": 182.646528,
+          "round": 0,
+          "total_ms": 708.7969499999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 45.634864
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 289.092138,
+          "rank_ms": 203.086951,
+          "round": 0,
+          "total_ms": 538.446,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 46.265682000000005
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 172.719498,
+          "rank_ms": 94.865999,
+          "round": 0,
+          "total_ms": 315.98303100000004,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.553887963294983,
+            "triangles_ms": 6.109856128692627,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4254719913005829,
+            "vertices_ms": 27.518783569335938
+          },
+          "unique": 491524,
+          "zstd_ms": 48.396163
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 189.58189000000002,
+          "rank_ms": 187.473272,
+          "round": 0,
+          "total_ms": 422.244327,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 45.188224999999996
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 163.65036899999998,
+          "rank_ms": 42.332788,
+          "round": 1,
+          "total_ms": 266.382902,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.135168075561523,
+            "triangles_ms": 2.105600118637085,
+            "up_bytes": 35389440,
+            "upload_ms": 14.97913646697998,
+            "vertices_ms": 10.059359550476074
+          },
+          "unique": 491524,
+          "zstd_ms": 60.398707
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 476.631278,
+          "rank_ms": 188.199756,
+          "round": 1,
+          "total_ms": 712.998906,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 48.166394000000004
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 283.214264,
+          "rank_ms": 185.208923,
+          "round": 1,
+          "total_ms": 519.494801,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 51.070538
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 180.89358,
+          "rank_ms": 76.485575,
+          "round": 1,
+          "total_ms": 302.026589,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5442559719085693,
+            "triangles_ms": 6.105472087860107,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42553600668907166,
+            "vertices_ms": 8.761343955993652
+          },
+          "unique": 491524,
+          "zstd_ms": 44.64647
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 186.161117,
+          "rank_ms": 187.356539,
+          "round": 1,
+          "total_ms": 436.577579,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 63.058890000000005
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 473.79976400000004,
+          "rank_ms": 184.673936,
+          "round": 1,
+          "total_ms": 703.138433,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.663236000000005
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 519.954777,
+          "rank_ms": 188.070219,
+          "round": 2,
+          "total_ms": 759.671294,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 51.644901
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 425.074005,
+          "rank_ms": 279.980404,
+          "round": 2,
+          "total_ms": 789.398267,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 84.34242499999999
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 262.026638,
+          "rank_ms": 131.643434,
+          "round": 2,
+          "total_ms": 469.648846,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5543999671936035,
+            "triangles_ms": 6.1091837882995605,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42374399304389954,
+            "vertices_ms": 9.056544303894043
+          },
+          "unique": 491524,
+          "zstd_ms": 75.977622
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 320.57247,
+          "rank_ms": 291.849736,
+          "round": 2,
+          "total_ms": 683.985045,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 71.561267
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 515.3642590000001,
+          "rank_ms": 257.770732,
+          "round": 2,
+          "total_ms": 816.459574,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.323147999999996
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 166.008811,
+          "rank_ms": 43.143596,
+          "round": 2,
+          "total_ms": 257.683504,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.456384181976318,
+            "triangles_ms": 2.100127935409546,
+            "up_bytes": 35389440,
+            "upload_ms": 16.101247787475586,
+            "vertices_ms": 8.835776329040527
+          },
+          "unique": 491524,
+          "zstd_ms": 48.529757
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 270.114607,
+          "rank_ms": 204.372083,
+          "round": 3,
+          "total_ms": 517.606006,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.118052
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 173.021516,
+          "rank_ms": 88.323339,
+          "round": 3,
+          "total_ms": 305.77946000000003,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5083839893341064,
+            "triangles_ms": 6.111199855804443,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4260160028934479,
+            "vertices_ms": 8.48265552520752
+          },
+          "unique": 491524,
+          "zstd_ms": 44.433558
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 189.656815,
+          "rank_ms": 175.46945,
+          "round": 3,
+          "total_ms": 409.455911,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 44.32866
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 489.75214,
+          "rank_ms": 205.677858,
+          "round": 3,
+          "total_ms": 739.8846289999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.453229
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 181.533179,
+          "rank_ms": 39.424008,
+          "round": 3,
+          "total_ms": 266.627676,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.150656223297119,
+            "triangles_ms": 2.100032091140747,
+            "up_bytes": 35389440,
+            "upload_ms": 8.076224327087402,
+            "vertices_ms": 8.828895568847656
+          },
+          "unique": 491524,
+          "zstd_ms": 45.669045
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 519.6796999999999,
+          "rank_ms": 187.976978,
+          "round": 3,
+          "total_ms": 758.791179,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 51.132952
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 170.3067,
+          "rank_ms": 91.001572,
+          "round": 4,
+          "total_ms": 309.53688600000004,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5217920541763306,
+            "triangles_ms": 6.109151840209961,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42393600940704346,
+            "vertices_ms": 8.621439933776855
+          },
+          "unique": 491524,
+          "zstd_ms": 48.227472
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 179.638353,
+          "rank_ms": 186.609315,
+          "round": 4,
+          "total_ms": 409.440021,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 43.191413
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 488.65924,
+          "rank_ms": 188.397119,
+          "round": 4,
+          "total_ms": 721.3913269999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.333661000000006
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 182.024912,
+          "rank_ms": 42.971935,
+          "round": 4,
+          "total_ms": 271.983027,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.570655822753906,
+            "triangles_ms": 2.107680082321167,
+            "up_bytes": 35389440,
+            "upload_ms": 14.050559997558594,
+            "vertices_ms": 10.403712272644043
+          },
+          "unique": 491524,
+          "zstd_ms": 46.985271000000004
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 491.03125,
+          "rank_ms": 190.02104,
+          "round": 4,
+          "total_ms": 723.3371050000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 42.283539000000005
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 447.735337,
+          "rank_ms": 208.783067,
+          "round": 4,
+          "total_ms": 728.884089,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 72.364303
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 312.559436,
+          "rank_ms": 303.648806,
+          "round": 5,
+          "total_ms": 691.435287,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 75.225994
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 777.45892,
+          "rank_ms": 374.259277,
+          "round": 5,
+          "total_ms": 1230.569595,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 78.849733
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 169.19252,
+          "rank_ms": 37.735482,
+          "round": 5,
+          "total_ms": 255.40731700000003,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 6.981311798095703,
+            "triangles_ms": 2.0933120250701904,
+            "up_bytes": 35389440,
+            "upload_ms": 8.386943817138672,
+            "vertices_ms": 8.886079788208008
+          },
+          "unique": 491524,
+          "zstd_ms": 48.474654
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 469.62504,
+          "rank_ms": 181.998583,
+          "round": 5,
+          "total_ms": 695.002427,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.37773
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 275.854114,
+          "rank_ms": 189.232132,
+          "round": 5,
+          "total_ms": 508.62929099999997,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.54156
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 201.492752,
+          "rank_ms": 87.37086199999999,
+          "round": 5,
+          "total_ms": 341.013326,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5641920566558838,
+            "triangles_ms": 6.103392124176025,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4240320026874542,
+            "vertices_ms": 8.519552230834961
+          },
+          "unique": 491524,
+          "zstd_ms": 52.148751
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 486.905817,
+          "rank_ms": 184.33051,
+          "round": 6,
+          "total_ms": 717.735414,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 46.49792
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 167.53627600000002,
+          "rank_ms": 42.711911,
+          "round": 6,
+          "total_ms": 254.970812,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 15.75705623626709,
+            "triangles_ms": 2.0940160751342773,
+            "up_bytes": 35389440,
+            "upload_ms": 8.481663703918457,
+            "vertices_ms": 10.741951942443848
+          },
+          "unique": 491524,
+          "zstd_ms": 44.721616
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 470.645875,
+          "rank_ms": 198.515308,
+          "round": 6,
+          "total_ms": 713.94053,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.778115
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 269.78523,
+          "rank_ms": 204.82246600000002,
+          "round": 6,
+          "total_ms": 524.113114,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 49.504295
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 182.087048,
+          "rank_ms": 94.663272,
+          "round": 6,
+          "total_ms": 326.71277100000003,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.521664023399353,
+            "triangles_ms": 6.1071038246154785,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4239040017127991,
+            "vertices_ms": 8.5381441116333
+          },
+          "unique": 491524,
+          "zstd_ms": 49.961599
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 190.02364599999999,
+          "rank_ms": 176.161585,
+          "round": 6,
+          "total_ms": 414.25037799999996,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 48.06411
+        }
+      ],
+      "triangles": 983040,
+      "verified_trials": 42
+    },
+    {
+      "cells": 203,
+      "frame_bytes": 4878112,
+      "geometry": "1216e334e51a3cf229b7a8f23179a4ed66107067218efc226178bbfa53251196",
+      "input_blake3": "2e5bd226556a83f92ccb513e1fc2b85f557e91009463c57311ccf2dfdebca6bd",
+      "name": "wing-shuffled",
+      "trials": [
+        {
+          "arm": "cpu",
+          "encode_ms": 747.64174,
+          "rank_ms": 261.02586,
+          "round": 0,
+          "total_ms": 1085.404233,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 76.734672
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 390.05775,
+          "rank_ms": 71.302498,
+          "round": 0,
+          "total_ms": 533.574173,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 22.175552368164062,
+            "triangles_ms": 2.079296112060547,
+            "up_bytes": 35389440,
+            "upload_ms": 25.167936325073242,
+            "vertices_ms": 11.184767723083496
+          },
+          "unique": 491524,
+          "zstd_ms": 72.21285400000001
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 785.837274,
+          "rank_ms": 411.533192,
+          "round": 0,
+          "total_ms": 1241.5084080000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.136495999999994
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 350.608344,
+          "rank_ms": 193.333114,
+          "round": 0,
+          "total_ms": 593.7587570000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 49.816083
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 227.119665,
+          "rank_ms": 82.0305,
+          "round": 0,
+          "total_ms": 358.465275,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5543359518051147,
+            "triangles_ms": 9.713631629943848,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42214399576187134,
+            "vertices_ms": 13.36070442199707
+          },
+          "unique": 491524,
+          "zstd_ms": 49.313887
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 253.68057700000003,
+          "rank_ms": 247.383399,
+          "round": 0,
+          "total_ms": 543.829626,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 42.764143999999995
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 236.76402099999999,
+          "rank_ms": 41.630581,
+          "round": 1,
+          "total_ms": 327.537717,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.406464099884033,
+            "triangles_ms": 2.0803840160369873,
+            "up_bytes": 35389440,
+            "upload_ms": 11.290080070495605,
+            "vertices_ms": 11.129183769226074
+          },
+          "unique": 491524,
+          "zstd_ms": 49.141854
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 535.0782979999999,
+          "rank_ms": 225.483724,
+          "round": 1,
+          "total_ms": 805.776262,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 45.213077
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 332.27995599999997,
+          "rank_ms": 228.309056,
+          "round": 1,
+          "total_ms": 602.973058,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 42.382848
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 237.292533,
+          "rank_ms": 96.699428,
+          "round": 1,
+          "total_ms": 381.459423,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5298559665679932,
+            "triangles_ms": 9.716511726379395,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42323198914527893,
+            "vertices_ms": 13.435040473937988
+          },
+          "unique": 491524,
+          "zstd_ms": 47.466063000000005
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 247.882569,
+          "rank_ms": 226.774685,
+          "round": 1,
+          "total_ms": 517.433715,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 42.775238
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 526.943853,
+          "rank_ms": 193.845148,
+          "round": 1,
+          "total_ms": 764.679225,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.888984
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 550.2067440000001,
+          "rank_ms": 239.847698,
+          "round": 2,
+          "total_ms": 843.224472,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 53.168424
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 348.08968,
+          "rank_ms": 192.40554,
+          "round": 2,
+          "total_ms": 596.825776,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 56.329296
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 352.423724,
+          "rank_ms": 116.768367,
+          "round": 2,
+          "total_ms": 544.555669,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5769599676132202,
+            "triangles_ms": 9.707807540893555,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42393600940704346,
+            "vertices_ms": 14.268128395080566
+          },
+          "unique": 491524,
+          "zstd_ms": 75.36240099999999
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 467.540709,
+          "rank_ms": 380.119695,
+          "round": 2,
+          "total_ms": 919.936126,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 72.274049
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 608.2387110000001,
+          "rank_ms": 347.282061,
+          "round": 2,
+          "total_ms": 999.766487,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.244335
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 252.70767500000002,
+          "rank_ms": 44.187085,
+          "round": 2,
+          "total_ms": 342.632503,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.726751804351807,
+            "triangles_ms": 2.0680320262908936,
+            "up_bytes": 35389440,
+            "upload_ms": 8.42579174041748,
+            "vertices_ms": 11.190367698669434
+          },
+          "unique": 491524,
+          "zstd_ms": 45.736718
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 356.083628,
+          "rank_ms": 205.199414,
+          "round": 3,
+          "total_ms": 609.598137,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 48.313879
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 226.29012600000001,
+          "rank_ms": 82.696504,
+          "round": 3,
+          "total_ms": 352.550501,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5385600328445435,
+            "triangles_ms": 9.70911979675293,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42393600940704346,
+            "vertices_ms": 13.600640296936035
+          },
+          "unique": 491524,
+          "zstd_ms": 43.562369
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 239.391147,
+          "rank_ms": 227.799407,
+          "round": 3,
+          "total_ms": 514.318167,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 47.12643
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 538.841652,
+          "rank_ms": 205.947781,
+          "round": 3,
+          "total_ms": 789.009135,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.218145
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 240.90915099999998,
+          "rank_ms": 41.227940999999994,
+          "round": 3,
+          "total_ms": 326.63180200000005,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 7.41487979888916,
+            "triangles_ms": 2.07807993888855,
+            "up_bytes": 35389440,
+            "upload_ms": 8.227519989013672,
+            "vertices_ms": 11.170144081115723
+          },
+          "unique": 491524,
+          "zstd_ms": 44.493446
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 592.626924,
+          "rank_ms": 244.14662,
+          "round": 3,
+          "total_ms": 884.6324119999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 47.857469
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 223.655776,
+          "rank_ms": 96.899115,
+          "round": 4,
+          "total_ms": 364.603754,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5116159915924072,
+            "triangles_ms": 9.719264030456543,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4268159866333008,
+            "vertices_ms": 13.707296371459961
+          },
+          "unique": 491524,
+          "zstd_ms": 44.047809
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 255.75375700000004,
+          "rank_ms": 234.679444,
+          "round": 4,
+          "total_ms": 539.655773,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 49.220848999999994
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 566.0309599999999,
+          "rank_ms": 203.711779,
+          "round": 4,
+          "total_ms": 812.376285,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 42.631686
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 220.70019499999998,
+          "rank_ms": 43.91796,
+          "round": 4,
+          "total_ms": 308.82122200000003,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 4.2551679611206055,
+            "triangles_ms": 2.0767359733581543,
+            "up_bytes": 35389440,
+            "upload_ms": 8.181792259216309,
+            "vertices_ms": 11.175680160522461
+          },
+          "unique": 491524,
+          "zstd_ms": 44.201627
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 951.3790359999999,
+          "rank_ms": 396.80877399999997,
+          "round": 4,
+          "total_ms": 1416.5495429999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 68.36028900000001
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 578.527059,
+          "rank_ms": 409.524344,
+          "round": 4,
+          "total_ms": 1054.933404,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 66.880619
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 246.59516200000002,
+          "rank_ms": 244.696188,
+          "round": 5,
+          "total_ms": 535.761534,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 44.468546999999994
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 537.905368,
+          "rank_ms": 188.58118,
+          "round": 5,
+          "total_ms": 769.675685,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.187863
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 246.887204,
+          "rank_ms": 51.529786,
+          "round": 5,
+          "total_ms": 341.688559,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 4.0944318771362305,
+            "triangles_ms": 2.0680959224700928,
+            "up_bytes": 35389440,
+            "upload_ms": 15.496383666992188,
+            "vertices_ms": 11.142399787902832
+          },
+          "unique": 491524,
+          "zstd_ms": 43.27029
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 535.347722,
+          "rank_ms": 224.29796,
+          "round": 5,
+          "total_ms": 802.355863,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 42.709018
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 338.68109000000004,
+          "rank_ms": 201.71091199999998,
+          "round": 5,
+          "total_ms": 585.1569410000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 44.763643
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 227.798302,
+          "rank_ms": 94.18684200000001,
+          "round": 5,
+          "total_ms": 371.385803,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5082240104675293,
+            "triangles_ms": 9.715456008911133,
+            "up_bytes": 35389440,
+            "upload_ms": 0.4259839951992035,
+            "vertices_ms": 13.441247940063477
+          },
+          "unique": 491524,
+          "zstd_ms": 49.399441
+        },
+        {
+          "arm": "cpu",
+          "encode_ms": 544.4697699999999,
+          "rank_ms": 207.093481,
+          "round": 6,
+          "total_ms": 794.7677050000001,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 43.202902
+        },
+        {
+          "arm": "cuda",
+          "encode_ms": 232.587424,
+          "rank_ms": 51.716342,
+          "round": 6,
+          "total_ms": 336.146197,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 4.246143817901611,
+            "triangles_ms": 2.066272020339966,
+            "up_bytes": 35389440,
+            "upload_ms": 14.155391693115234,
+            "vertices_ms": 11.176351547241211
+          },
+          "unique": 491524,
+          "zstd_ms": 51.841065
+        },
+        {
+          "arm": "cpu_index",
+          "encode_ms": 548.726286,
+          "rank_ms": 226.680341,
+          "round": 6,
+          "total_ms": 822.224614,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 46.816348
+        },
+        {
+          "arm": "cpu_scatter",
+          "encode_ms": 352.515006,
+          "rank_ms": 212.55516899999998,
+          "round": 6,
+          "total_ms": 616.7330519999999,
+          "transfer": null,
+          "unique": null,
+          "zstd_ms": 51.661626000000005
+        },
+        {
+          "arm": "vulkan",
+          "encode_ms": 222.288484,
+          "rank_ms": 97.10982299999999,
+          "round": 6,
+          "total_ms": 376.599259,
+          "transfer": {
+            "down_bytes": 17694772,
+            "readback_ms": 1.5697280168533325,
+            "triangles_ms": 9.718815803527832,
+            "up_bytes": 35389440,
+            "upload_ms": 0.42393600940704346,
+            "vertices_ms": 13.432831764221191
+          },
+          "unique": 491524,
+          "zstd_ms": 57.199453999999996
+        },
+        {
+          "arm": "cpu_rank",
+          "encode_ms": 362.72479400000003,
+          "rank_ms": 229.65869899999998,
+          "round": 6,
+          "total_ms": 663.875752,
+          "transfer": null,
+          "unique": 491524,
+          "zstd_ms": 71.491044
+        }
+      ],
+      "triangles": 983040,
+      "verified_trials": 42
+    }
+  ],
+  "schema": "talos.gpu-ranked.v1",
+  "setup_and_check_ms": 1093.0211199999999,
+  "threads": 2,
+  "state_memory_sm_pcie": {
+    "P0, 5000, 585, 3": 194,
+    "P0, 5000, 1215, 3": 3
+  },
+  "nvcc": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+  "cuda_source_sha256": "9dfca27560d6ff7d2e2e1112f17a789e76906ed0a51b08e1dbf9a5d673b6d9ba",
+  "binary_sha256": "d4683a5e0e38ef6b338513aa88c8e3497467508d54df1d099edde0bd7aed5b78",
+  "cpu_affinity": 2,
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz"
+}

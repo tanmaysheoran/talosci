@@ -222,6 +222,10 @@ subsystems:
     document: architecture/research.yaml
     inventory: architecture/research.symbols.yaml
     gpu_grouping: ../research/benchmarks/gpu_grouping/README.md
+    gpu_overlap: ../research/benchmarks/gpu_grouping/src/stream.rs
+    ranked_stl: ../research/benchmarks/gpu_grouping/src/rank_study.rs
+    stl_history: ../research/benchmarks/gpu_grouping/src/history.rs
+    drivaer_surfaces: ../research/benchmarks/gpu_grouping/drivaer.py
     dependencies:
     - storage
     - mesh

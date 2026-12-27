@@ -3,15 +3,36 @@ subsystem: research
 purpose: Reproduce storage and simulation experiments and present measured results.
 gpu_grouping:
   guide: ../../research/benchmarks/gpu_grouping/README.md
+  history_method: ../../research/benchmarks/gpu_grouping/README.md#revision-histories
   measurements: ../../research/benchmarks/gpu_grouping/results/t4.json
+  streaming: ../../research/benchmarks/gpu_grouping/results/stream-t4.json
+  ranked: ../../research/benchmarks/gpu_grouping/results/rank-t4.json
+  ranked_repeat: ../../research/benchmarks/gpu_grouping/results/rank-t4-repeat.json
+  histories: ../../research/benchmarks/gpu_grouping/results/history-t4.json
   crate: ../../research/benchmarks/gpu_grouping/Cargo.toml
   shader: ../../research/benchmarks/gpu_grouping/src/group.wgsl
-  scope: Isolated wgpu Vulkan study of binary STL canonical order, transfer cost and CPU chunk compression.
+  ranked_shader: ../../research/benchmarks/gpu_grouping/src/rank.wgsl
+  cub: ../../research/benchmarks/gpu_grouping/rank.cu
+  scope: Isolated CUDA/CUB and wgpu Vulkan study of STL canonical order, transfer cost and CPU compression.
     The base workspace, CUDA plugins, storage formats and production dispatch do not depend on this crate.
   verification:
   - Compare the original Rayon sort and a CPU index control with two one-upload variants and a resident-input
-    control. Keep warmups and adapter setup separate. Each GPU dispatch returns one mapped range including
+    control. Keep warmups and adapter setup separate. Each prefix sort returns one mapped range including
     five timestamps. Payload sizes exclude these 40 bytes and the constant radix parameters.
+  - Compare complete global ranking on CUDA and Vulkan against four CPU paths using fresh uploads and equal
+    compression policies. Include all allocation, waits and transfers in the wall times. Check every expanded
+    triangle, boundary, predictor, bounding box and ordered chunk occurrence. The ranked Vulkan dispatch
+    returns the unique count and one mapped range including six timestamps. CUDA events are read separately.
+  - Keep both T4 sessions separate and compare medians with the fastest CPU control per input and session.
+    Check pinned binary and CUDA source digests, input and geometry identity, frame sizes and cell counts.
+  - History mode includes binary parsing, chunk hashing and compression of previously unseen chunks. Freeze prior frames across
+    repetitions, compare each staged revision, and advance the history once after all decodes succeed.
+    Files passed directly to history mode are non-binary raw CDC controls. Verify original bytes independently
+    by decompressing, checking and concatenating their ordered frames on the CPU.
+  - Check vehicle coverage and sum per-part medians for each revision. The optimized control is the
+    lowest median across CPU arms on each part. Separate stores exclude any cross-part deduplication.
+    Preserve the measured absence of cell reuse across the two workshop exports. Compare geometry reuse
+    against complete frame sizes for controlled reorderings and require zero new bytes after full reverts.
   - Reject software adapters for measurements. The explicit software check is only for functional testing.
     Use the T4 headless EGL Vulkan driver and pinned inputs from research/benchmarks/engineering/sources.json.
   - Require stable prefix order, exact rotations and canonical triangles, the production geometry hash and
@@ -327,8 +348,19 @@ modules:
     visibility: internal
     purpose: Require fresh storage validation and the originally anchored catalog before accepting a match.
 tests:
+- path: research/benchmarks/gpu_grouping/test_drivaer.py
+  verifies: Check pinned archive members, selected face ranges, polygon winding and invalid points or truncated lists.
+- path: research/benchmarks/gpu_grouping/src/history.rs
+  verifies: Check non-binary raw fallback, duplicate chunks, unchanged prior state between trials and reuse across a revert.
+- path: research/benchmarks/gpu_grouping/src/ranked.rs
+  verifies: Check all 63 packed bits and precedence between the three bounded vertex fields.
+- path: research/benchmarks/gpu_grouping/src/rank_study.rs
+  verifies: Compare global dictionaries, sorted ranks and local bitmap or scatter geometry with the production
+    encoder on duplicate, fully distinct and shuffled inputs, including partially occupied bitmap words.
+    Restore from prior and staged frames through angle changes, reordering and a revert.
 - path: research/benchmarks/gpu_grouping/test_summary.py
-  verifies: Require paired hardware records, equal wing geometry and exact transfer sizes. Reject missing or mislabeled data.
+  verifies: Require paired hardware records, matching corpus pins, complete vehicle surfaces, exact transfers
+    and zero added bytes on reverts. Reject missing records, inconsistent histories or mislabeled data.
 - path: research/benchmarks/gpu_grouping/src/pipeline.rs
   verifies: Check unusual float bits, duplicated and rotated triangles, partial workgroups, large equal-key
     groups, shuffled input, transfer sizes and reconstruction. The device preflight runs before every measurement.
@@ -345,14 +377,23 @@ tests:
     and preflight handling, reject invalid comparisons and replay the pinned historical benchmark.
 sources:
   research/benchmarks/gpu_grouping/colab.sh: Build a locked standalone binary and run it in an isolated disposable Colab session.
-  research/benchmarks/gpu_grouping/remote.py: Verify the uploaded executable and downloaded inputs and record T4 runtime details.
-  research/benchmarks/gpu_grouping/summary.py: Check the complete transfer schedule and summarize paired trials after warmup.
+  research/benchmarks/gpu_grouping/drivaer.py: Verify workshop sources and prepare binary surface histories for measurement.
+  research/benchmarks/gpu_grouping/test_drivaer.py: Exercise surface extraction and conversion using small private fixtures.
+  research/benchmarks/gpu_grouping/remote.py: Check the executable, CUDA source and prepared history hashes and record T4 runtime details.
+  research/benchmarks/gpu_grouping/summary.py: Check transfer sizes, trial rotation, cumulative frame counts and warm paired timings.
   research/benchmarks/gpu_grouping/test_summary.py: Validate recorded evidence and the rejection of incomplete measurement sets.
-  research/benchmarks/gpu_grouping/src/main.rs: Enter the independent Vulkan grouping study.
+  research/benchmarks/gpu_grouping/src/main.rs: Select prefix grouping, ranking or revision comparison.
+  research/benchmarks/gpu_grouping/src/history.rs: Stage new raw or compressed frames and account for exact reuse across revisions.
   research/benchmarks/gpu_grouping/src/device.rs: Select Vulkan devices and manage mapped staging, GPU passes and timestamp queries.
   research/benchmarks/gpu_grouping/src/grouping.rs: Materialize full canonical triangles, refine equal prefixes and check stable ranks.
   research/benchmarks/gpu_grouping/src/codec.rs: Produce STL chunks with Talos encoders and verify CPU zstd frames against an independent production encode.
   research/benchmarks/gpu_grouping/src/pipeline.rs: Exercise edge cases and rotate timed arms on identical immutable meshes.
+  research/benchmarks/gpu_grouping/src/stream.rs: Compare four fresh wing uploads serialized or overlapped with CPU encoding.
+  research/benchmarks/gpu_grouping/rank.cu: Sort complete Morton keys and packed faces using CUDA CUB and return a ranked dictionary.
+  research/benchmarks/gpu_grouping/src/rank_cells.rs: Pack cell-local dictionaries and scatter or bitmap indices into exact GEOM blobs.
+  research/benchmarks/gpu_grouping/src/rank_study.rs: Rotate CPU, CUDA and Vulkan trials for single meshes or ordered histories and verify each encode.
+  research/benchmarks/gpu_grouping/src/ranked.rs: Build the CPU dictionary and own the synchronous CUDA library interface.
+  research/benchmarks/gpu_grouping/src/rank_vulkan.rs: Dispatch WGSL welding, stable vertex and face sorts, inverse mapping and transfers.
   research/benchmarks/engineering/wing_screen_space.py: Compare native preview silhouettes with the original binary STL in two fixed orthographic views.
   research/benchmarks/engineering/test_corpus.py: Validate input provenance and replay both storage policies against pinned engineering files.
   research/benchmarks/adaptive_history/archives.py: Validate bounded ZIP members and construct controlled package changes.
@@ -482,6 +523,16 @@ sources:
     replay.
   tests/test_hosted_pairs.py: Exercise the paired transfer comparisons on small loopback histories.
 safety:
+  research/benchmarks/gpu_grouping/src/ranked.rs:
+    Rank:
+    - The synchronous C ABI borrows contiguous triples of u32 and receives exclusive buffers sized for three
+      vertices and one packed key and index per face, a unique count and four event durations.
+    Cuda::open:
+    - Use only an explicitly selected, trusted absolute shared library. Colab compiles the verified study source.
+    Cuda::compute:
+    - Resolve the versioned rank_mesh_v1 entry point with the matching C ABI and keep its library alive.
+    - Bound face counts before allocation, keep disjoint buffers live through stream completion and discard
+      results on any CUDA error. Check dictionary size before truncation and use safe indexing for expansion.
   crates/talos-core/examples/raw_cdc_delta.rs:
     measure_file:
     - The input inode must stay unchanged and untruncated throughout the read-only mapping.
@@ -495,6 +546,40 @@ length_exceptions:
   scripts/benchmark_polymesh_delta.py: The benchmark checks reconstructed output identity and measures time
     in one controlled execution.
 design_notes:
+  research/benchmarks/gpu_grouping/drivaer.py:
+  - Pin the AutoCFD5 compressed inputs in corpus/manifest.json and individual OpenFOAM members in
+    research/results/full.json. Check the ASCII STL and its binary conversion separately. Store digests
+    and measurements only. Binary STL cannot preserve source decimal formatting, colors or volume connectivity.
+  - Use only regular members of expected sizes under constant/polyMesh. Read immutable verified compact
+    face and point lists with read-only mappings. Export all non-domain patches as triangle fans with
+    normals from the original double coordinates. Split the vehicle by patch family into six separate
+    histories to respect the packed vertex and Vulkan buffer limits. Never combine ranks between parts.
+  research/benchmarks/gpu_grouping/rank.cu:
+  - Sort all original corner slots by low 32 and then high 64 Morton bits. Mark distinct adjacent raw
+    vertices, scan to obtain ranks, scatter to file order, then stably sort the packed rotated faces.
+    The arena reserves sixteen stride-sized word arrays. Four hold 64-bit key pairs, five hold IDs,
+    flags and ranks, six hold input and output vertex triples and one is spare. Drain work before release.
+  research/benchmarks/gpu_grouping/src/rank_vulkan.rs:
+  - The weld shader claims a bucket with a nonzero original slot plus one. Compare all three immutable
+    raw words on collisions. Linear probing has a load factor at most one half. A separate compact ID
+    allocation lets the subsequent stable 24-pass radix sort process only unique vertices. The inverse
+    maps original winning slots to ranks. Sixteen passes sort 63-bit face keys in original file order.
+    The radix shift encodes the layout in multiples of 256. A four-byte count readback sizes the second
+    submission, so the vertex timestamp interval includes the host wait and command preparation.
+  research/benchmarks/gpu_grouping/src/ranked.rs:
+  - All three implementations sort exact 96-bit Morton codes, use 21 bits per vertex rank, rotate to
+    the lexicographic minimum and store the rotation in the low two bits of the file ID. Stop beyond
+    2,097,152 distinct vertices. No persistent global dictionary is written to the object store.
+  research/benchmarks/gpu_grouping/src/rank_cells.rs:
+  - Each touched word represents 64 global ranks. Sort word numbers once per cell and enumerate set bits
+    in order. Prefix cardinality plus the population below a bit gives its local vertex index. Reuse
+    scratch between cells. The direct CPU control sorts Morton keys paired with corner offsets and scatters
+    indices at deduplication. Both paths reuse the standard hash contexts and frozen segmentation constants.
+  research/benchmarks/gpu_grouping/src/stream.rs:
+  - A scoped GPU thread hands owned compact arrays to the encoder through a rendezvous channel. It can
+    prepare one more mesh during CPU work. Replacement inputs must have equal lengths and invalidate
+    residency. Charge the initial dispatch, final compression and thread lifetime to the four-mesh batch.
+    Keep all four outputs live until the timer stops, then verify ranks, canonical records, chunks and decoding.
   research/benchmarks/gpu_grouping/src/device.rs:
   - group.wgsl interleaves the three ordered IEEE words using integer operations. The least cyclic rotation
     of a triple is determined by its first two vertices because equal pairs imply equal remaining vertices.
