@@ -1,8 +1,9 @@
 schema_version: 1
 migration_baseline: []
 license:
-  spdx: AGPL-3.0-only
+  spdx: LGPL-3.0-only
   text: ../LICENSE
+  incorporated_gpl: GPL-3.0.txt
   scope: TalosCI and its original samples. External plugins and third-party materials have their own terms.
 planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
