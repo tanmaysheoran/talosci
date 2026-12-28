@@ -3,6 +3,7 @@ name = "talos-vulkan"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
+authors = ["Tanmay Sheoran <hello@talosci.com>"]
 license = "LGPL-3.0-only"
 publish = false
 

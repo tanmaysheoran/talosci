@@ -31,7 +31,8 @@ transfer_documentation:
     Compare both tables with the CSV samples under site/research/transfer-performance/ and keep
     shell timings that include command startup separate from the hosted measurements.
 invariants:
-- Keep the license in Cargo.toml, crates/talos-vulkan/Cargo.toml, pyproject.toml and web/package.json
+- Keep the license, copyright and contact info (hello@talosci.com) in Cargo.toml,
+  crates/talos-vulkan/Cargo.toml, pyproject.toml, web/package.json and docs-site/astro.config.mjs
   aligned with LICENSE, docs/GPL-3.0.txt and the registry. Use the same terms in the README, sample
   guide and site footers. Preserve upstream notices and license records for research inputs and
   third-party assets.

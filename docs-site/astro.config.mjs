@@ -28,6 +28,11 @@ export default defineConfig({
 					label: 'GitHub',
 					href: 'https://github.com/tanmaysheoran/talosci',
 				},
+				{
+					icon: 'email',
+					label: 'hello@talosci.com',
+					href: 'mailto:hello@talosci.com',
+				},
 			],
 			editLink: {
 				baseUrl: 'https://github.com/tanmaysheoran/talosci/edit/main/docs-site/',

@@ -20,7 +20,8 @@
     <a href="#architecture">Architecture</a> ·
     <a href="#distributed-compute--slurm-hpc">Remote Workers &amp; Slurm</a> ·
     <a href="#cli-reference">CLI Reference</a> ·
-    <a href="./docs/DEPLOYMENT.md">Production Guide</a>
+    <a href="./docs/DEPLOYMENT.md">Production Guide</a> ·
+    <a href="mailto:hello@talosci.com">hello@talosci.com</a>
   </p>
 </div>
 
@@ -624,9 +625,10 @@ STL metadata processing, set `max_bytes` under `[codec.mesh]`, for example
 - **Spatial Mesh Codec Specification:** [`docs/spec/mesh-cells-v1.md`](./docs/spec/mesh-cells-v1.md)
 - **Architecture Plans &amp; Example Worker:** [`docs/plans/`](./docs/plans/) · [`examples/workbench-plugin/`](./examples/workbench-plugin/)
 - **Track Attributions (MIT):** `crates/talos-lapsim/tracks/ATTRIBUTION.md` in the `talosci-lapsim` repository
+- **Contact:** [hello@talosci.com](mailto:hello@talosci.com)
 - **License** · [GNU Lesser General Public License, version 3 only](./LICENSE) (`LGPL-3.0-only`), incorporating [GNU GPLv3](./docs/GPL-3.0.txt)
 
-Copyright 2026 Tanmay Sheoran. TalosCI is free to use at work and self-host without seat fees. You can write proprietary plugins and integrate TalosCI into internal pipelines without open-sourcing your own tools; modifications distributed to TalosCI itself must be shared back under the same license. See [LICENSE](./LICENSE) and [GNU GPLv3](./docs/GPL-3.0.txt).
+Copyright (c) 2026 Tanmay Sheoran (TalosCI). TalosCI is free to use at work and self-host without seat fees. You can write proprietary plugins and integrate TalosCI into internal pipelines without open-sourcing your own tools; modifications distributed to TalosCI itself must be shared back under the same license. See [LICENSE](./LICENSE) and [GNU GPLv3](./docs/GPL-3.0.txt).
 
 ## Everyday version control
 

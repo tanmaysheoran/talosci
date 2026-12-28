@@ -2,9 +2,11 @@ schema_version: 1
 migration_baseline: []
 license:
   spdx: LGPL-3.0-only
+  copyright: Copyright (c) 2026 Tanmay Sheoran (TalosCI)
   text: ../LICENSE
   incorporated_gpl: GPL-3.0.txt
   scope: TalosCI and its original samples. External plugins and third-party materials have their own terms.
+contact: hello@talosci.com
 planning_references:
   backlog: FUTURE_ENHANCEMENTS.md
   directory: future enhancement plans/README.md
