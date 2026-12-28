@@ -67,7 +67,7 @@ modules:
 tests:
 - path: tests/test_gpu_preferences.py
   scenarios:
-  - Check rendered help, status, config inheritance, unavailability, command overrides and Vulkan isolation from nvcc.
+  - Check rendered help with terminal styling stripped (CI forces color), status, config inheritance, unavailability, command overrides and Vulkan isolation from nvcc.
   - Load separate STL ABI fixtures and compare accepted and rejected rankings with CPU chunk identities and exact restores.
 - path: crates/talos-vulkan/src/tests.rs
   scenarios:

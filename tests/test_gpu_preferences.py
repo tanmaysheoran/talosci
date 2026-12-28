@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 
+import click
 import pytest
 from talos_ci import TalosRepository, _native
 from talos_ci.cli.main import app
@@ -109,9 +110,10 @@ def test_vulkan_status_and_build_do_not_probe_cuda(tmp_path, monkeypatch):
 def test_gpu_help(command, expected):
     result = CliRunner().invoke(app, [*command, "--help"], terminal_width=140)
     assert result.exit_code == 0
+    output = click.unstyle(result.stdout)
     for phrase in expected:
-        assert phrase in result.stdout
-    assert "--backend" not in result.stdout
+        assert phrase in output
+    assert "--backend" not in output
 
 
 @pytest.mark.parametrize(("backend", "label"), [("cuda", "CUDA"), ("vulkan", "Vulkan")])
