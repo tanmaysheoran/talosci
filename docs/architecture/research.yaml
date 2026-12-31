@@ -6,10 +6,11 @@ stl_diff_publication:
   brief: ../../site/research/stl-diff/paper.pdf
   measurements: ../../site/research/stl-diff/wing_interactive_d4i.json
   author_edition: https://lackofabetter.work/technical-papers/stl-diff/
-  scope: Publish the development benchmark from P1-01.D4I without implying a shipped feature or a tolerance
+  scope: Publish the development benchmark archived in 6d37fbc for P1-01.D4I without implying a shipped feature or a tolerance
     verdict. Keep the cold and warm in-memory comparison separate from the equal-point query replay.
   verification: Match the download byte for byte to the original measurement artifact. Verify both
     interactive series against the JSON and keep the median and interval tables visible without JavaScript.
+    Verify the same horizontal and vertical scale in the flap section and count the two flap positions separately.
     Review the brief's page layout, text and links and the article at phone and desktop widths.
 gpu_grouping:
   guide: ../../research/benchmarks/gpu_grouping/README.md

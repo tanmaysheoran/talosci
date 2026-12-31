@@ -13,7 +13,7 @@ function comparisonSeries(label, arm) {
 }
 
 function sampleRange({ label, samples }) {
-  return `${label}: ${number.format(Math.min(...samples))}–${number.format(Math.max(...samples))} ms.`;
+  return `${label} ranged from ${number.format(Math.min(...samples))} to ${number.format(Math.max(...samples))} ms.`;
 }
 
 function renderLane({ label, median, samples }, limit) {
@@ -53,7 +53,7 @@ function renderTiming({ series, step, description }) {
     axis.append(label);
   }
   plot.replaceChildren(...series.map(arm => renderLane(arm, limit)), axis);
-  note.textContent = `${description} The vertical marks show the medians. Observed ranges: ${series.map(sampleRange).join(' ')}`;
+  note.textContent = `${description} The vertical marks show the medians. ${series.map(sampleRange).join(' ')}`;
 }
 
 async function mountTiming() {

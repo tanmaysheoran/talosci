@@ -60,23 +60,24 @@
         </div>
         <figure>
           <img src="wing.svg" width="760" height="545" fetchpriority="high" alt="Projected test wing with an unchanged mainplane and rotated flap. An enlarged cross-section overlays the 12-degree base and 15-degree head.">
-          <figcaption>I kept the mainplane fixed. The illustration follows the fixture’s geometry; the inset enlarges the flap section. It does not plot sampled points or distance values.</figcaption>
+          <figcaption>I kept the mainplane fixed. The illustration follows the fixture’s geometry. The inset enlarges the flap section. It does not plot sampled points or distance values.</figcaption>
         </figure>
       </header>
 
       <div class="prose">
         <h2>One edit, two directions</h2>
-        <p>Each version contains 23,232 triangles. I first compare the triangles as a multiset, so identical copies can cancel without relying on their positions in the file. That leaves 7,744 added triangles in the 15° head and 7,744 removed triangles in the 12° base. These are exact triangle counts; a rotated flap produces removals and additions even though it is still the same part of the wing.</p>
-        <p>Then I ask a different question: how far is a point on a changed triangle from the nearest point on the other version’s surface? Head → base starts at the added triangles and looks back at the full base surface. Base → head starts at the removed triangles and looks forward at the full head surface. A single direction can miss geometry that exists only on the other side.</p>
+        <p>Each version contains 23,232 triangles. I first compare the triangles as a multiset, so identical copies can cancel without relying on their positions in the file. That leaves 7,744 added triangles in the 15° head and 7,744 removed triangles in the 12° base. Rotating the flap changes the coordinates of its triangles. That’s why the same physical part appears in both counts.</p>
+        <p>How far is a point on a changed triangle from the nearest point on the other version’s surface? Head → base starts at the added triangles and looks back at the full base surface. Base → head starts at the removed triangles and looks forward at the full head surface. A single direction can miss geometry that exists only on the other side.</p>
         <figure class="coverage">
           <strong>46.40%</strong>
           <div class="coverage__track" aria-hidden="true"><span></span></div>
           <div class="coverage__labels" aria-hidden="true"><span>Area represented</span><span>Area skipped</span></div>
-          <figcaption>With 4,096 points per direction, I represented 3,579 of 7,744 changed triangles on each side and reached both changed components. The area fraction counts the full area of triangles that received samples. It does not mean every location on those triangles was checked.</figcaption>
+          <figcaption>With 4,096 points per direction, I represented 3,579 of 7,744 changed triangles on each side of the edit. The two connected components in the data are the flap in its old and new positions. The area fraction counts the full area of triangles that received samples. It does not mean every location on those triangles was checked.</figcaption>
         </figure>
 
         <h2>How I find the nearest surface</h2>
-        <p>The index puts boxes around groups of geometry cells, then around groups of triangles within each cell. A box gives me a lower bound: if the closest possible point in that box is farther away than the best distance I’ve already found, I skip the branch. At the leaves I measure against the triangle surface, including its interior and edges.</p>
+        <p>I start with a point on each connected group of changed triangles and include vertices at the coordinate extremes. I spread more points across triangle centers and reserve up to 512 points per direction to refine the search where distances vary. That’s how 4,096 points can represent fewer than 4,096 triangles.</p>
+        <p>The index puts boxes around groups of geometry cells, then around groups of triangles within each cell. If the closest possible point in a box is farther away than the best distance I’ve already found, I skip the branch. At the leaves I measure against the triangle surface, including its interior and edges.</p>
         <p>That shortcut only works if the bounds enclose the triangles. In one regression test, two triangles sit at heights 0 and 1, but the first cell’s declared box puts it at height 100. A query on the first triangle must return zero. The index derives bounds from the verified geometry and finds the first triangle in both cold and warm runs. The same test corrupts that geometry afterwards and checks that the warm cache doesn’t hide the read failure.</p>
       </div>
 
@@ -119,7 +120,7 @@
 
       <div class="prose">
         <h2>What the cache saved</h2>
-        <p>The full comparison includes the exact triangle work, geometry validation, sampling and nearest-surface queries. Cold means a fresh operation-local geometry cache on each comparison, not a cold operating-system page cache. Warm means reusing process-scoped triangle trees after a verified comparison. The data was already in an in-memory chunk store in both arms.</p>
+        <p>The full comparison includes the exact triangle work, geometry validation, sampling and nearest-surface queries. I kept both versions in memory. For the cold run I built fresh trees for every comparison. For the warm run I reused trees from a verified comparison. That cut the median time by <strong>22.9%</strong>.</p>
         <p>Both arms decoded 46,464 triangles during the exact step. Preparing query geometry decoded another 46,464 cold and zero warm. The warm path still read and verified every referenced geometry chunk. The two runs reported the same coverage and about 2.68 MiB of cached trees.</p>
 
         <h2>Where 199× comes from</h2>
@@ -127,8 +128,8 @@
         <p>The ratio of the two medians is about <strong>199× for that seven-round query replay</strong>. Preparation was outside the timer. The comparison doesn’t measure a previous release, a different sampling policy or a full TalosCI operation.</p>
 
         <h2>What I’d use the result for</h2>
-        <p>The warm median met the 250 ms target for this local comparison. I ran it on one Debian 13 host with a Core i5-8250U, one Rayon thread and a prepared in-memory store. Disk-backed storage, CLI and Workbench latency, and other meshes are outside the measurement. This is research from a development build; it hasn’t shipped in a release.</p>
-        <p>I’d use the sampled result to begin reviewing the flap edit. Reaching both components helped, but more than half the changed triangle area wasn’t represented. Even a represented triangle can have an unsampled extreme. I can use the distances I measured to decide where to look next; I can’t use them to make a tolerance verdict.</p>
+        <p>The warm median met the 250 ms target for this local comparison. I ran it on one Debian 13 host with a Core i5-8250U, one Rayon thread and a prepared in-memory store. Disk-backed storage, CLI and Workbench latency, and other meshes are outside the measurement. The measurements come from the development version recorded in <code>6d37fbc</code>.</p>
+        <p>I’d use the sampled result to begin reviewing the flap edit. Reaching both components helped, but more than half the changed triangle area wasn’t represented. Even a represented triangle can have an unsampled extreme. To certify that the entire flap is within tolerance, I’d also need an upper bound on the distances between samples and across skipped triangles.</p>
         <footer class="paper-links">
           <a href="https://lackofabetter.work/technical-papers/stl-diff/">Full paper and methods</a>
           <a href="paper.pdf" download>Download the research brief</a>
