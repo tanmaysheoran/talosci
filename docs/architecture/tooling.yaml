@@ -133,6 +133,8 @@ invariants:
 - site/styles/base.css holds the tokens, navigation, buttons and footer for the homepage and every page under
   site/research/. Check the research pages after changing it. The research pages repeat the navigation and
   footer markup of site-src/header.html and site-src/installation.html, so change them together.
+- site-src/storage.html links to selected engineering studies, including the development STL wing comparison.
+  The complete newest-first listing lives in site/research/index.html.
 - scripts/check-site.py resolves href, src, srcset, data-model and script import references and rejects unused
   files in site/styles/, site/scripts/, site/models/ and site/vendor/. Keep checkbox values in
   site-src/installation.html equal to the extras in pyproject.toml, and the includes map in

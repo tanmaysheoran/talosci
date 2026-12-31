@@ -1,0 +1,239 @@
+{
+  "fixture": "triangles=(23232,23232), raw_bytes=(1161684,1161684), content_blake3=(a0e181cfed2e7980395b4229efc5e3bcf248dc50af7a009b59ffcc8ce8dc13ff,363adb2cbc3cff1d3afa54d664d23b793c8c5e37dd21b37f460271d34bdaf912)",
+  "equal_coverage": {
+    "sampled_added": 3579,
+    "total_added": 7744,
+    "sampled_removed": 3579,
+    "total_removed": 7744,
+    "fraction_added": 0.462164,
+    "fraction_removed": 0.462164,
+    "is_estimate": true,
+    "population": "changed_region",
+    "covered_area": 289438.6467731783,
+    "skipped_area": 334299.63400872645,
+    "total_changed_area": 623738.2807818952,
+    "area_coverage_fraction": 0.4640386131349013,
+    "uncertainty": 41.661012,
+    "sample_points_added": 4096,
+    "sample_points_removed": 4096,
+    "components_total": 2,
+    "components_covered": 2
+  },
+  "task": "P1-01.D4I",
+  "base_revision": "e4158dc4c7a44f72c41baf7845e4d159c90f39dd621f04f3839078b2693f654a",
+  "fixture_recipe": {
+    "generator": "talos_core::mesh::generate_parametric_wing_stl",
+    "span": 1200.0,
+    "chord": 350.0,
+    "flap_degrees": [
+      12.0,
+      15.0
+    ],
+    "span_stations": 120,
+    "chord_stations": 32,
+    "with_flap": true,
+    "storage": "mesh-cells-v1, in-memory CAS, default mesh codec configuration"
+  },
+  "host": {
+    "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+    "os": "Debian 13, Linux 6.12.122+deb13-amd64 x86_64",
+    "cpu_governor": "powersave",
+    "logical_cpus": 8,
+    "physical_ram_gib_approx": 7.7,
+    "rustc": "1.100.1 (20ddd0171 2026-11-25)",
+    "criterion": "0.5.1",
+    "rayon_threads": 1
+  },
+  "end_to_end": {
+    "cold": {
+      "sample_iterations": [
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0
+      ],
+      "sample_total_nanoseconds": [
+        140752880.0,
+        138200224.0,
+        138248064.0,
+        137926353.0,
+        141446856.0,
+        138279926.0,
+        137905530.0,
+        138096611.0,
+        142503830.0,
+        137846611.0,
+        138038518.0,
+        142883500.0,
+        137663636.0,
+        137870100.0,
+        138154321.0,
+        145352685.0,
+        146205871.0,
+        141889680.0,
+        143295977.0,
+        137071517.0
+      ],
+      "median_milliseconds": 46.07471466666667,
+      "median_interval_milliseconds": [
+        45.99414516666667,
+        47.222756
+      ],
+      "peak_process_rss_kib": 26028,
+      "geometry_decode_counts": {
+        "cells_decoded_exact_a": 5,
+        "cells_decoded_exact_b": 4,
+        "cells_decoded_query_a": 5,
+        "cells_decoded_query_b": 4,
+        "triangles_decoded_exact": 46464,
+        "triangles_decoded_query": 46464
+      },
+      "runtime_cache_and_traversal": {
+        "cells_visited_query_a": 5,
+        "cells_visited_query_b": 4,
+        "triangles_in_visited_cells": 46464,
+        "cache_hits": 12194,
+        "cache_misses": 9,
+        "cells_decoded_from_store_a": 5,
+        "cells_decoded_from_store_b": 4,
+        "triangles_decoded_from_store": 46464,
+        "cache_bytes_used": 2809464,
+        "cache_bytes_limit": 67108864,
+        "cache_evictions": 0
+      },
+      "load_average_start": [
+        5.388671875,
+        5.38232421875,
+        4.458984375
+      ],
+      "load_average_end": [
+        5.037109375,
+        5.3095703125,
+        4.43994140625
+      ]
+    },
+    "warm": {
+      "sample_iterations": [
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0,
+        3.0
+      ],
+      "sample_total_nanoseconds": [
+        106115152.0,
+        107119974.0,
+        106589076.0,
+        106187665.0,
+        106166683.0,
+        106326137.0,
+        106190789.0,
+        106311091.0,
+        117920700.0,
+        111145396.0,
+        109092017.0,
+        108485722.0,
+        108730923.0,
+        107863537.0,
+        108638426.0,
+        106590088.0,
+        106294244.0,
+        106643465.0,
+        106329728.0,
+        106591639.0
+      ],
+      "median_milliseconds": 35.53028783333333,
+      "median_interval_milliseconds": [
+        35.439538,
+        36.058209833333336
+      ],
+      "peak_process_rss_kib": 23108,
+      "geometry_decode_counts": {
+        "cells_decoded_exact_a": 5,
+        "cells_decoded_exact_b": 4,
+        "cells_decoded_query_a": 0,
+        "cells_decoded_query_b": 0,
+        "triangles_decoded_exact": 46464,
+        "triangles_decoded_query": 0
+      },
+      "runtime_cache_and_traversal": {
+        "cells_visited_query_a": 5,
+        "cells_visited_query_b": 4,
+        "triangles_in_visited_cells": 46464,
+        "cache_hits": 12203,
+        "cache_misses": 0,
+        "cells_decoded_from_store_a": 0,
+        "cells_decoded_from_store_b": 0,
+        "triangles_decoded_from_store": 0,
+        "cache_bytes_used": 2809464,
+        "cache_bytes_limit": 67108864,
+        "cache_evictions": 0
+      },
+      "load_average_start": [
+        5.037109375,
+        5.3095703125,
+        4.43994140625
+      ],
+      "load_average_end": [
+        4.71337890625,
+        5.23779296875,
+        4.42138671875
+      ]
+    }
+  },
+  "equal_point_query_replay": {
+    "coverage": "points=(4096, 4096); cells=(5, 4)",
+    "sorted_cell_full_triangle_scan_milliseconds": [
+      3726.578,
+      4161.932,
+      4121.728,
+      4096.846,
+      4188.543,
+      4161.045,
+      4217.904
+    ],
+    "indexed_milliseconds": [
+      21.423,
+      20.864,
+      20.156,
+      20.099,
+      23.369,
+      43.258,
+      20.255
+    ],
+    "scan_median_milliseconds": 4161.045,
+    "index_median_milliseconds": 20.864,
+    "distance_parity_absolute_tolerance": 1e-09
+  }
+}

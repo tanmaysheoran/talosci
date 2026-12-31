@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0f3">
+  <title>What can 8,192 points tell us about a wing? · TalosCI</title>
+  <meta name="description" content="A 12° to 15° flap edit took 35.53 ms to compare with a warm geometry cache. See what 8,192 points covered and what the timing left out.">
+  <meta name="author" content="Tanmay Sheoran">
+  <link rel="canonical" href="https://talosci.com/research/stl-diff/">
+  <meta property="og:type" content="article">
+  <meta property="article:published_time" content="2027-01-01">
+  <meta property="og:description" content="An interactive STL comparison, measured on one generated wing.">
+  <meta property="og:title" content="What can 8,192 points tell us about a wing?">
+  <meta property="og:url" content="https://talosci.com/research/stl-diff/">
+  <meta property="og:image" content="https://talosci.com/research/stl-diff/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The two-element test wing and its 12° to 15° flap edit.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../styles/base.css">
+  <link rel="stylesheet" href="../research.css">
+  <link rel="stylesheet" href="study.css">
+  <script defer src="study.js"></script>
+  <script defer src="../../scripts/nav.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav__bar">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav class="nav__links" id="nav-links" aria-label="Main">
+        <a href="../../#compare">Compare</a>
+        <a href="../../#workbench">Workbench</a>
+        <a href="../../#formats">File formats</a>
+        <a href="../../#storage">Storage</a>
+        <a href="../../research/" aria-current="true">Research</a>
+        <a href="https://docs.talosci.com/">Docs</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="../../#install">Install TalosCI</a>
+      <button class="nav__toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path class="open-icon" d="M2 5h12M2 11h12"/>
+          <path class="close-icon" d="M3 3l10 10M3 13 13 3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main id="top">
+    <article class="article">
+      <header class="wide intro intro--split">
+        <div>
+          <a class="back" href="../">All research</a>
+          <p class="byline">Tanmay Sheoran · <time datetime="2027-01-01">1 January 2027</time></p>
+          <h1>What can 8,192 points tell us about a wing?</h1>
+          <p class="lead">I moved the flap of a generated wing from 12° to 15° and compared the two STL files. On my test machine the warm comparison took <strong>35.53 ms</strong>. The points represented <strong>46.40% of the changed triangle area</strong>.</p>
+          <p class="lead">That’s enough to start looking at the edit. It doesn’t tell me whether all of it is within tolerance.</p>
+          <div class="actions"><a class="btn btn--primary" href="https://lackofabetter.work/technical-papers/stl-diff/">Read the full paper</a><a href="paper.pdf" download>Download the research brief</a></div>
+        </div>
+        <figure>
+          <img src="wing.svg" width="760" height="545" fetchpriority="high" alt="Projected test wing with an unchanged mainplane and rotated flap. An enlarged cross-section overlays the 12-degree base and 15-degree head.">
+          <figcaption>I kept the mainplane fixed. The illustration follows the fixture’s geometry; the inset enlarges the flap section. It does not plot sampled points or distance values.</figcaption>
+        </figure>
+      </header>
+
+      <div class="prose">
+        <h2>One edit, two directions</h2>
+        <p>Each version contains 23,232 triangles. I first compare the triangles as a multiset, so identical copies can cancel without relying on their positions in the file. That leaves 7,744 added triangles in the 15° head and 7,744 removed triangles in the 12° base. These are exact triangle counts; a rotated flap produces removals and additions even though it is still the same part of the wing.</p>
+        <p>Then I ask a different question: how far is a point on a changed triangle from the nearest point on the other version’s surface? Head → base starts at the added triangles and looks back at the full base surface. Base → head starts at the removed triangles and looks forward at the full head surface. A single direction can miss geometry that exists only on the other side.</p>
+        <figure class="coverage">
+          <strong>46.40%</strong>
+          <div class="coverage__track" aria-hidden="true"><span></span></div>
+          <div class="coverage__labels" aria-hidden="true"><span>Area represented</span><span>Area skipped</span></div>
+          <figcaption>With 4,096 points per direction, I represented 3,579 of 7,744 changed triangles on each side and reached both changed components. The area fraction counts the full area of triangles that received samples. It does not mean every location on those triangles was checked.</figcaption>
+        </figure>
+
+        <h2>How I find the nearest surface</h2>
+        <p>The index puts boxes around groups of geometry cells, then around groups of triangles within each cell. A box gives me a lower bound: if the closest possible point in that box is farther away than the best distance I’ve already found, I skip the branch. At the leaves I measure against the triangle surface, including its interior and edges.</p>
+        <p>That shortcut only works if the bounds enclose the triangles. In one regression test, two triangles sit at heights 0 and 1, but the first cell’s declared box puts it at height 100. A query on the first triangle must return zero. The index derives bounds from the verified geometry and finds the first triangle in both cold and warm runs. The same test corrupts that geometry afterwards and checks that the warm cache doesn’t hide the read failure.</p>
+      </div>
+
+      <section class="band" aria-labelledby="timing-title">
+        <div class="wide">
+          <h2 id="timing-title">What each clock included</h2>
+          <p>The full comparison and the query replay answer different questions. Both are measurements from a development build.</p>
+          <div id="timing-explorer" class="timing-explorer" hidden>
+            <label for="timing-run">Explore the individual measurements</label>
+            <select id="timing-run">
+              <option value="endToEnd">Full comparison</option>
+              <option value="replay">Equal-point query replay</option>
+            </select>
+            <figure>
+              <div id="timing-plot" class="timing-plot" aria-hidden="true"></div>
+              <figcaption id="timing-note" aria-live="polite" aria-atomic="true"></figcaption>
+            </figure>
+          </div>
+          <div class="timing-tables">
+            <table>
+              <caption>Full comparison · 20 Criterion samples per arm</caption>
+              <thead><tr><th scope="col">Cache</th><th scope="col">Median</th><th scope="col">95% interval</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Cold</th><td>46.07 ms</td><td>45.99–47.22 ms</td></tr>
+                <tr><th scope="row">Warm</th><td>35.53 ms</td><td>35.44–36.06 ms</td></tr>
+              </tbody>
+            </table>
+            <table>
+              <caption>Query replay · seven alternating rounds</caption>
+              <thead><tr><th scope="col">Search</th><th scope="col">Median</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Sorted-cell scan</th><td>4,161.05 ms</td></tr>
+                <tr><th scope="row">Indexed search</th><td>20.86 ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <a class="data-link" href="wing_interactive_d4i.json" download>Download the original measurements (JSON)</a>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>What the cache saved</h2>
+        <p>The full comparison includes the exact triangle work, geometry validation, sampling and nearest-surface queries. Cold means a fresh operation-local geometry cache on each comparison, not a cold operating-system page cache. Warm means reusing process-scoped triangle trees after a verified comparison. The data was already in an in-memory chunk store in both arms.</p>
+        <p>Both arms decoded 46,464 triangles during the exact step. Preparing query geometry decoded another 46,464 cold and zero warm. The warm path still read and verified every referenced geometry chunk. The two runs reported the same coverage and about 2.68 MiB of cached trees.</p>
+
+        <h2>Where 199× comes from</h2>
+        <p>For the second experiment I replayed exactly the same double-precision points in both directions. One method sorted the target cells by their box distance for each point and scanned the triangles in each cell it couldn’t skip. The other descended the index. Both used predecoded geometry and the same point-to-triangle distance kernel. I checked each paired distance to an absolute tolerance of 10<sup>−9</sup> source units.</p>
+        <p>The ratio of the two medians is about <strong>199× for that seven-round query replay</strong>. Preparation was outside the timer. The comparison doesn’t measure a previous release, a different sampling policy or a full TalosCI operation.</p>
+
+        <h2>What I’d use the result for</h2>
+        <p>The warm median met the 250 ms target for this local comparison. I ran it on one Debian 13 host with a Core i5-8250U, one Rayon thread and a prepared in-memory store. Disk-backed storage, CLI and Workbench latency, and other meshes are outside the measurement. This is research from a development build; it hasn’t shipped in a release.</p>
+        <p>I’d use the sampled result to begin reviewing the flap edit. Reaching both components helped, but more than half the changed triangle area wasn’t represented. Even a represented triangle can have an unsampled extreme. I can use the distances I measured to decide where to look next; I can’t use them to make a tolerance verdict.</p>
+        <footer class="paper-links">
+          <a href="https://lackofabetter.work/technical-papers/stl-diff/">Full paper and methods</a>
+          <a href="paper.pdf" download>Download the research brief</a>
+          <a href="../">All research</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="../../"><img src="../../favicon.svg" width="28" height="28" alt="">TalosCI</a>
+      <nav aria-label="Footer">
+        <a href="https://docs.talosci.com/">Documentation</a>
+        <a href="https://github.com/tanmaysheoran/talosci#cli-reference">Command reference</a>
+        <a href="https://github.com/tanmaysheoran/talosci/blob/main/docs/DEPLOYMENT.md">Hosting guide</a>
+        <a href="../../research/">Research</a>
+        <a href="https://github.com/tanmaysheoran/talosci">GitHub</a>
+        <a href="https://arp244.dev">arp244.dev</a>
+        <a href="mailto:hello@talosci.com">hello@talosci.com</a>
+      </nav>
+      <p>© 2027 TalosCI. <a href="https://github.com/tanmaysheoran/talosci/blob/main/LICENSE">GNU LGPLv3</a>. Product names and logos are trademarks of their owners.</p>
+    </div>
+  </footer>
+</body>
+</html>

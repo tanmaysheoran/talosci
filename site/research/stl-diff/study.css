@@ -1,0 +1,46 @@
+.coverage { padding: 22px clamp(16px, 4vw, 32px); background: var(--tint); border-radius: var(--radius); }
+.coverage > strong { font: 400 clamp(34px, 6vw, 52px)/1 var(--mono); }
+.coverage__track {
+  height: 16px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 6px), var(--bg);
+}
+.coverage__track span { display: block; width: 46.40%; height: 100%; background: var(--good); }
+.coverage__labels { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; }
+
+.timing-explorer { margin-top: 28px; padding: clamp(16px, 3vw, 28px); background: var(--bg); border-radius: var(--radius); }
+.timing-explorer label { display: block; margin-bottom: 8px; color: var(--ink); font-weight: 600; }
+.timing-explorer select { max-width: 100%; }
+.timing-explorer figure { margin-top: 22px; }
+.timing-plot { display: grid; gap: 10px; }
+.timing-lane__label { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; font-size: 14px; }
+.timing-lane__label span { font: 400 14px/1.55 var(--mono); }
+.timing-lane__track {
+  position: relative;
+  height: 30px;
+  margin-top: 4px;
+  border-inline: 1px solid var(--line-strong);
+  background: linear-gradient(90deg, var(--line), var(--line)) center / 1px 100% no-repeat, var(--tint);
+}
+.timing-lane__dot, .timing-lane__median { position: absolute; left: var(--position); translate: -50% 0; }
+.timing-lane__dot { top: var(--row); width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.timing-lane__median { inset-block: 0; border-left: 2px solid var(--ink); }
+.timing-axis { display: flex; justify-content: space-between; font: 400 12px/1.5 var(--mono); }
+.timing-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; align-items: start; }
+.timing-tables table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: left; }
+.timing-tables caption { padding-bottom: 10px; text-align: left; color: var(--ink); font-weight: 600; }
+.timing-tables th, .timing-tables td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.timing-tables tbody th { font-weight: 500; }
+.timing-tables td { font-variant-numeric: tabular-nums; }
+.data-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 14px; }
+
+@media (max-width: 720px) {
+  .timing-tables { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  .timing-explorer { display: none; }
+  .timing-tables table, .coverage { break-inside: avoid; }
+}

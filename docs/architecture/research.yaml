@@ -1,6 +1,16 @@
 schema_version: 1
 subsystem: research
 purpose: Reproduce storage and simulation experiments and present measured results.
+stl_diff_publication:
+  article: ../../site/research/stl-diff/index.html
+  brief: ../../site/research/stl-diff/paper.pdf
+  measurements: ../../site/research/stl-diff/wing_interactive_d4i.json
+  author_edition: https://lackofabetter.work/technical-papers/stl-diff/
+  scope: Publish the development benchmark from P1-01.D4I without implying a shipped feature or a tolerance
+    verdict. Keep the cold and warm in-memory comparison separate from the equal-point query replay.
+  verification: Match the download byte for byte to the original measurement artifact. Verify both
+    interactive series against the JSON and keep the median and interval tables visible without JavaScript.
+    Review the brief's page layout, text and links and the article at phone and desktop widths.
 gpu_grouping:
   guide: ../../research/benchmarks/gpu_grouping/README.md
   history_method: ../../research/benchmarks/gpu_grouping/README.md#revision-histories
@@ -539,6 +549,9 @@ sources:
   site/research/openfoam-cuda/study.css: Style the OpenFOAM CUDA study narrative, phase tables, and interactive figures.
   site/research/openfoam-cuda/study.js: Render interactive CPU versus CUDA polyMesh phase timing charts for the study page.
   site/research/research.css: Define the shared article widths, headings, figures, bands and switches.
+  site/research/stl-diff/index.html: Publish the wing comparison, separate timing tables, coverage limits and research downloads.
+  site/research/stl-diff/study.css: Lay out the changed-area figure, timing explorer and responsive fallback tables.
+  site/research/stl-diff/study.js: Plot iteration-normalized Criterion samples or the seven recorded equal-point replay rounds from the original JSON.
   site/research/transfer-performance/index.html: Explain the six waves of transfer work with measured results, limitations and downloadable samples.
   site/research/transfer-performance/study.css: Lay out the graph, article and responsive request and timing comparisons.
   tests/test_transfer_limits_lab.py: Exercise membership, failure recovery and real storage invalidation in temporary repositories.

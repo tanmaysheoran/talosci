@@ -121,6 +121,9 @@ modules:
   site/research/openfoam-cuda/study.css: {"symbols": []}
   site/research/openfoam-cuda/study.js: {"symbols": ["buttons", "show", "switches", "views"]}
   site/research/research.css: {"symbols": []}
+  site/research/stl-diff/index.html: {"symbols": []}
+  site/research/stl-diff/study.css: {"symbols": []}
+  site/research/stl-diff/study.js: {"symbols": ["comparisonSeries", "explorer", "mountTiming", "note", "number", "plot", "renderLane", "renderTiming", "sampleRange", "selector"]}
   site/research/transfer-performance/index.html: {"symbols": []}
   site/research/transfer-performance/study.css: {"symbols": []}
   tests/test_hosted_pairs.py: {"symbols": ["test_each_comparison_runs_and_cleans_up", "test_history_compares_two_source_folders_with_concurrent_writers", "test_summary_reports_the_paired_ratio"]}

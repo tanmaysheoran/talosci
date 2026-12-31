@@ -232,6 +232,7 @@ subsystems:
     document: architecture/research.yaml
     inventory: architecture/research.symbols.yaml
     gpu_paper: ../site/research/gpu-stl/index.html
+    stl_diff_article: ../site/research/stl-diff/index.html
     gpu_publication: ../research/benchmarks/gpu_grouping/publication.py
     vulkan_stl: ../research/benchmarks/gpu_grouping/src/lib.rs
     gpu_grouping: ../research/benchmarks/gpu_grouping/README.md
@@ -455,6 +456,7 @@ flows:
   - repository
   gpu_backend_selection: [cli, workbench, server, bindings, repository, storage, mesh, polymesh, cuda, research, tooling]
   gpu_stl_publication: [research, mesh, tooling]
+  stl_diff_publication: [research, tooling]
   accelerated_reconstruction:
   - storage
   - polymesh
